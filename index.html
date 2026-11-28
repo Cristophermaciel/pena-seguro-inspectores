@@ -3178,6 +3178,10 @@
                                         <i class="fa-solid fa-calendar-days"></i> <span>Agenda Virtual</span>
                                         <span id="mall-agenda-badge" class="px-1.5 py-0.2 rounded-full bg-emerald-500/30 text-emerald-200 text-[10px] font-black">0</span>
                                     </button>
+                                    <button type="button" id="mall-tab-btn-camaras" onclick="switchMalloquitoSubtab('camaras')" class="px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5">
+                                        <i class="fa-solid fa-location-dot"></i> <span>Cámaras JJ.VV.</span>
+                                        <span id="mall-cams-badge" class="px-1.5 py-0.2 rounded-full bg-cyan-500/30 text-cyan-200 text-[10px] font-black">30</span>
+                                    </button>
                                 </div>
                                 <button type="button" onclick="toggleMalloquitoNewCamForm()" class="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs">
                                     + Cámara JJ.VV.
@@ -3351,6 +3355,22 @@
                                 <h3 class="text-xs font-black uppercase cad-text border-b cad-border pb-2">Patrullajes Virtuales Agendados (Malloquito)</h3>
                                 <div id="mall-agenda-list" class="space-y-2 max-h-[540px] overflow-y-auto"></div>
                             </div>
+                        </div>
+
+                        <!-- SUB-PESTAÑA 3: CATÁLOGO CÁMARAS JJ.VV. NO MUNICIPALES FIJAS (GPS GOOGLE MAPS) -->
+                        <div id="mall-pane-camaras" class="hidden cad-surface border cad-border rounded-xl p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b cad-border pb-2.5">
+                                <div>
+                                    <h3 class="text-xs font-black uppercase cad-text flex items-center gap-1.5">
+                                        <i class="fa-solid fa-video text-cyan-400"></i> Cámaras Juntas de Vecinos No Municipales (Fijas) — GPS Google Maps
+                                    </h3>
+                                    <p class="text-[11px] cad-muted">Selecciona cualquier cámara vecinal para iniciar un Patrullaje Virtual o abrir su ubicación exacta en Google Maps.</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="mall-cam-search" oninput="renderMalloquitoModule()" placeholder="Buscar JJ.VV., calle o cuadrante..." class="cad-input text-xs w-56">
+                                </div>
+                            </div>
+                            <div id="mall-camaras-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[560px] overflow-y-auto"></div>
                         </div>
                     </div>
 
@@ -9548,6 +9568,40 @@
             { id: 'CAM-122', nombre: '21 de Mayo Fija', cuadrante: '252A', sector: 'Peñaflor', tipo: 'Fija HD', estado: 'OPERATIVA', gps: '-33.608376, -70.899820', observaciones: '' }
         ];
 
+        // 30 Cámaras Juntas de Vecinos No Municipales Fijas (Geolocalizadas vía Google Maps — Catálogo Inspector Malloquito)
+        const DEFAULT_JJVV_CAMERAS = [
+            { id: 'JJVV-01', nombre: 'JJVV Villa Fantasía — Volcán Descabezado 1573', cuadrante: '252C', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.611617, -70.878583', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Villa Fantasía' },
+            { id: 'JJVV-02', nombre: 'JJVV Villa España — Sector Pasaje Cataluña', cuadrante: '252C', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.613085, -70.893781', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Villa España (1° Proyecto)' },
+            { id: 'JJVV-03', nombre: 'JJVV Villa España 2 — Sector Pasaje Cataluña (2° Proyecto)', cuadrante: '252C', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.612905, -70.893601', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Villa España (2° Proyecto)' },
+            { id: 'JJVV-04', nombre: 'JJVV Santa Rosa — Calle Santa Rosa', cuadrante: '252C', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.610989, -70.883514', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Santa Rosa (1° Proyecto)' },
+            { id: 'JJVV-05', nombre: 'JJVV Santa Rosa 2 — Calle Santa Rosa (2° Proyecto)', cuadrante: '252C', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.611169, -70.883334', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Santa Rosa (2° Proyecto)' },
+            { id: 'JJVV-06', nombre: 'JJVV La Arboleda — Magdalena 252 (Sede JJ.VV. 107)', cuadrante: '252B', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.608949, -70.889817', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — La Arboleda (1° Proyecto)' },
+            { id: 'JJVV-07', nombre: 'JJVV La Arboleda 2 — Magdalena 252 (2° Proyecto)', cuadrante: '252B', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.608769, -70.889637', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — La Arboleda (2° Proyecto)' },
+            { id: 'JJVV-08', nombre: 'JJVV Cántaros de Agua — Calle Uno / Villa Cántaros de Agua', cuadrante: '252C', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.613829, -70.896610', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Cántaros de Agua' },
+            { id: 'JJVV-09', nombre: 'JJVV Benjamín Labbé — Calle Benjamín Labbé', cuadrante: '252A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.607150, -70.902512', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Benjamín Labbé' },
+            { id: 'JJVV-10', nombre: 'JJVV Pelvín — Camino Mallarauco / Puente Pelvín', cuadrante: '252A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.605055, -70.910027', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Pelvín' },
+            { id: 'JJVV-11', nombre: 'JJVV Las Acacias Santa Corina — Los Acacios / Santa Corina', cuadrante: 'SRA', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.586663, -70.874963', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Las Acacias Santa Corina' },
+            { id: 'JJVV-12', nombre: 'JJVV Comité Social Cultural Basterrica — Calle Basterrica', cuadrante: '252A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.610152, -70.899668', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Comité Basterrica' },
+            { id: 'JJVV-13', nombre: 'JJVV Valle del Sol Pte Pelvín — Pasaje del Solar 191', cuadrante: '252A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.607096, -70.905579', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Valle del Sol Pte Pelvín' },
+            { id: 'JJVV-14', nombre: 'JJVV Parque Los Rosales — Av. Los Rosales', cuadrante: '252B', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.602396, -70.868957', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Parque Los Rosales' },
+            { id: 'JJVV-15', nombre: 'JJVV Los Profesores — Plaza de Los Profesores', cuadrante: '253A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.607945, -70.863940', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Los Profesores' },
+            { id: 'JJVV-16', nombre: 'JJVV La Foresta — Av. Vicuña Mackenna / Villa La Foresta', cuadrante: '252C', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.610925, -70.881015', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — La Foresta' },
+            { id: 'JJVV-17', nombre: 'JJVV Iglesia Mi Dios Victorioso — Av. Manuel Castillo 359', cuadrante: '253A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.609527, -70.853929', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Iglesia Mi Dios Victorioso' },
+            { id: 'JJVV-18', nombre: 'JJVV El Romero — Pje. Enrique Lobos 726 / Villa El Romero', cuadrante: '253A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.608310, -70.865473', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — El Romero' },
+            { id: 'JJVV-19', nombre: 'JJVV El Parrón — Manuel Rojas / Plaza El Parrón', cuadrante: '252C', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.612129, -70.875945', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — El Parrón' },
+            { id: 'JJVV-20', nombre: 'JJVV Villa Flor — Pje. Cinco 131 / Coop. Villa Flor', cuadrante: '252A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.602450, -70.893596', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Villa Flor' },
+            { id: 'JJVV-21', nombre: 'JJVV Duralitte — Av. Malloquito con Dos Norte', cuadrante: '252B', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.603938, -70.880010', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Duralitte / Duralite' },
+            { id: 'JJVV-22', nombre: 'JJVV Villa San Rafael — Calle San Rafael', cuadrante: '252A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.599485, -70.891619', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Villa San Rafael (1° Proyecto)' },
+            { id: 'JJVV-23', nombre: 'JJVV Villa San Rafael 2 — Calle San Rafael (2° Proyecto)', cuadrante: '252A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.599305, -70.891439', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Villa San Rafael (2° Proyecto)' },
+            { id: 'JJVV-24', nombre: 'JJVV 12 de Septiembre — Doce de Septiembre 3178 / Pasaje Sur', cuadrante: '252B', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.598451, -70.886544', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — 12 de Septiembre' },
+            { id: 'JJVV-25', nombre: 'JJVV Comité Dictmar Schwemberg — Calle Concepción / El Castillo', cuadrante: '253A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.609555, -70.870985', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Comité Dictmar Schwemberg' },
+            { id: 'JJVV-26', nombre: 'JJVV Las Lomas — Barrio Las Lomas', cuadrante: '252B', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.602231, -70.881288', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Las Lomas' },
+            { id: 'JJVV-27', nombre: 'JJVV Las Palmeras de Malloco — Av. Las Palmeras 960', cuadrante: '253B', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.621013, -70.877178', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Las Palmeras de Malloco' },
+            { id: 'JJVV-28', nombre: 'JJVV Sol de Miraflores — Av. Miraflores / Sector Unimarc', cuadrante: '253A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.600865, -70.862469', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Sol de Miraflores' },
+            { id: 'JJVV-29', nombre: 'JJVV Unión de Cooperativas — Progreso 645 / Coop. Bata Flor', cuadrante: '252B', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.603553, -70.884364', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Unión de Cooperativas' },
+            { id: 'JJVV-30', nombre: 'JJVV Villa Pellegrini — Santa Rita 186 / Malloco', cuadrante: '253A', sector: 'Malloquito JJ.VV.', tipo: 'Fija JJ.VV. No Municipal', estado: 'OPERATIVA', gps: '-33.600705, -70.849222', observaciones: '[JJVV-MALLOQUITO] Cámara Fija No Municipal — Villa Pellegrini' }
+        ];
+
         const CencoState = {
             activeModule: 'central',
             centralMainTab: 'procedimientos',
@@ -9591,19 +9645,31 @@
         function saveCencoCctvAlertsDB(list) {
             localStorage.setItem(STORAGE_KEYS.CENCO_CCTV_ALERTS, JSON.stringify(list.slice(0, 150)));
         }
+        function mergeDefaultJjvvCameras(list) {
+            const base = Array.isArray(list) ? list.slice() : [];
+            const seen = new Set(base.map(c => String(c?.id || '').trim().toUpperCase()));
+            DEFAULT_JJVV_CAMERAS.forEach(jc => {
+                if (!seen.has(jc.id.toUpperCase())) {
+                    base.push(Object.assign({}, jc));
+                    seen.add(jc.id.toUpperCase());
+                }
+            });
+            return base;
+        }
         function getCencoCamerasDB() {
             try {
                 const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_CAMERAS));
                 if (Array.isArray(stored) && stored.length > 0) {
                     const hasLegacyDummy = stored.some(c => c.id === 'CAM-01') && !stored.some(c => c.id === 'CAM-101');
                     if (hasLegacyDummy) {
-                        saveCencoCamerasDB(DEFAULT_CENCO_CAMERAS);
-                        return DEFAULT_CENCO_CAMERAS;
+                        const merged = mergeDefaultJjvvCameras(DEFAULT_CENCO_CAMERAS);
+                        saveCencoCamerasDB(merged);
+                        return merged;
                     }
-                    return stored;
+                    return mergeDefaultJjvvCameras(stored);
                 }
-                return DEFAULT_CENCO_CAMERAS;
-            } catch (e) { return DEFAULT_CENCO_CAMERAS; }
+                return mergeDefaultJjvvCameras(DEFAULT_CENCO_CAMERAS);
+            } catch (e) { return mergeDefaultJjvvCameras(DEFAULT_CENCO_CAMERAS); }
         }
         function saveCencoCamerasDB(list) {
             localStorage.setItem(STORAGE_KEYS.CENCO_CAMERAS, JSON.stringify(list));
@@ -11347,21 +11413,36 @@
         function getMalloquitoJjvvCameras() {
             const all = getCencoCamerasDB();
             const jjvv = all.filter(c => {
-                const blob = `${c.id || ''} ${c.sector || ''} ${c.cuadrante || ''} ${c.observaciones || ''}`.toUpperCase();
-                return blob.includes('JJVV') || blob.includes('MALLOQUITO') || String(c.cuadrante || '').toUpperCase() === '252B';
+                const blob = `${c.id || ''} ${c.nombre || ''} ${c.sector || ''} ${c.tipo || ''} ${c.observaciones || ''}`.toUpperCase();
+                return blob.includes('JJVV') || blob.includes('JJ.VV') || blob.includes('MALLOQUITO');
             });
             return jjvv.length > 0 ? jjvv : all;
         }
 
         function switchMalloquitoSubtab(tab) {
-            const isBit = tab !== 'agenda';
-            document.getElementById('mall-pane-bitacora')?.classList.toggle('hidden', !isBit);
-            document.getElementById('mall-pane-agenda')?.classList.toggle('hidden', isBit);
+            const active = (tab === 'agenda' || tab === 'camaras') ? tab : 'bitacora';
+            document.getElementById('mall-pane-bitacora')?.classList.toggle('hidden', active !== 'bitacora');
+            document.getElementById('mall-pane-agenda')?.classList.toggle('hidden', active !== 'agenda');
+            document.getElementById('mall-pane-camaras')?.classList.toggle('hidden', active !== 'camaras');
+            const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5';
+            const idleCls = 'px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5';
             const b1 = document.getElementById('mall-tab-btn-bitacora');
             const b2 = document.getElementById('mall-tab-btn-agenda');
-            if (b1) b1.className = isBit ? 'px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5' : 'px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5';
-            if (b2) b2.className = !isBit ? 'px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5' : 'px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5';
+            const b3 = document.getElementById('mall-tab-btn-camaras');
+            if (b1) b1.className = active === 'bitacora' ? activeCls : idleCls;
+            if (b2) b2.className = active === 'agenda' ? activeCls : idleCls;
+            if (b3) b3.className = active === 'camaras' ? activeCls : idleCls;
             renderMalloquitoModule();
+        }
+
+        function selectMalloquitoCamForPatrol(camId) {
+            switchMalloquitoSubtab('bitacora');
+            const sel = document.getElementById('mall-camara-select');
+            if (sel && Array.from(sel.options).some(o => o.value === camId)) {
+                sel.value = camId;
+                onMalloquitoCamChange(true);
+            }
+            document.getElementById('mall-detalle')?.focus();
         }
 
         function toggleMalloquitoNewCamForm(forceShow) {
@@ -11398,12 +11479,15 @@
             subEl.innerHTML = subs.map(s => `<option value="${escCcHtml(s)}">${escCcHtml(s)}</option>`).join('');
         }
 
-        function onMalloquitoCamChange() {
+        function onMalloquitoCamChange(forceFill) {
             const camId = document.getElementById('mall-camara-select')?.value;
             const cam = getCencoCamerasDB().find(c => c.id === camId);
             if (!cam) return;
             const dirEl = document.getElementById('mall-direccion');
-            if (dirEl && !dirEl.value.trim()) dirEl.value = cam.nombre || '';
+            if (dirEl && (forceFill || !dirEl.value.trim() || dirEl.dataset.autoCamDir === '1')) {
+                dirEl.value = cam.nombre || '';
+                dirEl.dataset.autoCamDir = '1';
+            }
             const qEl = document.getElementById('mall-cuadrante');
             if (qEl && cam.cuadrante && Array.from(qEl.options).some(o => o.value === cam.cuadrante)) qEl.value = cam.cuadrante;
         }
@@ -11607,6 +11691,42 @@
             setTxt('mall-kpi-ok', okCount);
             setTxt('mall-kpi-alerts', alertCount);
             setTxt('mall-kpi-cams', camsCount);
+            setTxt('mall-cams-badge', camsCount);
+
+            // Catálogo Cámaras JJ.VV. (Subpestaña 3)
+            const camListEl = document.getElementById('mall-camaras-list');
+            if (camListEl) {
+                const cq = (document.getElementById('mall-cam-search')?.value || '').trim().toLowerCase();
+                const jCams = getMalloquitoJjvvCameras().filter(c => !cq || `${c.id} ${c.nombre} ${c.cuadrante} ${c.gps} ${c.observaciones}`.toLowerCase().includes(cq));
+                if (jCams.length === 0) {
+                    camListEl.innerHTML = `<div class="col-span-full py-8 text-center cad-muted text-xs">No se encontraron cámaras JJ.VV. con ese filtro.</div>`;
+                } else {
+                    camListEl.innerHTML = jCams.map(c => {
+                        const gpsClean = String(c.gps || '').replace(/\s+/g, '');
+                        const mapsUrl = gpsClean ? `https://www.google.com/maps?q=${encodeURIComponent(gpsClean)}` : '';
+                        return `
+                            <div class="cad-elevated border cad-border rounded-xl p-3 space-y-2 text-xs flex flex-col justify-between">
+                                <div class="space-y-1">
+                                    <div class="flex items-center justify-between gap-1.5">
+                                        <span class="font-mono font-black text-cyan-400">${escCcHtml(c.id)}</span>
+                                        <div class="flex items-center gap-1">
+                                            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-[10px] font-bold">${escCcHtml(c.cuadrante || '252B')}</span>
+                                            <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[9px] font-bold">FIJA JJ.VV.</span>
+                                        </div>
+                                    </div>
+                                    <div class="font-bold cad-text leading-snug">${escCcHtml(c.nombre)}</div>
+                                    ${c.gps ? `<div class="text-[10px] font-mono cad-muted"><i class="fa-solid fa-location-dot text-emerald-400 mr-1"></i>${escCcHtml(c.gps)}</div>` : ''}
+                                </div>
+                                <div class="flex items-center gap-1.5 pt-1 border-t cad-border">
+                                    <button type="button" onclick="selectMalloquitoCamForPatrol('${escCcHtml(c.id)}')" class="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px]">
+                                        <i class="fa-solid fa-video mr-1"></i>Patrullar
+                                    </button>
+                                    ${mapsUrl ? `<a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="py-1.5 px-2.5 rounded-lg cad-surface border cad-border text-cyan-300 hover:text-white font-bold text-[11px]"><i class="fa-solid fa-map-location-dot mr-1"></i>Maps</a>` : ''}
+                                </div>
+                            </div>`;
+                    }).join('');
+                }
+            }
 
             const q = (document.getElementById('mall-search')?.value || '').trim().toLowerCase();
             const filtered = allIncs.filter(i => !q || `${i.folioId} ${i.categoria} ${i.subcategoria} ${i.direccion} ${i.referenciaCamara} ${i.detalle}`.toLowerCase().includes(q));
