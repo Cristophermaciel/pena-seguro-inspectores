@@ -765,6 +765,24 @@
                     </button>
                 </div>
 
+                <!-- Patrullajes Recientes en tu Cuadrante (Coordinación entre pares en vivo v95) -->
+                <div id="menu-quad-patrols-card" class="mt-5 bg-white rounded-2xl border border-blue-200 shadow-sm overflow-hidden">
+                    <div class="px-4 py-3 bg-gradient-to-r from-[#0a2463] to-[#1e3a8a] text-white flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-black uppercase tracking-wide flex items-center gap-1.5">
+                                <i class="fa-solid fa-car-side text-amber-300"></i>
+                                <span>Patrullajes en tu Cuadrante</span>
+                                <span id="menu-quad-patrols-quad" class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">252A</span>
+                            </p>
+                            <p class="text-[10px] text-blue-200">Rondas y procedimientos recientes de compañeros en tu sector</p>
+                        </div>
+                        <button type="button" onclick="syncBootstrapFromCloud(true)" class="shrink-0 w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" title="Actualizar patrullajes del cuadrante">
+                            <i class="fa-solid fa-rotate text-xs"></i>
+                        </button>
+                    </div>
+                    <div id="menu-quad-patrols-list" class="p-3 space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+                </div>
+
                 <!-- Estado de Sincronización Operativa (Solo lectura para Inspectores) -->
                 <div class="mt-6 pt-4 border-t border-slate-200">
                     <div class="bg-slate-100/90 rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-3">
@@ -5505,6 +5523,8 @@
             }
             if (viewId === 'view-menu') {
                 renderMenuVehicleMaintenanceBanner();
+                renderInspectorQuadrantPatrols();
+                startInspectorQuadSyncTimer();
             }
             if (viewId === 'view-end-shift') {
                 updateBadgeAndTasks();
@@ -7867,6 +7887,7 @@
             }
             if (document.getElementById('view-menu')?.classList.contains('active')) {
                 renderMenuVehicleMaintenanceBanner();
+                renderInspectorQuadrantPatrols();
             }
             if (AppState.isLoggedIn) {
                 maybeShowLoginMaintenanceAlert(AppState.userRole);
@@ -10885,6 +10906,105 @@
 
             if (foundNew) playScheduledServiceChime();
             renderFieldPatrolBannerUI();
+        }
+
+        // ====================================================================
+        // COORDINACIÓN ENTRE PATRULLEROS DEL MISMO CUADRANTE (v95)
+        // ====================================================================
+        window._inspSeenPeerPatrolIds = window._inspSeenPeerPatrolIds || null;
+        window._inspQuadSyncTimer = window._inspQuadSyncTimer || null;
+
+        function startInspectorQuadSyncTimer() {
+            if (window._inspQuadSyncTimer) return;
+            window._inspQuadSyncTimer = setInterval(() => {
+                if (!document.hidden && AppState.turnoActivo && document.getElementById('view-menu')?.classList.contains('active')) {
+                    syncBootstrapFromCloud(false);
+                }
+            }, 45000);
+        }
+
+        function formatRelativeTimeAgoCL(fechaStr) {
+            const ms = parseClDateToMsSimple(fechaStr);
+            if (isNaN(ms)) return String(fechaStr || '');
+            const diffMin = Math.max(0, Math.round((Date.now() - ms) / 60000));
+            if (diffMin < 1) return 'Recién';
+            if (diffMin < 60) return `Hace ${diffMin} min`;
+            const hrs = Math.floor(diffMin / 60);
+            const rem = diffMin % 60;
+            return hrs < 24 ? `Hace ${hrs}h ${rem}m` : String(fechaStr || '');
+        }
+
+        function renderInspectorQuadrantPatrols() {
+            const listEl = document.getElementById('menu-quad-patrols-list');
+            const quadBadge = document.getElementById('menu-quad-patrols-quad');
+            if (!listEl) return;
+
+            const myQuad = String(AppState.cuadrante || '').trim().toUpperCase();
+            const myMovKey = typeof normalizeVehicleCompactKey === 'function'
+                ? normalizeVehicleCompactKey(AppState.movil || '')
+                : String(AppState.movil || '').trim().toUpperCase();
+            const isVolante = !myQuad || myQuad.includes('VOLANTE') || myQuad.includes('TODA');
+            if (quadBadge) quadBadge.innerText = isVolante ? 'TODA LA COMUNA' : myQuad;
+
+            const nowMs = Date.now();
+            const TWELVE_H_MS = 12 * 60 * 60 * 1000;
+            const allProcs = Array.isArray(AppState.cloudRecentProcedures) ? AppState.cloudRecentProcedures : [];
+
+            const quadProcs = allProcs.filter(p => {
+                if (!p) return false;
+                const pQuad = String(p.cuadrante || '').trim().toUpperCase();
+                if (!isVolante && pQuad && pQuad !== myQuad) return false;
+                const ms = parseClDateToMsSimple(p.fecha);
+                if (!isNaN(ms) && (nowMs - ms) > TWELVE_H_MS) return false;
+                return true;
+            });
+
+            // Notificar al patrullero cuando un compañero del mismo cuadrante registra un nuevo patrullaje
+            if (window._inspSeenPeerPatrolIds === null) {
+                window._inspSeenPeerPatrolIds = new Set(quadProcs.map(p => p.procId || `${p.fecha}-${p.movil}`));
+            } else {
+                quadProcs.forEach(p => {
+                    const pid = p.procId || `${p.fecha}-${p.movil}`;
+                    if (!window._inspSeenPeerPatrolIds.has(pid)) {
+                        window._inspSeenPeerPatrolIds.add(pid);
+                        const pMovKey = typeof normalizeVehicleCompactKey === 'function'
+                            ? normalizeVehicleCompactKey(p.movil || '')
+                            : String(p.movil || '').trim().toUpperCase();
+                        if (pMovKey && pMovKey !== myMovKey) {
+                            const cleanDir = String(p.direccion || 'tu cuadrante').replace(/\s*\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)\s*$/, '').trim();
+                            showToast(`🚓 ${p.movil || 'Compañero'} registró ${p.tipo || 'Patrullaje'} en ${cleanDir} (${p.cuadrante || myQuad})`, 'bg-blue-700');
+                        }
+                    }
+                });
+            }
+
+            if (quadProcs.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-4 text-slate-400 text-[11px]">Sin patrullajes recientes registrados en ${escCcHtml(isVolante ? 'la comuna' : 'el cuadrante ' + myQuad)} durante las últimas horas.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = quadProcs.slice(0, 12).map(p => {
+                const pMovKey = typeof normalizeVehicleCompactKey === 'function'
+                    ? normalizeVehicleCompactKey(p.movil || '')
+                    : String(p.movil || '').trim().toUpperCase();
+                const isMine = myMovKey && pMovKey === myMovKey;
+                const cleanDir = String(p.direccion || 'Sin dirección').replace(/\s*\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)\s*$/, '').trim();
+                const ago = formatRelativeTimeAgoCL(p.fecha);
+                return `
+                    <div class="rounded-xl p-2.5 border ${isMine ? 'bg-slate-50 border-slate-200' : 'bg-blue-50/70 border-blue-200'} space-y-1">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-black ${isMine ? 'bg-slate-200 text-slate-700' : 'bg-blue-600 text-white'}">${escCcHtml(p.movil || 'Unidad')}</span>
+                                <span class="text-[10px] font-bold ${isMine ? 'text-slate-500' : 'text-emerald-700'}">${isMine ? 'Tu móvil' : '✓ Ya cubierto'}</span>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-500 shrink-0">${escCcHtml(ago)}</span>
+                        </div>
+                        <div class="font-extrabold text-slate-800 text-[11px]">${escCcHtml(p.tipo || 'Patrullaje')}</div>
+                        <div class="text-[11px] text-slate-600"><i class="fa-solid fa-location-dot text-blue-600 mr-1"></i>${escCcHtml(cleanDir)}${isVolante && p.cuadrante ? ` <span class="font-bold text-blue-800">(${escCcHtml(p.cuadrante)})</span>` : ''}</div>
+                        ${p.detalle ? `<div class="text-[10px] text-slate-500 line-clamp-2">${escCcHtml(p.detalle)}</div>` : ''}
+                        <div class="text-[9px] text-slate-400">Inspector: ${escCcHtml(p.rut || '-')} • ${escCcHtml(p.fecha || '')}</div>
+                    </div>`;
+            }).join('');
         }
 
         function exportCallCenterPDF() {
