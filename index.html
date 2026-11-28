@@ -3182,6 +3182,9 @@
                                         <i class="fa-solid fa-location-dot"></i> <span>Cámaras JJ.VV.</span>
                                         <span id="mall-cams-badge" class="px-1.5 py-0.2 rounded-full bg-cyan-500/30 text-cyan-200 text-[10px] font-black">30</span>
                                     </button>
+                                    <button type="button" id="mall-tab-btn-mapa" onclick="switchMalloquitoSubtab('mapa')" class="px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5">
+                                        <i class="fa-solid fa-map-location-dot"></i> <span>Mapa JJ.VV. y Villas</span>
+                                    </button>
                                 </div>
                                 <button type="button" onclick="toggleMalloquitoNewCamForm()" class="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs">
                                     + Cámara JJ.VV.
@@ -3371,6 +3374,61 @@
                                 </div>
                             </div>
                             <div id="mall-camaras-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[560px] overflow-y-auto"></div>
+                        </div>
+
+                        <!-- SUB-PESTAÑA 4: MAPA EXCLUSIVO MALLOQUITO (CUADRANTES + 30 CÁMARAS JJ.VV. + CIERRE DE VILLAS + CENTROS DE SALUD) -->
+                        <div id="mall-pane-mapa" class="hidden cad-surface border cad-border rounded-xl p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b cad-border pb-2.5">
+                                <div>
+                                    <h3 class="text-xs font-black uppercase cad-text flex items-center gap-1.5">
+                                        <i class="fa-solid fa-map-location-dot text-emerald-400"></i> Mapa Exclusivo Malloquito — Cámaras JJ.VV., Cuadrantes, Cierre de Villas y Centros de Salud
+                                    </h3>
+                                    <p class="text-[11px] cad-muted">Visualiza el rango/cierre de cada villa, su cuadrante policial y los centros de salud (CESFAM, COSAM, Centro TEA). Haz clic en cualquier punto para registrar patrullaje o visita.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    <select id="mall-map-quad-filter" onchange="renderMalloquitoMapLayers()" class="cad-input py-1 px-2 text-xs">
+                                        <option value="ALL">Todos los Cuadrantes</option>
+                                        <option value="252A">Cuadrante 252A</option>
+                                        <option value="252B">Cuadrante 252B</option>
+                                        <option value="252C">Cuadrante 252C</option>
+                                        <option value="253A">Cuadrante 253A</option>
+                                        <option value="253B">Cuadrante 253B</option>
+                                        <option value="SRA">Sector Rural SRA</option>
+                                    </select>
+                                    <select id="mall-map-radius" onchange="renderMalloquitoMapLayers()" class="cad-input py-1 px-2 text-xs" title="Radio de cierre / cobertura de cada villa">
+                                        <option value="140">Rango Villa: 140m</option>
+                                        <option value="200" selected>Rango Villa: 200m</option>
+                                        <option value="280">Rango Villa: 280m</option>
+                                    </select>
+                                    <div class="inline-flex rounded-lg overflow-hidden border cad-border">
+                                        <button type="button" id="mall-map-btn-street" onclick="setMalloquitoMapBase('street')" class="px-2.5 py-1 bg-emerald-600 text-white font-bold">Calle</button>
+                                        <button type="button" id="mall-map-btn-sat" onclick="setMalloquitoMapBase('satellite')" class="px-2.5 py-1 cad-elevated cad-muted hover:text-white font-bold">Satélite</button>
+                                    </div>
+                                    <button type="button" onclick="recenterMalloquitoMap()" class="px-2.5 py-1 rounded-lg cad-elevated border cad-border text-cyan-300 hover:text-white font-bold">
+                                        <i class="fa-solid fa-crosshairs mr-1"></i>Centrar
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                                <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg cad-elevated border cad-border cursor-pointer">
+                                    <input type="checkbox" id="mall-lyr-quads" checked onchange="renderMalloquitoMapLayers()" class="accent-emerald-500">
+                                    <span class="font-bold cad-text">Cuadrantes</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg cad-elevated border cad-border cursor-pointer">
+                                    <input type="checkbox" id="mall-lyr-villas" checked onchange="renderMalloquitoMapLayers()" class="accent-emerald-500">
+                                    <span class="font-bold text-emerald-300">Cierre / Rango Villas</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg cad-elevated border cad-border cursor-pointer">
+                                    <input type="checkbox" id="mall-lyr-cams" checked onchange="renderMalloquitoMapLayers()" class="accent-cyan-500">
+                                    <span class="font-bold text-cyan-300">Cámaras JJ.VV. (30)</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg cad-elevated border cad-border cursor-pointer">
+                                    <input type="checkbox" id="mall-lyr-health" checked onchange="renderMalloquitoMapLayers()" class="accent-rose-500">
+                                    <span class="font-bold text-rose-300">CESFAM / COSAM / Centro TEA</span>
+                                </label>
+                                <span id="mall-map-stats" class="ml-auto text-[11px] font-mono cad-muted"></span>
+                            </div>
+                            <div id="mall-map-canvas" class="w-full h-[540px] rounded-xl border cad-border overflow-hidden bg-slate-900 relative z-0"></div>
                         </div>
                     </div>
 
@@ -11373,8 +11431,19 @@
         }
 
         // ====================================================================
-        // INSPECTOR MALLOQUITO: BITÁCORA Y PATRULLAJE VIRTUAL CCTV (v97)
+        // INSPECTOR MALLOQUITO: BITÁCORA Y PATRULLAJE VIRTUAL CCTV (v97-v99)
         // ====================================================================
+        const MALLOQUITO_HEALTH_CENTERS = [
+            { id: 'SALUD-CESFAM-AMA', nombre: 'CESFAM Peñaflor — Sector Amarillo', direccion: 'Costa Rica 1000 (Sector Amarillo)', cuadrante: '252A', lat: -33.60870, lng: -70.89645, color: '#eab308', badge: 'AMARILLO' },
+            { id: 'SALUD-CESFAM-AZU', nombre: 'CESFAM Peñaflor — Sector Azul', direccion: 'Costa Rica 1000 (Sector Azul)', cuadrante: '252A', lat: -33.60870, lng: -70.89610, color: '#3b82f6', badge: 'AZUL' },
+            { id: 'SALUD-CESFAM-VER', nombre: 'CESFAM Peñaflor — Sector Verde', direccion: 'Costa Rica 1000 (Sector Verde)', cuadrante: '252A', lat: -33.60895, lng: -70.89645, color: '#22c55e', badge: 'VERDE' },
+            { id: 'SALUD-CESFAM-ROJ', nombre: 'CESFAM Peñaflor — Sector Rojo', direccion: 'Costa Rica 1000 (Sector Rojo)', cuadrante: '252A', lat: -33.60895, lng: -70.89610, color: '#ef4444', badge: 'ROJO' },
+            { id: 'SALUD-COSAM', nombre: 'COSAM Peñaflor', direccion: 'Av. Rosales 847, Peñaflor', cuadrante: '253A', lat: -33.605791, lng: -70.863412, color: '#a855f7', badge: 'COSAM' },
+            { id: 'SALUD-TEA', nombre: 'Centro TEA Peñaflor', direccion: 'Av. Rosales 849 (Centro Comunitario Autismo)', cuadrante: '253A', lat: -33.605943, lng: -70.863191, color: '#06b6d4', badge: 'CENTRO TEA' },
+            { id: 'SALUD-MONCKEBERG', nombre: 'CESFAM Dr. Fernando Monckeberg', direccion: 'Calle Concepción 73, Peñaflor', cuadrante: '253A', lat: -33.610138, lng: -70.871742, color: '#ec4899', badge: 'MONCKEBERG' },
+            { id: 'SALUD-LOMARQUEZ', nombre: 'CESFAM Lo Márquez', direccion: 'Calle Lo Márquez / Costa Rica 1000, Peñaflor', cuadrante: '252A', lat: -33.609425, lng: -70.895431, color: '#f97316', badge: 'LO MÁRQUEZ' }
+        ];
+
         const MALLOQUITO_CCTV_CATEGORIES = {
             'Patrullaje Virtual Preventivo': [
                 'Ronda virtual sin novedad',
@@ -11382,6 +11451,22 @@
                 'Cobertura ingreso / salida escolar',
                 'Monitoreo comercio / paradero',
                 'Verificación alumbrado / entorno'
+            ],
+            'Patrullaje Preventivo / Vigilancia Terreno': [
+                'Patrullaje preventivo en terreno (equipo móvil)',
+                'Vigilancia preventiva coordinada con patrullero',
+                'Punto fijo / control preventivo en villa',
+                'Visita preventiva a recinto municipal'
+            ],
+            'Visitas a Centros de Salud (CESFAM / COSAM / TEA)': [
+                'CESFAM Peñaflor — Sector Amarillo',
+                'CESFAM Peñaflor — Sector Azul',
+                'CESFAM Peñaflor — Sector Verde',
+                'CESFAM Peñaflor — Sector Rojo',
+                'COSAM Peñaflor',
+                'Centro TEA Peñaflor',
+                'CESFAM Dr. Fernando Monckeberg',
+                'CESFAM Lo Márquez'
             ],
             'Detección de Sospechosos / Merodeo': [
                 'Sujeto merodeando domicilios',
@@ -11410,6 +11495,16 @@
             ]
         };
 
+        const MalloquitoMapState = {
+            map: null,
+            street: null,
+            satellite: null,
+            quadsGroup: null,
+            villasGroup: null,
+            camsGroup: null,
+            healthGroup: null
+        };
+
         function getMalloquitoJjvvCameras() {
             const all = getCencoCamerasDB();
             const jjvv = all.filter(c => {
@@ -11420,19 +11515,25 @@
         }
 
         function switchMalloquitoSubtab(tab) {
-            const active = (tab === 'agenda' || tab === 'camaras') ? tab : 'bitacora';
+            const active = (tab === 'agenda' || tab === 'camaras' || tab === 'mapa') ? tab : 'bitacora';
             document.getElementById('mall-pane-bitacora')?.classList.toggle('hidden', active !== 'bitacora');
             document.getElementById('mall-pane-agenda')?.classList.toggle('hidden', active !== 'agenda');
             document.getElementById('mall-pane-camaras')?.classList.toggle('hidden', active !== 'camaras');
+            document.getElementById('mall-pane-mapa')?.classList.toggle('hidden', active !== 'mapa');
             const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5';
             const idleCls = 'px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5';
             const b1 = document.getElementById('mall-tab-btn-bitacora');
             const b2 = document.getElementById('mall-tab-btn-agenda');
             const b3 = document.getElementById('mall-tab-btn-camaras');
+            const b4 = document.getElementById('mall-tab-btn-mapa');
             if (b1) b1.className = active === 'bitacora' ? activeCls : idleCls;
             if (b2) b2.className = active === 'agenda' ? activeCls : idleCls;
             if (b3) b3.className = active === 'camaras' ? activeCls : idleCls;
+            if (b4) b4.className = active === 'mapa' ? activeCls : idleCls;
             renderMalloquitoModule();
+            if (active === 'mapa') {
+                setTimeout(() => initMalloquitoMap(), 60);
+            }
         }
 
         function selectMalloquitoCamForPatrol(camId) {
@@ -11443,6 +11544,182 @@
                 onMalloquitoCamChange(true);
             }
             document.getElementById('mall-detalle')?.focus();
+        }
+
+        function selectMalloquitoHealthForVisit(healthId) {
+            const hc = MALLOQUITO_HEALTH_CENTERS.find(h => h.id === healthId);
+            if (!hc) return;
+            switchMalloquitoSubtab('bitacora');
+            const sel = document.getElementById('mall-camara-select');
+            if (sel && Array.from(sel.options).some(o => o.value === hc.id)) sel.value = hc.id;
+            const catEl = document.getElementById('mall-categoria');
+            if (catEl) {
+                catEl.value = 'Visitas a Centros de Salud (CESFAM / COSAM / TEA)';
+                populateMalloquitoSubcats();
+            }
+            const subEl = document.getElementById('mall-subcategoria');
+            if (subEl && Array.from(subEl.options).some(o => o.value === hc.nombre)) subEl.value = hc.nombre;
+            const dirEl = document.getElementById('mall-direccion');
+            if (dirEl) { dirEl.value = `${hc.nombre} — ${hc.direccion}`; dirEl.dataset.autoCamDir = '1'; }
+            const qEl = document.getElementById('mall-cuadrante');
+            if (qEl && Array.from(qEl.options).some(o => o.value === hc.cuadrante)) qEl.value = hc.cuadrante;
+            document.getElementById('mall-detalle')?.focus();
+        }
+
+        function initMalloquitoMap() {
+            const container = document.getElementById('mall-map-canvas');
+            if (!container || typeof L === 'undefined') return;
+            if (!MalloquitoMapState.map) {
+                MalloquitoMapState.map = L.map('mall-map-canvas', { zoomControl: true }).setView([-33.6063, -70.8805], 14);
+                MalloquitoMapState.street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(MalloquitoMapState.map);
+                MalloquitoMapState.satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' });
+                MalloquitoMapState.quadsGroup = L.layerGroup().addTo(MalloquitoMapState.map);
+                MalloquitoMapState.villasGroup = L.layerGroup().addTo(MalloquitoMapState.map);
+                MalloquitoMapState.camsGroup = L.layerGroup().addTo(MalloquitoMapState.map);
+                MalloquitoMapState.healthGroup = L.layerGroup().addTo(MalloquitoMapState.map);
+            }
+            MalloquitoMapState.map.invalidateSize();
+            renderMalloquitoMapLayers();
+        }
+
+        function setMalloquitoMapBase(type) {
+            if (!MalloquitoMapState.map) return;
+            const isSat = type === 'satellite';
+            if (isSat) {
+                MalloquitoMapState.map.removeLayer(MalloquitoMapState.street);
+                MalloquitoMapState.satellite.addTo(MalloquitoMapState.map);
+            } else {
+                MalloquitoMapState.map.removeLayer(MalloquitoMapState.satellite);
+                MalloquitoMapState.street.addTo(MalloquitoMapState.map);
+            }
+            const b1 = document.getElementById('mall-map-btn-street');
+            const b2 = document.getElementById('mall-map-btn-sat');
+            if (b1) b1.className = !isSat ? 'px-2.5 py-1 bg-emerald-600 text-white font-bold' : 'px-2.5 py-1 cad-elevated cad-muted hover:text-white font-bold';
+            if (b2) b2.className = isSat ? 'px-2.5 py-1 bg-emerald-600 text-white font-bold' : 'px-2.5 py-1 cad-elevated cad-muted hover:text-white font-bold';
+        }
+
+        function recenterMalloquitoMap() {
+            if (MalloquitoMapState.map) MalloquitoMapState.map.setView([-33.6063, -70.8805], 14);
+        }
+
+        function renderMalloquitoMapLayers() {
+            if (!MalloquitoMapState.map) return;
+            const showQuads = document.getElementById('mall-lyr-quads')?.checked !== false;
+            const showVillas = document.getElementById('mall-lyr-villas')?.checked !== false;
+            const showCams = document.getElementById('mall-lyr-cams')?.checked !== false;
+            const showHealth = document.getElementById('mall-lyr-health')?.checked !== false;
+            const quadFilter = document.getElementById('mall-map-quad-filter')?.value || 'ALL';
+            const radiusMeters = parseInt(document.getElementById('mall-map-radius')?.value || '200', 10) || 200;
+
+            MalloquitoMapState.quadsGroup.clearLayers();
+            MalloquitoMapState.villasGroup.clearLayers();
+            MalloquitoMapState.camsGroup.clearLayers();
+            MalloquitoMapState.healthGroup.clearLayers();
+
+            // 1. Cuadrantes oficiales + límite comunal
+            if (showQuads && Array.isArray(CARABINEROS_QUADRANTS_GEO)) {
+                if (Array.isArray(PENAFLOR_COMMUNE_BOUNDARY)) {
+                    L.polygon(PENAFLOR_COMMUNE_BOUNDARY, { color: '#94a3b8', weight: 2, dashArray: '6,6', fillOpacity: 0 }).addTo(MalloquitoMapState.quadsGroup);
+                }
+                CARABINEROS_QUADRANTS_GEO.forEach(q => {
+                    if (quadFilter !== 'ALL' && q.id !== quadFilter) return;
+                    const poly = L.polygon(q.coords, {
+                        color: q.color || '#38bdf8',
+                        weight: 2.5,
+                        fillColor: q.color || '#38bdf8',
+                        fillOpacity: quadFilter === q.id ? 0.14 : 0.06
+                    }).addTo(MalloquitoMapState.quadsGroup);
+                    poly.bindTooltip(`Cuadrante ${q.id}`, { sticky: true });
+                    if (Array.isArray(q.center)) {
+                        const lbl = L.divIcon({
+                            className: '',
+                            html: `<div style="background:rgba(15,23,42,0.82);color:#fff;border:1.5px solid ${q.color || '#38bdf8'};border-radius:6px;padding:1px 6px;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.4);">${q.id}</div>`,
+                            iconSize: [48, 18],
+                            iconAnchor: [24, 9]
+                        });
+                        L.marker(q.center, { icon: lbl, interactive: false }).addTo(MalloquitoMapState.quadsGroup);
+                    }
+                });
+            }
+
+            const cams = getMalloquitoJjvvCameras().filter(c => quadFilter === 'ALL' || String(c.cuadrante || '').toUpperCase() === quadFilter);
+            const villaCenters = [];
+
+            // 2. Cierre / Rango visual de cada Villa + 3. Marcadores Cámaras JJ.VV.
+            cams.forEach(c => {
+                const m = String(c.gps || '').match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+                if (!m) return;
+                const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+                const shortName = String(c.nombre || c.id).split('—')[0].trim();
+                const isProj2 = /\b2\b/.test(shortName);
+
+                if (showVillas && !isProj2) {
+                    const ringColor = c.cuadrante === '252A' ? '#60a5fa' : (c.cuadrante === '252B' ? '#c084fc' : (c.cuadrante === '252C' ? '#38bdf8' : (c.cuadrante === '253A' ? '#2dd4bf' : (c.cuadrante === '253B' ? '#4ade80' : '#facc15'))));
+                    const circle = L.circle([lat, lng], {
+                        radius: radiusMeters,
+                        color: ringColor,
+                        weight: 2,
+                        dashArray: '5,4',
+                        fillColor: ringColor,
+                        fillOpacity: 0.16
+                    }).addTo(MalloquitoMapState.villasGroup);
+                    circle.bindTooltip(`<strong>${escCcHtml(shortName)}</strong><br/>Cierre / Rango ~${radiusMeters}m • Cuadrante ${escCcHtml(c.cuadrante || '')}`, { sticky: true });
+                    villaCenters.push([lat, lng]);
+                }
+
+                if (showCams) {
+                    const camIcon = L.divIcon({
+                        className: '',
+                        html: `<div style="display:flex;align-items:center;gap:3px;background:#0f172a;color:#67e8f9;border:2px solid #10b981;border-radius:9999px;padding:2px 6px;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.55);"><i class="fa-solid fa-video" style="font-size:9px;color:#34d399;"></i>${escCcHtml(c.id)}</div>`,
+                        iconSize: [64, 22],
+                        iconAnchor: [32, 11]
+                    });
+                    const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+                    const mk = L.marker([lat, lng], { icon: camIcon }).addTo(MalloquitoMapState.camsGroup);
+                    mk.bindPopup(`
+                        <div style="min-width:220px;font-family:Inter,sans-serif;font-size:12px;">
+                            <div style="font-weight:900;color:#0f172a;margin-bottom:2px;">${escCcHtml(c.id)} • Cuadrante ${escCcHtml(c.cuadrante || '')}</div>
+                            <div style="font-weight:700;color:#1e293b;margin-bottom:4px;">${escCcHtml(c.nombre)}</div>
+                            <div style="font-size:10px;color:#475569;margin-bottom:8px;">GPS: ${lat.toFixed(6)}, ${lng.toFixed(6)} • Rango cierre: ~${radiusMeters}m</div>
+                            <div style="display:flex;gap:6px;">
+                                <button type="button" onclick="selectMalloquitoCamForPatrol('${escCcHtml(c.id)}')" style="flex:1;background:#059669;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-weight:800;font-size:11px;cursor:pointer;">🎥 Patrullar</button>
+                                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="background:#0284c7;color:#fff;text-decoration:none;border-radius:6px;padding:5px 8px;font-weight:800;font-size:11px;">📍 Maps</a>
+                            </div>
+                        </div>
+                    `);
+                }
+            });
+
+            // 4. Centros de Salud (CESFAM / COSAM / Centro TEA)
+            const healthList = MALLOQUITO_HEALTH_CENTERS.filter(h => quadFilter === 'ALL' || h.cuadrante === quadFilter);
+            if (showHealth) {
+                healthList.forEach(h => {
+                    const hIcon = L.divIcon({
+                        className: '',
+                        html: `<div style="display:flex;align-items:center;gap:3px;background:#ffffff;color:#0f172a;border:2.5px solid ${h.color};border-radius:8px;padding:2px 6px;font-size:9px;font-weight:900;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.45);"><i class="fa-solid fa-hospital" style="color:${h.color};font-size:10px;"></i>${escCcHtml(h.badge)}</div>`,
+                        iconSize: [82, 22],
+                        iconAnchor: [41, 11]
+                    });
+                    const mapsUrl = `https://www.google.com/maps?q=${h.lat},${h.lng}`;
+                    const mk = L.marker([h.lat, h.lng], { icon: hIcon }).addTo(MalloquitoMapState.healthGroup);
+                    mk.bindPopup(`
+                        <div style="min-width:220px;font-family:Inter,sans-serif;font-size:12px;">
+                            <div style="font-weight:900;color:${h.color};margin-bottom:2px;">🏥 CENTRO DE SALUD • ${escCcHtml(h.cuadrante)}</div>
+                            <div style="font-weight:800;color:#0f172a;margin-bottom:3px;">${escCcHtml(h.nombre)}</div>
+                            <div style="font-size:11px;color:#475569;margin-bottom:8px;">${escCcHtml(h.direccion)}</div>
+                            <div style="display:flex;gap:6px;">
+                                <button type="button" onclick="selectMalloquitoHealthForVisit('${escCcHtml(h.id)}')" style="flex:1;background:#e11d48;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-weight:800;font-size:11px;cursor:pointer;">🏥 Registrar Visita</button>
+                                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="background:#0284c7;color:#fff;text-decoration:none;border-radius:6px;padding:5px 8px;font-weight:800;font-size:11px;">📍 Maps</a>
+                            </div>
+                        </div>
+                    `);
+                });
+            }
+
+            const statsEl = document.getElementById('mall-map-stats');
+            if (statsEl) {
+                statsEl.innerText = `Mostrando ${cams.length} cámaras JJ.VV. • ${villaCenters.length} cierres de villa (~${radiusMeters}m) • ${healthList.length} centros de salud`;
+            }
         }
 
         function toggleMalloquitoNewCamForm(forceShow) {
@@ -11459,12 +11736,14 @@
                 populateMalloquitoSubcats();
             }
             const cams = getMalloquitoJjvvCameras();
-            const opts = cams.map(c => `<option value="${escCcHtml(c.id)}">[${escCcHtml(c.cuadrante || '252B')}] ${escCcHtml(c.id)} — ${escCcHtml(c.nombre)}</option>`).join('');
+            const camOpts = cams.map(c => `<option value="${escCcHtml(c.id)}">[${escCcHtml(c.cuadrante || '252B')}] ${escCcHtml(c.id)} — ${escCcHtml(c.nombre)}</option>`).join('');
+            const healthOpts = MALLOQUITO_HEALTH_CENTERS.map(h => `<option value="${escCcHtml(h.id)}">[${escCcHtml(h.cuadrante)}] 🏥 ${escCcHtml(h.nombre)}</option>`).join('');
+            const combinedOpts = `<optgroup label="Cámaras JJ.VV. No Municipales (${cams.length})">${camOpts}</optgroup><optgroup label="Centros de Salud (CESFAM / COSAM / TEA)">${healthOpts}</optgroup><optgroup label="Vigilancia Terreno"><option value="TERRENO-PREVENTIVO">🚓 Patrullaje Preventivo General en Terreno</option></optgroup>`;
             ['mall-camara-select', 'mall-ag-camara'].forEach(selId => {
                 const el = document.getElementById(selId);
                 if (!el) return;
                 const prev = el.value;
-                el.innerHTML = opts || '<option value="JJVV-MALLOQUITO">Malloquito General (Agrega cámaras JJ.VV. arriba)</option>';
+                el.innerHTML = combinedOpts;
                 if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev;
             });
             const fEl = document.getElementById('mall-ag-fecha');
@@ -11481,6 +11760,17 @@
 
         function onMalloquitoCamChange(forceFill) {
             const camId = document.getElementById('mall-camara-select')?.value;
+            const hc = MALLOQUITO_HEALTH_CENTERS.find(h => h.id === camId);
+            if (hc) {
+                const dirEl = document.getElementById('mall-direccion');
+                if (dirEl && (forceFill || !dirEl.value.trim() || dirEl.dataset.autoCamDir === '1')) {
+                    dirEl.value = `${hc.nombre} — ${hc.direccion}`;
+                    dirEl.dataset.autoCamDir = '1';
+                }
+                const qEl = document.getElementById('mall-cuadrante');
+                if (qEl && Array.from(qEl.options).some(o => o.value === hc.cuadrante)) qEl.value = hc.cuadrante;
+                return;
+            }
             const cam = getCencoCamerasDB().find(c => c.id === camId);
             if (!cam) return;
             const dirEl = document.getElementById('mall-direccion');
