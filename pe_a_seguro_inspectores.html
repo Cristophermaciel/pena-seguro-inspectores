@@ -1468,6 +1468,25 @@
                                     </select>
                                 </div>
                                 <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="block font-bold text-slate-700">Días Habilitados <span class="text-red-500">*</span></label>
+                                        <div class="flex items-center gap-1 text-[10px]">
+                                            <button type="button" onclick="setAdminTaskDaysPreset([1,2,3,4,5,6,0])" class="px-1.5 py-0.5 rounded bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold">Todos</button>
+                                            <button type="button" onclick="setAdminTaskDaysPreset([1,2,3,4,5])" class="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold">Lun–Vie</button>
+                                            <button type="button" onclick="setAdminTaskDaysPreset([6,0])" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold">Sáb–Dom</button>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-7 gap-1">
+                                        <label class="cursor-pointer select-none"><input type="checkbox" class="adm-task-day-chk sr-only peer" value="1" checked><span class="block text-center py-1.5 rounded-lg border border-slate-300 bg-white text-[10px] font-black text-slate-500 peer-checked:bg-[#1e3a8a] peer-checked:text-white peer-checked:border-[#1e3a8a]">Lun</span></label>
+                                        <label class="cursor-pointer select-none"><input type="checkbox" class="adm-task-day-chk sr-only peer" value="2" checked><span class="block text-center py-1.5 rounded-lg border border-slate-300 bg-white text-[10px] font-black text-slate-500 peer-checked:bg-[#1e3a8a] peer-checked:text-white peer-checked:border-[#1e3a8a]">Mar</span></label>
+                                        <label class="cursor-pointer select-none"><input type="checkbox" class="adm-task-day-chk sr-only peer" value="3" checked><span class="block text-center py-1.5 rounded-lg border border-slate-300 bg-white text-[10px] font-black text-slate-500 peer-checked:bg-[#1e3a8a] peer-checked:text-white peer-checked:border-[#1e3a8a]">Mié</span></label>
+                                        <label class="cursor-pointer select-none"><input type="checkbox" class="adm-task-day-chk sr-only peer" value="4" checked><span class="block text-center py-1.5 rounded-lg border border-slate-300 bg-white text-[10px] font-black text-slate-500 peer-checked:bg-[#1e3a8a] peer-checked:text-white peer-checked:border-[#1e3a8a]">Jue</span></label>
+                                        <label class="cursor-pointer select-none"><input type="checkbox" class="adm-task-day-chk sr-only peer" value="5" checked><span class="block text-center py-1.5 rounded-lg border border-slate-300 bg-white text-[10px] font-black text-slate-500 peer-checked:bg-[#1e3a8a] peer-checked:text-white peer-checked:border-[#1e3a8a]">Vie</span></label>
+                                        <label class="cursor-pointer select-none"><input type="checkbox" class="adm-task-day-chk sr-only peer" value="6" checked><span class="block text-center py-1.5 rounded-lg border border-slate-300 bg-white text-[10px] font-black text-slate-500 peer-checked:bg-[#1e3a8a] peer-checked:text-white peer-checked:border-[#1e3a8a]">Sáb</span></label>
+                                        <label class="cursor-pointer select-none"><input type="checkbox" class="adm-task-day-chk sr-only peer" value="0" checked><span class="block text-center py-1.5 rounded-lg border border-slate-300 bg-white text-[10px] font-black text-slate-500 peer-checked:bg-[#1e3a8a] peer-checked:text-white peer-checked:border-[#1e3a8a]">Dom</span></label>
+                                    </div>
+                                </div>
+                                <div>
                                     <label class="block font-bold text-slate-700 mb-1">Instrucción / Descripción de la Tarea <span class="text-red-500">*</span></label>
                                     <textarea id="adm-task-desc" rows="3" class="w-full p-2.5 rounded-xl border border-slate-300" placeholder="Ej: Fiscalización en Zona Escolar y Cruce Peatonal..." required></textarea>
                                 </div>
@@ -5195,6 +5214,48 @@
             updateBadgeAndTasks();
         }
 
+        const TASK_DAYS_DEF = [
+            { idx: 1, short: 'L', label: 'Lun', kw: 'lunes' },
+            { idx: 2, short: 'M', label: 'Mar', kw: 'martes' },
+            { idx: 3, short: 'X', label: 'Mié', kw: 'miercoles' },
+            { idx: 4, short: 'J', label: 'Jue', kw: 'jueves' },
+            { idx: 5, short: 'V', label: 'Vie', kw: 'viernes' },
+            { idx: 6, short: 'S', label: 'Sáb', kw: 'sabado' },
+            { idx: 0, short: 'D', label: 'Dom', kw: 'domingo' }
+        ];
+
+        function parseTaskDaysMeta(desc) {
+            const raw = String(desc || '');
+            const tagMatch = raw.match(/\s*\[DIAS:([0-6,]*)\]\s*$/i);
+            if (tagMatch) {
+                const days = tagMatch[1].split(',').map(x => Number(x.trim())).filter(n => !isNaN(n) && n >= 0 && n <= 6);
+                return {
+                    days: [...new Set(days)],
+                    cleanDesc: raw.replace(tagMatch[0], '').trim(),
+                    explicit: true
+                };
+            }
+            const norm = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const mentioned = TASK_DAYS_DEF.filter(d => norm.includes(d.kw)).map(d => d.idx);
+            return {
+                days: mentioned.length > 0 ? mentioned : [1, 2, 3, 4, 5, 6, 0],
+                cleanDesc: raw.trim(),
+                explicit: mentioned.length > 0
+            };
+        }
+
+        function applyTaskDaysToDesc(cleanDesc, daysArr) {
+            const base = String(cleanDesc || '').replace(/\s*\[DIAS:[0-6,]*\]\s*$/i, '').trim();
+            const uniq = [...new Set((daysArr || []).map(Number).filter(n => !isNaN(n) && n >= 0 && n <= 6))];
+            if (uniq.length === 7) return base;
+            return `${base} [DIAS:${uniq.join(',')}]`;
+        }
+
+        function isTaskEnabledToday(task) {
+            const meta = parseTaskDaysMeta(task?.desc || '');
+            return meta.days.includes(new Date().getDay());
+        }
+
         // --- Get Active Tasks for Quadrant & Shift (Dinámico desde Catálogo Admin / Excel Drive) ---
         function getQuadrantAllTasks() {
             const quad = (AppState.cuadrante || '252A').toUpperCase();
@@ -5204,11 +5265,12 @@
             return catalog.filter(t => {
                 if (t.estado === 'INACTIVA') return false;
                 if (t.rango !== shift) return false;
+                if (!isTaskEnabledToday(t)) return false;
                 if (quad === 'VOLANTE / TODA LA COMUNA') {
                     return t.cuadrante === 'VOLANTE / TODA LA COMUNA' || t.cuadrante === 'TODOS';
                 }
                 return t.cuadrante === quad || t.cuadrante === 'TODOS' || t.cuadrante === 'DEFAULT';
-            });
+            }).map(t => Object.assign({}, t, { desc: parseTaskDaysMeta(t.desc).cleanDesc }));
         }
 
         function getQuadrantPendingTasks() {
@@ -6132,6 +6194,36 @@
             showToast(`Usuario ${rut} eliminado`, 'bg-slate-700');
         }
 
+        function setAdminTaskDaysPreset(daysArr) {
+            const set = new Set((daysArr || []).map(Number));
+            document.querySelectorAll('.adm-task-day-chk').forEach(cb => {
+                cb.checked = set.has(Number(cb.value));
+            });
+        }
+
+        function getSelectedAdminTaskDays() {
+            return Array.from(document.querySelectorAll('.adm-task-day-chk:checked')).map(cb => Number(cb.value));
+        }
+
+        async function toggleAdminTaskDay(taskId, dayIdx) {
+            const list = getTasksCatalogDB().slice();
+            const idx = list.findIndex(item => item.id === taskId);
+            if (idx < 0) return;
+            const t = list[idx];
+            const meta = parseTaskDaysMeta(t.desc);
+            const set = new Set(meta.days);
+            if (set.has(dayIdx)) set.delete(dayIdx);
+            else set.add(dayIdx);
+            const updatedTask = Object.assign({}, t, { desc: applyTaskDaysToDesc(meta.cleanDesc, [...set]) });
+            list[idx] = updatedTask;
+            saveTasksCatalogDB(list);
+            renderAdminTasksList();
+            updateBadgeAndTasks();
+            const dayObj = TASK_DAYS_DEF.find(d => d.idx === dayIdx);
+            showToast(`${set.has(dayIdx) ? '✅ Habilitado' : '⛔ Deshabilitado'} ${dayObj ? dayObj.label : ''} para esta tarea`, 'bg-blue-700');
+            await sendPayloadToGoogleSheets(Object.assign({ action: 'ADMIN_SAVE_TASK' }, updatedTask));
+        }
+
         function renderAdminTasksList() {
             const container = document.getElementById('admin-tasks-list');
             const countEl = document.getElementById('admin-tasks-count');
@@ -6143,14 +6235,22 @@
 
             const filtered = shiftFilter === 'ALL' ? tasks : tasks.filter(t => t.rango === shiftFilter);
 
-            container.innerHTML = filtered.map(t => `
-                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
-                    <div class="flex-1">
-                        <div class="flex items-center gap-1.5">
+            container.innerHTML = filtered.map(t => {
+                const meta = parseTaskDaysMeta(t.desc);
+                const daySet = new Set(meta.days);
+                const daysHtml = TASK_DAYS_DEF.map(d => {
+                    const active = daySet.has(d.idx);
+                    return `<button type="button" onclick="toggleAdminTaskDay('${t.id}', ${d.idx})" title="${active ? 'Deshabilitar' : 'Habilitar'} ${d.label}" class="w-6 h-6 rounded-md text-[10px] font-black border transition ${active ? 'bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-blue-800' : 'bg-white text-slate-400 border-slate-200 hover:border-slate-400 line-through'}">${d.short}</button>`;
+                }).join('');
+                return `
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex-1 min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
                             <span class="px-2 py-0.5 rounded bg-blue-100 text-[#1e3a8a] text-[10px] font-black">${t.rango}</span>
                             <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black">Cuadrante: ${t.cuadrante}</span>
+                            <div class="inline-flex items-center gap-0.5 ml-1">${daysHtml}</div>
                         </div>
-                        <p class="text-xs font-bold text-slate-800 mt-1">${t.desc}</p>
+                        <p class="text-xs font-bold text-slate-800 mt-1.5">${meta.cleanDesc}</p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         <button type="button" onclick="editAdminTask('${t.id}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-700 border border-slate-300 text-[11px] font-bold">
@@ -6160,23 +6260,26 @@
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </div>
-                </div>
-            `).join('');
+                </div>`;
+            }).join('');
         }
 
         function editAdminTask(taskId) {
             const t = getTasksCatalogDB().find(item => item.id === taskId);
             if (!t) return;
+            const meta = parseTaskDaysMeta(t.desc);
             document.getElementById('adm-task-id').value = t.id;
             document.getElementById('adm-task-rango').value = t.rango;
             document.getElementById('adm-task-cuadrante').value = t.cuadrante;
-            document.getElementById('adm-task-desc').value = t.desc;
+            document.getElementById('adm-task-desc').value = meta.cleanDesc;
+            setAdminTaskDaysPreset(meta.days);
             showToast('Editando tarea seleccionada', 'bg-blue-700');
         }
 
         function resetAdminTaskForm() {
             document.getElementById('form-admin-task')?.reset();
             document.getElementById('adm-task-id').value = '';
+            setAdminTaskDaysPreset([1, 2, 3, 4, 5, 6, 0]);
         }
 
         function deleteAdminTask(taskId) {
@@ -8078,11 +8181,13 @@
         document.getElementById('form-admin-task').addEventListener('submit', async (e) => {
             e.preventDefault();
             const idInput = document.getElementById('adm-task-id').value.trim();
+            const rawDesc = document.getElementById('adm-task-desc').value.trim();
+            const selDays = getSelectedAdminTaskDays();
             const newTask = {
                 id: idInput || `t_${Date.now()}`,
                 rango: document.getElementById('adm-task-rango').value,
                 cuadrante: document.getElementById('adm-task-cuadrante').value,
-                desc: document.getElementById('adm-task-desc').value.trim(),
+                desc: applyTaskDaysToDesc(rawDesc, selDays),
                 estado: 'ACTIVA'
             };
 
@@ -10565,15 +10670,7 @@
         }
 
         function taskMatchesTodayDayOfWeek(desc) {
-            const dNorm = String(desc || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            const days = [
-                { idx: 0, kw: 'domingo' }, { idx: 1, kw: 'lunes' }, { idx: 2, kw: 'martes' },
-                { idx: 3, kw: 'miercoles' }, { idx: 4, kw: 'jueves' }, { idx: 5, kw: 'viernes' }, { idx: 6, kw: 'sabado' }
-            ];
-            const mentioned = days.filter(d => dNorm.includes(d.kw));
-            if (mentioned.length === 0) return true;
-            const todayIdx = new Date().getDay();
-            return mentioned.some(d => d.idx === todayIdx);
+            return parseTaskDaysMeta(desc).days.includes(new Date().getDay());
         }
 
         function parseTaskFixedTimeWindow(desc, rango) {
@@ -10610,7 +10707,7 @@
                 String(t.rango || '').toUpperCase() === rango &&
                 taskMatchesTodayDayOfWeek(t.desc) &&
                 !completedSet.has(t.id)
-            );
+            ).map(t => Object.assign({}, t, { desc: parseTaskDaysMeta(t.desc).cleanDesc }));
 
             const win = getShiftWindowMinutes(rango);
             const fixedTasks = [];
