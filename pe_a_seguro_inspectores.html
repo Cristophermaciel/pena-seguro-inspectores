@@ -1258,6 +1258,7 @@
                                             <option value="CENCO_TELEFONISTA">CENCO — TELEFONISTA 1410</option>
                                             <option value="CENCO_DESPACHADOR">CENCO — DESPACHADOR</option>
                                             <option value="CENCO_CCTV">CENCO — OPERADOR CCTV</option>
+                                            <option value="CENCO_MALLOQUITO">INSPECTOR MALLOQUITO (PATRULLAJE VIRTUAL CCTV)</option>
                                             <option value="CENCO_SUPERVISOR">CENCO — SUPERVISOR CAD</option>
                                             <option value="CARABINEROS">CARABINEROS — PORTAL POLICIAL</option>
                                             <option value="PDI">PDI — PORTAL POLICIAL</option>
@@ -1834,6 +1835,10 @@
                                 <button type="button" onclick="switchCencoModule('callcenter')" id="cad-nav-callcenter" class="cad-nav-link flex items-center gap-1.5">
                                     <span>Call Center</span>
                                     <span id="cad-badge-callcenter" class="hidden px-1.5 py-0.2 rounded-full bg-indigo-500 text-white text-[10px] font-black">0</span>
+                                </button>
+                                <button type="button" onclick="switchCencoModule('malloquito')" id="cad-nav-malloquito" class="cad-nav-link flex items-center gap-1.5">
+                                    <span>Malloquito PV</span>
+                                    <span id="cad-badge-malloquito" class="hidden px-1.5 py-0.2 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black">0</span>
                                 </button>
                                 <button type="button" onclick="switchCencoModule('turnos')" id="cad-nav-turnos" class="cad-nav-link">Turnos</button>
                                 <button type="button" onclick="switchCencoModule('vehiculos')" id="cad-nav-vehiculos" class="cad-nav-link">Vehículos</button>
@@ -3150,6 +3155,202 @@
                                 </div>
                             </div>
                         </div>
+                        </div>
+                    </div>
+
+                    <!-- ================================================================ -->
+                    <!-- MÓDULO 3C: INSPECTOR MALLOQUITO — PATRULLAJE VIRTUAL CCTV (v97)  -->
+                    <!-- ================================================================ -->
+                    <div id="cad-mod-malloquito" class="cad-module hidden flex-1 p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b cad-border pb-3">
+                            <div>
+                                <h2 class="text-xl font-black cad-text flex items-center gap-2">
+                                    <i class="fa-solid fa-shield-halved text-emerald-400"></i> Inspector Malloquito — Bitácora y Patrullaje Virtual CCTV
+                                </h2>
+                                <p class="text-xs cad-muted">Monitoreo de cámaras de Juntas de Vecinos, patrullajes virtuales preventivos y derivación directa de avisos al Despachador Central.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div class="inline-flex rounded-xl p-1 cad-elevated border cad-border gap-1">
+                                    <button type="button" id="mall-tab-btn-bitacora" onclick="switchMalloquitoSubtab('bitacora')" class="px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5">
+                                        <i class="fa-solid fa-video"></i> <span>Bitácora / Patrullaje Virtual</span>
+                                    </button>
+                                    <button type="button" id="mall-tab-btn-agenda" onclick="switchMalloquitoSubtab('agenda')" class="px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5">
+                                        <i class="fa-solid fa-calendar-days"></i> <span>Agenda Virtual</span>
+                                        <span id="mall-agenda-badge" class="px-1.5 py-0.2 rounded-full bg-emerald-500/30 text-emerald-200 text-[10px] font-black">0</span>
+                                    </button>
+                                </div>
+                                <button type="button" onclick="toggleMalloquitoNewCamForm()" class="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs">
+                                    + Cámara JJ.VV.
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- KPIs de Ganancia Operativa: Patrullaje Virtual -->
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                            <div class="cad-surface border border-emerald-500/40 rounded-xl p-3">
+                                <div class="text-[10px] uppercase font-bold cad-muted">Patrullajes Virtuales Hoy</div>
+                                <div id="mall-kpi-total" class="text-2xl font-black text-emerald-400 mt-0.5">0</div>
+                                <div class="text-[10px] text-emerald-300/80">Cobertura preventiva CCTV</div>
+                            </div>
+                            <div class="cad-surface border border-sky-500/40 rounded-xl p-3">
+                                <div class="text-[10px] uppercase font-bold cad-muted">Sin Novedad (Preventivos)</div>
+                                <div id="mall-kpi-ok" class="text-2xl font-black text-sky-400 mt-0.5">0</div>
+                                <div class="text-[10px] cad-muted">Rondas virtuales verificadas</div>
+                            </div>
+                            <div class="cad-surface border border-amber-500/40 rounded-xl p-3">
+                                <div class="text-[10px] uppercase font-bold cad-muted">Avisos a Despachador</div>
+                                <div id="mall-kpi-alerts" class="text-2xl font-black text-amber-400 mt-0.5">0</div>
+                                <div class="text-[10px] cad-muted">Novedades derivadas a Central</div>
+                            </div>
+                            <div class="cad-surface border border-cyan-500/40 rounded-xl p-3">
+                                <div class="text-[10px] uppercase font-bold cad-muted">Cámaras JJ.VV. Malloquito</div>
+                                <div id="mall-kpi-cams" class="text-2xl font-black text-cyan-300 mt-0.5">0</div>
+                                <div class="text-[10px] cad-muted">Vecinales registradas</div>
+                            </div>
+                        </div>
+
+                        <!-- Formulario Rápido: Agregar Cámara de Junta de Vecinos -->
+                        <form id="form-mall-new-cam" onsubmit="saveMalloquitoJjvvCamera(event)" class="hidden cad-surface border border-cyan-500/45 rounded-xl p-4 space-y-2.5 text-xs">
+                            <div class="flex items-center justify-between border-b cad-border pb-2">
+                                <span class="font-black text-cyan-300 uppercase"><i class="fa-solid fa-house-signal mr-1"></i> Registrar Cámara Junta de Vecinos (Malloquito)</span>
+                                <button type="button" onclick="toggleMalloquitoNewCamForm(false)" class="cad-muted hover:text-white font-bold">✕ Cerrar</button>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-6 gap-2">
+                                <input type="text" id="mall-cam-id" class="cad-input font-mono" placeholder="Código (Ej: JJVV-01)" required>
+                                <input type="text" id="mall-cam-jjvv" class="cad-input md:col-span-2" placeholder="Nombre Junta de Vecinos / Villa" required>
+                                <input type="text" id="mall-cam-dir" class="cad-input md:col-span-2" placeholder="Dirección / Intersección exacta" required>
+                                <select id="mall-cam-quad" class="cad-input">
+                                    <option value="252B" selected>252B — Malloquito</option>
+                                    <option value="252A">252A</option>
+                                    <option value="252C">252C</option>
+                                    <option value="253A">253A</option>
+                                    <option value="253B">253B</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <input type="text" id="mall-cam-obs" class="cad-input flex-1" placeholder="Contacto presidente JJ.VV., cantidad de cámaras o IP (opcional)">
+                                <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black">Guardar Cámara JJ.VV.</button>
+                            </div>
+                        </form>
+
+                        <!-- SUB-PESTAÑA 1: BITÁCORA Y PATRULLAJE VIRTUAL -->
+                        <div id="mall-pane-bitacora" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                            <!-- Formulario de Registro -->
+                            <form id="form-mall-registro" onsubmit="submitMalloquitoVirtualPatrol(event)" class="lg:col-span-5 cad-surface border cad-border rounded-xl p-4 space-y-3 text-xs">
+                                <div class="flex items-center justify-between border-b cad-border pb-2">
+                                    <h3 class="text-sm font-black cad-text flex items-center gap-1.5"><i class="fa-solid fa-plus-circle text-emerald-400"></i> Registrar Patrullaje Virtual / CCTV</h3>
+                                    <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-[10px] font-black">Malloquito → Central</span>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-bold cad-text mb-1">Cámara / Junta de Vecinos <span class="text-red-400">*</span></label>
+                                    <select id="mall-camara-select" onchange="onMalloquitoCamChange()" class="cad-input w-full font-semibold" required></select>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[11px] font-bold cad-text mb-1">Categoría Malloquito <span class="text-red-400">*</span></label>
+                                        <select id="mall-categoria" onchange="populateMalloquitoSubcats()" class="cad-input w-full" required></select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold cad-text mb-1">Subcategoría <span class="text-red-400">*</span></label>
+                                        <select id="mall-subcategoria" class="cad-input w-full" required></select>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div class="col-span-2">
+                                        <label class="block text-[11px] font-bold cad-text mb-1">Dirección / Punto Monitoreado <span class="text-red-400">*</span></label>
+                                        <input type="text" id="mall-direccion" class="cad-input w-full" placeholder="Ej: Villa Malloquito / Calle..." required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold cad-text mb-1">Cuadrante</label>
+                                        <select id="mall-cuadrante" class="cad-input w-full">
+                                            <option value="252B" selected>252B</option>
+                                            <option value="252A">252A</option>
+                                            <option value="252C">252C</option>
+                                            <option value="253A">253A</option>
+                                            <option value="253B">253B</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-bold cad-text mb-1">Relato / Observaciones del Patrullaje Virtual <span class="text-red-400">*</span></label>
+                                    <textarea id="mall-detalle" rows="3" class="cad-input w-full resize-none" placeholder="Detalle el barrido virtual realizado, personas/vehículos observados o novedad detectada..." required></textarea>
+                                </div>
+
+                                <!-- Tipo de Derivación al Despachador -->
+                                <div class="rounded-xl cad-elevated border cad-border p-2.5 space-y-2">
+                                    <label class="block text-[10px] font-black uppercase cad-muted">Resultado y Aviso al Despachador:</label>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <label class="flex items-center gap-2 p-2 rounded-lg cad-surface border cad-border cursor-pointer hover:border-emerald-400">
+                                            <input type="radio" name="mall-modo-aviso" value="PATRULLAJE_OK" checked class="accent-emerald-500">
+                                            <span class="text-[11px] font-bold text-emerald-300">✅ Patrullaje Virtual Sin Novedad</span>
+                                        </label>
+                                        <label class="flex items-center gap-2 p-2 rounded-lg cad-surface border cad-border cursor-pointer hover:border-red-400">
+                                            <input type="radio" name="mall-modo-aviso" value="ALERTA_DESPACHADOR" class="accent-red-500">
+                                            <span class="text-[11px] font-black text-red-300">🚨 Con Novedad (Alerta Despachador)</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <button type="submit" id="btn-mall-submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-lg flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-shield-check"></i> Registrar en Bitácora Malloquito y Avisar a Central
+                                </button>
+                            </form>
+
+                            <!-- Bitácora en Vivo Malloquito -->
+                            <div class="lg:col-span-7 cad-surface border cad-border rounded-xl overflow-hidden flex flex-col">
+                                <div class="p-3.5 border-b cad-border flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs font-black uppercase tracking-wider cad-text">Bitácora de Patrullajes Virtuales Malloquito</span>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <input type="text" id="mall-search" oninput="renderMalloquitoModule()" placeholder="Buscar JJ.VV., cámara o relato..." class="px-2.5 py-1.5 rounded-lg cad-elevated border cad-border cad-text text-[11px] w-48 outline-none">
+                                        <button type="button" onclick="exportMalloquitoExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Excel</button>
+                                    </div>
+                                </div>
+                                <div id="mall-bitacora-list" class="p-3.5 space-y-2.5 max-h-[600px] overflow-y-auto"></div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-PESTAÑA 2: AGENDA DE PATRULLAJES VIRTUALES -->
+                        <div id="mall-pane-agenda" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                            <form id="form-mall-agenda" onsubmit="saveMalloquitoScheduledPatrol(event)" class="lg:col-span-4 cad-surface border cad-border rounded-xl p-4 space-y-3 text-xs">
+                                <h3 class="text-sm font-black cad-text border-b cad-border pb-2"><i class="fa-solid fa-calendar-plus text-emerald-400 mr-1"></i> Agendar Patrullaje Virtual</h3>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[11px] font-bold cad-muted mb-1">Fecha <span class="text-red-400">*</span></label>
+                                        <input type="date" id="mall-ag-fecha" required class="cad-input w-full">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold cad-muted mb-1">Hora <span class="text-red-400">*</span></label>
+                                        <input type="time" id="mall-ag-hora" required class="cad-input w-full">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold cad-muted mb-1">Cámara / Junta de Vecinos <span class="text-red-400">*</span></label>
+                                    <select id="mall-ag-camara" required class="cad-input w-full"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold cad-muted mb-1">Tipo de Ronda Virtual</label>
+                                    <select id="mall-ag-tipo" class="cad-input w-full">
+                                        <option value="Patrullaje Virtual Preventivo">Patrullaje Virtual Preventivo</option>
+                                        <option value="Cobertura Escolar Virtual">Cobertura Escolar Virtual</option>
+                                        <option value="Monitoreo Nocturno JJ.VV.">Monitoreo Nocturno JJ.VV.</option>
+                                        <option value="Verificación Punto de Calor">Verificación Punto de Calor</option>
+                                        <option value="Revisión de Cámaras Vecinales">Revisión de Cámaras Vecinales</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold cad-muted mb-1">Instrucción / Detalle</label>
+                                    <textarea id="mall-ag-obs" rows="2" class="cad-input w-full" placeholder="Ej: Revisar plaza y acceso principal..."></textarea>
+                                </div>
+                                <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs">Agendar Patrullaje Virtual</button>
+                            </form>
+                            <div class="lg:col-span-8 cad-surface border cad-border rounded-xl p-4 space-y-2.5">
+                                <h3 class="text-xs font-black uppercase cad-text border-b cad-border pb-2">Patrullajes Virtuales Agendados (Malloquito)</h3>
+                                <div id="mall-agenda-list" class="space-y-2 max-h-[540px] overflow-y-auto"></div>
+                            </div>
                         </div>
                     </div>
 
@@ -5382,8 +5583,8 @@
                 return;
             }
 
-            // Para otros operadores (Call Center, CCTV, Supervisor, Admin): registrar fecha/hora de término de su turno y salir sin llenar el cierre del despachador
-            if (isCencoView && ['CENCO_TELEFONISTA', 'CENCO_CCTV', 'CENCO_SUPERVISOR'].includes(effRole)) {
+            // Para otros operadores (Call Center, CCTV, Malloquito, Supervisor): registrar fecha/hora de término de su turno y salir sin llenar el cierre del despachador
+            if (isCencoView && ['CENCO_TELEFONISTA', 'CENCO_CCTV', 'CENCO_MALLOQUITO', 'CENCO_SUPERVISOR'].includes(effRole)) {
                 const nowStr = new Date().toLocaleString('es-CL');
                 const h = new Date().getHours();
                 const rangoAuto = activeCencoShift?.rangoHorario || ((h >= 7 && h < 15) ? 'MANANA' : ((h >= 15 && h < 23) ? 'TARDE' : 'NOCHE'));
@@ -10959,9 +11160,10 @@
                 return;
             }
 
-            const fieldProcs = getCencoIncidentsDB().filter(i =>
-                String(i.origen || '').trim().toUpperCase().includes('INSPECTOR')
-            );
+            const fieldProcs = getCencoIncidentsDB().filter(i => {
+                const orig = String(i.origen || '').trim().toUpperCase();
+                return orig.includes('INSPECTOR') || orig.includes('MALLOQUITO PATRULLAJE VIRTUAL');
+            });
             const nowMs = Date.now();
             const RECENT_WINDOW_MS = 15 * 60 * 1000; // 15 min al iniciar sesión
 
@@ -11104,6 +11306,386 @@
             }).join('');
         }
 
+        // ====================================================================
+        // INSPECTOR MALLOQUITO: BITÁCORA Y PATRULLAJE VIRTUAL CCTV (v97)
+        // ====================================================================
+        const MALLOQUITO_CCTV_CATEGORIES = {
+            'Patrullaje Virtual Preventivo': [
+                'Ronda virtual sin novedad',
+                'Verificación plaza / área verde',
+                'Cobertura ingreso / salida escolar',
+                'Monitoreo comercio / paradero',
+                'Verificación alumbrado / entorno'
+            ],
+            'Detección de Sospechosos / Merodeo': [
+                'Sujeto merodeando domicilios',
+                'Vehículo sospechoso / sin patente',
+                'Grupo en actitud sospechosa',
+                'Seguimiento visual por cámaras JJ.VV.'
+            ],
+            'Incivilidades / Consumo en Vía Pública': [
+                'Consumo de alcohol / drogas en vía pública',
+                'Ruidos molestos / carrera clandestina',
+                'Basural / microbasural',
+                'Riña o alteración del orden público'
+            ],
+            'Emergencia / Delito en Flagrancia': [
+                'Robo en domicilio / lugar habitado',
+                'Robo de vehículo / portonazo',
+                'Accidente de tránsito',
+                'Incendio / emergencia ambiental',
+                'Violencia intrafamiliar / agresión'
+            ],
+            'Coordinación JJ.VV. / Respaldo Video': [
+                'Revisión solicitada por Junta de Vecinos',
+                'Respaldo de video para Carabineros / PDI',
+                'Cámara vecinal desconectada / sin señal',
+                'Verificación de alarma comunitaria'
+            ]
+        };
+
+        function getMalloquitoJjvvCameras() {
+            const all = getCencoCamerasDB();
+            const jjvv = all.filter(c => {
+                const blob = `${c.id || ''} ${c.sector || ''} ${c.cuadrante || ''} ${c.observaciones || ''}`.toUpperCase();
+                return blob.includes('JJVV') || blob.includes('MALLOQUITO') || String(c.cuadrante || '').toUpperCase() === '252B';
+            });
+            return jjvv.length > 0 ? jjvv : all;
+        }
+
+        function switchMalloquitoSubtab(tab) {
+            const isBit = tab !== 'agenda';
+            document.getElementById('mall-pane-bitacora')?.classList.toggle('hidden', !isBit);
+            document.getElementById('mall-pane-agenda')?.classList.toggle('hidden', isBit);
+            const b1 = document.getElementById('mall-tab-btn-bitacora');
+            const b2 = document.getElementById('mall-tab-btn-agenda');
+            if (b1) b1.className = isBit ? 'px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5' : 'px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5';
+            if (b2) b2.className = !isBit ? 'px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5' : 'px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5';
+            renderMalloquitoModule();
+        }
+
+        function toggleMalloquitoNewCamForm(forceShow) {
+            const f = document.getElementById('form-mall-new-cam');
+            if (!f) return;
+            if (typeof forceShow === 'boolean') f.classList.toggle('hidden', !forceShow);
+            else f.classList.toggle('hidden');
+        }
+
+        function populateMalloquitoCategoriesAndCameras() {
+            const catEl = document.getElementById('mall-categoria');
+            if (catEl && catEl.options.length === 0) {
+                catEl.innerHTML = Object.keys(MALLOQUITO_CCTV_CATEGORIES).map(c => `<option value="${escCcHtml(c)}">${escCcHtml(c)}</option>`).join('');
+                populateMalloquitoSubcats();
+            }
+            const cams = getMalloquitoJjvvCameras();
+            const opts = cams.map(c => `<option value="${escCcHtml(c.id)}">[${escCcHtml(c.cuadrante || '252B')}] ${escCcHtml(c.id)} — ${escCcHtml(c.nombre)}</option>`).join('');
+            ['mall-camara-select', 'mall-ag-camara'].forEach(selId => {
+                const el = document.getElementById(selId);
+                if (!el) return;
+                const prev = el.value;
+                el.innerHTML = opts || '<option value="JJVV-MALLOQUITO">Malloquito General (Agrega cámaras JJ.VV. arriba)</option>';
+                if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev;
+            });
+            const fEl = document.getElementById('mall-ag-fecha');
+            if (fEl && !fEl.value) fEl.value = new Date().toISOString().slice(0, 10);
+        }
+
+        function populateMalloquitoSubcats() {
+            const cat = document.getElementById('mall-categoria')?.value || Object.keys(MALLOQUITO_CCTV_CATEGORIES)[0];
+            const subEl = document.getElementById('mall-subcategoria');
+            if (!subEl) return;
+            const subs = MALLOQUITO_CCTV_CATEGORIES[cat] || ['General'];
+            subEl.innerHTML = subs.map(s => `<option value="${escCcHtml(s)}">${escCcHtml(s)}</option>`).join('');
+        }
+
+        function onMalloquitoCamChange() {
+            const camId = document.getElementById('mall-camara-select')?.value;
+            const cam = getCencoCamerasDB().find(c => c.id === camId);
+            if (!cam) return;
+            const dirEl = document.getElementById('mall-direccion');
+            if (dirEl && !dirEl.value.trim()) dirEl.value = cam.nombre || '';
+            const qEl = document.getElementById('mall-cuadrante');
+            if (qEl && cam.cuadrante && Array.from(qEl.options).some(o => o.value === cam.cuadrante)) qEl.value = cam.cuadrante;
+        }
+
+        async function saveMalloquitoJjvvCamera(e) {
+            e.preventDefault();
+            const id = (document.getElementById('mall-cam-id')?.value || '').trim().toUpperCase();
+            const jjvv = (document.getElementById('mall-cam-jjvv')?.value || '').trim();
+            const dir = (document.getElementById('mall-cam-dir')?.value || '').trim();
+            const quad = document.getElementById('mall-cam-quad')?.value || '252B';
+            const obs = (document.getElementById('mall-cam-obs')?.value || '').trim();
+            if (!id || !jjvv) return;
+
+            const cam = {
+                id,
+                cuadrante: quad,
+                nombre: `${jjvv} — ${dir}`,
+                sector: 'Malloquito JJ.VV.',
+                tipo: 'Cámara Vecinal JJ.VV.',
+                estado: 'OPERATIVA',
+                gps: '',
+                observaciones: obs ? `[JJVV-MALLOQUITO] ${obs}` : '[JJVV-MALLOQUITO]'
+            };
+            const cams = getCencoCamerasDB();
+            const idx = cams.findIndex(c => c.id === id);
+            if (idx >= 0) cams[idx] = cam; else cams.unshift(cam);
+            saveCencoCamerasDB(cams);
+            e.target.reset();
+            toggleMalloquitoNewCamForm(false);
+            populateMalloquitoCategoriesAndCameras();
+            renderMalloquitoModule();
+            showToast(`✅ Cámara JJ.VV. ${id} guardada en catálogo Malloquito`, 'bg-emerald-600');
+            try { await sendPayloadToGoogleSheets(Object.assign({ action: 'CENCO_GUARDAR_CAMARA' }, cam)); } catch (err) {}
+        }
+
+        async function submitMalloquitoVirtualPatrol(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-mall-submit');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Registrando...'; }
+            try {
+                const now = new Date();
+                const fechaIngreso = now.toLocaleString('es-CL');
+                const camId = document.getElementById('mall-camara-select')?.value || 'JJVV-MALLOQUITO';
+                const cam = getCencoCamerasDB().find(c => c.id === camId);
+                const categoria = document.getElementById('mall-categoria')?.value || 'Patrullaje Virtual Preventivo';
+                const subcategoria = document.getElementById('mall-subcategoria')?.value || 'Ronda virtual sin novedad';
+                const direccion = (document.getElementById('mall-direccion')?.value || '').trim();
+                const cuadrante = document.getElementById('mall-cuadrante')?.value || '252B';
+                const detalle = (document.getElementById('mall-detalle')?.value || '').trim();
+                const modoAviso = document.querySelector('input[name="mall-modo-aviso"]:checked')?.value || 'PATRULLAJE_OK';
+                const isAlert = modoAviso === 'ALERTA_DESPACHADOR';
+                const folioId = `${isAlert ? 'MAL-ALR' : 'MAL-PV'}-${String(Date.now()).slice(-5)}`;
+
+                const payload = {
+                    action: 'CENCO_CREAR_INCIDENTE',
+                    folioId,
+                    fechaIngreso,
+                    origen: isAlert ? 'MALLOQUITO CCTV' : 'MALLOQUITO PATRULLAJE VIRTUAL',
+                    estado: isAlert ? 'PENDIENTE_DESPACHO' : 'FINALIZADO',
+                    prioridad: isAlert ? 'ALTA' : 'MEDIA',
+                    categoria,
+                    subcategoria: `${subcategoria} (${camId})`,
+                    cuadrante,
+                    direccion: `${direccion}, Peñaflor, Chile`,
+                    referenciaCamara: cam ? `${cam.id} - ${cam.nombre}` : camId,
+                    denunciante: 'Inspector Malloquito CCTV',
+                    telefono: '',
+                    detalle: `[PATRULLAJE VIRTUAL MALLOQUITO — ${camId}] ${detalle}`,
+                    ingresadoPor: AppState.userName || AppState.userRut || 'Inspector Malloquito',
+                    despachador: isAlert ? '' : 'PATRULLAJE VIRTUAL',
+                    movilesAsignados: isAlert ? '' : `CCTV MALLOQUITO (${camId})`,
+                    horaCierre: isAlert ? '' : fechaIngreso,
+                    resolucion: isAlert ? '' : 'Patrullaje virtual preventivo registrado sin novedad',
+                    turnoCencoId: getActiveCencoShift()?.turnoCencoId || '',
+                    imagenesBase64: [],
+                    _localCreatedMs: Date.now(),
+                    historial: [{
+                        fecha: fechaIngreso,
+                        rol: 'CENCO_MALLOQUITO',
+                        usuario: AppState.userName || AppState.userRut || 'Inspector Malloquito',
+                        accion: isAlert
+                            ? `Alerta CCTV Malloquito (${camId}) derivada al Despachador Central`
+                            : `Patrullaje Virtual Preventivo completado en ${camId}`
+                    }]
+                };
+
+                const list = getCencoIncidentsDB();
+                list.unshift(Object.assign({}, payload, { imagenes: [] }));
+                saveCencoIncidentsDB(list);
+
+                e.target.reset();
+                populateMalloquitoSubcats();
+                renderAllCencoPanels();
+                renderMalloquitoModule();
+                showToast(isAlert ? `🚨 Aviso ${folioId} enviado al Despachador Central` : `✅ Patrullaje Virtual ${folioId} registrado y notificado`, isAlert ? 'bg-amber-600' : 'bg-emerald-600');
+                await sendPayloadToGoogleSheets(payload);
+            } catch (err) {
+                showToast('⚠️ Error al registrar: ' + (err.message || err), 'bg-red-600');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-shield-check"></i> Registrar en Bitácora Malloquito y Avisar a Central'; }
+            }
+        }
+
+        async function saveMalloquitoScheduledPatrol(e) {
+            e.preventDefault();
+            const fechaProgramada = document.getElementById('mall-ag-fecha')?.value || '';
+            const horaProgramada = document.getElementById('mall-ag-hora')?.value || '';
+            const camId = document.getElementById('mall-ag-camara')?.value || 'JJVV-MALLOQUITO';
+            const cam = getCencoCamerasDB().find(c => c.id === camId);
+            const tipo = document.getElementById('mall-ag-tipo')?.value || 'Patrullaje Virtual Preventivo';
+            const obs = (document.getElementById('mall-ag-obs')?.value || '').trim();
+            if (!fechaProgramada || !horaProgramada) return;
+
+            const item = {
+                id: `MPV-${Date.now()}`,
+                fechaCreacion: new Date().toLocaleString('es-CL'),
+                fechaProgramada,
+                horaProgramada,
+                tipoRequerimiento: `[MALLOQUITO-PV] ${tipo}`,
+                direccion: cam ? `${cam.id} — ${cam.nombre}` : camId,
+                cuadrante: cam?.cuadrante || '252B',
+                funcionario: AppState.userName || AppState.userRut || 'Inspector Malloquito',
+                telefono: '',
+                descripcion: obs || 'Patrullaje virtual programado Malloquito',
+                estado: 'AGENDADO',
+                agendadoPor: AppState.userName || AppState.userRut || 'Inspector Malloquito',
+                folioDespacho: '',
+                _localCreatedMs: Date.now()
+            };
+            const list = getCallCenterServicesDB();
+            list.unshift(item);
+            saveCallCenterServicesDB(list);
+            e.target.reset();
+            renderMalloquitoModule();
+            showToast('📅 Patrullaje Virtual agendado', 'bg-emerald-600');
+            try { await sendPayloadToGoogleSheets(Object.assign({ action: 'CALLCENTER_SAVE_SERVICE' }, item)); } catch (err) {}
+        }
+
+        async function executeScheduledMalloquitoPatrol(id) {
+            const list = getCallCenterServicesDB();
+            const idx = list.findIndex(x => x.id === id);
+            if (idx < 0) return;
+            const item = list[idx];
+            list[idx].estado = 'DESPACHADO';
+            list[idx]._localUpdatedMs = Date.now();
+            saveCallCenterServicesDB(list);
+
+            const now = new Date();
+            const fechaIngreso = now.toLocaleString('es-CL');
+            const folioId = `MAL-PV-${String(Date.now()).slice(-5)}`;
+            const payload = {
+                action: 'CENCO_CREAR_INCIDENTE',
+                folioId, fechaIngreso,
+                origen: 'MALLOQUITO PATRULLAJE VIRTUAL',
+                estado: 'FINALIZADO',
+                prioridad: 'MEDIA',
+                categoria: 'Patrullaje Virtual Preventivo',
+                subcategoria: String(item.tipoRequerimiento || '').replace('[MALLOQUITO-PV]', '').trim(),
+                cuadrante: item.cuadrante || '252B',
+                direccion: item.direccion || 'Malloquito',
+                referenciaCamara: item.direccion || '',
+                denunciante: 'Agenda Patrullaje Virtual Malloquito',
+                telefono: '',
+                detalle: `[PATRULLAJE VIRTUAL AGENDADO COMPLETADO] ${item.descripcion || ''}`,
+                ingresadoPor: AppState.userName || AppState.userRut || 'Inspector Malloquito',
+                despachador: 'PATRULLAJE VIRTUAL',
+                movilesAsignados: 'CCTV MALLOQUITO',
+                horaCierre: fechaIngreso,
+                resolucion: 'Patrullaje virtual agendado ejecutado sin novedad',
+                turnoCencoId: getActiveCencoShift()?.turnoCencoId || '',
+                _localCreatedMs: Date.now(),
+                historial: [{ fecha: fechaIngreso, rol: 'CENCO_MALLOQUITO', usuario: AppState.userName || 'Inspector Malloquito', accion: 'Ejecutó patrullaje virtual agendado' }]
+            };
+            const incs = getCencoIncidentsDB();
+            incs.unshift(Object.assign({}, payload, { imagenes: [] }));
+            saveCencoIncidentsDB(incs);
+            renderAllCencoPanels();
+            renderMalloquitoModule();
+            showToast(`✅ Patrullaje Virtual ejecutado (${folioId})`, 'bg-emerald-600');
+            try {
+                await sendPayloadToGoogleSheets(payload);
+                await sendPayloadToGoogleSheets(Object.assign({ action: 'CALLCENTER_SAVE_SERVICE' }, list[idx]));
+            } catch (err) {}
+        }
+
+        function renderMalloquitoModule() {
+            populateMalloquitoCategoriesAndCameras();
+            const allIncs = getCencoIncidentsDB().filter(i => {
+                const orig = String(i.origen || '').toUpperCase();
+                const fid = String(i.folioId || '').toUpperCase();
+                return orig.includes('MALLOQUITO') || fid.startsWith('MAL-');
+            });
+            const todayStr = new Date().toLocaleDateString('es-CL');
+            const todayIncs = allIncs.filter(i => String(i.fechaIngreso || '').includes(todayStr.slice(0, 5)) || true);
+            const okCount = allIncs.filter(i => String(i.origen || '').toUpperCase().includes('PATRULLAJE VIRTUAL')).length;
+            const alertCount = allIncs.filter(i => String(i.origen || '').toUpperCase() === 'MALLOQUITO CCTV').length;
+            const camsCount = getMalloquitoJjvvCameras().length;
+
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+            setTxt('mall-kpi-total', allIncs.length);
+            setTxt('mall-kpi-ok', okCount);
+            setTxt('mall-kpi-alerts', alertCount);
+            setTxt('mall-kpi-cams', camsCount);
+
+            const q = (document.getElementById('mall-search')?.value || '').trim().toLowerCase();
+            const filtered = allIncs.filter(i => !q || `${i.folioId} ${i.categoria} ${i.subcategoria} ${i.direccion} ${i.referenciaCamara} ${i.detalle}`.toLowerCase().includes(q));
+            const listEl = document.getElementById('mall-bitacora-list');
+            if (listEl) {
+                if (filtered.length === 0) {
+                    listEl.innerHTML = `<div class="py-10 text-center cad-muted text-xs">Sin patrullajes virtuales registrados todavía. Registra el primero a la izquierda.</div>`;
+                } else {
+                    listEl.innerHTML = filtered.slice(0, 40).map(i => {
+                        const isAlr = String(i.origen || '').toUpperCase() === 'MALLOQUITO CCTV';
+                        return `
+                            <div class="cad-elevated border ${isAlr ? 'border-amber-500/50' : 'border-emerald-500/35'} rounded-xl p-3 space-y-1.5 text-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-mono font-black text-emerald-400">${escCcHtml(i.folioId)}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isAlr ? 'bg-red-500/25 text-red-200 border border-red-400/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'}">${isAlr ? '🚨 AVISO DESPACHADOR' : '✅ PATRULLAJE VIRTUAL'}</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-bold">${escCcHtml(i.cuadrante || '252B')}</span>
+                                    </div>
+                                    <span class="text-[10px] cad-muted font-mono">${escCcHtml(i.fechaIngreso || '')}</span>
+                                </div>
+                                <div class="font-bold cad-text">${escCcHtml(i.categoria)} — <span class="text-cyan-300">${escCcHtml(i.subcategoria || '')}</span></div>
+                                <div class="text-[11px] cad-muted"><i class="fa-solid fa-video text-cyan-400 mr-1"></i>${escCcHtml(i.referenciaCamara || i.direccion || '')}</div>
+                                <div class="text-[11px] cad-text/90 bg-slate-900/50 rounded-lg px-2.5 py-1.5">${escCcHtml(i.detalle || '')}</div>
+                                <div class="flex items-center justify-between text-[10px] cad-muted pt-1 border-t cad-border">
+                                    <span>Operador: <strong class="cad-text">${escCcHtml(i.ingresadoPor || '-')}</strong></span>
+                                    <span>${getGovernaStatusPill(i.estado)}</span>
+                                </div>
+                            </div>`;
+                    }).join('');
+                }
+            }
+
+            // Agenda Virtual Malloquito
+            const mallAgenda = getCallCenterServicesDB().filter(s => String(s.tipoRequerimiento || '').startsWith('[MALLOQUITO-PV]'));
+            const pendAg = mallAgenda.filter(s => String(s.estado || 'AGENDADO').toUpperCase() === 'AGENDADO');
+            setTxt('mall-agenda-badge', pendAg.length);
+            const agEl = document.getElementById('mall-agenda-list');
+            if (agEl) {
+                if (mallAgenda.length === 0) {
+                    agEl.innerHTML = `<div class="py-8 text-center cad-muted text-xs">No hay patrullajes virtuales agendados todavía.</div>`;
+                } else {
+                    agEl.innerHTML = mallAgenda.map(s => {
+                        const isDone = String(s.estado || '').toUpperCase() !== 'AGENDADO';
+                        return `
+                            <div class="cad-elevated border cad-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono font-black text-emerald-300">${escCcHtml(formatCcTimeSimple(s.horaProgramada))} hrs</span>
+                                        <span class="font-mono text-[11px] text-sky-300">${escCcHtml(formatCcDateSimple(s.fechaProgramada))}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isDone ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${isDone ? 'REALIZADO' : 'AGENDADO'}</span>
+                                    </div>
+                                    <div class="font-bold cad-text mt-0.5">${escCcHtml(String(s.tipoRequerimiento || '').replace('[MALLOQUITO-PV]', '').trim())} — ${escCcHtml(s.direccion || '')}</div>
+                                    ${s.descripcion ? `<div class="text-[11px] cad-muted">${escCcHtml(s.descripcion)}</div>` : ''}
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${!isDone ? `<button type="button" onclick="executeScheduledMalloquitoPatrol('${escCcHtml(s.id)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px]">✓ Realizar Ahora</button>` : ''}
+                                    <button type="button" onclick="deleteCallCenterService('${escCcHtml(s.id)}')" class="px-2 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-600 text-red-300 hover:text-white text-[11px]"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                            </div>`;
+                    }).join('');
+                }
+            }
+        }
+
+        function exportMalloquitoExcel() {
+            const list = getCencoIncidentsDB().filter(i => String(i.origen || '').toUpperCase().includes('MALLOQUITO') || String(i.folioId || '').toUpperCase().startsWith('MAL-'));
+            const headers = ['Folio', 'Fecha/Hora', 'Tipo Registro', 'Categoría', 'Subcategoría', 'Cámara / JJ.VV.', 'Cuadrante', 'Relato', 'Operador', 'Estado'];
+            const escCsv = v => `"${String(v || '').replace(/"/g, '""')}"`;
+            const rows = [headers.map(escCsv).join(';'), ...list.map(i => [
+                i.folioId, i.fechaIngreso, i.origen, i.categoria, i.subcategoria, i.referenciaCamara || i.direccion, i.cuadrante, i.detalle, i.ingresadoPor, i.estado
+            ].map(escCsv).join(';'))];
+            const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `Bitacora_Malloquito_PatrullajeVirtual_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            showToast('📊 Bitácora Malloquito exportada a Excel', 'bg-emerald-600');
+        }
+
         function exportCallCenterPDF() {
             if (!window.jspdf) { showToast('Librería PDF cargando, intenta nuevamente', 'bg-amber-600'); return; }
             const { jsPDF } = window.jspdf;
@@ -11236,11 +11818,14 @@
             }
         }
 
-        // --- Control Estricto de Privilegios por Rol CENCO (v46 + SOSAFE v49 + CallCenter v75) ---
+        // --- Control Estricto de Privilegios por Rol CENCO (v46 + SOSAFE v49 + CallCenter v75 + Malloquito v97) ---
         function getAllowedCencoModulesForRole(role) {
             const r = String(role || AppState.userRole || '').trim().toUpperCase();
             if (r === 'ADMIN' || r === 'CENCO_SUPERVISOR') {
-                return ['central', 'procedimientos', 'cctv', 'callcenter', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
+                return ['central', 'procedimientos', 'cctv', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
+            }
+            if (r === 'CENCO_MALLOQUITO') {
+                return ['malloquito', 'seguridad', 'inteligencia'];
             }
             if (r === 'CENCO_CCTV') {
                 return ['central', 'cctv', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
@@ -11249,7 +11834,7 @@
                 return ['callcenter', 'central', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
             }
             if (r === 'CENCO_DESPACHADOR') {
-                return ['central', 'callcenter', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
+                return ['central', 'callcenter', 'malloquito', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
             }
             return ['central', 'callcenter', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
         }
@@ -11262,7 +11847,7 @@
             const allowed = getAllowedCencoModulesForRole(role);
 
             // Mostrar solo los módulos permitidos en la barra superior
-            const allMods = ['central', 'procedimientos', 'cctv', 'callcenter', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
+            const allMods = ['central', 'procedimientos', 'cctv', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
             allMods.forEach(m => {
                 const btn = document.getElementById(`cad-nav-${m}`);
                 if (btn) btn.classList.toggle('hidden', !allowed.includes(m));
@@ -11316,6 +11901,8 @@
             const effRole = String(AppState.userRole || '').toUpperCase();
             if (effRole === 'CENCO_CCTV') {
                 switchCencoModule('cctv');
+            } else if (effRole === 'CENCO_MALLOQUITO') {
+                switchCencoModule('malloquito');
             } else if (effRole === 'CENCO_DESPACHADOR') {
                 switchCencoModule('central');
                 switchCentralMainTab('procedimientos');
@@ -11427,6 +12014,8 @@
                 setTimeout(() => renderCencoSosafeModule(), 100);
             } else if (modName === 'callcenter') {
                 renderCallCenterModule();
+            } else if (modName === 'malloquito') {
+                renderMalloquitoModule();
             } else if (modName === 'reportes') {
                 populateCencoReportCategories();
                 updateCencoReportPreview();
@@ -13020,6 +13609,9 @@
             renderCadMapMarkers();
             if (!document.getElementById('cad-mod-callcenter')?.classList.contains('hidden') && typeof renderCallCenterModule === 'function') {
                 renderCallCenterModule();
+            }
+            if (!document.getElementById('cad-mod-malloquito')?.classList.contains('hidden') && typeof renderMalloquitoModule === 'function') {
+                renderMalloquitoModule();
             }
             if (!document.getElementById('cad-mod-inteligencia')?.classList.contains('hidden') && typeof renderIntelWorkspace === 'function') {
                 renderIntelWorkspace('cenco');
