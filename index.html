@@ -53,7 +53,91 @@
             transition: max-width 0.25s ease;
         }
         #app-container.admin-wide {
-            max-width: 980px;
+            max-width: 1420px;
+            background: transparent;
+            box-shadow: none;
+        }
+        /* ===== ADMIN DASHBOARD V2 — GLASSMORPHISM OCEAN UI (v105) ===== */
+        .admin-v2-shell {
+            background:
+                radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.32), transparent 42%),
+                radial-gradient(circle at 86% 22%, rgba(45, 212, 191, 0.24), transparent 40%),
+                radial-gradient(circle at 50% 92%, rgba(14, 165, 233, 0.22), transparent 48%),
+                linear-gradient(135deg, #062138 0%, #0b3b5b 42%, #0e5a78 76%, #082f49 100%);
+            border-radius: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 24px 60px -15px rgba(2, 16, 30, 0.55);
+            overflow: hidden;
+            min-height: calc(100vh - 110px);
+        }
+        .admin-v2-sidebar {
+            background: rgba(6, 28, 48, 0.52);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border-right: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .admin-v2-glass {
+            background: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            box-shadow: 0 10px 30px -10px rgba(3, 20, 38, 0.35);
+            transition: transform 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+        }
+        .admin-v2-glass-hover:hover {
+            transform: translateY(-4px);
+            background: rgba(255, 255, 255, 0.20);
+            border-color: rgba(125, 211, 252, 0.55);
+        }
+        .admin-v2-glass-light {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow: 0 12px 28px -12px rgba(4, 24, 44, 0.32);
+        }
+        .admin-v2-nav-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            padding: 0.62rem 0.85rem;
+            border-radius: 0.85rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: rgba(226, 232, 240, 0.86);
+            transition: all 0.18s ease;
+            border: 1px solid transparent;
+            text-align: left;
+        }
+        .admin-v2-nav-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+        .admin-v2-nav-btn.is-active {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.34), rgba(20, 184, 166, 0.28));
+            border-color: rgba(125, 211, 252, 0.5);
+            color: #ffffff;
+            box-shadow: 0 6px 18px -6px rgba(14, 165, 233, 0.55);
+        }
+        #view-admin .admin-panel-section .bg-white {
+            background: rgba(255, 255, 255, 0.90) !important;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-color: rgba(255, 255, 255, 0.55) !important;
+            box-shadow: 0 12px 28px -12px rgba(4, 24, 44, 0.30);
+        }
+        @media (max-width: 1023px) {
+            .admin-v2-sidebar {
+                border-right: none;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+            }
+            .admin-v2-nav-btn {
+                width: auto;
+                white-space: nowrap;
+                padding: 0.5rem 0.75rem;
+            }
         }
         #app-container.cenco-wide {
             max-width: 100vw;
@@ -1156,74 +1240,171 @@
                 <div id="mobile-intel-content" class="space-y-3 pb-24"></div>
             </section>
 
-            <!-- 8. ADMINISTRATOR PANEL VIEW (Gestión de Usuarios, Contraseñas, Tareas, Flota y Monitor) -->
+            <!-- 8. ADMINISTRATOR PANEL VIEW (Admin Dashboard V2 — Glassmorphism Ocean UI) -->
             <section id="view-admin" class="view-section" hidden>
-                <div class="bg-gradient-to-r from-[#0a2463] via-[#0d47a1] to-[#1545a8] text-white rounded-2xl p-4 mb-4 shadow-lg border-b-2 border-[#d90429] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <div class="w-12 h-14 bg-white/95 rounded-2xl p-1 shadow-md shrink-0 flex items-center justify-center">
-                            <img src="logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="brand-logo-img w-full h-full object-contain">
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="px-2 py-0.5 bg-amber-400 text-[#0a2463] text-[10px] font-black rounded-full uppercase">Modo Administrador</span>
-                                <span class="text-[11px] text-blue-200 font-mono">ID Excel: 1E8xew..._FQ</span>
+                <div class="admin-v2-shell flex flex-col lg:flex-row">
+                    <!-- SIDEBAR GLASS IZQUIERDO -->
+                    <aside class="admin-v2-sidebar w-full lg:w-64 shrink-0 p-4 flex flex-col justify-between gap-4">
+                        <div class="space-y-4">
+                            <!-- Marca -->
+                            <div class="flex items-center gap-2.5 pb-3 border-b border-white/15">
+                                <div class="w-10 h-11 bg-white/95 rounded-xl p-1 shadow-md shrink-0 flex items-center justify-center">
+                                    <img src="logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="brand-logo-img w-full h-full object-contain">
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-sm font-black text-white tracking-tight truncate">Peña Seguro</span>
+                                        <span class="px-1.5 py-0.5 rounded-md bg-cyan-400/25 border border-cyan-300/40 text-cyan-200 text-[9px] font-black">V2</span>
+                                    </div>
+                                    <p class="text-[10px] text-sky-200/80 font-medium truncate">Panel Administrador 1410</p>
+                                </div>
                             </div>
-                            <h2 class="text-lg font-black tracking-tight mt-1">Panel de Control — Peña Seguro 1410</h2>
-                            <p class="text-xs text-blue-200">Crea inspectores, cambia contraseñas, asigna tareas por cuadrante y monitorea los turnos en Google Sheets.</p>
+
+                            <!-- Navegación vertical (desktop) / horizontal scrollable (móvil) -->
+                            <nav class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-x-visible pb-1 lg:pb-0">
+                                <button type="button" onclick="switchAdminTab('dashboard')" id="admin-tab-btn-dashboard" class="admin-tab-btn admin-v2-nav-btn is-active">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-table-cells-large w-4 text-center text-cyan-300"></i> Resumen</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('users')" id="admin-tab-btn-users" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-users-gear w-4 text-center text-amber-300"></i> Usuarios</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('staff')" id="admin-tab-btn-staff" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-id-card-clip w-4 text-center text-sky-300"></i> Dotación</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('tasks')" id="admin-tab-btn-tasks" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-list-check w-4 text-center text-indigo-300"></i> Tareas</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('fleet')" id="admin-tab-btn-fleet" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-car-side w-4 text-center text-blue-300"></i> Flota</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('maintenance')" id="admin-tab-btn-maintenance" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-screwdriver-wrench w-4 text-center text-amber-300"></i> Mantenciones</span>
+                                    <span id="admin-maint-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-500 text-white">0</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('alerts')" id="admin-tab-btn-alerts" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-bell w-4 text-center text-rose-300"></i> Alertas Flota</span>
+                                    <span id="admin-alerts-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">0</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('sosafe')" id="admin-tab-btn-sosafe" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-people-roof w-4 text-center text-amber-300"></i> SOSAFE</span>
+                                    <span id="admin-sosafe-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">0</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('emails')" id="admin-tab-btn-emails" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-envelope-open-text w-4 text-center text-violet-300"></i> Correos</span>
+                                </button>
+                                <button type="button" onclick="switchAdminTab('monitor')" id="admin-tab-btn-monitor" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-chart-line w-4 text-center text-emerald-300"></i> Monitor</span>
+                                </button>
+                            </nav>
                         </div>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <button type="button" onclick="navigateTo('view-cenco')" class="bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5">
-                            <i class="fa-solid fa-headset"></i> Central CENCO CAD
-                        </button>
-                        <a href="https://docs.google.com/spreadsheets/d/1E8xewBE2aUIzy0yUfydUc1ljiVWh09WVGwsAooD-_FQ/edit" target="_blank" rel="noopener" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5">
-                            <i class="fa-solid fa-file-excel"></i> Abrir Excel en Drive
-                        </a>
-                        <button type="button" onclick="navigateTo('view-setup')" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl border border-white/20 flex items-center gap-1.5">
-                            <i class="fa-solid fa-mobile-screen"></i> Ir a App Inspector
-                        </button>
-                    </div>
-                </div>
 
-                <!-- Banner Global de Alertas de Mantención para Administrador -->
-                <div id="admin-maintenance-alert-banner" class="hidden mb-4 rounded-2xl border-2 p-4 shadow-sm"></div>
+                        <!-- Accesos rápidos en pie del sidebar -->
+                        <div class="hidden lg:flex flex-col gap-2 pt-3 border-t border-white/15">
+                            <button type="button" onclick="navigateTo('view-cenco')" class="w-full py-2 px-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black shadow flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-headset"></i> Central CENCO CAD
+                            </button>
+                            <a href="https://docs.google.com/spreadsheets/d/1E8xewBE2aUIzy0yUfydUc1ljiVWh09WVGwsAooD-_FQ/edit" target="_blank" rel="noopener" class="w-full py-2 px-3 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-white text-xs font-extrabold shadow flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-file-excel"></i> Excel en Drive
+                            </a>
+                            <button type="button" onclick="navigateTo('view-setup')" class="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-mobile-screen"></i> App Inspector
+                            </button>
+                        </div>
+                    </aside>
 
-                <!-- Admin Navigation Tabs -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2 mb-4">
-                    <button type="button" onclick="switchAdminTab('users')" id="admin-tab-btn-users" class="admin-tab-btn bg-[#1e3a8a] text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-users-gear text-yellow-400"></i> Usuarios
-                    </button>
-                    <button type="button" onclick="switchAdminTab('staff')" id="admin-tab-btn-staff" class="admin-tab-btn bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-id-card-clip text-cyan-600"></i> Dotación
-                    </button>
-                    <button type="button" onclick="switchAdminTab('emails')" id="admin-tab-btn-emails" class="admin-tab-btn bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-envelope-open-text text-indigo-600"></i> Correos
-                    </button>
-                    <button type="button" onclick="switchAdminTab('tasks')" id="admin-tab-btn-tasks" class="admin-tab-btn bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-list-check text-blue-700"></i> Tareas
-                    </button>
-                    <button type="button" onclick="switchAdminTab('fleet')" id="admin-tab-btn-fleet" class="admin-tab-btn bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-car-side text-blue-700"></i> Flota
-                    </button>
-                    <button type="button" onclick="switchAdminTab('maintenance')" id="admin-tab-btn-maintenance" class="admin-tab-btn relative bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-screwdriver-wrench text-amber-600"></i> Mantenciones
-                        <span id="admin-maint-tab-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white">0</span>
-                    </button>
-                    <button type="button" onclick="switchAdminTab('alerts')" id="admin-tab-btn-alerts" class="admin-tab-btn relative bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-bell text-red-600"></i> Alertas Flota
-                        <span id="admin-alerts-tab-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white">0</span>
-                    </button>
-                    <button type="button" onclick="switchAdminTab('sosafe')" id="admin-tab-btn-sosafe" class="admin-tab-btn relative bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-people-roof text-amber-600"></i> SOSAFE
-                        <span id="admin-sosafe-tab-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950">0</span>
-                    </button>
-                    <button type="button" onclick="switchAdminTab('monitor')" id="admin-tab-btn-monitor" class="admin-tab-btn bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-chart-line text-emerald-600"></i> Monitor
-                    </button>
-                </div>
+                    <!-- CONTENIDO PRINCIPAL GLASS -->
+                    <div class="flex-1 min-w-0 p-4 sm:p-6 space-y-4">
+                        <!-- TOPBAR SALUDO + ACCIONES -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/15">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-cyan-200 text-[10px] font-black uppercase tracking-wider">Modo Administrador</span>
+                                    <span id="admin-v2-date" class="text-[11px] text-sky-200/80 font-medium"></span>
+                                </div>
+                                <h2 id="admin-v2-greeting" class="text-xl sm:text-2xl font-black text-white tracking-tight mt-1">Buenos días, Administrador</h2>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="syncBootstrapFromCloud(true)" class="px-3 py-2 rounded-xl admin-v2-glass text-white hover:bg-white/25 text-xs font-bold flex items-center gap-1.5">
+                                    <i class="fa-solid fa-rotate text-cyan-300"></i> Sincronizar
+                                </button>
+                                <button type="button" onclick="navigateTo('view-cenco')" class="lg:hidden px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 text-xs font-black flex items-center gap-1.5">
+                                    <i class="fa-solid fa-headset"></i> CENCO
+                                </button>
+                                <a href="https://docs.google.com/spreadsheets/d/1E8xewBE2aUIzy0yUfydUc1ljiVWh09WVGwsAooD-_FQ/edit" target="_blank" rel="noopener" class="lg:hidden px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-excel"></i> Drive
+                                </a>
+                            </div>
+                        </div>
 
-                <!-- TAB 1: GESTIÓN DE USUARIOS Y CONTRASEÑAS -->
-                <div id="admin-panel-users" class="admin-panel-section space-y-4">
+                        <!-- Banner Global de Alertas de Mantención para Administrador -->
+                        <div id="admin-maintenance-alert-banner" class="hidden rounded-2xl border-2 p-4 shadow-sm"></div>
+
+                        <!-- TAB 0: RESUMEN EJECUTIVO (ADMIN DASHBOARD V2) -->
+                        <div id="admin-panel-dashboard" class="admin-panel-section space-y-4">
+                            <!-- Fila 1: Gráfico Actividad por Cuadrante + Donut Salud de Flota (estilo video) -->
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                                <div class="lg:col-span-8 admin-v2-glass rounded-2xl p-4 sm:p-5 text-white flex flex-col justify-between">
+                                    <div class="flex items-center justify-between gap-2 mb-3">
+                                        <div>
+                                            <h3 class="text-sm font-black tracking-tight">Actividad Operativa por Cuadrante</h3>
+                                            <p class="text-[11px] text-sky-200/80">Procedimientos CAD y patrullajes registrados</p>
+                                        </div>
+                                        <span id="adm-v2-chart-total" class="px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-black text-cyan-200">0 eventos</span>
+                                    </div>
+                                    <div id="admin-v2-quad-chart" class="h-44 flex items-end justify-between gap-2 sm:gap-3 pt-4 pb-1 px-1"></div>
+                                </div>
+
+                                <div class="lg:col-span-4 admin-v2-glass rounded-2xl p-4 sm:p-5 text-white flex flex-col justify-between">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <h3 class="text-sm font-black tracking-tight">Salud de Flota</h3>
+                                            <p class="text-[11px] text-sky-200/80">Móviles y motos al día</p>
+                                        </div>
+                                        <button type="button" onclick="switchAdminTab('maintenance')" class="text-[10px] font-black text-cyan-300 hover:underline">Ver detalle →</button>
+                                    </div>
+                                    <div id="admin-v2-fleet-donut" class="flex items-center justify-center my-2"></div>
+                                    <div id="admin-v2-fleet-pills" class="grid grid-cols-3 gap-1.5 text-center text-[10px]"></div>
+                                </div>
+                            </div>
+
+                            <!-- Fila 2: 4 StatCards Glass con hover (estilo StatCard del video) -->
+                            <div id="admin-v2-stat-cards" class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4"></div>
+
+                            <!-- Fila 3: Accesos Directos Rápidos -->
+                            <div class="admin-v2-glass rounded-2xl p-4 text-white">
+                                <div class="text-xs font-black uppercase tracking-wider text-sky-200/85 mb-2.5">Gestión Rápida</div>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+                                    <button type="button" onclick="switchAdminTab('maintenance')" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition">
+                                        <i class="fa-solid fa-screwdriver-wrench text-amber-300 text-base"></i>
+                                        <div class="font-black mt-1.5">Mantenciones</div>
+                                        <div class="text-[10px] text-sky-200/75">Corregir km y aceites</div>
+                                    </button>
+                                    <button type="button" onclick="switchAdminTab('tasks')" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition">
+                                        <i class="fa-solid fa-calendar-week text-indigo-300 text-base"></i>
+                                        <div class="font-black mt-1.5">Tareas por Día</div>
+                                        <div class="text-[10px] text-sky-200/75">Activar Lun–Dom</div>
+                                    </button>
+                                    <button type="button" onclick="switchAdminTab('users')" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition">
+                                        <i class="fa-solid fa-user-shield text-cyan-300 text-base"></i>
+                                        <div class="font-black mt-1.5">Usuarios y Roles</div>
+                                        <div class="text-[10px] text-sky-200/75">Claves y perfiles</div>
+                                    </button>
+                                    <button type="button" onclick="switchAdminTab('sosafe')" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition">
+                                        <i class="fa-solid fa-people-roof text-amber-300 text-base"></i>
+                                        <div class="font-black mt-1.5">SOSAFE Vecinos</div>
+                                        <div class="text-[10px] text-sky-200/75">Reportes ciudadanos</div>
+                                    </button>
+                                    <button type="button" onclick="switchAdminTab('monitor')" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition">
+                                        <i class="fa-solid fa-chart-line text-emerald-300 text-base"></i>
+                                        <div class="font-black mt-1.5">Monitor Vivo</div>
+                                        <div class="text-[10px] text-sky-200/75">Bitácora y exportar CSV</div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB 1: GESTIÓN DE USUARIOS Y CONTRASEÑAS -->
+                        <div id="admin-panel-users" class="admin-panel-section hidden space-y-4">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <!-- Formulario Crear / Editar Usuario -->
                         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
@@ -1800,6 +1981,8 @@
                         </div>
                     </div>
                 </div>
+                    </div> <!-- /contenido principal glass -->
+                </div> <!-- /admin-v2-shell -->
             </section>
 
                         <!-- ================================================================== -->
@@ -6122,20 +6305,137 @@
         // ADMINISTRATOR PANEL FUNCTIONS (USUARIOS, TAREAS, FLOTA, MONITOR)
         // ========================================================================
         function switchAdminTab(tabName) {
-            ['users', 'staff', 'emails', 'tasks', 'fleet', 'maintenance', 'alerts', 'sosafe', 'monitor'].forEach(t => {
+            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'fleet', 'maintenance', 'alerts', 'sosafe', 'monitor'];
+            const target = tabs.includes(tabName) ? tabName : 'dashboard';
+            tabs.forEach(t => {
                 const panel = document.getElementById(`admin-panel-${t}`);
                 const btn = document.getElementById(`admin-tab-btn-${t}`);
-                if (panel) panel.classList.toggle('hidden', t !== tabName);
-                if (btn) {
-                    btn.className = t === tabName
-                        ? "admin-tab-btn relative bg-[#1e3a8a] text-white font-bold py-2.5 px-3 rounded-xl text-xs shadow flex items-center justify-center gap-1.5"
-                        : "admin-tab-btn relative bg-white text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5";
-                }
+                if (panel) panel.classList.toggle('hidden', t !== target);
+                if (btn) btn.classList.toggle('is-active', t === target);
             });
             renderAllAdminPanels();
         }
 
+        function renderAdminDashboardV2() {
+            const hr = new Date().getHours();
+            const saludo = hr < 12 ? 'Buenos días' : (hr < 20 ? 'Buenas tardes' : 'Buenas noches');
+            const gEl = document.getElementById('admin-v2-greeting');
+            if (gEl) gEl.innerText = `${saludo}, ${AppState.userName || 'Administrador'}`;
+            const dEl = document.getElementById('admin-v2-date');
+            if (dEl) dEl.innerText = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+            const fleet = getFleetDB();
+            const users = getUsersDB();
+            const tasks = getTasksDB();
+            const alerts = getFleetAlertsDB().filter(a => String(a.estado || 'PENDIENTE').toUpperCase() === 'PENDIENTE');
+            const incidents = typeof getCencoIncidentsDB === 'function' ? getCencoIncidentsDB().filter(i => i && i.estado !== 'DESCARTADA') : [];
+            const activeShifts = typeof getActiveCheckedInShifts === 'function' ? getActiveCheckedInShifts() : [];
+
+            let okCount = 0, proxCount = 0, vencCount = 0;
+            fleet.forEach(u => {
+                const st = getVehicleMaintenanceStatus(u);
+                if (st.status === 'VENCIDO') vencCount++;
+                else if (st.status === 'PROXIMO') proxCount++;
+                else okCount++;
+            });
+            const totalFleet = Math.max(1, fleet.length);
+            const pctOk = Math.round((okCount / totalFleet) * 100);
+
+            // 1. Gráfico de barras por cuadrante
+            const quadKeys = ['252A', '252B', '252C', '253A', '253B', 'SRA'];
+            const quadCounts = {};
+            quadKeys.forEach(q => { quadCounts[q] = 0; });
+            incidents.forEach(i => {
+                const q = String(i.cuadrante || '').trim().toUpperCase();
+                if (quadCounts[q] !== undefined) quadCounts[q]++;
+                else if (q.startsWith('SR')) quadCounts['SRA']++;
+            });
+            const maxVal = Math.max(1, ...Object.values(quadCounts));
+            const totalEvEl = document.getElementById('adm-v2-chart-total');
+            if (totalEvEl) totalEvEl.innerText = `${incidents.length} eventos`;
+            const chartEl = document.getElementById('admin-v2-quad-chart');
+            if (chartEl) {
+                chartEl.innerHTML = quadKeys.map(q => {
+                    const v = quadCounts[q];
+                    const hPct = Math.max(12, Math.round((v / maxVal) * 100));
+                    return `
+                        <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5 group">
+                            <span class="text-[11px] font-black text-cyan-200">${v}</span>
+                            <div class="w-full max-w-[48px] rounded-t-xl bg-gradient-to-t from-sky-400/50 via-cyan-300/75 to-white/90 border border-white/40 shadow-lg transition-all duration-300 group-hover:brightness-110" style="height:${hPct}%"></div>
+                            <span class="text-[10px] font-bold text-sky-100/90">${q}</span>
+                        </div>`;
+                }).join('');
+            }
+
+            // 2. Donut SVG Salud de Flota
+            const donutEl = document.getElementById('admin-v2-fleet-donut');
+            if (donutEl) {
+                const r = 46, c = 2 * Math.PI * r;
+                const dash = (pctOk / 100) * c;
+                donutEl.innerHTML = `
+                    <div class="relative w-32 h-32 flex items-center justify-center">
+                        <svg class="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+                            <circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="11" />
+                            <circle cx="60" cy="60" r="${r}" fill="none" stroke="url(#admFleetGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" />
+                            <defs>
+                                <linearGradient id="admFleetGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stop-color="#38bdf8" />
+                                    <stop offset="100%" stop-color="#34d399" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span class="text-2xl font-black text-white">${pctOk}%</span>
+                            <span class="text-[9px] uppercase font-bold text-sky-200/80">Al día</span>
+                        </div>
+                    </div>`;
+            }
+            const pillsEl = document.getElementById('admin-v2-fleet-pills');
+            if (pillsEl) {
+                pillsEl.innerHTML = `
+                    <div class="rounded-xl bg-emerald-400/15 border border-emerald-300/30 py-1.5 px-1">
+                        <div class="text-sm font-black text-emerald-300">${okCount}</div>
+                        <div class="text-sky-100/80">Al día</div>
+                    </div>
+                    <div class="rounded-xl bg-amber-400/15 border border-amber-300/30 py-1.5 px-1">
+                        <div class="text-sm font-black text-amber-300">${proxCount}</div>
+                        <div class="text-sky-100/80">Próximos</div>
+                    </div>
+                    <div class="rounded-xl bg-rose-500/20 border border-rose-300/35 py-1.5 px-1">
+                        <div class="text-sm font-black text-rose-300">${vencCount}</div>
+                        <div class="text-sky-100/80">Vencidos</div>
+                    </div>`;
+            }
+
+            // 3. 4 StatCards Glass (estilo StatCard del video)
+            const cardsEl = document.getElementById('admin-v2-stat-cards');
+            if (cardsEl) {
+                const activeTasksToday = tasks.filter(t => t.estado === 'ACTIVA' && (typeof isTaskActiveToday !== 'function' || isTaskActiveToday(t))).length;
+                const cards = [
+                    { title: 'Móviles en Terreno', val: activeShifts.length, sub: `De ${fleet.length} unidades en flota`, icon: 'fa-car-side', accent: 'text-cyan-300', tab: 'fleet' },
+                    { title: 'Procedimientos CAD', val: incidents.length, sub: `${incidents.filter(i => i.estado === 'FINALIZADO').length} finalizados`, icon: 'fa-shield-halved', accent: 'text-emerald-300', tab: 'monitor' },
+                    { title: 'Alertas Pendientes', val: alerts.length + vencCount, sub: `${alerts.length} flota • ${vencCount} mant. vencida`, icon: 'fa-bell', accent: (alerts.length + vencCount) > 0 ? 'text-rose-300' : 'text-emerald-300', tab: vencCount > 0 ? 'maintenance' : 'alerts' },
+                    { title: 'Usuarios y Tareas Hoy', val: users.length, sub: `${activeTasksToday} tareas activas hoy`, icon: 'fa-users-gear', accent: 'text-amber-300', tab: 'users' }
+                ];
+                cardsEl.innerHTML = cards.map(c => `
+                    <button type="button" onclick="switchAdminTab('${c.tab}')" class="admin-v2-glass admin-v2-glass-hover rounded-2xl p-4 text-left text-white flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="text-[11px] font-bold text-sky-100/80">${c.title}</span>
+                            <span class="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center ${c.accent}">
+                                <i class="fa-solid ${c.icon} text-sm"></i>
+                            </span>
+                        </div>
+                        <div class="text-3xl font-black tracking-tight">${c.val}</div>
+                        <div class="text-[11px] font-semibold text-emerald-300/95 flex items-center justify-between">
+                            <span>${c.sub}</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-75"></i>
+                        </div>
+                    </button>`).join('');
+            }
+        }
+
         function renderAllAdminPanels() {
+            renderAdminDashboardV2();
             renderAdminUsersList();
             renderAdminStaffList();
             renderAdminEmailsList();
