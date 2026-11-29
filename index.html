@@ -941,6 +941,14 @@
                                     <option value="BASURA EN LA VÍA PÚBLICA / MICROBASURAL">BASURA EN LA VÍA PÚBLICA / MICROBASURAL</option>
                                 </select>
                             </div>
+
+                            <!-- Subcampos Condicionales: SUBCATEGORÍA DINÁMICA (Admin / Accidente / Robos / Incendios) -->
+                            <div id="proc-sub-custom-wrap" class="hidden pt-2 border-t border-slate-200 space-y-1.5">
+                                <label class="block text-[11px] font-extrabold text-blue-900 uppercase"><i class="fa-solid fa-tags mr-1 text-blue-600"></i> Subcategoría del Procedimiento</label>
+                                <select id="proc-sub-custom" onchange="updateProcWhatsAppPreview()" class="w-full p-2.5 rounded-xl border border-blue-300 bg-white text-xs font-bold text-slate-900">
+                                    <option value="">Seleccione subcategoría...</option>
+                                </select>
+                            </div>
                         </div>
 
                         <!-- Selector Rápido de Villas, Poblaciones, CESFAM y Colegios de Peñaflor -->
@@ -1277,6 +1285,9 @@
                                 <button type="button" onclick="switchAdminTab('tasks')" id="admin-tab-btn-tasks" class="admin-tab-btn admin-v2-nav-btn">
                                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-list-check w-4 text-center text-indigo-300"></i> Tareas</span>
                                 </button>
+                                <button type="button" onclick="switchAdminTab('categories')" id="admin-tab-btn-categories" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-tags w-4 text-center text-teal-300"></i> Categorías</span>
+                                </button>
                                 <button type="button" onclick="switchAdminTab('fleet')" id="admin-tab-btn-fleet" class="admin-tab-btn admin-v2-nav-btn">
                                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-car-side w-4 text-center text-blue-300"></i> Flota</span>
                                 </button>
@@ -1402,6 +1413,61 @@
                                         <div class="font-black mt-1.5">Monitor Vivo</div>
                                         <div class="text-[10px] text-sky-200/75">Bitácora y exportar CSV</div>
                                     </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB: GESTIÓN MANUAL DE CATEGORÍAS Y SUBCATEGORÍAS (CENCO + INSPECTORES) -->
+                        <div id="admin-panel-categories" class="admin-panel-section hidden space-y-4">
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                <!-- Columna 1: Categorías CENCO 1410 -->
+                                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+                                    <div class="border-b border-slate-100 pb-2">
+                                        <h3 class="text-sm font-extrabold text-[#1e3a8a] flex items-center gap-1.5">
+                                            <i class="fa-solid fa-headset text-cyan-600"></i> Categorías y Subcategorías CENCO 1410
+                                        </h3>
+                                        <p class="text-[11px] text-slate-500">Agrega categorías o nuevas subcategorías para Despachador, Call Center y CCTV. Se sincronizan a todas las consolas.</p>
+                                    </div>
+                                    <form onsubmit="saveAdminCustomCategory(event, 'cenco')" class="space-y-2.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                        <div>
+                                            <label class="block font-bold text-slate-700 mb-1">Categoría CENCO (nueva o existente) <span class="text-red-500">*</span></label>
+                                            <input type="text" id="adm-cat-cenco-name" list="adm-cat-cenco-datalist" required class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold bg-white" placeholder="Ej: Apoyos interinstitucionales o Nueva Categoría">
+                                            <datalist id="adm-cat-cenco-datalist"></datalist>
+                                        </div>
+                                        <div>
+                                            <label class="block font-bold text-slate-700 mb-1">Subcategoría(s) (separadas por coma) <span class="text-red-500">*</span></label>
+                                            <input type="text" id="adm-cat-cenco-subs" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white" placeholder="Ej: Apoyo a Defensa Civil, Corte de ruta">
+                                        </div>
+                                        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0d47a1] hover:bg-blue-900 text-white font-black text-xs shadow">
+                                            <i class="fa-solid fa-plus mr-1"></i> Guardar Categoría / Subcategoría CENCO
+                                        </button>
+                                    </form>
+                                    <div id="admin-cat-cenco-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1 text-xs"></div>
+                                </div>
+
+                                <!-- Columna 2: Categorías Inspectores en Terreno -->
+                                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+                                    <div class="border-b border-slate-100 pb-2">
+                                        <h3 class="text-sm font-extrabold text-[#1e3a8a] flex items-center gap-1.5">
+                                            <i class="fa-solid fa-car-side text-emerald-600"></i> Categorías y Subcategorías Inspectores en Terreno
+                                        </h3>
+                                        <p class="text-[11px] text-slate-500">Agrega categorías y subcategorías que aparecerán automáticamente en el teléfono de todos los patrulleros.</p>
+                                    </div>
+                                    <form onsubmit="saveAdminCustomCategory(event, 'inspector')" class="space-y-2.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                        <div>
+                                            <label class="block font-bold text-slate-700 mb-1">Categoría Inspector (nueva o existente) <span class="text-red-500">*</span></label>
+                                            <input type="text" id="adm-cat-insp-name" list="adm-cat-insp-datalist" required class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold bg-white" placeholder="Ej: ACCIDENTE, ROBOS, INCENDIOS o Nueva">
+                                            <datalist id="adm-cat-insp-datalist"></datalist>
+                                        </div>
+                                        <div>
+                                            <label class="block font-bold text-slate-700 mb-1">Subcategoría(s) opcionales (separadas por coma)</label>
+                                            <input type="text" id="adm-cat-insp-subs" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white" placeholder="Ej: Colisión vehicular, Atropello, Volcamiento">
+                                        </div>
+                                        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow">
+                                            <i class="fa-solid fa-plus mr-1"></i> Guardar Categoría / Subcategoría Inspector
+                                        </button>
+                                    </form>
+                                    <div id="admin-cat-insp-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1 text-xs"></div>
                                 </div>
                             </div>
                         </div>
@@ -6074,8 +6140,10 @@
                 onEndShiftKmChange();
             }
             if (viewId === 'view-procedure') {
+                populateInspectorProcCategories();
                 populateProcVillasDropdown();
                 renderProcEmailDirectories();
+                onProcTipoChange();
                 updateProcWhatsAppPreview();
             }
             
@@ -6323,7 +6391,7 @@
         // ADMINISTRATOR PANEL FUNCTIONS (USUARIOS, TAREAS, FLOTA, MONITOR)
         // ========================================================================
         function switchAdminTab(tabName) {
-            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'fleet', 'maintenance', 'alerts', 'sosafe', 'monitor'];
+            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'categories', 'fleet', 'maintenance', 'alerts', 'sosafe', 'monitor'];
             const target = tabs.includes(tabName) ? tabName : 'dashboard';
             tabs.forEach(t => {
                 const panel = document.getElementById(`admin-panel-${t}`);
@@ -6463,6 +6531,7 @@
             renderAdminStaffList();
             renderAdminEmailsList();
             renderAdminTasksList();
+            if (typeof renderAdminCategoriesPanel === 'function') renderAdminCategoriesPanel();
             renderAdminFleetList();
             renderAdminMaintenanceBanner();
             renderAdminMaintenancePanel();
@@ -8553,6 +8622,11 @@
             if (Array.isArray(data.scheduledServices)) {
                 mergeCallCenterServicesFromCloud(data.scheduledServices);
             }
+            if (data.customCategories && typeof data.customCategories === 'object') {
+                saveCustomCategoriesDB(data.customCategories);
+                if (typeof populateCencoCategorySelects === 'function') populateCencoCategorySelects();
+                if (typeof populateInspectorProcCategories === 'function') populateInspectorProcCategories();
+            }
             if (Array.isArray(data.cencoCameras) && data.cencoCameras.length > 0) {
                 saveCencoCamerasDB(data.cencoCameras);
             }
@@ -8865,12 +8939,219 @@
         // ========================================================================
         // FUNCIONES DE VILLAS, CORREOS Y DESPACHO DIRECTO WHATSAPP (PROCEDIMIENTOS Y TAREAS)
         // ========================================================================
+        // ========================================================================
+        // GESTIÓN MANUAL DE CATEGORÍAS Y SUBCATEGORÍAS (ADMIN -> CENCO + INSPECTORES)
+        // ========================================================================
+        const DEFAULT_INSPECTOR_CATEGORIES = {
+            'PATRULLAJE PREVENTIVO': [],
+            'VIGILANCIA ESPECIAL': [],
+            'PUNTO FIJO': [],
+            'VIGILANCIA PREVENTIVA': [],
+            'FISCALIZACIÓN': [],
+            'REPORTE DE INCIVILIDADES': [],
+            'LUMINARIAS DEFECTUOSAS': [],
+            'SOCAVONES / CALLES MALAS': [],
+            'ACCIDENTE': ['Colisión vehicular', 'Atropello', 'Volcamiento', 'Choque contra objeto fijo'],
+            'ROBOS': ['Robo en domicilio', 'Robo de vehículo / accesorios', 'Robo en comercio', 'Robo en vía pública'],
+            'INCENDIOS': ['Incendio estructural', 'Incendio de pastizal / forestal', 'Incendio vehicular', 'Quema ilegal']
+        };
+
+        function getCustomCategoriesDB() {
+            try {
+                const raw = JSON.parse(localStorage.getItem('pena_seguro_custom_categories_v1') || 'null');
+                return {
+                    cenco: (raw && typeof raw.cenco === 'object' && !Array.isArray(raw.cenco)) ? raw.cenco : {},
+                    inspector: (raw && typeof raw.inspector === 'object' && !Array.isArray(raw.inspector)) ? raw.inspector : {}
+                };
+            } catch (e) {
+                return { cenco: {}, inspector: {} };
+            }
+        }
+
+        function saveCustomCategoriesDB(obj) {
+            const clean = {
+                cenco: (obj && typeof obj.cenco === 'object' && !Array.isArray(obj.cenco)) ? obj.cenco : {},
+                inspector: (obj && typeof obj.inspector === 'object' && !Array.isArray(obj.inspector)) ? obj.inspector : {}
+            };
+            localStorage.setItem('pena_seguro_custom_categories_v1', JSON.stringify(clean));
+        }
+
+        function getEffectiveCencoCategories() {
+            const out = {};
+            Object.keys(CENCO_CATEGORIES || {}).forEach(k => { out[k] = (CENCO_CATEGORIES[k] || []).slice(); });
+            const custom = getCustomCategoriesDB().cenco || {};
+            Object.keys(custom).forEach(k => {
+                const subs = Array.isArray(custom[k]) ? custom[k] : [];
+                if (!out[k]) out[k] = [];
+                subs.forEach(s => { if (s && !out[k].includes(s)) out[k].push(s); });
+                if (out[k].length === 0) out[k].push('General');
+            });
+            return out;
+        }
+
+        function getEffectiveInspectorCategories() {
+            const out = {};
+            Object.keys(DEFAULT_INSPECTOR_CATEGORIES).forEach(k => { out[k] = DEFAULT_INSPECTOR_CATEGORIES[k].slice(); });
+            const custom = getCustomCategoriesDB().inspector || {};
+            Object.keys(custom).forEach(k => {
+                const subs = Array.isArray(custom[k]) ? custom[k] : [];
+                if (!out[k]) out[k] = [];
+                subs.forEach(s => { if (s && !out[k].includes(s)) out[k].push(s); });
+            });
+            return out;
+        }
+
+        function populateInspectorProcCategories() {
+            const sel = document.getElementById('proc-tipo');
+            if (!sel) return;
+            const prev = sel.value;
+            const cats = getEffectiveInspectorCategories();
+            const labelMap = {
+                'FISCALIZACIÓN': 'FISCALIZACIÓN (Parte / Infracción)',
+                'ACCIDENTE': 'ACCIDENTE (Tránsito / Colisión / Atropello)',
+                'ROBOS': 'ROBOS (Domicilio / Vehículo / Comercio)',
+                'INCENDIOS': 'INCENDIOS (Estructural / Pastizal / Vehicular)'
+            };
+            sel.innerHTML = Object.keys(cats).map(c => `<option value="${c.replace(/"/g, '&quot;')}">${labelMap[c] || c}</option>`).join('');
+            if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+            onProcTipoChange();
+        }
+
+        async function saveAdminCustomCategory(e, scope) {
+            e.preventDefault();
+            const isCenco = scope === 'cenco';
+            const nameEl = document.getElementById(isCenco ? 'adm-cat-cenco-name' : 'adm-cat-insp-name');
+            const subsEl = document.getElementById(isCenco ? 'adm-cat-cenco-subs' : 'adm-cat-insp-subs');
+            let catName = (nameEl?.value || '').trim();
+            if (!catName) return;
+            if (!isCenco) catName = catName.toUpperCase();
+            const newSubs = (subsEl?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+
+            const db = getCustomCategoriesDB();
+            const bucket = isCenco ? db.cenco : db.inspector;
+            if (!Array.isArray(bucket[catName])) bucket[catName] = [];
+            newSubs.forEach(s => { if (!bucket[catName].includes(s)) bucket[catName].push(s); });
+            saveCustomCategoriesDB(db);
+
+            if (nameEl) nameEl.value = '';
+            if (subsEl) subsEl.value = '';
+            renderAdminCategoriesPanel();
+            if (typeof populateCencoCategorySelects === 'function') populateCencoCategorySelects();
+            populateInspectorProcCategories();
+            showToast(`✓ Categoría "${catName}" guardada y sincronizando a todos los equipos...`, 'bg-emerald-600');
+            try {
+                await sendPayloadToGoogleSheets({ action: 'ADMIN_SAVE_CATEGORIES', customCategories: db });
+            } catch (err) {}
+        }
+
+        async function deleteAdminCustomCategory(scope, catName, subName = '') {
+            const db = getCustomCategoriesDB();
+            const bucket = scope === 'cenco' ? db.cenco : db.inspector;
+            if (!bucket[catName]) return;
+            if (subName) {
+                bucket[catName] = bucket[catName].filter(s => s !== subName);
+                if (bucket[catName].length === 0 && (scope === 'cenco' ? CENCO_CATEGORIES[catName] : DEFAULT_INSPECTOR_CATEGORIES[catName])) {
+                    delete bucket[catName];
+                }
+            } else {
+                if (!confirm(`¿Eliminar la categoría personalizada "${catName}"?`)) return;
+                delete bucket[catName];
+            }
+            saveCustomCategoriesDB(db);
+            renderAdminCategoriesPanel();
+            if (typeof populateCencoCategorySelects === 'function') populateCencoCategorySelects();
+            populateInspectorProcCategories();
+            showToast('✓ Categoría actualizada en la nube', 'bg-amber-600');
+            try {
+                await sendPayloadToGoogleSheets({ action: 'ADMIN_SAVE_CATEGORIES', customCategories: db });
+            } catch (err) {}
+        }
+
+        function renderAdminCategoriesPanel() {
+            const escH = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const escJs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const custom = getCustomCategoriesDB();
+
+            // 1. CENCO
+            const cencoEff = getEffectiveCencoCategories();
+            const cDl = document.getElementById('adm-cat-cenco-datalist');
+            if (cDl) cDl.innerHTML = Object.keys(cencoEff).map(c => `<option value="${escH(c)}">`).join('');
+            const cList = document.getElementById('admin-cat-cenco-list');
+            if (cList) {
+                cList.innerHTML = Object.keys(cencoEff).map(cat => {
+                    const isCustomCat = !CENCO_CATEGORIES[cat];
+                    const customSubs = custom.cenco?.[cat] || [];
+                    const subsHtml = (cencoEff[cat] || []).map(sub => {
+                        const isCustomSub = customSubs.includes(sub);
+                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isCustomSub ? 'bg-cyan-100 text-cyan-900 border border-cyan-300' : 'bg-slate-100 text-slate-700'}">
+                            ${escH(sub)}
+                            ${isCustomSub ? `<button type="button" onclick="deleteAdminCustomCategory('cenco','${escJs(cat)}','${escJs(sub)}')" class="text-red-600 hover:text-red-800 font-black ml-0.5">&times;</button>` : ''}
+                        </span>`;
+                    }).join('');
+                    return `
+                        <div class="p-2.5 rounded-xl border ${isCustomCat ? 'border-cyan-300 bg-cyan-50/50' : 'border-slate-200 bg-white'} space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-extrabold text-slate-800">${escH(cat)} ${isCustomCat ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-cyan-600 text-white text-[9px]">NUEVA</span>' : ''}</span>
+                                ${isCustomCat ? `<button type="button" onclick="deleteAdminCustomCategory('cenco','${escJs(cat)}')" class="text-[10px] font-bold text-red-600 hover:underline">Eliminar</button>` : ''}
+                            </div>
+                            <div class="flex flex-wrap gap-1">${subsHtml}</div>
+                        </div>`;
+                }).join('');
+            }
+
+            // 2. Inspectores
+            const inspEff = getEffectiveInspectorCategories();
+            const iDl = document.getElementById('adm-cat-insp-datalist');
+            if (iDl) iDl.innerHTML = Object.keys(inspEff).map(c => `<option value="${escH(c)}">`).join('');
+            const iList = document.getElementById('admin-cat-insp-list');
+            if (iList) {
+                iList.innerHTML = Object.keys(inspEff).map(cat => {
+                    const isCustomCat = !DEFAULT_INSPECTOR_CATEGORIES[cat];
+                    const customSubs = custom.inspector?.[cat] || [];
+                    const subsHtml = (inspEff[cat] || []).length > 0
+                        ? (inspEff[cat] || []).map(sub => {
+                            const isCustomSub = customSubs.includes(sub);
+                            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isCustomSub ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-slate-100 text-slate-700'}">
+                                ${escH(sub)}
+                                ${isCustomSub ? `<button type="button" onclick="deleteAdminCustomCategory('inspector','${escJs(cat)}','${escJs(sub)}')" class="text-red-600 hover:text-red-800 font-black ml-0.5">&times;</button>` : ''}
+                            </span>`;
+                        }).join('')
+                        : `<span class="text-[10px] text-slate-400 italic">Sin subcategorías (selección directa)</span>`;
+                    return `
+                        <div class="p-2.5 rounded-xl border ${isCustomCat ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'} space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-extrabold text-slate-800">${escH(cat)} ${isCustomCat ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px]">NUEVA</span>' : ''}</span>
+                                ${isCustomCat ? `<button type="button" onclick="deleteAdminCustomCategory('inspector','${escJs(cat)}')" class="text-[10px] font-bold text-red-600 hover:underline">Eliminar</button>` : ''}
+                            </div>
+                            <div class="flex flex-wrap gap-1">${subsHtml}</div>
+                        </div>`;
+                }).join('');
+            }
+        }
+
         function onProcTipoChange() {
             const tipo = document.getElementById('proc-tipo')?.value || '';
             const subFisc = document.getElementById('proc-sub-fiscalizacion');
             const subInci = document.getElementById('proc-sub-incivilidades');
+            const subCustWrap = document.getElementById('proc-sub-custom-wrap');
+            const subCustSel = document.getElementById('proc-sub-custom');
             if (subFisc) subFisc.classList.toggle('hidden', tipo !== 'FISCALIZACIÓN');
             if (subInci) subInci.classList.toggle('hidden', tipo !== 'REPORTE DE INCIVILIDADES');
+
+            const effCats = getEffectiveInspectorCategories();
+            const subs = (tipo !== 'FISCALIZACIÓN' && tipo !== 'REPORTE DE INCIVILIDADES' && Array.isArray(effCats[tipo])) ? effCats[tipo] : [];
+            if (subCustWrap && subCustSel) {
+                if (subs.length > 0) {
+                    const prev = subCustSel.value;
+                    subCustSel.innerHTML = `<option value="">Seleccione subcategoría (opcional)...</option>` +
+                        subs.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+                    if (prev && subs.includes(prev)) subCustSel.value = prev;
+                    subCustWrap.classList.remove('hidden');
+                } else {
+                    subCustSel.innerHTML = '<option value="">Seleccione subcategoría...</option>';
+                    subCustWrap.classList.add('hidden');
+                }
+            }
             updateProcWhatsAppPreview();
         }
 
@@ -9040,6 +9321,9 @@
                 lines.push(`${b}  ↳ INSPECTOR TESTIGO:${b} ${(document.getElementById('proc-testigo')?.value || '').trim() || '[PENDIENTE]'}`);
             } else if (tipoProc === 'REPORTE DE INCIVILIDADES') {
                 lines.push(`${b}  ↳ INCIVILIDAD:${b} ${document.getElementById('proc-tipo-incivilidad')?.value || '[SIN ESPECIFICAR]'}`);
+            } else {
+                const subCustom = document.getElementById('proc-sub-custom')?.value || '';
+                if (subCustom) lines.push(`${b}  ↳ SUBCATEGORÍA:${b} ${subCustom}`);
             }
 
             lines.push(`${b}• CALLE O VILLA:${b} ${calle}`);
@@ -9151,6 +9435,9 @@
             } else if (tipoProc === 'REPORTE DE INCIVILIDADES') {
                 const subInc = document.getElementById('proc-tipo-incivilidad')?.value || '';
                 if (subInc) detalle = `[Incivilidad: ${subInc}] ${detalle}`;
+            } else {
+                const subCustom = document.getElementById('proc-sub-custom')?.value || '';
+                if (subCustom) detalle = `[Subcategoría: ${subCustom}] ${detalle}`;
             }
 
             const procFotoFile = getPhotoFile('proc');
@@ -12946,29 +13233,37 @@
                 ccDiscEl.innerHTML = '<option value="">Categoría</option>' +
                     CENCO_DISCARD_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
             }
-            const cats = Object.keys(CENCO_CATEGORIES);
+            const effCencoCats = typeof getEffectiveCencoCategories === 'function' ? getEffectiveCencoCategories() : CENCO_CATEGORIES;
+            const cats = Object.keys(effCencoCats);
             const telCat = document.getElementById('tel-categoria');
             const ccEmCat = document.getElementById('cc-em-categoria');
             const cctvCat = document.getElementById('cctv-categoria');
             if (telCat) {
+                const prev = telCat.value;
                 telCat.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+                if (prev && cats.includes(prev)) telCat.value = prev;
                 populateCencoSubcategories('tel-categoria', 'tel-subcategoria');
             }
             if (ccEmCat) {
+                const prev = ccEmCat.value;
                 ccEmCat.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+                if (prev && cats.includes(prev)) ccEmCat.value = prev;
                 populateCencoSubcategories('cc-em-categoria', 'cc-em-subcategoria');
             }
             if (cctvCat) {
+                const prev = cctvCat.value;
                 cctvCat.innerHTML = ['Reportes de Bitácora de un Operador de CCTV y apoyo', ...cats.filter(c => c !== 'Reportes de Bitácora de un Operador de CCTV y apoyo')]
                     .map(c => `<option value="${c}">${c}</option>`).join('');
+                if (prev && cats.includes(prev)) cctvCat.value = prev;
             }
         }
 
         function populateCencoSubcategories(catId, subId) {
-            const cat = document.getElementById(catId)?.value || Object.keys(CENCO_CATEGORIES)[0];
+            const effCencoCats = typeof getEffectiveCencoCategories === 'function' ? getEffectiveCencoCategories() : CENCO_CATEGORIES;
+            const cat = document.getElementById(catId)?.value || Object.keys(effCencoCats)[0];
             const subEl = document.getElementById(subId);
             if (!subEl) return;
-            const subs = CENCO_CATEGORIES[cat] || ['General'];
+            const subs = effCencoCats[cat] || ['General'];
             subEl.innerHTML = subs.map(s => `<option value="${s}">${s}</option>`).join('');
         }
 
