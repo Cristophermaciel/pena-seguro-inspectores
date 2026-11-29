@@ -8891,16 +8891,38 @@
             const selectedUnit = getFleetDB().find(f => f.nombre === selectedMovil);
             const lastRecordedKm = Number(selectedUnit?.kmActual || 0);
 
+            if (isNaN(enteredKm) || enteredKm <= 0 || enteredKm > 999999) {
+                showToast('⚠️ Error: Kilometraje inválido (máximo permitido 999.999 km). Revisa los dígitos del odómetro.', 'bg-red-600');
+                document.getElementById('km-inicial')?.focus();
+                return;
+            }
             if (selectedUnit && lastRecordedKm > 0) {
                 if (enteredKm < lastRecordedKm) {
                     openKmMismatchModal(selectedUnit, enteredKm);
                     showToast(`Error: Km inicial (${formatKm(enteredKm)}) menor al último registrado (${formatKm(lastRecordedKm)} km)`, 'bg-red-600');
                     return;
                 }
+                const kmDiff = enteredKm - lastRecordedKm;
+                if (kmDiff > 50000) {
+                    showToast(`🚫 Kilometraje bloqueado: diferencia imposible de +${formatKm(kmDiff)} km respecto al último registro (${formatKm(lastRecordedKm)} km). Revisa si pusiste un dígito de más.`, 'bg-red-700');
+                    document.getElementById('km-inicial')?.focus();
+                    return;
+                }
                 if (enteredKm > lastRecordedKm && AppState.confirmedKmOverride !== `${selectedMovil}:${enteredKm}`) {
                     openKmMismatchModal(selectedUnit, enteredKm);
                     return;
                 }
+            }
+            const diffTxt = (selectedUnit && lastRecordedKm > 0)
+                ? `\n• Último registrado: ${formatKm(lastRecordedKm)} km (Diferencia: +${formatKm(enteredKm - lastRecordedKm)} km)`
+                : '';
+            const warnLarge = (selectedUnit && lastRecordedKm > 0 && (enteredKm - lastRecordedKm) > 1000)
+                ? '\n\n⚠️ ATENCIÓN: La diferencia supera 1.000 km. Verifica cuidadosamente el odómetro.'
+                : '';
+            const okKmStart = confirm(`¿Estás seguro de colocar este kilometraje?\n\n• Móvil: ${selectedMovil}\n• Kilometraje ingresado: ${formatKm(enteredKm)} km${diffTxt}${warnLarge}\n\nPresiona ACEPTAR solo si coincide exactamente con el tablero del vehículo.`);
+            if (!okKmStart) {
+                document.getElementById('km-inicial')?.focus();
+                return;
             }
             AppState.confirmedKmOverride = '';
             
@@ -9176,16 +9198,30 @@
         // 5. Form End Shift (Registra Cierre de Turno y Km Recorridos en Excel Drive y libera la sesión)
         document.getElementById('form-end-shift').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const kmTermino = parseInt(document.getElementById('km-termino').value);
-            const kmInicial = parseInt(AppState.kmInicial);
+            const kmTermino = parseInt(document.getElementById('km-termino').value, 10);
+            const kmInicial = parseInt(AppState.kmInicial, 10);
             
-            if (kmTermino < kmInicial) {
-                showToast('Error: Km Término inferior a Km Inicial', 'bg-red-600');
+            if (isNaN(kmTermino) || kmTermino <= 0 || kmTermino > 999999) {
+                showToast('⚠️ Error: Kilometraje de término inválido (máximo 999.999 km). Revisa el tablero.', 'bg-red-600');
+                document.getElementById('km-termino')?.focus();
                 return;
             }
-            if ((kmTermino - kmInicial) > 500) {
-                const okHuge = confirm(`⚠️ ATENCIÓN: Estás registrando ${formatKm(kmTermino - kmInicial)} km recorridos en un solo turno (de ${formatKm(kmInicial)} a ${formatKm(kmTermino)} km).\n\n¿Confirmas que el odómetro realmente marca ${formatKm(kmTermino)} km y no hay un error de digitación?`);
-                if (!okHuge) return;
+            if (kmTermino < kmInicial) {
+                showToast('Error: Km Término inferior a Km Inicial', 'bg-red-600');
+                document.getElementById('km-termino')?.focus();
+                return;
+            }
+            const kmRec = kmTermino - kmInicial;
+            if (kmRec > 2000) {
+                showToast(`🚫 Kilometraje bloqueado: es imposible recorrer ${formatKm(kmRec)} km en un solo turno (de ${formatKm(kmInicial)} a ${formatKm(kmTermino)} km). Corrige los dígitos.`, 'bg-red-700');
+                document.getElementById('km-termino')?.focus();
+                return;
+            }
+            const warnTurn = kmRec > 450 ? '\n\n⚠️ ATENCIÓN: Recorrido superior a 450 km en un turno. Verifica el tablero.' : '';
+            const okKmEnd = confirm(`¿Estás seguro de colocar este kilometraje de término?\n\n• Móvil: ${AppState.movil}\n• Km Inicial: ${formatKm(kmInicial)} km\n• Km Término ingresado: ${formatKm(kmTermino)} km\n• Recorrido del turno: ${formatKm(kmRec)} km${warnTurn}\n\nPresiona ACEPTAR para confirmar y cerrar tu turno.`);
+            if (!okKmEnd) {
+                document.getElementById('km-termino')?.focus();
+                return;
             }
 
             const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -9745,12 +9781,31 @@
         function saveCencoCamerasDB(list) {
             localStorage.setItem(STORAGE_KEYS.CENCO_CAMERAS, JSON.stringify(list));
         }
+        function markCencoShiftClosedLocally(turnoCencoId) {
+            if (!turnoCencoId) return;
+            try {
+                const key = 'pena_seguro_recently_closed_cenco_shifts_v1';
+                const now = Date.now();
+                const map = JSON.parse(localStorage.getItem(key) || '{}');
+                map[String(turnoCencoId)] = now;
+                Object.keys(map).forEach(k => { if (now - map[k] > 15 * 60 * 1000) delete map[k]; });
+                localStorage.setItem(key, JSON.stringify(map));
+            } catch (e) {}
+        }
+        function isCencoShiftClosedLocally(turnoCencoId) {
+            if (!turnoCencoId) return false;
+            try {
+                const map = JSON.parse(localStorage.getItem('pena_seguro_recently_closed_cenco_shifts_v1') || '{}');
+                const ts = map[String(turnoCencoId)];
+                return Boolean(ts && (Date.now() - ts) < 15 * 60 * 1000);
+            } catch (e) { return false; }
+        }
         function getActiveCencoShift() {
             try {
                 const localS = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_ACTIVE_SHIFT) || 'null');
-                if (localS && String(localS.estado || '').toUpperCase() === 'ACTIVO') return localS;
+                if (localS && String(localS.estado || '').toUpperCase() === 'ACTIVO' && !isCencoShiftClosedLocally(localS.turnoCencoId)) return localS;
                 const cloudList = getCencoShiftsDB();
-                const cloudActive = cloudList.find(s => s && String(s.estado || '').toUpperCase() === 'ACTIVO');
+                const cloudActive = cloudList.find(s => s && String(s.estado || '').toUpperCase() === 'ACTIVO' && !isCencoShiftClosedLocally(s.turnoCencoId));
                 if (cloudActive) {
                     saveActiveCencoShift(cloudActive);
                     return cloudActive;
@@ -15889,8 +15944,13 @@
                     const rawVal = (inp?.value || '').trim();
                     const hasKmTerm = rawVal !== '';
                     const kmTerm = hasKmTerm ? Number(rawVal) : '';
-                    if (hasKmTerm && (isNaN(kmTerm) || kmTerm < kmIni)) {
-                        showToast(`⚠️ El Km de término de ${row.dataset.movil} debe ser ≥ ${kmIni} (o dejarlo vacío)`, 'bg-red-600');
+                    if (hasKmTerm && (isNaN(kmTerm) || kmTerm < kmIni || kmTerm > 999999)) {
+                        showToast(`⚠️ El Km de término de ${row.dataset.movil} debe estar entre ${formatKm(kmIni)} y 999.999 km (o dejarlo vacío)`, 'bg-red-600');
+                        inp?.focus();
+                        return;
+                    }
+                    if (hasKmTerm && (kmTerm - kmIni) > 2000) {
+                        showToast(`🚫 Kilometraje bloqueado en ${row.dataset.movil}: diferencia imposible de +${formatKm(kmTerm - kmIni)} km en un solo turno. Revisa los dígitos.`, 'bg-red-700');
                         inp?.focus();
                         return;
                     }
@@ -15904,6 +15964,13 @@
                         kmTermino: hasKmTerm ? kmTerm : '',
                         kmRecorridos: hasKmTerm ? Math.max(0, kmTerm - kmIni) : 0
                     });
+                }
+
+                const conKm = vehiculosCierre.filter(v => v.kmTermino !== '');
+                if (conKm.length > 0) {
+                    const resumenKm = conKm.map(v => `• ${v.movil}: ${formatKm(v.kmInicial)} → ${formatKm(v.kmTermino)} km (+${formatKm(v.kmRecorridos)} km)`).join('\n');
+                    const okVehKm = confirm(`¿Estás seguro de colocar estos kilometrajes de término?\n\n${resumenKm}\n\nPresiona ACEPTAR para confirmar, cerrar el turno y salir al inicio de sesión.`);
+                    if (!okVehKm) return;
                 }
 
                 const btn = document.getElementById('btn-cenco-confirm-close-pdf');
@@ -15982,7 +16049,8 @@
                         totalFinalizados: incidents.filter(i => i.estado === 'FINALIZADO').length
                     });
 
-                    const pdfDataUri = generateCencoShiftPDF(closedShift, true);
+                    // Generar PDF en memoria SIN abrir ni descargar ventana, para subir a Drive y notificar por Telegram
+                    const pdfDataUri = generateCencoShiftPDF(closedShift, false);
                     const res = await sendPayloadToGoogleSheets(Object.assign({
                         action: 'CENCO_CERRAR_TURNO',
                         pdfBase64: pdfDataUri || '',
@@ -15990,6 +16058,7 @@
                     }, closedShift));
                     if (res && res.pdfUrl) closedShift.pdfUrl = res.pdfUrl;
 
+                    markCencoShiftClosedLocally(closedShift.turnoCencoId);
                     const shifts = getCencoShiftsDB();
                     const sIdx = shifts.findIndex(s => s.turnoCencoId === closedShift.turnoCencoId);
                     if (sIdx >= 0) shifts[sIdx] = closedShift; else shifts.unshift(closedShift);
@@ -15997,13 +16066,24 @@
                     saveActiveCencoShift(null);
 
                     closeCencoCloseShiftModal();
+                    document.getElementById('form-cenco-close-shift')?.reset();
                     updateCencoShiftHeaderUI();
                     renderConformacionSummaryCard();
                     renderGpsGeofencePanel();
                     populateCentralActiveVehiclesSelect();
                     renderAllCencoPanels();
-                    switchCencoModule('turnos');
-                    showToast(`✓ Turno cerrado: ${vehiculosCierre.length} vehículo(s) cerrado(s), ${closedGeoLocal} geocerca(s) finalizada(s) y mapa limpio`, 'bg-emerald-600');
+
+                    // Cerrar sesión limpiamente y volver al Login listo para el próximo turno (sin refrescar página)
+                    if (CencoState.pollTimer) { clearInterval(CencoState.pollTimer); CencoState.pollTimer = null; }
+                    if (CencoState.clockTimer) { clearInterval(CencoState.clockTimer); CencoState.clockTimer = null; }
+                    AppState.isLoggedIn = false;
+                    AppState.turnoActivo = false;
+                    AppState.maintAlertShownThisLogin = false;
+                    AppState.cencoActiveRoleOverride = '';
+                    localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+                    document.getElementById('form-login')?.reset();
+                    navigateTo('view-login');
+                    showToast(`✓ Turno cerrado y enviado a Drive/Telegram (${vehiculosCierre.length} móvil(es)). Sesión cerrada para el próximo turno.`, 'bg-emerald-600');
                 } finally {
                     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-file-pdf"></i> CERRAR TURNO Y GENERAR PDF OFICIAL'; }
                 }
