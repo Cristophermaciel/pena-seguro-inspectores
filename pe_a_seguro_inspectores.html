@@ -6044,11 +6044,27 @@
                 populateVehicleSelectDropdown();
                 renderSetupMaintenanceSummary();
                 onSetupVehicleOrKmChange();
+                startInspectorQuadSyncTimer();
+                if (!window._lastSetupAutoSyncMs || (Date.now() - window._lastSetupAutoSyncMs) > 10000) {
+                    window._lastSetupAutoSyncMs = Date.now();
+                    syncBootstrapFromCloud(false);
+                }
             }
             if (viewId === 'view-menu') {
                 renderMenuVehicleMaintenanceBanner();
                 renderInspectorQuadrantPatrols();
                 startInspectorQuadSyncTimer();
+                if (!window._lastMenuAutoSyncMs || (Date.now() - window._lastMenuAutoSyncMs) > 15000) {
+                    window._lastMenuAutoSyncMs = Date.now();
+                    syncBootstrapFromCloud(false);
+                }
+            }
+            if (window._pendingPwaReload && ['view-login', 'view-setup', 'view-menu'].includes(viewId)) {
+                window._pendingPwaReload = false;
+                if (AppState.isLoggedIn || AppState.turnoActivo) saveActiveSessionState(viewId);
+                showToast('✨ Aplicando última actualización del sistema...', 'bg-cyan-700');
+                setTimeout(() => window.location.reload(), 600);
+                return;
             }
             if (viewId === 'view-end-shift') {
                 updateBadgeAndTasks();
@@ -8573,12 +8589,17 @@
                 renderIntelWorkspace('insp');
             }
             if (document.getElementById('view-setup')?.classList.contains('active')) {
+                populateVehicleSelectDropdown();
                 renderSetupMaintenanceSummary();
-                onSetupVehicleOrKmChange();
+                onSetupVehicleOrKmChange(false);
             }
             if (document.getElementById('view-menu')?.classList.contains('active')) {
+                updateBadgeAndTasks();
                 renderMenuVehicleMaintenanceBanner();
                 renderInspectorQuadrantPatrols();
+            }
+            if (document.getElementById('view-end-shift')?.classList.contains('active')) {
+                onEndShiftKmChange();
             }
             if (AppState.isLoggedIn) {
                 maybeShowLoginMaintenanceAlert(AppState.userRole);
@@ -9821,8 +9842,35 @@
             }
 
             if ('serviceWorker' in navigator && !isGasIframe && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-                navigator.serviceWorker.register('./sw.js').then((reg) => {
+                let swReloading = false;
+                const isSafeToAutoReload = () => {
+                    const activeEl = document.activeElement;
+                    const isTyping = activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+                    if (isTyping) return false;
+                    const busyViews = ['view-procedure', 'view-checklist', 'view-end-shift'];
+                    if (busyViews.some(id => document.getElementById(id)?.classList.contains('active'))) return false;
+                    const openModals = ['cenco-close-shift-modal', 'cenco-conformacion-modal', 'cenco-dispatch-modal'];
+                    if (openModals.some(id => !document.getElementById(id)?.classList.contains('hidden'))) return false;
+                    return true;
+                };
+                navigator.serviceWorker.addEventListener('controllerchange', () => {
+                    if (swReloading) return;
+                    if (isSafeToAutoReload()) {
+                        swReloading = true;
+                        if (AppState.isLoggedIn || AppState.turnoActivo) saveActiveSessionState();
+                        showToast('✨ Sistema actualizado automáticamente a la última versión', 'bg-cyan-700');
+                        setTimeout(() => window.location.reload(), 700);
+                    } else {
+                        window._pendingPwaReload = true;
+                        showToast('✨ Nueva versión lista: se aplicará automáticamente al terminar tu registro', 'bg-cyan-700');
+                    }
+                });
+                navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+                    window._pwaSwReg = reg;
                     reg.update().catch(() => {});
+                    setInterval(() => {
+                        if (!document.hidden) reg.update().catch(() => {});
+                    }, 120000);
                 }).catch(() => {});
             }
 
@@ -9853,11 +9901,14 @@
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden' && (AppState.isLoggedIn || AppState.turnoActivo)) {
                 saveActiveSessionState();
-            } else if (document.visibilityState === 'visible' && AppState.isLoggedIn) {
-                const now = Date.now();
-                if (now - (window._lastResumeSyncMs || 0) > 10000) {
-                    window._lastResumeSyncMs = now;
-                    syncBootstrapFromCloud(false);
+            } else if (document.visibilityState === 'visible') {
+                if (window._pwaSwReg) window._pwaSwReg.update().catch(() => {});
+                if (AppState.isLoggedIn) {
+                    const now = Date.now();
+                    if (now - (window._lastResumeSyncMs || 0) > 10000) {
+                        window._lastResumeSyncMs = now;
+                        syncBootstrapFromCloud(false);
+                    }
                 }
             }
         });
@@ -11728,7 +11779,10 @@
         function startInspectorQuadSyncTimer() {
             if (window._inspQuadSyncTimer) return;
             window._inspQuadSyncTimer = setInterval(() => {
-                if (!document.hidden && AppState.turnoActivo && document.getElementById('view-menu')?.classList.contains('active')) {
+                if (document.hidden) return;
+                const inMenu = AppState.turnoActivo && document.getElementById('view-menu')?.classList.contains('active');
+                const inSetup = AppState.isLoggedIn && document.getElementById('view-setup')?.classList.contains('active');
+                if (inMenu || inSetup) {
                     syncBootstrapFromCloud(false);
                 }
             }, 45000);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pena-seguro-1410-cache-v108';
+const CACHE_NAME = 'pena-seguro-1410-cache-v109';
 const APP_SHELL = [
   './',
   './index.html',
@@ -57,8 +57,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isAppHtml = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
   event.respondWith(
-    fetch(req)
+    fetch(isAppHtml ? new Request(req, { cache: 'no-store' }) : req)
       .then((networkRes) => {
         if (networkRes && networkRes.status === 200) {
           const clone = networkRes.clone();
