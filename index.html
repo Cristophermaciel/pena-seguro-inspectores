@@ -3711,13 +3711,12 @@
                                 <table class="w-full text-left border-collapse text-xs">
                                     <thead>
                                         <tr class="cad-elevated border-b cad-border cad-muted uppercase text-[11px]">
-                                            <th class="py-2.5 px-3">Folio / Fecha</th>
+                                            <th class="py-2.5 px-3">Fecha / Folio</th>
                                             <th class="py-2.5 px-3">Turno</th>
                                             <th class="py-2.5 px-3">Estado</th>
-                                            <th class="py-2.5 px-3">Operador / Rol</th>
-                                            <th class="py-2.5 px-3">Puesto</th>
-                                            <th class="py-2.5 px-3">Totales</th>
-                                            <th class="py-2.5 px-3 text-right">Reporte PDF</th>
+                                            <th class="py-2.5 px-3">Operadores</th>
+                                            <th class="py-2.5 px-3">Vehículos y Resumen</th>
+                                            <th class="py-2.5 px-3 text-right">Reporte</th>
                                         </tr>
                                     </thead>
                                     <tbody id="cenco-shifts-tbody" class="divide-y divide-slate-800/70"></tbody>
@@ -14994,30 +14993,132 @@
         function renderCencoShiftsHistory() {
             const tbody = document.getElementById('cenco-shifts-tbody');
             if (!tbody) return;
-            const shifts = getCencoShiftsDB();
-            if (shifts.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="py-10 text-center cad-muted">Aún no hay turnos CENCO registrados.</td></tr>';
+            const allShifts = getCencoShiftsDB();
+
+            // Separar turnos oficiales del Despachador de salidas complementarias OP-FIN- (Call Center, CCTV, Malloquito)
+            const officialShifts = allShifts.filter(s => s && !String(s.turnoCencoId || '').toUpperCase().startsWith('OP-FIN-'));
+            const opLogs = allShifts.filter(s => s && String(s.turnoCencoId || '').toUpperCase().startsWith('OP-FIN-'));
+
+            if (officialShifts.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center cad-muted">Aún no hay turnos oficiales CENCO registrados por el Despachador.</td></tr>';
                 return;
             }
-            tbody.innerHTML = shifts.map(s => `
-                <tr class="hover:bg-blue-500/5">
-                    <td class="py-2.5 px-3">
-                        <div class="font-mono font-bold text-blue-400">${s.turnoCencoId}</div>
-                        <div class="text-[10px] cad-muted">${s.fechaInicio}</div>
-                    </td>
-                    <td class="py-2.5 px-3 font-bold cad-text">${s.rangoHorario}</td>
-                    <td class="py-2.5 px-3">${s.estado === 'ACTIVO' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Abierto</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">Cerrado</span>'}</td>
-                    <td class="py-2.5 px-3 cad-text"><div class="font-semibold">${s.operador}</div><div class="text-[10px] cad-muted">${s.rolCenco}</div></td>
-                    <td class="py-2.5 px-3 cad-muted">${s.puesto}</td>
-                    <td class="py-2.5 px-3 cad-text">Ing: <strong>${s.totalIngresados || 0}</strong> • Fin: <strong>${s.totalFinalizados || 0}</strong></td>
-                    <td class="py-2.5 px-3 text-right">
-                        ${(s.pdfUrl && s.pdfUrl.startsWith('http'))
-                            ? `<a href="${s.pdfUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> PDF Drive</a>`
-                            : `<button type="button" onclick="generateCencoShiftPDF(${JSON.stringify(s).replace(/"/g, '&quot;')}, true)" class="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/40 text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> PDF</button>`
-                        }
-                    </td>
-                </tr>
-            `).join('');
+
+            const getInitials = (name) => {
+                const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+                if (parts.length === 0) return 'OP';
+                if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+                return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+            };
+            const roleColor = (rol) => {
+                const r = String(rol || '').toUpperCase();
+                if (r.includes('DESPACHADOR')) return 'bg-blue-600/35 text-blue-200 border-blue-400/60';
+                if (r.includes('TELEFONISTA')) return 'bg-cyan-600/30 text-cyan-200 border-cyan-400/50';
+                if (r.includes('MALLOQUITO')) return 'bg-teal-600/30 text-teal-200 border-teal-400/50';
+                if (r.includes('CCTV')) return 'bg-emerald-600/30 text-emerald-200 border-emerald-400/50';
+                return 'bg-slate-700/70 text-slate-200 border-slate-500/50';
+            };
+            const extractDateDay = (str) => {
+                const m = String(str || '').match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/);
+                return m ? m[1].replace(/\//g, '-') : String(str || '').slice(0, 10);
+            };
+            const turnoShort = (rango) => {
+                const r = String(rango || '').toUpperCase();
+                if (r === 'MANANA') return '1er';
+                if (r === 'TARDE') return '2do';
+                if (r === 'NOCHE') return '3er';
+                return rango || '-';
+            };
+
+            tbody.innerHTML = officialShifts.map(s => {
+                const isOpen = String(s.estado || '').toUpperCase() === 'ACTIVO';
+                const dayStr = extractDateDay(s.fechaInicio);
+                const rangoUp = String(s.rangoHorario || '').toUpperCase();
+
+                // Recolectar TODOS los operadores que trabajaron en este turno (Despachador + Conformación + salidas OP-FIN-)
+                const opMap = new Map();
+                const addOp = (name, rol, extra = '') => {
+                    const clean = String(name || '').trim();
+                    if (!clean || clean === '-') return;
+                    const key = clean.toUpperCase();
+                    if (!opMap.has(key)) opMap.set(key, { name: clean, rol: rol || 'OPERADOR', extra });
+                    else if (extra && !opMap.get(key).extra) opMap.get(key).extra = extra;
+                };
+                addOp(s.operador, s.rolCenco || 'CENCO_DESPACHADOR', 'Despachador Principal');
+                if (s.conformacion) {
+                    const c = s.conformacion;
+                    addOp(c.cenco1410?.despachador, 'CENCO_DESPACHADOR');
+                    addOp(c.cenco1410?.telefonista, 'CENCO_TELEFONISTA');
+                    addOp(c.cenco1410?.cctv, 'CENCO_CCTV');
+                    addOp(c.malloquito?.cctv1, 'CENCO_MALLOQUITO');
+                    addOp(c.malloquito?.cctv2, 'CENCO_MALLOQUITO');
+                    addOp(c.lasPraderas?.cctv1, 'CENCO_CCTV');
+                    addOp(c.lasPraderas?.cctv2, 'CENCO_CCTV');
+                }
+                opLogs.forEach(op => {
+                    const sameStart = op.fechaInicio && s.fechaInicio && String(op.fechaInicio).trim() === String(s.fechaInicio).trim();
+                    const sameDayRango = extractDateDay(op.fechaInicio) === dayStr && String(op.rangoHorario || '').toUpperCase() === rangoUp;
+                    if (sameStart || sameDayRango) {
+                        addOp(op.operador, op.rolCenco || op.puesto || 'OPERADOR', op.fechaCierre ? `Salida: ${op.fechaCierre}` : '');
+                    }
+                });
+
+                const opsArr = Array.from(opMap.values());
+                const opsHtml = `
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        ${opsArr.map(o => `
+                            <span title="${escCcHtml(o.name)} (${escCcHtml(String(o.rol).replace('CENCO_', ''))}${o.extra ? ' • ' + escCcHtml(o.extra) : ''})"
+                                  class="inline-flex items-center justify-center w-7 h-7 rounded-full border text-[10px] font-black cursor-help ${roleColor(o.rol)}">
+                                ${escCcHtml(getInitials(o.name))}
+                            </span>
+                        `).join('')}
+                    </div>
+                    <div class="text-[10px] cad-muted mt-1 truncate max-w-[220px]" title="${escCcHtml(opsArr.map(o => o.name).join(', '))}">
+                        <strong class="cad-text">${escCcHtml(s.operador || '-')}</strong>${opsArr.length > 1 ? ` + ${opsArr.length - 1} apoyo(s)` : ''}
+                    </div>
+                `;
+
+                // Recolectar lista limpia de vehículos del turno (vehiculosCierre o conformacion)
+                const vehSet = new Set();
+                if (Array.isArray(s.vehiculosCierre)) {
+                    s.vehiculosCierre.forEach(v => { if (v && v.movil) vehSet.add(String(v.movil).trim()); });
+                }
+                if (s.conformacion) {
+                    (s.conformacion.moviles || []).forEach(v => { if (v && v.unidad) vehSet.add(String(v.unidad).trim()); });
+                    (s.conformacion.motoristas || []).forEach(v => { if (v && v.unidad) vehSet.add(String(v.unidad).trim()); });
+                }
+                const vehList = Array.from(vehSet);
+                const vehHtml = vehList.length > 0
+                    ? `<div class="text-sky-400 font-semibold leading-snug">${escCcHtml(vehList.join(', '))}</div>`
+                    : `<div class="cad-muted text-[11px]">${escCcHtml(s.puesto || 'Central Peña Seguro — Despacho Radial')}</div>`;
+
+                const pdfCell = isOpen
+                    ? `<span class="text-[10px] cad-muted italic">En curso</span>`
+                    : ((s.pdfUrl && s.pdfUrl.startsWith('http'))
+                        ? `<a href="${s.pdfUrl}" target="_blank" rel="noopener" title="Abrir PDF oficial en Drive" class="inline-flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> PDF Drive</a>`
+                        : `<button type="button" onclick="generateCencoShiftPDF(${JSON.stringify(s).replace(/"/g, '&quot;')}, true)" title="Descargar PDF del turno" class="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/40 text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> PDF</button>`
+                    );
+
+                return `
+                    <tr class="hover:bg-blue-500/5">
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            <div class="font-semibold cad-text">${escCcHtml(dayStr || s.fechaInicio || '-')}</div>
+                            <div class="text-[10px] font-mono text-blue-400/90">${escCcHtml(s.turnoCencoId)}</div>
+                        </td>
+                        <td class="py-3 px-3 font-bold cad-text whitespace-nowrap">${escCcHtml(turnoShort(s.rangoHorario))}</td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            ${isOpen
+                                ? '<span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">Abierto</span>'
+                                : '<span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/35">Cerrado</span>'}
+                        </td>
+                        <td class="py-3 px-3">${opsHtml}</td>
+                        <td class="py-3 px-3">
+                            ${vehHtml}
+                            <div class="text-[10px] cad-muted mt-0.5">Ing: <strong class="cad-text">${s.totalIngresados || 0}</strong> • Desp: <strong class="cad-text">${s.totalDespachados || 0}</strong> • Fin: <strong class="cad-text">${s.totalFinalizados || 0}</strong></div>
+                        </td>
+                        <td class="py-3 px-3 text-right whitespace-nowrap">${pdfCell}</td>
+                    </tr>`;
+            }).join('');
         }
 
         // --- Render Módulo 5: Vehículos (Grid / Lista réplica Governa) ---
