@@ -4187,7 +4187,7 @@
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
-                <form id="form-cenco-close-shift" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
+                <form id="form-cenco-close-shift" novalidate class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
                     <div id="cenco-close-shift-summary-box" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1"></div>
 
                     <!-- Kilometrajes de Término de Vehículos Activos -->
@@ -15982,6 +15982,13 @@
                     if (!okVehKm) return;
                 }
 
+                const resumenVal = (document.getElementById('cenco-close-resumen')?.value || '').trim();
+                if (!resumenVal) {
+                    showToast('⚠️ Ingresa el Resumen / Novedades de Cierre de Turno antes de cerrar.', 'bg-amber-600');
+                    document.getElementById('cenco-close-resumen')?.focus();
+                    return;
+                }
+
                 const btn = document.getElementById('btn-cenco-confirm-close-pdf');
                 if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> CERRANDO TURNO Y GENERANDO PDF...'; }
                 try {
@@ -16059,10 +16066,16 @@
                     });
 
                     // Generar PDF en memoria SIN abrir ni descargar ventana, para subir a Drive y notificar por Telegram
-                    const pdfDataUri = generateCencoShiftPDF(closedShift, false);
+                    let pdfDataUri = '';
+                    try {
+                        pdfDataUri = generateCencoShiftPDF(closedShift, false) || '';
+                    } catch (pdfErr) {
+                        console.warn('Error generando PDF de cierre:', pdfErr);
+                        pdfDataUri = '';
+                    }
                     const res = await sendPayloadToGoogleSheets(Object.assign({
                         action: 'CENCO_CERRAR_TURNO',
-                        pdfBase64: pdfDataUri || '',
+                        pdfBase64: pdfDataUri,
                         vehiculosCierre: vehiculosCierre
                     }, closedShift));
                     if (res && res.pdfUrl) closedShift.pdfUrl = res.pdfUrl;
@@ -16099,6 +16112,9 @@
                     document.getElementById('form-login')?.reset();
                     navigateTo('view-login');
                     showToast(`✓ Turno cerrado y enviado a Drive/Telegram (${vehiculosCierre.length} móvil(es)). Sesión cerrada para el próximo turno.`, 'bg-emerald-600');
+                } catch (err) {
+                    console.error('Error al cerrar turno CENCO:', err);
+                    showToast(`⚠️ Error al cerrar turno: ${err?.message || err}`, 'bg-red-600');
                 } finally {
                     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-file-pdf"></i> CERRAR TURNO Y GENERAR PDF OFICIAL'; }
                 }
