@@ -15035,14 +15035,30 @@
                 const dayStr = extractDateDay(s.fechaInicio);
                 const rangoUp = String(s.rangoHorario || '').toUpperCase();
 
-                // Recolectar TODOS los operadores que trabajaron en este turno (Despachador + Conformación + salidas OP-FIN-)
-                const opMap = new Map();
+                // Recolectar SOLO los operadores que realmente pertenecen a ESTE turno (sin duplicados ni salidas previas al inicio)
+                const normNameTokens = (str) => String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+                const parseShiftTs = (str) => (typeof parseClDateToMsSimple === 'function' ? parseClDateToMsSimple(str) : NaN);
+                const shiftStartMs = parseShiftTs(s.fechaInicio);
+                const shiftEndMs = isOpen ? Infinity : parseShiftTs(s.fechaCierre);
+
+                const opsArr = [];
                 const addOp = (name, rol, extra = '') => {
                     const clean = String(name || '').trim();
                     if (!clean || clean === '-') return;
-                    const key = clean.toUpperCase();
-                    if (!opMap.has(key)) opMap.set(key, { name: clean, rol: rol || 'OPERADOR', extra });
-                    else if (extra && !opMap.get(key).extra) opMap.get(key).extra = extra;
+                    const toks = normNameTokens(clean);
+                    if (toks.length === 0) return;
+                    const existing = opsArr.find(o => {
+                        const oToks = o._toks;
+                        if (oToks.join(' ') === toks.join(' ')) return true;
+                        // Mismo primer nombre y mismo apellido (aunque uno tenga segundo nombre)
+                        if (toks[0] === oToks[0] && (toks[toks.length - 1] === oToks[oToks.length - 1] || toks.some((t, i) => i > 0 && oToks.includes(t)))) return true;
+                        return false;
+                    });
+                    if (!existing) {
+                        opsArr.push({ name: clean, rol: rol || 'OPERADOR', extra, _toks: toks });
+                    } else if (extra && !existing.extra) {
+                        existing.extra = extra;
+                    }
                 };
                 addOp(s.operador, s.rolCenco || 'CENCO_DESPACHADOR', 'Despachador Principal');
                 if (s.conformacion) {
@@ -15057,13 +15073,13 @@
                 }
                 opLogs.forEach(op => {
                     const sameStart = op.fechaInicio && s.fechaInicio && String(op.fechaInicio).trim() === String(s.fechaInicio).trim();
-                    const sameDayRango = extractDateDay(op.fechaInicio) === dayStr && String(op.rangoHorario || '').toUpperCase() === rangoUp;
-                    if (sameStart || sameDayRango) {
+                    const opCloseMs = parseShiftTs(op.fechaCierre || op.fechaInicio);
+                    // Solo vincular salidas OP-FIN- que ocurrieron DESPUÉS de iniciar este turno (y antes de su cierre si ya cerró)
+                    const insideWindow = !isNaN(shiftStartMs) && !isNaN(opCloseMs) && opCloseMs >= shiftStartMs && (isNaN(shiftEndMs) || opCloseMs <= shiftEndMs + 15 * 60 * 1000);
+                    if (sameStart || (insideWindow && String(op.rangoHorario || '').toUpperCase() === rangoUp)) {
                         addOp(op.operador, op.rolCenco || op.puesto || 'OPERADOR', op.fechaCierre ? `Salida: ${op.fechaCierre}` : '');
                     }
                 });
-
-                const opsArr = Array.from(opMap.values());
                 const opsHtml = `
                     <div class="flex flex-wrap items-center gap-1.5">
                         ${opsArr.map(o => `
