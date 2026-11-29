@@ -6317,120 +6317,125 @@
         }
 
         function renderAdminDashboardV2() {
-            const hr = new Date().getHours();
-            const saludo = hr < 12 ? 'Buenos días' : (hr < 20 ? 'Buenas tardes' : 'Buenas noches');
-            const gEl = document.getElementById('admin-v2-greeting');
-            if (gEl) gEl.innerText = `${saludo}, ${AppState.userName || 'Administrador'}`;
-            const dEl = document.getElementById('admin-v2-date');
-            if (dEl) dEl.innerText = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            try {
+                const hr = new Date().getHours();
+                const saludo = hr < 12 ? 'Buenos días' : (hr < 20 ? 'Buenas tardes' : 'Buenas noches');
+                const gEl = document.getElementById('admin-v2-greeting');
+                if (gEl) gEl.innerText = `${saludo}, ${AppState.userName || 'Administrador'}`;
+                const dEl = document.getElementById('admin-v2-date');
+                if (dEl) dEl.innerText = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-            const fleet = getFleetDB();
-            const users = getUsersDB();
-            const tasks = getTasksDB();
-            const alerts = getFleetAlertsDB().filter(a => String(a.estado || 'PENDIENTE').toUpperCase() === 'PENDIENTE');
-            const incidents = typeof getCencoIncidentsDB === 'function' ? getCencoIncidentsDB().filter(i => i && i.estado !== 'DESCARTADA') : [];
-            const activeShifts = typeof getActiveCheckedInShifts === 'function' ? getActiveCheckedInShifts() : [];
+                const fleet = typeof getFleetDB === 'function' ? getFleetDB() : [];
+                const users = typeof getUsersDB === 'function' ? getUsersDB() : [];
+                const tasks = typeof getTasksCatalogDB === 'function' ? getTasksCatalogDB() : [];
+                const alerts = (typeof getFleetAlertsDB === 'function' ? getFleetAlertsDB() : []).filter(a => String(a.estado || 'PENDIENTE').toUpperCase() === 'PENDIENTE');
+                const incidents = typeof getCencoIncidentsDB === 'function' ? getCencoIncidentsDB().filter(i => i && i.estado !== 'DESCARTADA') : [];
+                const activeShifts = typeof getActiveCheckedInShifts === 'function' ? getActiveCheckedInShifts() : [];
 
-            let okCount = 0, proxCount = 0, vencCount = 0;
-            fleet.forEach(u => {
-                const st = getVehicleMaintenanceStatus(u);
-                if (st.status === 'VENCIDO') vencCount++;
-                else if (st.status === 'PROXIMO') proxCount++;
-                else okCount++;
-            });
-            const totalFleet = Math.max(1, fleet.length);
-            const pctOk = Math.round((okCount / totalFleet) * 100);
+                let okCount = 0, proxCount = 0, vencCount = 0;
+                fleet.forEach(u => {
+                    const st = getVehicleMaintenanceStatus(u);
+                    if (st.status === 'VENCIDO') vencCount++;
+                    else if (st.status === 'PROXIMO') proxCount++;
+                    else okCount++;
+                });
+                const totalFleet = Math.max(1, fleet.length);
+                const pctOk = Math.round((okCount / totalFleet) * 100);
 
-            // 1. Gráfico de barras por cuadrante
-            const quadKeys = ['252A', '252B', '252C', '253A', '253B', 'SRA'];
-            const quadCounts = {};
-            quadKeys.forEach(q => { quadCounts[q] = 0; });
-            incidents.forEach(i => {
-                const q = String(i.cuadrante || '').trim().toUpperCase();
-                if (quadCounts[q] !== undefined) quadCounts[q]++;
-                else if (q.startsWith('SR')) quadCounts['SRA']++;
-            });
-            const maxVal = Math.max(1, ...Object.values(quadCounts));
-            const totalEvEl = document.getElementById('adm-v2-chart-total');
-            if (totalEvEl) totalEvEl.innerText = `${incidents.length} eventos`;
-            const chartEl = document.getElementById('admin-v2-quad-chart');
-            if (chartEl) {
-                chartEl.innerHTML = quadKeys.map(q => {
-                    const v = quadCounts[q];
-                    const hPct = Math.max(12, Math.round((v / maxVal) * 100));
-                    return `
-                        <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5 group">
-                            <span class="text-[11px] font-black text-cyan-200">${v}</span>
-                            <div class="w-full max-w-[48px] rounded-t-xl bg-gradient-to-t from-sky-400/50 via-cyan-300/75 to-white/90 border border-white/40 shadow-lg transition-all duration-300 group-hover:brightness-110" style="height:${hPct}%"></div>
-                            <span class="text-[10px] font-bold text-sky-100/90">${q}</span>
+                // 1. Gráfico de barras por cuadrante
+                const quadKeys = ['252A', '252B', '252C', '253A', '253B', 'SRA'];
+                const quadCounts = {};
+                quadKeys.forEach(q => { quadCounts[q] = 0; });
+                const sourceEvents = incidents.length > 0 ? incidents : (Array.isArray(AppState.cloudRecentProcedures) ? AppState.cloudRecentProcedures : []);
+                sourceEvents.forEach(i => {
+                    const q = String(i.cuadrante || '').trim().toUpperCase();
+                    if (quadCounts[q] !== undefined) quadCounts[q]++;
+                    else if (q.startsWith('SR')) quadCounts['SRA']++;
+                });
+                const maxVal = Math.max(1, ...Object.values(quadCounts));
+                const totalEvEl = document.getElementById('adm-v2-chart-total');
+                if (totalEvEl) totalEvEl.innerText = `${sourceEvents.length} eventos`;
+                const chartEl = document.getElementById('admin-v2-quad-chart');
+                if (chartEl) {
+                    chartEl.innerHTML = quadKeys.map(q => {
+                        const v = quadCounts[q];
+                        const hPct = Math.max(12, Math.round((v / maxVal) * 100));
+                        return `
+                            <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5 group">
+                                <span class="text-[11px] font-black text-cyan-200">${v}</span>
+                                <div class="w-full max-w-[48px] rounded-t-xl bg-gradient-to-t from-sky-400/50 via-cyan-300/75 to-white/90 border border-white/40 shadow-lg transition-all duration-300 group-hover:brightness-110" style="height:${hPct}%"></div>
+                                <span class="text-[10px] font-bold text-sky-100/90">${q}</span>
+                            </div>`;
+                    }).join('');
+                }
+
+                // 2. Donut SVG Salud de Flota
+                const donutEl = document.getElementById('admin-v2-fleet-donut');
+                if (donutEl) {
+                    const r = 46, c = 2 * Math.PI * r;
+                    const dash = (pctOk / 100) * c;
+                    donutEl.innerHTML = `
+                        <div class="relative w-32 h-32 flex items-center justify-center">
+                            <svg class="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+                                <circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="11" />
+                                <circle cx="60" cy="60" r="${r}" fill="none" stroke="url(#admFleetGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" />
+                                <defs>
+                                    <linearGradient id="admFleetGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#38bdf8" />
+                                        <stop offset="100%" stop-color="#34d399" />
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span class="text-2xl font-black text-white">${pctOk}%</span>
+                                <span class="text-[9px] uppercase font-bold text-sky-200/80">Al día</span>
+                            </div>
                         </div>`;
-                }).join('');
-            }
+                }
+                const pillsEl = document.getElementById('admin-v2-fleet-pills');
+                if (pillsEl) {
+                    pillsEl.innerHTML = `
+                        <div class="rounded-xl bg-emerald-400/15 border border-emerald-300/30 py-1.5 px-1">
+                            <div class="text-sm font-black text-emerald-300">${okCount}</div>
+                            <div class="text-sky-100/80">Al día</div>
+                        </div>
+                        <div class="rounded-xl bg-amber-400/15 border border-amber-300/30 py-1.5 px-1">
+                            <div class="text-sm font-black text-amber-300">${proxCount}</div>
+                            <div class="text-sky-100/80">Próximos</div>
+                        </div>
+                        <div class="rounded-xl bg-rose-500/20 border border-rose-300/35 py-1.5 px-1">
+                            <div class="text-sm font-black text-rose-300">${vencCount}</div>
+                            <div class="text-sky-100/80">Vencidos</div>
+                        </div>`;
+                }
 
-            // 2. Donut SVG Salud de Flota
-            const donutEl = document.getElementById('admin-v2-fleet-donut');
-            if (donutEl) {
-                const r = 46, c = 2 * Math.PI * r;
-                const dash = (pctOk / 100) * c;
-                donutEl.innerHTML = `
-                    <div class="relative w-32 h-32 flex items-center justify-center">
-                        <svg class="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
-                            <circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="11" />
-                            <circle cx="60" cy="60" r="${r}" fill="none" stroke="url(#admFleetGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" />
-                            <defs>
-                                <linearGradient id="admFleetGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                    <stop offset="0%" stop-color="#38bdf8" />
-                                    <stop offset="100%" stop-color="#34d399" />
-                                </linearGradient>
-                            </defs>
-                        </svg>
-                        <div class="absolute inset-0 flex flex-col items-center justify-center">
-                            <span class="text-2xl font-black text-white">${pctOk}%</span>
-                            <span class="text-[9px] uppercase font-bold text-sky-200/80">Al día</span>
-                        </div>
-                    </div>`;
-            }
-            const pillsEl = document.getElementById('admin-v2-fleet-pills');
-            if (pillsEl) {
-                pillsEl.innerHTML = `
-                    <div class="rounded-xl bg-emerald-400/15 border border-emerald-300/30 py-1.5 px-1">
-                        <div class="text-sm font-black text-emerald-300">${okCount}</div>
-                        <div class="text-sky-100/80">Al día</div>
-                    </div>
-                    <div class="rounded-xl bg-amber-400/15 border border-amber-300/30 py-1.5 px-1">
-                        <div class="text-sm font-black text-amber-300">${proxCount}</div>
-                        <div class="text-sky-100/80">Próximos</div>
-                    </div>
-                    <div class="rounded-xl bg-rose-500/20 border border-rose-300/35 py-1.5 px-1">
-                        <div class="text-sm font-black text-rose-300">${vencCount}</div>
-                        <div class="text-sky-100/80">Vencidos</div>
-                    </div>`;
-            }
-
-            // 3. 4 StatCards Glass (estilo StatCard del video)
-            const cardsEl = document.getElementById('admin-v2-stat-cards');
-            if (cardsEl) {
-                const activeTasksToday = tasks.filter(t => t.estado === 'ACTIVA' && (typeof isTaskActiveToday !== 'function' || isTaskActiveToday(t))).length;
-                const cards = [
-                    { title: 'Móviles en Terreno', val: activeShifts.length, sub: `De ${fleet.length} unidades en flota`, icon: 'fa-car-side', accent: 'text-cyan-300', tab: 'fleet' },
-                    { title: 'Procedimientos CAD', val: incidents.length, sub: `${incidents.filter(i => i.estado === 'FINALIZADO').length} finalizados`, icon: 'fa-shield-halved', accent: 'text-emerald-300', tab: 'monitor' },
-                    { title: 'Alertas Pendientes', val: alerts.length + vencCount, sub: `${alerts.length} flota • ${vencCount} mant. vencida`, icon: 'fa-bell', accent: (alerts.length + vencCount) > 0 ? 'text-rose-300' : 'text-emerald-300', tab: vencCount > 0 ? 'maintenance' : 'alerts' },
-                    { title: 'Usuarios y Tareas Hoy', val: users.length, sub: `${activeTasksToday} tareas activas hoy`, icon: 'fa-users-gear', accent: 'text-amber-300', tab: 'users' }
-                ];
-                cardsEl.innerHTML = cards.map(c => `
-                    <button type="button" onclick="switchAdminTab('${c.tab}')" class="admin-v2-glass admin-v2-glass-hover rounded-2xl p-4 text-left text-white flex flex-col justify-between gap-2">
-                        <div class="flex items-center justify-between w-full">
-                            <span class="text-[11px] font-bold text-sky-100/80">${c.title}</span>
-                            <span class="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center ${c.accent}">
-                                <i class="fa-solid ${c.icon} text-sm"></i>
-                            </span>
-                        </div>
-                        <div class="text-3xl font-black tracking-tight">${c.val}</div>
-                        <div class="text-[11px] font-semibold text-emerald-300/95 flex items-center justify-between">
-                            <span>${c.sub}</span>
-                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-75"></i>
-                        </div>
-                    </button>`).join('');
+                // 3. 4 StatCards Glass (estilo StatCard del video)
+                const cardsEl = document.getElementById('admin-v2-stat-cards');
+                if (cardsEl) {
+                    const activeTasksToday = tasks.filter(t => t.estado === 'ACTIVA' && (typeof isTaskEnabledToday !== 'function' || isTaskEnabledToday(t))).length;
+                    const cards = [
+                        { title: 'Móviles en Terreno', val: activeShifts.length, sub: `De ${fleet.length} unidades en flota`, icon: 'fa-car-side', accent: 'text-cyan-300', tab: 'fleet' },
+                        { title: 'Procedimientos CAD', val: sourceEvents.length, sub: `${incidents.filter(i => i.estado === 'FINALIZADO').length} finalizados`, icon: 'fa-shield-halved', accent: 'text-emerald-300', tab: 'monitor' },
+                        { title: 'Alertas Pendientes', val: alerts.length + vencCount, sub: `${alerts.length} flota • ${vencCount} mant. vencida`, icon: 'fa-bell', accent: (alerts.length + vencCount) > 0 ? 'text-rose-300' : 'text-emerald-300', tab: vencCount > 0 ? 'maintenance' : 'alerts' },
+                        { title: 'Usuarios y Tareas Hoy', val: users.length, sub: `${activeTasksToday} tareas activas hoy`, icon: 'fa-users-gear', accent: 'text-amber-300', tab: 'users' }
+                    ];
+                    cardsEl.innerHTML = cards.map(c => `
+                        <button type="button" onclick="switchAdminTab('${c.tab}')" class="admin-v2-glass admin-v2-glass-hover rounded-2xl p-4 text-left text-white flex flex-col justify-between gap-2">
+                            <div class="flex items-center justify-between w-full">
+                                <span class="text-[11px] font-bold text-sky-100/80">${c.title}</span>
+                                <span class="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center ${c.accent}">
+                                    <i class="fa-solid ${c.icon} text-sm"></i>
+                                </span>
+                            </div>
+                            <div class="text-3xl font-black tracking-tight">${c.val}</div>
+                            <div class="text-[11px] font-semibold text-emerald-300/95 flex items-center justify-between">
+                                <span>${c.sub}</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-75"></i>
+                            </div>
+                        </button>`).join('');
+                }
+            } catch (err) {
+                console.warn('renderAdminDashboardV2 error:', err);
             }
         }
 
