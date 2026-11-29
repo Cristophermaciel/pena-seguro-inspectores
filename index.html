@@ -6920,6 +6920,7 @@
                 unit.kmUltimaMantencion = Math.floor(Math.max(0, refKm - 1) / intervalo) * intervalo;
             }
             unit.kmActual = km;
+            unit._localKmUpdatedMs = Date.now();
             fleet[idx] = unit;
             saveFleetDB(fleet);
             renderAllAdminPanels();
@@ -8170,8 +8171,11 @@
                     const cloudKm = Number(cloudUnit.kmActual || 0);
                     const localKm = Number(localMatch?.kmActual || 0);
                     const hasCloudLast = cloudUnit.kmUltimaMantencion !== undefined && cloudUnit.kmUltimaMantencion !== null && cloudUnit.kmUltimaMantencion !== '';
+                    const isRecentLocalKm = localMatch && localMatch._localKmUpdatedMs && (Date.now() - localMatch._localKmUpdatedMs) < 40000;
+                    const finalKm = isRecentLocalKm ? localKm : (cloudKm > 0 ? cloudKm : localKm);
                     return Object.assign({}, cloudUnit, {
-                        kmActual: Math.max(cloudKm, localKm),
+                        kmActual: finalKm,
+                        _localKmUpdatedMs: isRecentLocalKm ? localMatch._localKmUpdatedMs : 0,
                         kmUltimaMantencion: hasCloudLast ? cloudUnit.kmUltimaMantencion : (localMatch?.kmUltimaMantencion ?? ''),
                         fechaUltimaMantencion: cloudUnit.fechaUltimaMantencion || localMatch?.fechaUltimaMantencion || ''
                     });
@@ -8506,7 +8510,8 @@
                 cuadranteBase: document.getElementById('adm-fleet-cuadrante').value.trim() || 'SRA1',
                 kmActual: kmActualRaw !== '' && kmActualRaw !== undefined ? Number(kmActualRaw) : Number(existing?.kmActual || 0),
                 kmUltimaMantencion: kmUltimaRaw !== '' && kmUltimaRaw !== undefined ? Number(kmUltimaRaw) : (existing?.kmUltimaMantencion ?? ''),
-                fechaUltimaMantencion: existing?.fechaUltimaMantencion || ''
+                fechaUltimaMantencion: existing?.fechaUltimaMantencion || '',
+                _localKmUpdatedMs: Date.now()
             };
 
             const idx = fleet.findIndex(f => f.id === newUnit.id || f.nombre.toLowerCase() === newUnit.nombre.toLowerCase());
@@ -9842,8 +9847,11 @@
                     saveActiveCencoShift(merged);
                 } else {
                     const ageMs = localS && localS._savedAtMs ? (Date.now() - Number(localS._savedAtMs)) : Infinity;
-                    if (localS && (ageMs > 90000 || isCencoShiftClosedLocally(localS.turnoCencoId))) {
+                    const explicitlyClosedInCloud = localS && sanitized.some(s => s && s.turnoCencoId === localS.turnoCencoId && String(s.estado || '').toUpperCase() !== 'ACTIVO');
+                    if (localS && (explicitlyClosedInCloud || ageMs > 15000 || isCencoShiftClosedLocally(localS.turnoCencoId))) {
                         saveActiveCencoShift(null);
+                        if (typeof updateCencoShiftHeaderUI === 'function') updateCencoShiftHeaderUI();
+                        if (typeof renderConformacionSummaryCard === 'function') renderConformacionSummaryCard();
                     }
                 }
             } catch (e) {}
