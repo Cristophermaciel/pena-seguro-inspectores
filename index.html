@@ -9823,7 +9823,15 @@
         function syncActiveCencoShiftFromCloud(cloudShifts) {
             try {
                 const list = Array.isArray(cloudShifts) ? cloudShifts : [];
-                const cloudActive = list.find(s => s && String(s.estado || '').toUpperCase() === 'ACTIVO');
+                // Filtrar cualquier turno que acabamos de cerrar localmente para que no reviva por caché/latencia
+                const sanitized = list.map(s => {
+                    if (s && String(s.estado || '').toUpperCase() === 'ACTIVO' && isCencoShiftClosedLocally(s.turnoCencoId)) {
+                        return Object.assign({}, s, { estado: 'FINALIZADO' });
+                    }
+                    return s;
+                });
+                saveCencoShiftsDB(sanitized);
+                const cloudActive = sanitized.find(s => s && String(s.estado || '').toUpperCase() === 'ACTIVO');
                 const localS = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_ACTIVE_SHIFT) || 'null');
                 if (cloudActive) {
                     const merged = Object.assign({}, cloudActive);
@@ -9834,7 +9842,7 @@
                     saveActiveCencoShift(merged);
                 } else {
                     const ageMs = localS && localS._savedAtMs ? (Date.now() - Number(localS._savedAtMs)) : Infinity;
-                    if (localS && ageMs > 90000) {
+                    if (localS && (ageMs > 90000 || isCencoShiftClosedLocally(localS.turnoCencoId))) {
                         saveActiveCencoShift(null);
                     }
                 }
@@ -12619,10 +12627,11 @@
                 'CENCO_TELEFONISTA': 'Telefonista 1410',
                 'CENCO_DESPACHADOR': 'Despachador CAD',
                 'CENCO_CCTV': 'Operador CCTV',
+                'CENCO_MALLOQUITO': 'Inspector Malloquito',
                 'CENCO_SUPERVISOR': 'Supervisor CENCO',
                 'ADMIN': 'Coordinador / Admin'
             };
-            const effRole = (activeShift && activeShift.rolCenco) || AppState.userRole;
+            const effRole = String(AppState.userRole || '').trim().toUpperCase();
             const nameStr = AppState.userName || AppState.userRut || 'Operador CENCO';
             const initials = nameStr.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'OP';
 
@@ -16059,7 +16068,13 @@
                     if (res && res.pdfUrl) closedShift.pdfUrl = res.pdfUrl;
 
                     markCencoShiftClosedLocally(closedShift.turnoCencoId);
-                    const shifts = getCencoShiftsDB();
+                    const shifts = getCencoShiftsDB().map(s => {
+                        if (s && String(s.estado || '').toUpperCase() === 'ACTIVO') {
+                            markCencoShiftClosedLocally(s.turnoCencoId);
+                            return Object.assign({}, s, { estado: 'FINALIZADO', fechaCierre: fechaCierreStr });
+                        }
+                        return s;
+                    });
                     const sIdx = shifts.findIndex(s => s.turnoCencoId === closedShift.turnoCencoId);
                     if (sIdx >= 0) shifts[sIdx] = closedShift; else shifts.unshift(closedShift);
                     saveCencoShiftsDB(shifts);
