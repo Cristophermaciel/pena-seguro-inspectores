@@ -333,6 +333,16 @@
                         <p class="text-xs text-slate-300">Historial sincronizado de cada checklist de Automóviles, Camionetas y Motocicletas con todos sus ítems, novedades, EPP y fotografías.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <select id="chk-filter-date" onchange="renderChecklistsTab()" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-bold">
+                            <option value="ALL">📅 Todos los días</option>
+                            <option value="TODAY">📆 Solo Hoy</option>
+                        </select>
+                        <select id="chk-filter-turno" onchange="renderChecklistsTab()" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-bold">
+                            <option value="ALL">🕒 Todos los turnos</option>
+                            <option value="MANANA">🌅 Turno Mañana</option>
+                            <option value="TARDE">☀️ Turno Tarde</option>
+                            <option value="NOCHE">🌙 Turno Noche</option>
+                        </select>
                         <select id="chk-filter-unit" onchange="renderChecklistsTab()" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-bold">
                             <option value="ALL">🚘 Todas las Unidades</option>
                         </select>
@@ -866,12 +876,97 @@
             if (chkBadge) chkBadge.innerText = chkCount;
             populateUnitSelects();
             populateFilterUnitSelects();
+            populateChecklistDateFilter();
             populateEmailCheckboxes();
             renderFlotaTab();
             renderAlertasTab();
             renderChecklistsTab();
             renderMaintPriorityList();
             generateReportFicha();
+        }
+
+        const SHIFT_SLOT_META = {
+            MANANA: { order: 1, title: '1er Turno — MAÑANA', schedule: '07:00 a 15:00 hrs', icon: '🌅', badgeCls: 'bg-amber-500/20 text-amber-200 border-amber-400/45', wrapCls: 'border-amber-500/35 bg-amber-950/15' },
+            TARDE:  { order: 2, title: '2do Turno — TARDE',  schedule: '15:00 a 23:00 hrs', icon: '☀️', badgeCls: 'bg-sky-500/20 text-sky-200 border-sky-400/45',     wrapCls: 'border-sky-500/35 bg-sky-950/15' },
+            NOCHE:  { order: 3, title: '3er Turno — NOCHE',  schedule: '23:00 a 07:00 hrs', icon: '🌙', badgeCls: 'bg-indigo-500/25 text-indigo-200 border-indigo-400/45', wrapCls: 'border-indigo-500/35 bg-indigo-950/15' }
+        };
+
+        function parseShiftDateInfo(s) {
+            let d = null;
+            if (s?.fechaInicioIso) {
+                const parsedIso = new Date(s.fechaInicioIso);
+                if (!isNaN(parsedIso.getTime())) d = parsedIso;
+            }
+            if (!d && s?.fechaInicio) {
+                const str = String(s.fechaInicio).trim();
+                const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+                if (m) {
+                    const candidate = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+                    if (!isNaN(candidate.getTime())) d = candidate;
+                } else {
+                    const parsedStr = new Date(str);
+                    if (!isNaN(parsedStr.getTime())) d = parsedStr;
+                }
+            }
+            if (!d) {
+                return {
+                    ts: 0,
+                    dayKey: 'SIN-FECHA',
+                    dayLabel: 'Sin fecha registrada',
+                    dayTag: '',
+                    timeLabel: String(s?.fechaInicio || '-'),
+                    dateShort: '-',
+                    hour: 12
+                };
+            }
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            const dayKey = `${yyyy}-${mm}-${dd}`;
+            const today = new Date();
+            const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+            const yestKey = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+            const rawDayLabel = d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            const dayLabel = rawDayLabel.charAt(0).toUpperCase() + rawDayLabel.slice(1);
+            const dayTag = dayKey === todayKey ? 'HOY' : (dayKey === yestKey ? 'AYER' : '');
+            const timeLabel = d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+            return {
+                ts: d.getTime(),
+                dayKey,
+                dayLabel,
+                dayTag,
+                timeLabel,
+                dateShort: `${dd}/${mm}/${yyyy}`,
+                hour: d.getHours()
+            };
+        }
+
+        function normalizeShiftSlot(rawShift, fallbackHour = 12) {
+            const raw = String(rawShift || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if (raw.includes('MANANA')) return 'MANANA';
+            if (raw.includes('TARDE')) return 'TARDE';
+            if (raw.includes('NOCHE')) return 'NOCHE';
+            if (raw) return raw;
+            if (fallbackHour >= 7 && fallbackHour < 15) return 'MANANA';
+            if (fallbackHour >= 15 && fallbackHour < 23) return 'TARDE';
+            return 'NOCHE';
+        }
+
+        function populateChecklistDateFilter() {
+            const el = document.getElementById('chk-filter-date');
+            if (!el) return;
+            const cur = el.value || 'ALL';
+            const dayMap = new Map();
+            State.shifts.forEach(s => {
+                if (!s.hasChecklist && !s.estadoChecklist && !s.respuestasChecklist) return;
+                const info = parseShiftDateInfo(s);
+                if (!dayMap.has(info.dayKey)) dayMap.set(info.dayKey, info);
+            });
+            const sortedDays = [...dayMap.values()].sort((a, b) => b.dayKey.localeCompare(a.dayKey));
+            el.innerHTML = `<option value="ALL">📅 Todos los días</option><option value="TODAY">📆 Solo Hoy</option>` +
+                sortedDays.map(d => `<option value="${esc(d.dayKey)}">${esc(d.dateShort)} — ${esc(d.dayLabel)}${d.dayTag ? ` (${d.dayTag})` : ''}</option>`).join('');
+            if (cur === 'ALL' || cur === 'TODAY' || dayMap.has(cur)) el.value = cur;
         }
 
         function populateFilterUnitSelects() {
@@ -1085,20 +1180,86 @@
         // ====================================================================
         // TAB 2: ALERTAS Y RESOLUCIONES
         // ====================================================================
+        function findUnitForMovil(movilName) {
+            const target = String(movilName || '').trim().toUpperCase();
+            if (!target) return null;
+            return State.fleet.find(u => String(u.nombre || '').trim().toUpperCase() === target)
+                || State.fleet.find(u => target.includes(String(u.nombre || '').trim().toUpperCase()) || String(u.nombre || '').trim().toUpperCase().includes(target))
+                || null;
+        }
+
+        function findRelatedShiftForAlert(a) {
+            const targetMovil = String(a?.movil || '').trim().toUpperCase();
+            const targetInsp = String(a?.inspector || '').trim().toUpperCase();
+            const alertDateInfo = parseShiftDateInfo({ fechaInicio: a?.fecha });
+            return State.shifts.find(s => {
+                if (String(s.movil || '').trim().toUpperCase() !== targetMovil) return false;
+                if (alertDateInfo.dayKey !== 'SIN-FECHA' && parseShiftDateInfo(s).dayKey === alertDateInfo.dayKey) {
+                    if (!targetInsp || String(s.rut || '').trim().toUpperCase() === targetInsp) return true;
+                }
+                return false;
+            }) || State.shifts.find(s => String(s.movil || '').trim().toUpperCase() === targetMovil) || null;
+        }
+
         function sendAlertOrderWhatsApp(alertId) {
             const a = State.alerts.find(x => x.id === alertId);
             if (!a) return;
-            const txt = `🔧 *ORDEN DE MANTENIMIENTO — PEÑA SEGURO 1410*\n` +
-                `🆔 ID Alerta: ${a.id}\n` +
-                `🚘 Unidad: *${a.movil || '-'}* (${a.cuadrante || 'Peñaflor'})\n` +
-                `🚨 Prioridad: *${a.prioridad || 'ALTA'}* | ${formatAlertCategory(a.categoria)}\n` +
-                `⚠️ Falla Detectada: *${a.itemLabel || 'Falla reportada'}* — ${a.estadoReportado || 'Malo'}\n` +
-                `🛠️ Acción Requerida: *${a.accionRecomendada || 'Revisión y reparación técnica'}*\n` +
-                (a.observaciones ? `📝 Observaciones Inspector: ${a.observaciones}\n` : '') +
-                `👤 Reportado por: ${a.inspector || '-'}\n` +
-                `📅 Fecha: ${a.fecha || ''}\n` +
-                `\nEnviado desde Portal de Mantenimiento Flota 1410`;
-            window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+            const u = findUnitForMovil(a.movil);
+            const m = u ? calcMaintStatus(u) : null;
+            const relShift = findRelatedShiftForAlert(a);
+            const { baseLabel, exactPart } = splitAlertItemAndPart(a.itemLabel);
+            const isRes = isAlertResolved(a);
+            const hasFoto = a.foto && String(a.foto).startsWith('http');
+            const otherPend = State.alerts.filter(x =>
+                x.id !== a.id &&
+                !isAlertResolved(x) &&
+                String(x.movil || '').trim().toUpperCase() === String(a.movil || '').trim().toUpperCase()
+            );
+            const nowStr = new Date().toLocaleString('es-CL');
+
+            const lines = [
+                `🔧 *ORDEN DE MANTENIMIENTO Y FICHA TÉCNICA — PEÑA SEGURO 1410*`,
+                `📅 *Fecha/Hora Emisión:* ${nowStr}`,
+                `👤 *Encargado Emisor:* ${State.session?.nombre || 'Encargado de Mantenimiento'}`,
+                `━━━━━━━━━━━━━━━━━━━━━━`,
+                `🆔 *ID Alerta:* ${a.id}`,
+                `🚦 *Estado de Orden:* ${isRes ? '🟢 RESUELTO' : '🔴 PENDIENTE'}`,
+                `🚨 *Prioridad:* ${a.prioridad || 'ALTA'} | *Categoría:* ${formatAlertCategory(a.categoria)}`,
+                `━━━━━━━━━━━━━━━━━━━━━━`,
+                `🚘 *FICHA DE LA UNIDAD:*`,
+                `• *Unidad:* ${u?.nombre || a.movil || '-'}`,
+                `• *Patente (PPU):* ${u?.patente || 'Sin patente'}`,
+                `• *Tipo:* ${u?.tipo || 'Móvil'} | *Cuadrante:* ${a.cuadrante || u?.cuadranteBase || 'Peñaflor'}`,
+                `• *Estado Actual Unidad:* ${u?.estado || 'OPERATIVO'}`,
+                `• *Kilometraje Actual:* ${m ? m.kmActual.toLocaleString('es-CL') + ' km' : (relShift?.kmInicial ? Number(relShift.kmInicial).toLocaleString('es-CL') + ' km' : 'Sin registro')}`,
+                `• *Última Mantención:* ${m ? `${m.kmUlt.toLocaleString('es-CL')} km (${u?.fechaUltimaMantencion || 'Sin registro'})` : 'Sin registro'}`,
+                `• *Próxima Mantención:* ${m ? `${m.nextKm.toLocaleString('es-CL')} km (${m.remaining <= 0 ? `VENCIDA por ${Math.abs(m.remaining).toLocaleString('es-CL')} km` : `Faltan ${m.remaining.toLocaleString('es-CL')} km`})` : 'Sin registro'}`,
+                `━━━━━━━━━━━━━━━━━━━━━━`,
+                `⚠️ *DETALLE DE LA FALLA REPORTADA:*`,
+                `• *Ítem / Falla:* ${baseLabel} (${a.estadoReportado || 'Malo'})`,
+                `• *Parte Exacta:* ${exactPart || 'No especificada'}`,
+                `• *Acción Requerida:* ${a.accionRecomendada || 'Revisión y reparación técnica'}`,
+                `• *Observaciones Inspector:* ${a.observaciones || 'Sin observaciones adicionales'}`,
+                `• *Reportado por:* ${a.inspector || '-'}${relShift?.rangoHorario ? ` (Turno ${relShift.rangoHorario})` : ''}`,
+                `• *Fecha/Hora Reporte:* ${a.fecha || '-'}`
+            ];
+            if (hasFoto) lines.push(`• *Fotografía Evidencia:* ${a.foto}`);
+            if (isRes) {
+                lines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
+                lines.push(`✅ *RESOLUCIÓN APLICADA:*`);
+                lines.push(`• *Detalle:* ${a.notaResolucion || 'Resuelto'}`);
+                lines.push(`• *Resuelto por:* ${a.resueltoPor || 'Mantenimiento'} (${a.fechaResolucion || ''})`);
+            }
+            if (otherPend.length > 0) {
+                lines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
+                lines.push(`📌 *OTRAS ALERTAS PENDIENTES EN ${u?.nombre || a.movil} (${otherPend.length}):*`);
+                otherPend.slice(0, 5).forEach(o => {
+                    const oParts = splitAlertItemAndPart(o.itemLabel);
+                    lines.push(`• [${o.prioridad || 'MEDIA'}] ${oParts.baseLabel}${oParts.exactPart ? ` (${oParts.exactPart})` : ''} — ${o.estadoReportado || 'Malo'}`);
+                });
+            }
+            lines.push(`\nDirección de Seguridad Pública — I. Municipalidad de Peñaflor`);
+            window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener');
         }
 
         function openAlertInFicha(alertId) {
@@ -1189,6 +1350,14 @@
                                 <div><strong>Resolución (${esc(a.resueltoPor || 'Mantenimiento')}):</strong> ${esc(a.notaResolucion || 'Resuelto')}</div>
                                 ${a.fechaResolucion ? `<div class="text-[10px] text-emerald-300/80">${esc(a.fechaResolucion)}</div>` : ''}
                             </div>
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                <button type="button" onclick="sendAlertOrderWhatsApp('${esc(a.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-green-600/85 hover:bg-green-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
+                                    <i class="fa-brands fa-whatsapp"></i> Reenviar Orden WhatsApp
+                                </button>
+                                <button type="button" onclick="openAlertInFicha('${esc(a.id)}')" class="py-2 px-3 rounded-xl bg-sky-600/35 hover:bg-sky-600 text-sky-100 hover:text-white border border-sky-400/40 font-black text-[11px] flex items-center gap-1">
+                                    <i class="fa-solid fa-envelope"></i> Ficha
+                                </button>
+                            </div>
                         ` : `
                             <div class="flex flex-wrap items-center gap-2 pt-1">
                                 <button type="button" onclick="resolveFleetAlert('${esc(a.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
@@ -1207,101 +1376,188 @@
             }).join('');
         }
 
+        function renderChecklistCardHtml(s, dateInfo, slotMeta) {
+            const hasObs = String(s.estadoChecklist || '').toUpperCase().includes('OBS') || (s.itemsMalos && s.itemsMalos !== 'Ninguno');
+            let answersObj = {};
+            try {
+                if (s.respuestasChecklist && typeof s.respuestasChecklist === 'string') {
+                    answersObj = JSON.parse(s.respuestasChecklist);
+                } else if (s.respuestasChecklist && typeof s.respuestasChecklist === 'object') {
+                    answersObj = s.respuestasChecklist;
+                }
+            } catch (e) { answersObj = {}; }
+            const entries = Object.entries(answersObj || {});
+            const badCount = entries.filter(([, val]) => CHECKLIST_ALERT_VALUES.has(String(val))).length;
+            const fotoGen = driveThumbUrl(s.fotoGeneral);
+            const fotoDef = driveThumbUrl(s.fotoDesperfecto);
+
+            const itemsHtml = entries.length > 0 ? entries.map(([k, val]) => {
+                const label = CHECKLIST_LABELS_MAP[k] || k.replace(/_/g, ' ');
+                const vStr = String(val || '-');
+                const isBad = CHECKLIST_ALERT_VALUES.has(vStr);
+                const isWarn = vStr === '1/2';
+                const badgeCls = isBad
+                    ? 'bg-red-600/35 text-red-200 border-red-400/50'
+                    : (isWarn ? 'bg-amber-500/30 text-amber-200 border-amber-400/50' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35');
+                return `
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg ${isBad ? 'bg-red-950/55 border border-red-500/40' : 'bg-slate-900/70 border border-slate-800'} text-[11px]">
+                        <span class="${isBad ? 'font-black text-red-100' : 'text-slate-200'} truncate">${esc(label)}</span>
+                        <span class="shrink-0 px-2 py-0.5 rounded-md border text-[10px] font-black ${badgeCls}">${esc(vStr)}</span>
+                    </div>`;
+            }).join('') : `<div class="text-[11px] text-slate-400 italic">Detalle ítem por ítem no disponible para este registro antiguo.</div>`;
+
+            return `
+                <div class="glass-card rounded-2xl p-4 space-y-3 text-xs border ${hasObs ? 'border-amber-500/50' : 'border-emerald-500/40'}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-black text-white">${esc(s.movil || 'Unidad')}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-200 border border-cyan-400/35">${esc(s.cuadrante || 'Peñaflor')}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-amber-300">${Number(s.kmInicial || 0).toLocaleString('es-CL')} km</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black border ${slotMeta.badgeCls}">${slotMeta.icon} ${esc(slotMeta.title)}</span>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${hasObs ? 'bg-red-500/25 text-red-200 border border-red-400/50' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'}">
+                            ${hasObs ? `⚠️ CON OBSERVACIONES${badCount > 0 ? ` (${badCount})` : ''}` : '✅ CHECKLIST OK'}
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+                        <div><i class="fa-solid fa-user-shield text-cyan-400 mr-1"></i> Inspector: <strong class="text-white">${esc(s.rut || '-')}</strong></div>
+                        <div><i class="fa-regular fa-clock text-cyan-300 mr-1"></i> ${esc(dateInfo.dateShort)} • <strong>${esc(dateInfo.timeLabel)} hrs</strong></div>
+                    </div>
+
+                    ${hasObs && s.itemsMalos && s.itemsMalos !== 'Ninguno' ? `
+                        <div class="rounded-xl bg-red-950/55 border border-red-500/40 p-2.5 text-[11px] text-red-200">
+                            <strong class="text-red-300">Novedades detectadas:</strong> ${esc(s.itemsMalos)}
+                        </div>` : ''}
+
+                    ${s.observaciones ? `
+                        <div class="rounded-xl bg-slate-900/80 border border-slate-700/80 p-2.5 text-[11px] text-slate-200">
+                            <strong class="text-amber-300">Observaciones del Inspector:</strong> ${esc(s.observaciones)}
+                        </div>` : ''}
+
+                    ${(fotoGen || fotoDef) ? `
+                        <div class="flex flex-wrap items-center gap-3">
+                            ${fotoGen ? `<a href="${esc(s.fotoGeneral)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-slate-900/85 border border-slate-700 hover:border-cyan-400 transition"><img src="${esc(fotoGen)}" alt="Foto General" class="w-12 h-12 rounded-lg object-contain bg-slate-950"><span class="text-[10px] font-bold text-slate-200">📷 Foto General<br><span class="text-cyan-300">Abrir completa</span></span></a>` : ''}
+                            ${fotoDef ? `<a href="${esc(s.fotoDesperfecto)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-red-950/60 border border-red-500/40 hover:border-red-300 transition"><img src="${esc(fotoDef)}" alt="Foto Desperfecto" class="w-12 h-12 rounded-lg object-contain bg-slate-950"><span class="text-[10px] font-bold text-red-200">⚠️ Foto Desperfecto<br><span class="text-amber-300">Abrir completa</span></span></a>` : ''}
+                        </div>` : ''}
+
+                    <details class="rounded-xl bg-slate-950/60 border border-slate-700/70 p-2.5">
+                        <summary class="cursor-pointer font-black text-cyan-300 text-[11px] select-none flex items-center justify-between">
+                            <span><i class="fa-solid fa-list-check mr-1.5"></i> Ver Detalle Completo del Checklist (${entries.length} ítems revisados)</span>
+                            <span class="text-[10px] text-slate-400 font-normal">Clic para desplegar</span>
+                        </summary>
+                        <div class="mt-2.5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5">
+                            ${itemsHtml}
+                        </div>
+                    </details>
+                </div>
+            `;
+        }
+
         function renderChecklistsTab() {
             const el = document.getElementById('checklists-list');
             if (!el) return;
+            const fDate = document.getElementById('chk-filter-date')?.value || 'ALL';
+            const fTurno = document.getElementById('chk-filter-turno')?.value || 'ALL';
             const fUnit = document.getElementById('chk-filter-unit')?.value || 'ALL';
             const fSt = document.getElementById('chk-filter-status')?.value || 'ALL';
+            const today = new Date();
+            const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-            const list = State.shifts.filter(s => {
-                if (!s.hasChecklist && !s.estadoChecklist && !s.respuestasChecklist) return false;
-                if (fUnit !== 'ALL' && String(s.movil || '').trim().toUpperCase() !== fUnit.toUpperCase()) return false;
-                const hasObs = String(s.estadoChecklist || '').toUpperCase().includes('OBS') || (s.itemsMalos && s.itemsMalos !== 'Ninguno');
-                if (fSt === 'OBS' && !hasObs) return false;
-                if (fSt === 'OK' && hasObs) return false;
-                return true;
-            });
+            const enriched = State.shifts
+                .filter(s => s.hasChecklist || s.estadoChecklist || s.respuestasChecklist)
+                .map(s => {
+                    const dateInfo = parseShiftDateInfo(s);
+                    const shiftSlot = normalizeShiftSlot(s.rangoHorario, dateInfo.hour);
+                    const hasObs = String(s.estadoChecklist || '').toUpperCase().includes('OBS') || (s.itemsMalos && s.itemsMalos !== 'Ninguno');
+                    return { s, dateInfo, shiftSlot, hasObs };
+                })
+                .filter(item => {
+                    if (fDate === 'TODAY' && item.dateInfo.dayKey !== todayKey) return false;
+                    if (fDate !== 'ALL' && fDate !== 'TODAY' && item.dateInfo.dayKey !== fDate) return false;
+                    if (fTurno !== 'ALL' && item.shiftSlot !== fTurno) return false;
+                    if (fUnit !== 'ALL' && String(item.s.movil || '').trim().toUpperCase() !== fUnit.toUpperCase()) return false;
+                    if (fSt === 'OBS' && !item.hasObs) return false;
+                    if (fSt === 'OK' && item.hasObs) return false;
+                    return true;
+                });
 
-            if (list.length === 0) {
+            if (enriched.length === 0) {
                 el.innerHTML = `<div class="glass-card rounded-2xl p-8 text-center text-xs text-slate-300">No hay checklists registrados en este filtro todavía.</div>`;
                 return;
             }
 
-            el.innerHTML = list.map(s => {
-                const hasObs = String(s.estadoChecklist || '').toUpperCase().includes('OBS') || (s.itemsMalos && s.itemsMalos !== 'Ninguno');
-                let answersObj = {};
-                try {
-                    if (s.respuestasChecklist && typeof s.respuestasChecklist === 'string') {
-                        answersObj = JSON.parse(s.respuestasChecklist);
-                    } else if (s.respuestasChecklist && typeof s.respuestasChecklist === 'object') {
-                        answersObj = s.respuestasChecklist;
-                    }
-                } catch (e) { answersObj = {}; }
-                const entries = Object.entries(answersObj || {});
-                const badCount = entries.filter(([, val]) => CHECKLIST_ALERT_VALUES.has(String(val))).length;
-                const fotoGen = driveThumbUrl(s.fotoGeneral);
-                const fotoDef = driveThumbUrl(s.fotoDesperfecto);
+            // Agrupar por Día (más reciente primero) y dentro de cada día por Turno (Mañana -> Tarde -> Noche)
+            const dayGroupsMap = new Map();
+            enriched.forEach(item => {
+                const dk = item.dateInfo.dayKey;
+                if (!dayGroupsMap.has(dk)) {
+                    dayGroupsMap.set(dk, { dayInfo: item.dateInfo, slots: new Map() });
+                }
+                const dg = dayGroupsMap.get(dk);
+                if (!dg.slots.has(item.shiftSlot)) dg.slots.set(item.shiftSlot, []);
+                dg.slots.get(item.shiftSlot).push(item);
+            });
 
-                const itemsHtml = entries.length > 0 ? entries.map(([k, val]) => {
-                    const label = CHECKLIST_LABELS_MAP[k] || k.replace(/_/g, ' ');
-                    const vStr = String(val || '-');
-                    const isBad = CHECKLIST_ALERT_VALUES.has(vStr);
-                    const isWarn = vStr === '1/2';
-                    const badgeCls = isBad
-                        ? 'bg-red-600/35 text-red-200 border-red-400/50'
-                        : (isWarn ? 'bg-amber-500/30 text-amber-200 border-amber-400/50' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35');
+            const sortedDayGroups = [...dayGroupsMap.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+
+            el.innerHTML = sortedDayGroups.map(([, dg]) => {
+                const allDayItems = [...dg.slots.values()].flat();
+                const dayObsCount = allDayItems.filter(x => x.hasObs).length;
+                const dayOkCount = allDayItems.length - dayObsCount;
+
+                const sortedSlots = [...dg.slots.entries()].sort((a, b) => {
+                    const ordA = SHIFT_SLOT_META[a[0]]?.order || 99;
+                    const ordB = SHIFT_SLOT_META[b[0]]?.order || 99;
+                    return ordA - ordB;
+                });
+
+                const slotsHtml = sortedSlots.map(([slotKey, slotItems]) => {
+                    slotItems.sort((a, b) => b.dateInfo.ts - a.dateInfo.ts);
+                    const meta = SHIFT_SLOT_META[slotKey] || {
+                        order: 99,
+                        title: `Turno ${slotKey}`,
+                        schedule: '',
+                        icon: '🕒',
+                        badgeCls: 'bg-slate-700/60 text-slate-200 border-slate-500/40',
+                        wrapCls: 'border-slate-700/70 bg-slate-900/35'
+                    };
+                    const slotObs = slotItems.filter(x => x.hasObs).length;
+                    const cardsHtml = slotItems.map(x => renderChecklistCardHtml(x.s, x.dateInfo, meta)).join('');
                     return `
-                        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg ${isBad ? 'bg-red-950/55 border border-red-500/40' : 'bg-slate-900/70 border border-slate-800'} text-[11px]">
-                            <span class="${isBad ? 'font-black text-red-100' : 'text-slate-200'} truncate">${esc(label)}</span>
-                            <span class="shrink-0 px-2 py-0.5 rounded-md border text-[10px] font-black ${badgeCls}">${esc(vStr)}</span>
+                        <div class="rounded-2xl border p-3.5 space-y-3 ${meta.wrapCls}">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-3 py-1 rounded-xl border text-xs font-black ${meta.badgeCls}">${meta.icon} ${esc(meta.title)}</span>
+                                    ${meta.schedule ? `<span class="text-[11px] font-semibold text-slate-300">${esc(meta.schedule)}</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-2 text-[11px] font-bold">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-slate-900/90 text-white border border-slate-700">${slotItems.length} ${slotItems.length === 1 ? 'unidad' : 'unidades'}</span>
+                                    ${slotObs > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-red-500/25 text-red-200 border border-red-400/40">⚠️ ${slotObs} c/obs</span>` : `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">✅ Todo OK</span>`}
+                                </div>
+                            </div>
+                            <div class="space-y-3">${cardsHtml}</div>
                         </div>`;
-                }).join('') : `<div class="text-[11px] text-slate-400 italic">Detalle ítem por ítem no disponible para este registro antiguo.</div>`;
+                }).join('');
 
                 return `
-                    <div class="glass-card rounded-2xl p-4 space-y-3 text-xs border ${hasObs ? 'border-amber-500/50' : 'border-emerald-500/40'}">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="glass-card rounded-2xl p-4 space-y-4 border border-cyan-500/35">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-700/80">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-sm font-black text-white">${esc(s.movil || 'Unidad')}</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-200 border border-cyan-400/35">${esc(s.cuadrante || 'Peñaflor')}</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-amber-300">${Number(s.kmInicial || 0).toLocaleString('es-CL')} km</span>
+                                <span class="px-2.5 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-black">
+                                    <i class="fa-regular fa-calendar mr-1.5"></i>${esc(dg.dayInfo.dayLabel)}
+                                </span>
+                                ${dg.dayInfo.dayTag ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[10px] font-black">${esc(dg.dayInfo.dayTag)}</span>` : ''}
+                                <span class="text-[11px] font-mono text-slate-400">${esc(dg.dayInfo.dateShort)}</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${hasObs ? 'bg-red-500/25 text-red-200 border border-red-400/50' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'}">
-                                ${hasObs ? `⚠️ CON OBSERVACIONES${badCount > 0 ? ` (${badCount})` : ''}` : '✅ CHECKLIST OK'}
-                            </span>
-                        </div>
-
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
-                            <div><i class="fa-solid fa-user-shield text-cyan-400 mr-1"></i> Inspector: <strong class="text-white">${esc(s.rut || '-')}</strong> • Turno ${esc(s.rangoHorario || '-')}</div>
-                            <div><i class="fa-regular fa-clock text-slate-400 mr-1"></i> ${esc(s.fechaInicio || '')}</div>
-                        </div>
-
-                        ${hasObs && s.itemsMalos && s.itemsMalos !== 'Ninguno' ? `
-                            <div class="rounded-xl bg-red-950/55 border border-red-500/40 p-2.5 text-[11px] text-red-200">
-                                <strong class="text-red-300">Novedades detectadas:</strong> ${esc(s.itemsMalos)}
-                            </div>` : ''}
-
-                        ${s.observaciones ? `
-                            <div class="rounded-xl bg-slate-900/80 border border-slate-700/80 p-2.5 text-[11px] text-slate-200">
-                                <strong class="text-amber-300">Observaciones del Inspector:</strong> ${esc(s.observaciones)}
-                            </div>` : ''}
-
-                        ${(fotoGen || fotoDef) ? `
-                            <div class="flex flex-wrap items-center gap-3">
-                                ${fotoGen ? `<a href="${esc(s.fotoGeneral)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-slate-900/85 border border-slate-700 hover:border-cyan-400 transition"><img src="${esc(fotoGen)}" alt="Foto General" class="w-12 h-12 rounded-lg object-contain bg-slate-950"><span class="text-[10px] font-bold text-slate-200">📷 Foto General<br><span class="text-cyan-300">Abrir completa</span></span></a>` : ''}
-                                ${fotoDef ? `<a href="${esc(s.fotoDesperfecto)}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-red-950/60 border border-red-500/40 hover:border-red-300 transition"><img src="${esc(fotoDef)}" alt="Foto Desperfecto" class="w-12 h-12 rounded-lg object-contain bg-slate-950"><span class="text-[10px] font-bold text-red-200">⚠️ Foto Desperfecto<br><span class="text-amber-300">Abrir completa</span></span></a>` : ''}
-                            </div>` : ''}
-
-                        <details class="rounded-xl bg-slate-950/60 border border-slate-700/70 p-2.5">
-                            <summary class="cursor-pointer font-black text-cyan-300 text-[11px] select-none flex items-center justify-between">
-                                <span><i class="fa-solid fa-list-check mr-1.5"></i> Ver Detalle Completo del Checklist (${entries.length} ítems revisados)</span>
-                                <span class="text-[10px] text-slate-400 font-normal">Clic para desplegar</span>
-                            </summary>
-                            <div class="mt-2.5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1.5">
-                                ${itemsHtml}
+                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                                <span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-slate-200 border border-slate-700">${allDayItems.length} checklists</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">✅ ${dayOkCount} OK</span>
+                                ${dayObsCount > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/35">⚠️ ${dayObsCount} c/obs</span>` : ''}
                             </div>
-                        </details>
-                    </div>
-                `;
+                        </div>
+                        <div class="space-y-3.5">${slotsHtml}</div>
+                    </div>`;
             }).join('');
         }
 
@@ -1400,7 +1656,9 @@
                 if (!u) { document.getElementById('rep-preview-text').value = 'Sin unidades registradas.'; return; }
                 const m = calcMaintStatus(u);
                 const header = type === 'WORKSHOP_ORDER' ? '🏭 *FICHA DE INGRESO / EGRESO DE TALLER — 1410*' : '🔧 *FICHA OFICIAL DE MANTENCIÓN Y RESOLUCIÓN — 1410*';
-                const uAlerts = State.alerts.filter(a => String(a.movil || '').toLowerCase().includes(String(u.nombre || '').toLowerCase())).slice(0, 4);
+                const uAlerts = State.alerts.filter(a => String(a.movil || '').trim().toUpperCase() === String(u.nombre || '').trim().toUpperCase()).slice(0, 6);
+                const lastShift = State.shifts.find(s => (s.hasChecklist || s.estadoChecklist || s.respuestasChecklist) && String(s.movil || '').trim().toUpperCase() === String(u.nombre || '').trim().toUpperCase());
+                const lastShiftDate = lastShift ? parseShiftDateInfo(lastShift) : null;
                 txt = `${header}\n` +
                       `📅 Fecha/Hora: ${nowStr}\n` +
                       `👤 Encargado: ${State.session?.nombre || 'Mantenimiento'}\n` +
@@ -1412,7 +1670,16 @@
                       `⏱️ *Kilometraje Actual:* ${m.kmActual.toLocaleString('es-CL')} km\n` +
                       `🛠️ *Última Mantención:* ${m.kmUlt.toLocaleString('es-CL')} km (${u.fechaUltimaMantencion || 'Sin registro'})\n` +
                       `🎯 *Próxima Mantención:* ${m.nextKm.toLocaleString('es-CL')} km (${m.remaining <= 0 ? 'VENCIDA' : `Faltan ${m.remaining.toLocaleString('es-CL')} km`})\n` +
-                      (uAlerts.length > 0 ? `\n⚠️ *ÚLTIMAS NOVEDADES / RESOLUCIONES:*\n` + uAlerts.map(a => `• [${a.estadoGestion || 'PENDIENTE'}] ${a.itemLabel || a.categoria} (${a.estadoReportado || 'Malo'})${a.accionRecomendada ? ` — Acción: ${a.accionRecomendada}` : ''}${a.notaResolucion ? ` → Resolución: ${a.notaResolucion}` : ''}`).join('\n') + '\n' : '') +
+                      (lastShift ? `\n📋 *ÚLTIMO CHECKLIST REGISTRADO:*\n• Fecha/Turno: ${lastShiftDate?.dateShort || '-'} ${lastShiftDate?.timeLabel ? lastShiftDate.timeLabel + ' hrs' : ''} (Turno ${lastShift.rangoHorario || '-'})\n• Inspector: ${lastShift.rut || '-'} | Estado: ${lastShift.estadoChecklist || 'OK'}\n` + (lastShift.itemsMalos && lastShift.itemsMalos !== 'Ninguno' ? `• Novedades: ${lastShift.itemsMalos}\n` : '') + (lastShift.observaciones ? `• Obs. Inspector: ${lastShift.observaciones}\n` : '') : '') +
+                      (uAlerts.length > 0 ? `\n⚠️ *ÚLTIMAS NOVEDADES / RESOLUCIONES:*\n` + uAlerts.map(a => {
+                          const { baseLabel, exactPart } = splitAlertItemAndPart(a.itemLabel);
+                          return `• [${a.estadoGestion || 'PENDIENTE'} | ${a.prioridad || 'MEDIA'}] ${baseLabel}${exactPart ? ` (Parte: ${exactPart})` : ''} — ${a.estadoReportado || 'Malo'}` +
+                              (a.accionRecomendada ? ` | Acción: ${a.accionRecomendada}` : '') +
+                              (a.observaciones ? ` | Obs: ${a.observaciones}` : '') +
+                              (a.inspector ? ` | Resp: ${a.inspector} (${a.fecha || ''})` : '') +
+                              (a.foto && String(a.foto).startsWith('http') ? ` | Foto: ${a.foto}` : '') +
+                              (a.notaResolucion ? ` → Resolución: ${a.notaResolucion}` : '');
+                      }).join('\n') + '\n' : '') +
                       (extra ? `\n📝 *DETALLE / RESOLUCIÓN TÉCNICA:*\n${extra}\n` : '') +
                       `\nDirección de Seguridad Pública — I. Municipalidad de Peñaflor`;
             }
