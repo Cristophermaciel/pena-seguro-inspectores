@@ -15063,9 +15063,76 @@
             `).join('');
         }
 
+        function parseCencoFlexibleDateMs(raw) {
+            if (!raw) return 0;
+            if (typeof raw === 'number' && !isNaN(raw)) return raw;
+            const str = String(raw).replace(/\u00a0/g, ' ').trim();
+            if (!str) return 0;
+            const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])\.?\s*m\.?)?)?/i);
+            if (m) {
+                let hr = Number(m[4] || 0);
+                const min = Number(m[5] || 0);
+                const sec = Number(m[6] || 0);
+                const ampm = (m[7] || '').toLowerCase();
+                if (ampm === 'p' && hr < 12) hr += 12;
+                if (ampm === 'a' && hr === 12) hr = 0;
+                const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), hr, min, sec);
+                return isNaN(d.getTime()) ? 0 : d.getTime();
+            }
+            const iso = new Date(str);
+            return isNaN(iso.getTime()) ? 0 : iso.getTime();
+        }
+
+        function getCurrentShiftIncidents(targetShift, sourceIncidents) {
+            const all = Array.isArray(sourceIncidents) ? sourceIncidents : getCencoIncidentsDB();
+            const shift = targetShift || getActiveCencoShift();
+            if (!shift) return [];
+
+            const shiftId = String(shift.turnoCencoId || '').trim();
+            let startMs = parseCencoFlexibleDateMs(shift.fechaInicio || shift._localCreatedMs);
+            const endMs = shift.fechaCierre ? parseCencoFlexibleDateMs(shift.fechaCierre) : Infinity;
+
+            if (!startMs) {
+                const closedShifts = getCencoShiftsDB()
+                    .filter(s => s && String(s.estado || '').toUpperCase() === 'FINALIZADO' && !String(s.turnoCencoId || '').startsWith('OP-FIN-'))
+                    .map(s => parseCencoFlexibleDateMs(s.fechaCierre))
+                    .filter(ts => ts > 0)
+                    .sort((a, b) => b - a);
+                if (closedShifts.length > 0) startMs = closedShifts[0];
+            }
+
+            return all.filter(inc => {
+                if (!inc) return false;
+                const incShiftId = String(inc.turnoCencoId || '').trim();
+                if (shiftId && incShiftId) return incShiftId === shiftId;
+                const incMs = parseCencoFlexibleDateMs(inc.fechaIngreso) || Number(inc._localCreatedMs || 0);
+                if (startMs > 0 && incMs > 0) {
+                    return incMs >= (startMs - 60000) && incMs <= (endMs + 60000);
+                }
+                return false;
+            });
+        }
+
+        function getCurrentShiftCctvAlerts(targetShift, sourceAlerts) {
+            const all = Array.isArray(sourceAlerts) ? sourceAlerts : getCencoCctvAlertsDB();
+            const shift = targetShift || getActiveCencoShift();
+            if (!shift) return [];
+            const shiftId = String(shift.turnoCencoId || '').trim();
+            const startMs = parseCencoFlexibleDateMs(shift.fechaInicio || shift._localCreatedMs);
+            const endMs = shift.fechaCierre ? parseCencoFlexibleDateMs(shift.fechaCierre) : Infinity;
+            return all.filter(a => {
+                if (!a) return false;
+                const aShiftId = String(a.turnoCencoId || '').trim();
+                if (shiftId && aShiftId) return aShiftId === shiftId;
+                const aMs = parseCencoFlexibleDateMs(a.fecha) || Number(a._localCreatedMs || 0);
+                if (startMs > 0 && aMs > 0) return aMs >= (startMs - 60000) && aMs <= (endMs + 60000);
+                return false;
+            });
+        }
+
         // --- Render Central -> Tab Turno (KPIs + Roster Operadores y Vehículos) ---
         function renderCentralShiftRoster() {
-            const incidents = getCencoIncidentsDB();
+            const incidents = getCurrentShiftIncidents();
             const reg = incidents.filter(i => i.estado !== 'DESCARTADA').length;
             const desc = incidents.filter(i => i.estado === 'DESCARTADA').length;
             const terr = incidents.filter(i => String(i.origen || '').includes('INSPECTOR')).length;
@@ -15970,8 +16037,9 @@
                 rut: AppState.userRut, operador: AppState.userName || AppState.userRut,
                 rolCenco: AppState.userRole, puesto: 'Central Peña Seguro 1410', rangoHorario: AppState.rangoHorario || 'MANANA'
             };
-            const incidents = getCencoIncidentsDB();
-            const openGeoCount = incidents.filter(i => {
+            const allIncidents = getCencoIncidentsDB();
+            const shiftIncidents = getCurrentShiftIncidents(activeShift, allIncidents);
+            const openGeoCount = allIncidents.filter(i => {
                 const isGeo = String(i.folioId || '').startsWith('CAD-GPS-') ||
                     String(i.origen || '').toUpperCase() === 'ALERTA GPS GEOCERCA' ||
                     String(i.categoria || '').toUpperCase().includes('GEOCERCA');
@@ -15983,9 +16051,9 @@
                 <p><strong>Operador / Rol:</strong> ${activeShift.operador} (${activeShift.rolCenco})</p>
                 <p><strong>Puesto / Horario:</strong> ${activeShift.puesto} • ${activeShift.rangoHorario}</p>
                 <div class="grid grid-cols-3 gap-2 pt-2 mt-2 border-t border-slate-200 text-center">
-                    <div class="bg-white rounded-lg p-1.5 border"><div class="text-[10px] text-slate-500">Registrados</div><div class="font-black text-sm text-[#0a2463]">${incidents.filter(i => i.estado !== 'DESCARTADA').length}</div></div>
+                    <div class="bg-white rounded-lg p-1.5 border"><div class="text-[10px] text-slate-500">Registrados</div><div class="font-black text-sm text-[#0a2463]">${shiftIncidents.filter(i => i.estado !== 'DESCARTADA').length}</div></div>
                     <div class="bg-white rounded-lg p-1.5 border"><div class="text-[10px] text-slate-500">Geocercas a Cerrar</div><div class="font-black text-sm text-amber-600">${openGeoCount}</div></div>
-                    <div class="bg-white rounded-lg p-1.5 border"><div class="text-[10px] text-slate-500">Cerrados</div><div class="font-black text-sm text-emerald-600">${incidents.filter(i => i.estado === 'FINALIZADO').length}</div></div>
+                    <div class="bg-white rounded-lg p-1.5 border"><div class="text-[10px] text-slate-500">Cerrados</div><div class="font-black text-sm text-emerald-600">${shiftIncidents.filter(i => i.estado === 'FINALIZADO').length}</div></div>
                 </div>
                 <p class="text-[10px] text-emerald-700 font-bold pt-1.5">
                     <i class="fa-solid fa-broom mr-1"></i> Al confirmar: se cerrarán todos los vehículos activos, se finalizarán las ${openGeoCount} alerta(s) de geocerca y se limpiará el mapa.
@@ -16048,8 +16116,8 @@
             }
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
-            const incidents = getCencoIncidentsDB();
-            const cctvAlerts = getCencoCctvAlertsDB();
+            const incidents = getCurrentShiftIncidents(shiftObj);
+            const cctvAlerts = getCurrentShiftCctvAlerts(shiftObj);
 
             doc.setFillColor(15, 23, 42);
             doc.rect(0, 0, 216, 28, 'F');
@@ -17007,15 +17075,16 @@
                     });
                     saveGeofenceAuthsDB(updatedAuths);
 
+                    const shiftIncidents = getCurrentShiftIncidents(activeShift, incidents);
                     const closedShift = Object.assign({}, activeShift, {
                         estado: 'FINALIZADO',
                         fechaCierre: fechaCierreStr,
                         recibeTurno: document.getElementById('cenco-close-recibe').value.trim(),
                         resumenCierre: document.getElementById('cenco-close-resumen').value.trim(),
                         vehiculosCierre: vehiculosCierre,
-                        totalIngresados: incidents.filter(i => i.estado !== 'DESCARTADA').length,
-                        totalDespachados: incidents.filter(i => i.movilesAsignados).length,
-                        totalFinalizados: incidents.filter(i => i.estado === 'FINALIZADO').length
+                        totalIngresados: shiftIncidents.filter(i => i.estado !== 'DESCARTADA').length,
+                        totalDespachados: shiftIncidents.filter(i => i.movilesAsignados).length,
+                        totalFinalizados: shiftIncidents.filter(i => i.estado === 'FINALIZADO').length
                     });
 
                     // Generar PDF en memoria SIN abrir ni descargar ventana, para subir a Drive y notificar por Telegram
