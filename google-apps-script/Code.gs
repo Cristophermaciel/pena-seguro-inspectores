@@ -42,7 +42,9 @@ const SHEETS = {
   CORREOS_DESTINATARIOS: "Correos_Destinatarios",
   // --- Portal Vecinal SOSAFE Peñaflor (v49/v51) ---
   SOSAFE_VECINOS: "SOSAFE_Vecinos_Reportes",
-  SOSAFE_ACCESOS: "SOSAFE_Accesos_Vecinos"
+  SOSAFE_ACCESOS: "SOSAFE_Accesos_Vecinos",
+  // --- Call Center 1410: Servicios Agendados (v75) ---
+  CALLCENTER_SERVICIOS: "CallCenter_Servicios_Agendados"
 };
 
 /**
@@ -229,6 +231,14 @@ function inicializarHojas() {
         "ID Acceso", "Fecha/Hora Ingreso", "RUT Vecino", "Nombre Vecino",
         "Teléfono", "Correo", "Método Verificación",
         "Foto Carnet (Drive - Privado)", "Dispositivo / Navegador"
+      ]
+    },
+    {
+      name: SHEETS.CALLCENTER_SERVICIOS,
+      headers: [
+        "ID Solicitud", "Fecha/Hora Registro", "Fecha Programada", "Hora Programada",
+        "Tipo Requerimiento", "Dirección", "Cuadrante", "Funcionario Solicitante",
+        "Teléfono", "Descripción", "Estado", "Agendado Por", "Folio Despacho"
       ]
     }
   ];
@@ -638,7 +648,8 @@ function apiGetBootstrapData(forceRefresh) {
         const nombre = String(r[1]).trim();
         const storedKm = Number(r[6] || 0);
         const inferredKm = maxKmByVehicle[nombre.toUpperCase()] || 0;
-        const kmActual = Math.max(isNaN(storedKm) ? 0 : storedKm, inferredKm);
+        // Config_Flota es la fuente oficial (permite al Administrador corregir kilometrajes a la baja sin que un error histórico en Turnos lo sobrescriba)
+        const kmActual = (!isNaN(storedKm) && storedKm > 0) ? storedKm : inferredKm;
         const rawUltima = r.length > 7 ? r[7] : "";
         const kmUltimaMantencion = (rawUltima !== "" && rawUltima !== null && rawUltima !== undefined && !isNaN(Number(rawUltima)))
           ? Number(rawUltima)
@@ -727,6 +738,7 @@ function apiGetBootstrapData(forceRefresh) {
         kmInicial: r[6],
         estadoChecklist: estadoChecklistStr,
         hasChecklist: Boolean(estadoChecklistStr || detailChecklistStr),
+        respuestasChecklist: detailChecklistStr,
         itemsMalos: String(r[8]),
         observaciones: String(r[9]),
         fotoGeneral: String(r[10]),
@@ -1132,6 +1144,33 @@ function apiGetBootstrapData(forceRefresh) {
     });
   }
 
+  const shCallSrv = ss.getSheetByName(SHEETS.CALLCENTER_SERVICIOS);
+  const scheduledServices = [];
+  if (shCallSrv && shCallSrv.getLastRow() > 1) {
+    const countCS = Math.min(300, shCallSrv.getLastRow() - 1);
+    const startCS = shCallSrv.getLastRow() - countCS + 1;
+    const rowsCS = shCallSrv.getRange(startCS, 1, countCS, 13).getDisplayValues();
+    rowsCS.reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        scheduledServices.push({
+          id: String(r[0]).trim(),
+          fechaCreacion: String(r[1]).trim(),
+          fechaProgramada: String(r[2]).trim(),
+          horaProgramada: String(r[3]).trim(),
+          tipoRequerimiento: String(r[4]).trim(),
+          direccion: String(r[5]).trim(),
+          cuadrante: String(r[6]).trim(),
+          funcionario: String(r[7]).trim(),
+          telefono: String(r[8]).trim(),
+          descripcion: String(r[9]).trim(),
+          estado: String(r[10]).trim().toUpperCase() || "AGENDADO",
+          agendadoPor: String(r[11]).trim(),
+          folioDespacho: String(r[12]).trim()
+        });
+      }
+    });
+  }
+
   const bootstrapPayload = {
     ok: true,
     date: todayStr,
@@ -1144,6 +1183,7 @@ function apiGetBootstrapData(forceRefresh) {
     emailDirectory: emailDirectory,
     sosafeReports: sosafeReports,
     sosafeAccessLogs: sosafeAccessLogs,
+    scheduledServices: scheduledServices,
     tasksCatalog: tasksCatalog,
     fleet: fleet,
     completedTaskIds: completedTaskIds,
@@ -1156,6 +1196,7 @@ function apiGetBootstrapData(forceRefresh) {
     cencoCameras: cencoCameras,
     cencoDispatches: cencoDispatches,
     cencoGeofenceAuths: getCloudGeofenceAuths(),
+    customCategories: getCloudCustomCategories(),
     intelMecheros: intelMecheros,
     intelRobados: intelRobados,
     intelCalle: intelCalle,
@@ -1613,6 +1654,7 @@ function apiHandleAction(payload) {
         responsable: nombreVec + " (Identidad verificada con Carnet)",
         detalle: descripcion || "-",
         urlFotoDrive: fotosUrls[0] || "",
+        urlsFotosDrive: fotosUrls,
         imagenesBase64: Array.isArray(payload.fotosBase64) ? payload.fotosBase64.slice(0, 3) : []
       });
 
@@ -1690,6 +1732,10 @@ function apiHandleAction(payload) {
       shSos.getRange(rowIndex, 14, 1, 5).setValues([[newEstado, fechaRes, respuesta, fotoSolUrl, folioVinc]]);
 
       if (newEstado === "RESUELTO") {
+        const existingSosImgs = String(curRow[12] || "").split(/\s*\|\s*/).filter(u => u && u !== "Sin foto" && u.indexOf("http") === 0);
+        const sosDriveUrls = [];
+        if (fotoSolUrl && fotoSolUrl.indexOf("http") === 0) sosDriveUrls.push(fotoSolUrl);
+        existingSosImgs.forEach(u => { if (sosDriveUrls.indexOf(u) < 0) sosDriveUrls.push(u); });
         enviarRespaldoTelegram({
           titulo: "REPORTE SOSAFE RESUELTO",
           folio: repId,
@@ -1700,7 +1746,8 @@ function apiHandleAction(payload) {
           movil: folioVinc || "CENCO 1410",
           responsable: atendidoPor,
           detalle: "✅ RESUELTO PARA VECINO:\n" + (respuesta || "Problema solucionado en terreno."),
-          urlFotoDrive: fotoSolUrl || "",
+          urlFotoDrive: sosDriveUrls[0] || "",
+          urlsFotosDrive: sosDriveUrls,
           imagenesBase64: payload.fotoSolucionBase64 ? [payload.fotoSolucionBase64] : []
         });
       }
@@ -1877,6 +1924,11 @@ function apiHandleAction(payload) {
         }
       }
       return { ok: true, action: action, id: alertId, note: "Resuelto localmente" };
+    }
+
+    if (action === "ADMIN_SAVE_CATEGORIES") {
+      saveCloudCustomCategories(payload.customCategories || { cenco: {}, inspector: {} });
+      return { ok: true, action: action };
     }
 
     if (action === "ADMIN_DELETE_VEHICLE") {
@@ -2307,17 +2359,46 @@ function apiHandleAction(payload) {
       const shTurnos = ss.getSheetByName(SHEETS.CENCO_TURNOS);
       const turnoCencoId = String(payload.turnoCencoId || "").trim();
       const fechaCierre = payload.fechaCierre || nowFormatted;
+      const isIndividualOpClose = turnoCencoId.indexOf("OP-FIN-") === 0;
+
+      // Salida individual de otros operadores (Call Center, CCTV, Malloquito, Supervisor):
+      // Solo registra su hora/fecha de término de turno SIN cerrar el turno oficial del Despachador ni los móviles
+      if (isIndividualOpClose) {
+        if (shTurnos) {
+          shTurnos.appendRow([
+            turnoCencoId,
+            payload.fechaInicio || fechaCierre,
+            payload.rut || "",
+            payload.operador || "",
+            (payload.rolCenco || "CENCO_TELEFONISTA").toUpperCase(),
+            payload.puesto || "Operador CENCO",
+            (payload.rangoHorario || "MANANA").toUpperCase(),
+            "",
+            "FINALIZADO",
+            fechaCierre,
+            0, 0, 0,
+            payload.resumenCierre || ("Término de turno operador registrado el " + fechaCierre),
+            ""
+          ]);
+        }
+        return { ok: true, action: action, turnoCencoId: turnoCencoId, individualClose: true };
+      }
+
       let pdfUrl = "";
       if (payload.pdfBase64) {
         const safeName = ("Acta_Turno_CENCO_" + (turnoCencoId || Date.now()) + ".pdf").replace(/[^a-zA-Z0-9._-]/g, "_");
         pdfUrl = guardarPdfCencoEnDrive(payload.pdfBase64, safeName);
       }
 
+      // Cierre oficial del Despachador: cerrar el turno indicado Y cualquier otra fila que haya quedado ACTIVO en CENCO_Turnos
       let updated = false;
-      if (shTurnos && turnoCencoId && shTurnos.getLastRow() > 1) {
-        const ids = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 1).getValues();
-        for (let i = ids.length - 1; i >= 0; i--) {
-          if (String(ids[i][0]).trim() === turnoCencoId) {
+      if (shTurnos && shTurnos.getLastRow() > 1) {
+        const numRows = shTurnos.getLastRow() - 1;
+        const rowsMeta = shTurnos.getRange(2, 1, numRows, 9).getValues();
+        for (let i = rowsMeta.length - 1; i >= 0; i--) {
+          const rowId = String(rowsMeta[i][0] || "").trim();
+          const rowEstado = String(rowsMeta[i][8] || "").trim().toUpperCase();
+          if ((turnoCencoId && rowId === turnoCencoId) || rowEstado === "ACTIVO") {
             shTurnos.getRange(i + 2, 9, 1, 7).setValues([[
               "FINALIZADO",
               fechaCierre,
@@ -2328,7 +2409,6 @@ function apiHandleAction(payload) {
               pdfUrl || "Generado localmente"
             ]]);
             updated = true;
-            break;
           }
         }
       }
@@ -2606,6 +2686,7 @@ function apiHandleAction(payload) {
           responsable: payload.ingresadoPor || "Operador CENCO",
           detalle: payload.detalle || "-",
           urlFotoDrive: urlsFotos[0] || "",
+          urlsFotosDrive: urlsFotos,
           imagenesBase64: Array.isArray(payload.imagenesBase64) ? payload.imagenesBase64 : []
         });
       }
@@ -2635,9 +2716,9 @@ function apiHandleAction(payload) {
 
       // Persistir autorización en nube (ScriptProperties) para que TODOS los equipos CENCO la respeten y no generen alertas repetidas
       if (movil) {
-        const normKey = movil.replace(/[^A-Z0-9]/gi, "").toUpperCase();
+        const normKey = normalizeMovilKeyGs(movil);
         const existingAuths = getCloudGeofenceAuths().filter(a =>
-          !(String(a.movil || "").replace(/[^A-Z0-9]/gi, "").toUpperCase() === normKey && !a.revocada)
+          !(normalizeMovilKeyGs(a.movil) === normKey && !a.revocada)
         );
         existingAuths.unshift({
           id: authId,
@@ -2675,22 +2756,22 @@ function apiHandleAction(payload) {
       let folioId = String(payload.folioId || "").trim();
       let updatedExisting = false;
 
-      // Buscar la última alerta GPS abierta de este móvil para justificarla y cerrarla como AUTORIZADO
+      // Buscar TODAS las alertas GPS abiertas de este móvil para justificarlas y cerrarlas como AUTORIZADO
       if (shBit && shBit.getLastRow() > 1 && movil) {
         const lastRow = shBit.getLastRow();
         const scanCount = Math.min(80, lastRow - 1);
         const startRow = lastRow - scanCount + 1;
         const rows = shBit.getRange(startRow, 1, scanCount, 24).getValues();
-        const movUp = movil.toUpperCase();
+        const movNorm = normalizeMovilKeyGs(movil);
         for (let i = rows.length - 1; i >= 0; i--) {
           const r = rows[i];
           const rFolio = String(r[0] || "").trim();
           const rEstado = String(r[3] || "").trim().toUpperCase();
-          const rMovil = String(r[15] || "").trim().toUpperCase();
+          const rMovilNorm = normalizeMovilKeyGs(r[15] || "");
           const isMatch = (folioId && rFolio === folioId) ||
-            (rFolio.indexOf("CAD-GPS-") === 0 && rMovil.indexOf(movUp) >= 0 && rEstado !== "FINALIZADO" && rEstado !== "AUTORIZADO");
+            (rFolio.indexOf("CAD-GPS-") === 0 && movNorm && rMovilNorm.indexOf(movNorm) >= 0 && rEstado !== "FINALIZADO" && rEstado !== "AUTORIZADO");
           if (isMatch) {
-            folioId = rFolio;
+            if (!folioId) folioId = rFolio;
             let hist = [];
             try { hist = JSON.parse(String(r[23] || "[]")); if (!Array.isArray(hist)) hist = []; } catch (ignore) { hist = []; }
             hist.push({
@@ -2706,7 +2787,6 @@ function apiHandleAction(payload) {
             shBit.getRange(targetRow, 20).setValue(resumenTexto);
             shBit.getRange(targetRow, 24).setValue(JSON.stringify(hist));
             updatedExisting = true;
-            break;
           }
         }
       }
@@ -2886,6 +2966,7 @@ function apiHandleAction(payload) {
           responsable: (payload.eventoHistorial && payload.eventoHistorial.usuario) || newDespachador || String(currentRow[13] || "Operador CENCO"),
           detalle: detalleCierre,
           urlFotoDrive: allImgs[0] || "",
+          urlsFotosDrive: allImgs,
           imagenesBase64: Array.isArray(payload.nuevasImagenesBase64) ? payload.nuevasImagenesBase64 : []
         });
       }
@@ -2984,6 +3065,23 @@ function apiHandleAction(payload) {
         shCctv.getRange(shCctv.getLastRow(), 13).setValue(folioCreado);
       }
 
+      // Respaldo automático en Telegram para alertas CCTV (con capturas reales + acceso Drive)
+      enviarRespaldoTelegram({
+        titulo: "ALERTA CCTV — " + String(payload.camaraId || "CÁMARA"),
+        folio: folioCreado || alertaId,
+        fecha: payload.fecha || nowFormatted,
+        tipo: (payload.categoria || "AVISTAMIENTO CCTV") + (payload.camaraId ? " — Cámara " + payload.camaraId : ""),
+        cuadrante: payload.cuadrante || "252A",
+        lugar: payload.camaraNombre || payload.camaraId || "-",
+        gps: payload.gps || "",
+        movil: payload.movilSugerido || "Pendiente despacho",
+        responsable: payload.operadorCctv || "Operador CCTV",
+        detalle: payload.descripcion || "-",
+        urlFotoDrive: urlsFotos[0] || "",
+        urlsFotosDrive: urlsFotos,
+        imagenesBase64: Array.isArray(payload.imagenesBase64) ? payload.imagenesBase64 : []
+      });
+
       return { ok: true, action: action, alertaId: alertaId, folioVinculado: folioCreado, imagenes: urlsFotos };
     }
 
@@ -3034,6 +3132,66 @@ function apiHandleAction(payload) {
         shCam.getRange(foundRow, 1, 1, 8).setValues([rowVals]);
       } else {
         shCam.appendRow(rowVals);
+      }
+      return { ok: true, action: action, id: id };
+    }
+
+    if (action === "CALLCENTER_SAVE_SERVICE") {
+      let shCS = ss.getSheetByName(SHEETS.CALLCENTER_SERVICIOS);
+      if (!shCS) {
+        inicializarHojas();
+        shCS = ss.getSheetByName(SHEETS.CALLCENTER_SERVICIOS);
+      }
+      const id = String(payload.id || ("SRV-" + Date.now())).trim();
+      let foundRow = -1;
+      if (shCS.getLastRow() > 1) {
+        const ids = shCS.getRange(2, 1, shCS.getLastRow() - 1, 1).getValues();
+        for (let i = 0; i < ids.length; i++) {
+          if (String(ids[i][0] || "").trim().toUpperCase() === id.toUpperCase()) {
+            foundRow = i + 2;
+            break;
+          }
+        }
+      }
+      const rowVals = [
+        id,
+        payload.fechaCreacion || Utilities.formatDate(new Date(), "America/Santiago", "dd/MM/yyyy HH:mm"),
+        String(payload.fechaProgramada || "").trim(),
+        String(payload.horaProgramada || "").trim(),
+        String(payload.tipoRequerimiento || "Patrullaje").trim(),
+        String(payload.direccion || "").trim(),
+        String(payload.cuadrante || "").trim(),
+        String(payload.funcionario || "").trim(),
+        String(payload.telefono || "").trim(),
+        String(payload.descripcion || "").trim(),
+        String(payload.estado || "AGENDADO").trim().toUpperCase(),
+        String(payload.agendadoPor || "Call Center 1410").trim(),
+        String(payload.folioDespacho || "").trim()
+      ];
+      if (foundRow > 0) {
+        const rng = shCS.getRange(foundRow, 1, 1, 13);
+        rng.setNumberFormat("@");
+        rng.setValues([rowVals]);
+      } else {
+        const nextRow = shCS.getLastRow() + 1;
+        const rng = shCS.getRange(nextRow, 1, 1, 13);
+        rng.setNumberFormat("@");
+        rng.setValues([rowVals]);
+      }
+      return { ok: true, action: action, id: id };
+    }
+
+    if (action === "CALLCENTER_DELETE_SERVICE") {
+      const shCS = ss.getSheetByName(SHEETS.CALLCENTER_SERVICIOS);
+      const id = String(payload.id || "").trim().toUpperCase();
+      if (id && shCS && shCS.getLastRow() > 1) {
+        const ids = shCS.getRange(2, 1, shCS.getLastRow() - 1, 1).getValues();
+        for (let i = ids.length - 1; i >= 0; i--) {
+          if (String(ids[i][0] || "").trim().toUpperCase() === id) {
+            shCS.deleteRow(i + 2);
+            break;
+          }
+        }
       }
       return { ok: true, action: action, id: id };
     }
@@ -3538,6 +3696,26 @@ function enviarRespaldoTelegram(datos, isTest) {
       }
     }
 
+    // Normalizar todas las URLs de Google Drive (soporta urlFotoDrive simple o separada por " | " y urlsFotosDrive array)
+    const driveUrls = [];
+    const pushDriveUrl = (raw) => {
+      if (!raw) return;
+      String(raw).split(/\s*\|\s*/).forEach(part => {
+        const u = String(part || "").trim();
+        if (u && u !== "Sin foto" && u.indexOf("http") === 0 && driveUrls.indexOf(u) < 0) {
+          driveUrls.push(u);
+        }
+      });
+    };
+    if (Array.isArray(datos.urlsFotosDrive)) datos.urlsFotosDrive.forEach(pushDriveUrl);
+    pushDriveUrl(datos.urlFotoDrive);
+
+    const driveLinkLine = driveUrls.length === 1
+      ? ("🔗 <a href=\"" + esc(driveUrls[0]) + "\">Ver evidencia en Google Drive</a>")
+      : (driveUrls.length > 1
+        ? ("🔗 <b>Evidencia Google Drive:</b> " + driveUrls.map((u, idx) => "<a href=\"" + esc(u) + "\">Foto " + (idx + 1) + "</a>").join("  |  "))
+        : "");
+
     const lines = [
       "🛡️ <b>PEÑA SEGURO 1410 — " + esc(datos.titulo || "RESPALDO OPERATIVO") + "</b>",
       "🆔 <b>Folio:</b> <code>" + esc(datos.folio || "-") + "</code>",
@@ -3548,9 +3726,7 @@ function enviarRespaldoTelegram(datos, isTest) {
     ];
     if (gpsLinksLine) lines.push(gpsLinksLine);
     lines.push("📝 <b>Detalle:</b>\n" + esc(fullDetalle));
-    if (datos.urlFotoDrive && datos.urlFotoDrive !== "Sin foto" && String(datos.urlFotoDrive).indexOf("http") === 0) {
-      lines.push("🔗 <a href=\"" + datos.urlFotoDrive + "\">Ver evidencia en Google Drive</a>");
-    }
+    if (driveLinkLine) lines.push(driveLinkLine);
     const textMsg = lines.join("\n");
     const apiBase = "https://api.telegram.org/bot" + encodeURIComponent(token);
 
@@ -3601,45 +3777,98 @@ function enviarRespaldoTelegram(datos, isTest) {
       return lastJson;
     };
 
-    // Extraer imágenes base64 válidas
+    // Recopilar fotografías reales como Blobs (máx. 4): primero base64, y si faltan o solo viene enlace Drive, descargar desde DriveApp
+    const photoBlobs = [];
     const validImgs = (Array.isArray(datos.imagenesBase64) ? datos.imagenesBase64 : [])
       .filter(b => b && String(b).indexOf("data:image/") === 0);
 
-    if (validImgs.length > 0) {
-      // Enviar primera imagen con caption seguro (máx 1024 chars en Telegram)
-      const firstParts = validImgs[0].split(",");
-      const firstMime = (firstParts[0].match(/data:(.*?);/) || [null, "image/jpeg"])[1];
-      const firstBlob = Utilities.newBlob(Utilities.base64Decode(firstParts[1]), firstMime, (datos.folio || "evidencia") + "_1.jpg");
-      const shortCaption = textMsg.length <= 1020
-        ? textMsg
-        : (lines.slice(0, 6).join("\n") + "\n📝 <i>Ver detalle completo en el mensaje siguiente...</i>").slice(0, 1020);
+    for (let i = 0; i < Math.min(validImgs.length, 4); i++) {
+      try {
+        const parts = String(validImgs[i]).split(",");
+        if (parts.length < 2 || !parts[1]) continue;
+        const mime = (parts[0].match(/data:(.*?);/) || [null, "image/jpeg"])[1];
+        const ext = mime.indexOf("png") >= 0 ? ".png" : ".jpg";
+        const blob = Utilities.newBlob(Utilities.base64Decode(parts[1]), mime, (datos.folio || "evidencia") + "_" + (photoBlobs.length + 1) + ext);
+        photoBlobs.push(blob);
+      } catch (ignoreB64) {}
+    }
+
+    // Fallback automático desde Google Drive: garantiza que TODO mensaje con foto en Drive muestre su imagen real en Telegram
+    if (photoBlobs.length < Math.min(driveUrls.length, 4)) {
+      for (let i = photoBlobs.length; i < Math.min(driveUrls.length, 4); i++) {
+        try {
+          const u = driveUrls[i];
+          const mId = u.match(/\/d\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+          if (!mId || !mId[1]) continue;
+          const file = DriveApp.getFileById(mId[1]);
+          const mime = String(file.getMimeType() || "").toLowerCase();
+          if (mime.indexOf("image/") !== 0) continue; // No intentar enviar PDFs como foto
+          const blob = file.getBlob();
+          photoBlobs.push(blob);
+        } catch (ignoreDriveImg) {}
+      }
+    }
+
+    if (photoBlobs.length > 0) {
+      // Construir caption seguro (máx 1024 chars en Telegram) sin cortar etiquetas HTML a la mitad y manteniendo el enlace a Drive
+      let shortCaption = textMsg;
+      const needsFullTextFollowup = textMsg.length > 1020;
+      if (needsFullTextFollowup) {
+        const capLines = lines.slice(0, 6);
+        if (driveLinkLine) capLines.push(driveLinkLine);
+        capLines.push("📝 <i>Ver detalle completo en el mensaje siguiente...</i>");
+        let built = "";
+        for (let k = 0; k < capLines.length; k++) {
+          const candidate = built ? (built + "\n" + capLines[k]) : capLines[k];
+          if (candidate.length <= 1020) built = candidate;
+        }
+        shortCaption = built || ("🛡️ PEÑA SEGURO 1410 — Folio " + esc(datos.folio || "-"));
+      }
+
       const resp1 = UrlFetchApp.fetch(apiBase + "/sendPhoto", {
         method: "post",
         payload: {
           chat_id: chatId,
           caption: shortCaption,
           parse_mode: "HTML",
-          photo: firstBlob
+          photo: photoBlobs[0]
         },
         muteHttpExceptions: true
       });
-      const json1 = JSON.parse(resp1.getContentText() || "{}");
-      if (textMsg.length > 1020) {
+      let json1 = JSON.parse(resp1.getContentText() || "{}");
+      let fallbackUsed = false;
+
+      // Si Telegram rechazó el caption HTML por cualquier motivo, reenviar la foto con caption texto plano para asegurar que SIEMPRE se vea la fotografía
+      if (!json1.ok) {
+        fallbackUsed = true;
+        const plainCap = ("🛡️ PEÑA SEGURO 1410 — " + (datos.titulo || "RESPALDO") + "\nFolio: " + (datos.folio || "-") + (driveUrls[0] ? ("\nDrive: " + driveUrls[0]) : "")).slice(0, 1000);
+        const respRetry = UrlFetchApp.fetch(apiBase + "/sendPhoto", {
+          method: "post",
+          payload: {
+            chat_id: chatId,
+            caption: plainCap,
+            photo: photoBlobs[0]
+          },
+          muteHttpExceptions: true
+        });
+        json1 = JSON.parse(respRetry.getContentText() || "{}");
+      }
+
+      if (needsFullTextFollowup || fallbackUsed) {
         sendTextChunks(textMsg);
       }
 
-      // Si hay más imágenes (2da, 3ra, 4ta), enviarlas inmediatamente debajo
-      for (let i = 1; i < Math.min(validImgs.length, 4); i++) {
+      // Si hay más imágenes (2da, 3ra, 4ta), enviarlas inmediatamente debajo con su enlace directo a Drive
+      for (let i = 1; i < Math.min(photoBlobs.length, 4); i++) {
         try {
-          const p = validImgs[i].split(",");
-          const m = (p[0].match(/data:(.*?);/) || [null, "image/jpeg"])[1];
-          const b = Utilities.newBlob(Utilities.base64Decode(p[1]), m, (datos.folio || "evidencia") + "_" + (i + 1) + ".jpg");
+          const extraDrive = driveUrls[i] ? ("\n🔗 <a href=\"" + esc(driveUrls[i]) + "\">Ver evidencia #" + (i + 1) + " en Google Drive</a>") : "";
           UrlFetchApp.fetch(apiBase + "/sendPhoto", {
             method: "post",
             payload: {
               chat_id: chatId,
-              caption: "📸 Evidencia #" + (i + 1) + " — Folio " + (datos.folio || "-"),
-              photo: b
+              caption: "📸 <b>Evidencia #" + (i + 1) + "</b> — Folio <code>" + esc(datos.folio || "-") + "</code>" + extraDrive,
+              parse_mode: "HTML",
+              photo: photoBlobs[i]
             },
             muteHttpExceptions: true
           });
@@ -3661,6 +3890,30 @@ function enviarRespaldoTelegram(datos, isTest) {
 /**
  * Persistencia en nube de Autorizaciones de Salida de Cuadrante (sincronizada a todos los puestos CENCO).
  */
+function getCloudCustomCategories() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty("CUSTOM_CATEGORIES_JSON");
+    if (!raw) return { cenco: {}, inspector: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      cenco: (parsed && typeof parsed.cenco === "object" && !Array.isArray(parsed.cenco)) ? parsed.cenco : {},
+      inspector: (parsed && typeof parsed.inspector === "object" && !Array.isArray(parsed.inspector)) ? parsed.inspector : {}
+    };
+  } catch (e) {
+    return { cenco: {}, inspector: {} };
+  }
+}
+
+function saveCloudCustomCategories(obj) {
+  try {
+    const clean = {
+      cenco: (obj && typeof obj.cenco === "object" && !Array.isArray(obj.cenco)) ? obj.cenco : {},
+      inspector: (obj && typeof obj.inspector === "object" && !Array.isArray(obj.inspector)) ? obj.inspector : {}
+    };
+    PropertiesService.getScriptProperties().setProperty("CUSTOM_CATEGORIES_JSON", JSON.stringify(clean));
+  } catch (e) {}
+}
+
 function getCloudGeofenceAuths() {
   try {
     const raw = PropertiesService.getScriptProperties().getProperty("CENCO_GEOFENCE_AUTHS_JSON");
@@ -3684,23 +3937,32 @@ function saveCloudGeofenceAuths(list) {
   } catch (e) {}
 }
 
+function normalizeMovilKeyGs(name) {
+  return String(name || "")
+    .replace(/\([^)]*\)/g, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/\b0+(\d+)\b/g, "$1")
+    .replace(/[^A-Z0-9]/g, "");
+}
+
 function hasActiveCloudGeofenceAuth(movil, nowMs) {
-  const key = String(movil || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const key = normalizeMovilKeyGs(movil);
   if (!key) return false;
   const now = nowMs || Date.now();
   const list = getCloudGeofenceAuths();
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     if (!a || a.revocada) continue;
-    const aKey = String(a.movil || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-    if (aKey !== key) continue;
+    const aKey = normalizeMovilKeyGs(a.movil);
+    if (!aKey || (aKey !== key && aKey.indexOf(key) < 0 && key.indexOf(aKey) < 0)) continue;
     if (String(a.modo || "").toUpperCase() === "TODO_TURNO") {
       const endT = Number(a.endMs || (Number(a.createdMs || 0) + 12 * 60 * 60 * 1000));
       if (now <= endT) return true;
     } else {
       const sMs = Number(a.startMs || 0);
       const eMs = Number(a.endMs || 0);
-      if (sMs && eMs && now >= (sMs - 120000) && now <= eMs) return true;
+      if (sMs && eMs && now >= (sMs - 300000) && now <= eMs) return true;
     }
   }
   return false;
