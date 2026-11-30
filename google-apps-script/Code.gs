@@ -2925,6 +2925,10 @@ function apiHandleAction(payload) {
       ]]);
       shBit.getRange(rowIndex, 24).setValue(JSON.stringify(historial));
 
+      // Confirmar escritura e invalidar caché RAM inmediatamente (ANTES de Telegram) para que ningún puesto CENCO reciba el estado antiguo
+      try { SpreadsheetApp.flush(); } catch (ignoreFlush) {}
+      invalidateBootstrapCache();
+
       // Registrar despacho si se asignaron móviles en esta acción
       if (payload.registrarDespacho && newMoviles) {
         const shDesp = ss.getSheetByName(SHEETS.CENCO_DESPACHOS);
@@ -2948,27 +2952,29 @@ function apiHandleAction(payload) {
 
       // Notificación automática a Telegram cuando un procedimiento pasa a FINALIZADO o CANCELADO
       if ((newEstado === "FINALIZADO" || newEstado === "CANCELADO") && prevEstado !== newEstado) {
-        const catStr = String(currentRow[5] || "Procedimiento").trim();
-        const subStr = String(currentRow[6] || "").trim();
-        const detalleCierre = [
-          newEstado === "FINALIZADO" ? "✅ PROCEDIMIENTO CERRADO / FINALIZADO" : "🚫 PROCEDIMIENTO CANCELADO",
-          "📋 Relato inicial: " + String(currentRow[12] || "-"),
-          "🏁 Resolución / Resultado: " + String(newResolucion || (payload.eventoHistorial && payload.eventoHistorial.accion) || "Finalizado sin observaciones adicionales")
-        ].join("\n");
-        enviarRespaldoTelegram({
-          titulo: newEstado === "FINALIZADO" ? "PROCEDIMIENTO FINALIZADO" : "PROCEDIMIENTO CANCELADO",
-          folio: folioId,
-          fecha: newHoraCierre || nowFormatted,
-          tipo: catStr + (subStr ? " — " + subStr : ""),
-          cuadrante: String(currentRow[7] || "-"),
-          lugar: String(currentRow[8] || "-"),
-          movil: newMoviles || "Sin móvil asignado",
-          responsable: (payload.eventoHistorial && payload.eventoHistorial.usuario) || newDespachador || String(currentRow[13] || "Operador CENCO"),
-          detalle: detalleCierre,
-          urlFotoDrive: allImgs[0] || "",
-          urlsFotosDrive: allImgs,
-          imagenesBase64: Array.isArray(payload.nuevasImagenesBase64) ? payload.nuevasImagenesBase64 : []
-        });
+        try {
+          const catStr = String(currentRow[5] || "Procedimiento").trim();
+          const subStr = String(currentRow[6] || "").trim();
+          const detalleCierre = [
+            newEstado === "FINALIZADO" ? "✅ PROCEDIMIENTO CERRADO / FINALIZADO" : "🚫 PROCEDIMIENTO CANCELADO",
+            "📋 Relato inicial: " + String(currentRow[12] || "-"),
+            "🏁 Resolución / Resultado: " + String(newResolucion || (payload.eventoHistorial && payload.eventoHistorial.accion) || "Finalizado sin observaciones adicionales")
+          ].join("\n");
+          enviarRespaldoTelegram({
+            titulo: newEstado === "FINALIZADO" ? "PROCEDIMIENTO FINALIZADO" : "PROCEDIMIENTO CANCELADO",
+            folio: folioId,
+            fecha: newHoraCierre || nowFormatted,
+            tipo: catStr + (subStr ? " — " + subStr : ""),
+            cuadrante: String(currentRow[7] || "-"),
+            lugar: String(currentRow[8] || "-"),
+            movil: newMoviles || "Sin móvil asignado",
+            responsable: (payload.eventoHistorial && payload.eventoHistorial.usuario) || newDespachador || String(currentRow[13] || "Operador CENCO"),
+            detalle: detalleCierre,
+            urlFotoDrive: allImgs[0] || "",
+            urlsFotosDrive: allImgs,
+            imagenesBase64: Array.isArray(payload.nuevasImagenesBase64) ? payload.nuevasImagenesBase64 : []
+          });
+        } catch (tgErr) {}
       }
 
       return { ok: true, action: action, folioId: folioId, estado: newEstado, imagenes: allImgs, nuevasImagenes: newlySavedUrls };
