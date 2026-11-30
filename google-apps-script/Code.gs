@@ -44,7 +44,10 @@ const SHEETS = {
   SOSAFE_VECINOS: "SOSAFE_Vecinos_Reportes",
   SOSAFE_ACCESOS: "SOSAFE_Accesos_Vecinos",
   // --- Call Center 1410: Servicios Agendados (v75) ---
-  CALLCENTER_SERVICIOS: "CallCenter_Servicios_Agendados"
+  CALLCENTER_SERVICIOS: "CallCenter_Servicios_Agendados",
+  // --- Portal Comercio — Botón de Pánico Virtual (v116) ---
+  COMERCIO_LOCALES: "Comercio_Locales",
+  COMERCIO_ALERTAS: "Comercio_Alertas_Panico"
 };
 
 /**
@@ -239,6 +242,23 @@ function inicializarHojas() {
         "ID Solicitud", "Fecha/Hora Registro", "Fecha Programada", "Hora Programada",
         "Tipo Requerimiento", "Dirección", "Cuadrante", "Funcionario Solicitante",
         "Teléfono", "Descripción", "Estado", "Agendado Por", "Folio Despacho"
+      ]
+    },
+    {
+      name: SHEETS.COMERCIO_LOCALES,
+      headers: [
+        "ID Local", "Fecha Registro", "Nombre Local Comercial", "Nombre Dueño",
+        "RUT", "Teléfono", "Dirección", "Cuadrante",
+        "Latitud", "Longitud", "URL Waze", "Foto Local (Drive)",
+        "Estado", "Permisos JSON", "Observaciones", "Autorizado Por"
+      ]
+    },
+    {
+      name: SHEETS.COMERCIO_ALERTAS,
+      headers: [
+        "ID Alerta", "Fecha/Hora", "ID Local", "Nombre Local",
+        "Nombre Dueño", "RUT", "Teléfono", "Tipo Emergencia",
+        "Cuadrante", "Dirección", "Coordenadas GPS", "URL Waze", "Folio CENCO CAD"
       ]
     }
   ];
@@ -473,6 +493,11 @@ function doGet(e) {
     if (action === "sosafePublic") {
       const rutParam = (e && e.parameter && e.parameter.rut) ? String(e.parameter.rut) : "";
       return respuestaJSON(apiGetSosafePublicData(rutParam));
+    }
+
+    if (action === "comercioLogin") {
+      const telParam = (e && e.parameter && e.parameter.telefono) ? String(e.parameter.telefono) : "";
+      return respuestaJSON(apiGetComercioLogin(telParam));
     }
 
     return respuestaJSON({ ok: true, service: "Peña Seguro 1410 API" });
@@ -1171,6 +1196,74 @@ function apiGetBootstrapData(forceRefresh) {
     });
   }
 
+  const shComLoc = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
+  const comercioLocales = [];
+  if (shComLoc && shComLoc.getLastRow() > 1) {
+    const rowsCL = shComLoc.getRange(2, 1, shComLoc.getLastRow() - 1, 16).getDisplayValues();
+    rowsCL.forEach(r => {
+      if (String(r[0]).trim()) {
+        let perms = { robo: true, ambulancia: true, sospechoso: true };
+        try {
+          if (r[13]) {
+            const parsedP = JSON.parse(String(r[13]));
+            if (parsedP && typeof parsedP === "object") {
+              perms = {
+                robo: parsedP.robo !== false,
+                ambulancia: parsedP.ambulancia !== false,
+                sospechoso: parsedP.sospechoso !== false
+              };
+            }
+          }
+        } catch (ignoreP) {}
+        comercioLocales.push({
+          id: String(r[0]).trim(),
+          fechaRegistro: String(r[1]).trim(),
+          nombreLocal: String(r[2]).trim(),
+          dueno: String(r[3]).trim(),
+          rut: String(r[4]).trim(),
+          telefono: String(r[5]).trim(),
+          direccion: String(r[6]).trim(),
+          cuadrante: String(r[7]).trim() || "252A",
+          lat: String(r[8]).trim(),
+          lng: String(r[9]).trim(),
+          wazeUrl: String(r[10]).trim(),
+          fotoLocal: String(r[11]).trim(),
+          estado: String(r[12]).trim().toUpperCase() || "PENDIENTE",
+          permisos: perms,
+          observaciones: String(r[14]).trim(),
+          autorizadoPor: String(r[15]).trim()
+        });
+      }
+    });
+  }
+
+  const shComAl = ss.getSheetByName(SHEETS.COMERCIO_ALERTAS);
+  const comercioAlertas = [];
+  if (shComAl && shComAl.getLastRow() > 1) {
+    const countCA = Math.min(200, shComAl.getLastRow() - 1);
+    const startCA = shComAl.getLastRow() - countCA + 1;
+    const rowsCA = shComAl.getRange(startCA, 1, countCA, 13).getDisplayValues();
+    rowsCA.reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        comercioAlertas.push({
+          id: String(r[0]).trim(),
+          fecha: String(r[1]).trim(),
+          localId: String(r[2]).trim(),
+          nombreLocal: String(r[3]).trim(),
+          dueno: String(r[4]).trim(),
+          rut: String(r[5]).trim(),
+          telefono: String(r[6]).trim(),
+          tipoEmergencia: String(r[7]).trim(),
+          cuadrante: String(r[8]).trim(),
+          direccion: String(r[9]).trim(),
+          gps: String(r[10]).trim(),
+          wazeUrl: String(r[11]).trim(),
+          folioCad: String(r[12]).trim()
+        });
+      }
+    });
+  }
+
   const bootstrapPayload = {
     ok: true,
     date: todayStr,
@@ -1184,6 +1277,8 @@ function apiGetBootstrapData(forceRefresh) {
     sosafeReports: sosafeReports,
     sosafeAccessLogs: sosafeAccessLogs,
     scheduledServices: scheduledServices,
+    comercioLocales: comercioLocales,
+    comercioAlertas: comercioAlertas,
     tasksCatalog: tasksCatalog,
     fleet: fleet,
     completedTaskIds: completedTaskIds,
@@ -3218,6 +3313,294 @@ function apiHandleAction(payload) {
     }
 
     // ========================================================================
+    // PORTAL COMERCIO — BOTÓN DE PÁNICO VIRTUAL (v116)
+    // ========================================================================
+    if (action === "COMERCIO_SAVE_LOCAL") {
+      let shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
+      if (!shCL) {
+        inicializarHojas();
+        shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
+      }
+      const id = String(payload.id || ("COM-" + String(Date.now()).slice(-6))).trim();
+      const nombreLocal = String(payload.nombreLocal || "").trim();
+      const dueno = String(payload.dueno || "").trim();
+      const rut = String(payload.rut || "").trim();
+      const telefono = String(payload.telefono || "").trim();
+      const direccion = String(payload.direccion || "").trim();
+      const cuadrante = String(payload.cuadrante || "252A").trim();
+      const lat = String(payload.lat || "").trim();
+      const lng = String(payload.lng || "").trim();
+      const wazeUrl = (lat && lng)
+        ? ("https://waze.com/ul?ll=" + encodeURIComponent(lat + "," + lng) + "&navigate=yes")
+        : String(payload.wazeUrl || "").trim();
+
+      let fotoUrl = String(payload.fotoLocal || "").trim();
+      if (payload.fotoLocalBase64 && String(payload.fotoLocalBase64).indexOf("data:") === 0) {
+        fotoUrl = guardarFotoEnDrive(payload.fotoLocalBase64, id + "_Local_" + Date.now() + ".jpg");
+      }
+      if (!fotoUrl) fotoUrl = "Sin foto";
+
+      const isSelfReg = Boolean(payload.selfRegister);
+      const estado = isSelfReg ? "PENDIENTE" : (String(payload.estado || "AUTORIZADO").trim().toUpperCase());
+      const permsObj = payload.permisos && typeof payload.permisos === "object"
+        ? {
+            robo: payload.permisos.robo !== false,
+            ambulancia: payload.permisos.ambulancia !== false,
+            sospechoso: payload.permisos.sospechoso !== false
+          }
+        : { robo: true, ambulancia: true, sospechoso: true };
+      const obs = String(payload.observaciones || "").trim();
+      const autorizadoPor = isSelfReg ? "Pendiente Admin" : String(payload.autorizadoPor || "Administrador").trim();
+
+      let foundRow = -1;
+      if (shCL.getLastRow() > 1) {
+        const rows = shCL.getRange(2, 1, shCL.getLastRow() - 1, 6).getDisplayValues();
+        const telNorm = normalizePhoneGs(telefono);
+        for (let i = 0; i < rows.length; i++) {
+          if (String(rows[i][0] || "").trim().toUpperCase() === id.toUpperCase()) {
+            foundRow = i + 2;
+            break;
+          }
+          if (isSelfReg && telNorm && normalizePhoneGs(rows[i][5]) === telNorm) {
+            return { ok: false, error: "Este número de teléfono ya está registrado. Contacta al Administrador." };
+          }
+        }
+      }
+
+      const rowVals = [
+        id,
+        payload.fechaRegistro || nowFormatted,
+        nombreLocal,
+        dueno,
+        rut,
+        telefono,
+        direccion,
+        cuadrante,
+        lat,
+        lng,
+        wazeUrl,
+        fotoUrl,
+        estado,
+        JSON.stringify(permsObj),
+        obs,
+        autorizadoPor
+      ];
+
+      if (foundRow > 0) {
+        const rng = shCL.getRange(foundRow, 1, 1, 16);
+        rng.setNumberFormat("@");
+        rng.setValues([rowVals]);
+      } else {
+        const nextRow = shCL.getLastRow() + 1;
+        const rng = shCL.getRange(nextRow, 1, 1, 16);
+        rng.setNumberFormat("@");
+        rng.setValues([rowVals]);
+      }
+      try { SpreadsheetApp.flush(); } catch (ignoreFl) {}
+      invalidateBootstrapCache();
+      return { ok: true, action: action, id: id, fotoLocal: fotoUrl, wazeUrl: wazeUrl, estado: estado };
+    }
+
+    if (action === "COMERCIO_TOGGLE_ESTADO") {
+      const shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
+      const id = String(payload.id || "").trim().toUpperCase();
+      if (!id || !shCL || shCL.getLastRow() <= 1) return { ok: false, error: "Local no encontrado" };
+      const ids = shCL.getRange(2, 1, shCL.getLastRow() - 1, 1).getDisplayValues();
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0] || "").trim().toUpperCase() === id) {
+          const rowIdx = i + 2;
+          if (payload.estado) shCL.getRange(rowIdx, 13).setValue(String(payload.estado).trim().toUpperCase());
+          if (payload.permisos && typeof payload.permisos === "object") {
+            shCL.getRange(rowIdx, 14).setValue(JSON.stringify({
+              robo: payload.permisos.robo !== false,
+              ambulancia: payload.permisos.ambulancia !== false,
+              sospechoso: payload.permisos.sospechoso !== false
+            }));
+          }
+          if (payload.autorizadoPor) shCL.getRange(rowIdx, 16).setValue(String(payload.autorizadoPor).trim());
+          try { SpreadsheetApp.flush(); } catch (ignoreFl) {}
+          invalidateBootstrapCache();
+          return { ok: true, action: action, id: id };
+        }
+      }
+      return { ok: false, error: "Local no encontrado" };
+    }
+
+    if (action === "COMERCIO_DELETE_LOCAL") {
+      const shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
+      const id = String(payload.id || "").trim().toUpperCase();
+      if (id && shCL && shCL.getLastRow() > 1) {
+        const ids = shCL.getRange(2, 1, shCL.getLastRow() - 1, 1).getDisplayValues();
+        for (let i = ids.length - 1; i >= 0; i--) {
+          if (String(ids[i][0] || "").trim().toUpperCase() === id) {
+            shCL.deleteRow(i + 2);
+            break;
+          }
+        }
+      }
+      try { SpreadsheetApp.flush(); } catch (ignoreFl) {}
+      invalidateBootstrapCache();
+      return { ok: true, action: action, id: id };
+    }
+
+    if (action === "COMERCIO_DISPARAR_PANICO") {
+      let shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
+      let shCA = ss.getSheetByName(SHEETS.COMERCIO_ALERTAS);
+      let shBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
+      if (!shCL || !shCA || !shBit) {
+        inicializarHojas();
+        shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
+        shCA = ss.getSheetByName(SHEETS.COMERCIO_ALERTAS);
+        shBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
+      }
+
+      // Buscar ficha oficial del local (por ID o teléfono normalizado)
+      const targetId = String(payload.localId || "").trim().toUpperCase();
+      const targetTelNorm = normalizePhoneGs(payload.telefono || "");
+      let local = null;
+      if (shCL && shCL.getLastRow() > 1) {
+        const rows = shCL.getRange(2, 1, shCL.getLastRow() - 1, 16).getDisplayValues();
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          const matchId = targetId && String(r[0] || "").trim().toUpperCase() === targetId;
+          const matchTel = targetTelNorm && normalizePhoneGs(r[5]) === targetTelNorm;
+          if (matchId || matchTel) {
+            let perms = { robo: true, ambulancia: true, sospechoso: true };
+            try { if (r[13]) perms = Object.assign(perms, JSON.parse(String(r[13]))); } catch (ignoreP) {}
+            local = {
+              id: String(r[0]).trim(),
+              nombreLocal: String(r[2]).trim(),
+              dueno: String(r[3]).trim(),
+              rut: String(r[4]).trim(),
+              telefono: String(r[5]).trim(),
+              direccion: String(r[6]).trim(),
+              cuadrante: String(r[7]).trim() || "252A",
+              lat: String(r[8]).trim(),
+              lng: String(r[9]).trim(),
+              wazeUrl: String(r[10]).trim() || (r[8] && r[9] ? ("https://waze.com/ul?ll=" + encodeURIComponent(String(r[8]).trim() + "," + String(r[9]).trim()) + "&navigate=yes") : ""),
+              fotoLocal: String(r[11]).trim(),
+              estado: String(r[12]).trim().toUpperCase(),
+              permisos: perms
+            };
+            break;
+          }
+        }
+      }
+
+      if (!local) return { ok: false, error: "Local comercial no registrado en el sistema." };
+      if (local.estado !== "AUTORIZADO") {
+        return { ok: false, error: "Acceso no autorizado o deshabilitado por Administración (" + local.estado + ")." };
+      }
+
+      const tipoRaw = String(payload.tipoEmergencia || "ROBO").trim().toUpperCase();
+      if (tipoRaw === "ROBO" && local.permisos.robo === false) return { ok: false, error: "Botón de Robo deshabilitado por Administración." };
+      if (tipoRaw === "AMBULANCIA" && local.permisos.ambulancia === false) return { ok: false, error: "Botón de Ambulancia deshabilitado por Administración." };
+      if (tipoRaw === "SOSPECHOSO" && local.permisos.sospechoso === false) return { ok: false, error: "Botón de Sospechoso/Mechero deshabilitado por Administración." };
+
+      const tipoMeta = {
+        ROBO: { label: "ROBO EN EL LUGAR", cat: "ROBO EN LOCAL COMERCIAL", sub: "Botón de Pánico — Robo en curso", prio: "P1 - CRÍTICA" },
+        AMBULANCIA: { label: "SOLICITUD DE AMBULANCIA", cat: "EMERGENCIA MÉDICA / AMBULANCIA", sub: "Botón de Pánico — Solicitud Ambulancia", prio: "P1 - CRÍTICA" },
+        SOSPECHOSO: { label: "SOSPECHOSO MERODEANDO / MECHERO", cat: "SOSPECHOSO / MECHERO EN LOCAL", sub: "Botón de Pánico — Merodeo / Mechero", prio: "P2 - ALTA" }
+      }[tipoRaw] || { label: tipoRaw, cat: "ALERTA PÁNICO COMERCIO", sub: tipoRaw, prio: "P1 - CRÍTICA" };
+
+      const folioId = "PAN-COM-" + String(Date.now()).slice(-5);
+      const gpsStr = (local.lat && local.lng) ? (local.lat + ", " + local.lng) : "";
+      const notaExtra = String(payload.nota || "").trim();
+      const detalleCompleto = [
+        "🚨 ALERTA BOTÓN DE PÁNICO COMERCIO — " + tipoMeta.label,
+        "🏪 Local: " + local.nombreLocal,
+        "👤 Dueño: " + local.dueno + " | RUT: " + local.rut,
+        "📞 Teléfono: " + local.telefono,
+        "📍 Dirección: " + local.direccion + " (Cuadrante " + local.cuadrante + ")",
+        gpsStr ? ("🗺️ GPS Ficha: " + gpsStr) : "",
+        local.wazeUrl ? ("🚗 Waze: " + local.wazeUrl) : "",
+        notaExtra ? ("📝 Nota comerciante: " + notaExtra) : ""
+      ].filter(Boolean).join("\n");
+
+      // 1) Guardar en Comercio_Alertas_Panico
+      shCA.appendRow([
+        folioId,
+        nowFormatted,
+        local.id,
+        local.nombreLocal,
+        local.dueno,
+        local.rut,
+        local.telefono,
+        tipoMeta.label,
+        local.cuadrante,
+        local.direccion,
+        gpsStr,
+        local.wazeUrl,
+        folioId
+      ]);
+
+      // 2) Inyectar directamente en CENCO_Bitacora_CAD con prioridad máxima
+      const histInit = [{
+        fecha: nowFormatted,
+        rol: "COMERCIO_PANICO",
+        usuario: local.nombreLocal + " (" + local.dueno + ")",
+        accion: "🚨 Activó BOTÓN DE PÁNICO: " + tipoMeta.label + (notaExtra ? (" — " + notaExtra) : "")
+      }];
+      shBit.appendRow([
+        folioId,
+        nowFormatted,
+        "BOTÓN PÁNICO COMERCIO",
+        "INGRESADO",
+        tipoMeta.prio,
+        tipoMeta.cat,
+        tipoMeta.sub,
+        local.cuadrante,
+        local.direccion,
+        gpsStr,
+        local.nombreLocal + " — " + local.dueno + " (RUT " + local.rut + ")",
+        local.telefono,
+        detalleCompleto,
+        local.nombreLocal,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        (local.fotoLocal && local.fotoLocal !== "Sin foto") ? local.fotoLocal : "Sin foto",
+        "",
+        local.id,
+        JSON.stringify(histInit)
+      ]);
+
+      try { SpreadsheetApp.flush(); } catch (ignoreFl) {}
+      invalidateBootstrapCache();
+
+      // 3) Respaldo inmediato en Telegram con foto del local + GPS + Waze
+      try {
+        enviarRespaldoTelegram({
+          titulo: "🚨 BOTÓN DE PÁNICO COMERCIO — " + tipoMeta.label,
+          folio: folioId,
+          fecha: nowFormatted,
+          tipo: tipoMeta.cat + " — " + local.nombreLocal,
+          cuadrante: local.cuadrante,
+          lugar: local.direccion,
+          gps: gpsStr,
+          movil: "DESPACHO INMEDIATO REQUERIDO",
+          responsable: local.dueno + " (RUT " + local.rut + " | Tel: " + local.telefono + ")",
+          detalle: detalleCompleto,
+          urlFotoDrive: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? local.fotoLocal : "",
+          urlsFotosDrive: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? [local.fotoLocal] : []
+        });
+      } catch (tgErr) {}
+
+      return {
+        ok: true,
+        action: action,
+        folioId: folioId,
+        fecha: nowFormatted,
+        tipoEmergencia: tipoMeta.label,
+        cuadrante: local.cuadrante,
+        wazeUrl: local.wazeUrl
+      };
+    }
+
+    // ========================================================================
     // INTELIGENCIA OPERATIVA (MECHEROS, VEHÍCULOS ROBADOS, SITUACIÓN CALLE, MAPA CALOR)
     // ========================================================================
     if (action === "INTEL_SAVE_MECHERO") {
@@ -4107,4 +4490,112 @@ function limpiarParaMarchaBlanca() {
   const report = summary.map(s => s.sheet + ": borradas " + s.deleted + ", conservadas " + s.kept).join(" | ");
   Logger.log("MARCHA BLANCA LIMPIEZA OK (" + todayIso + "): " + report);
   return report;
+}
+
+/**
+ * Normaliza un número telefónico chileno a sus últimos 8-9 dígitos para comparación exacta.
+ */
+function normalizePhoneGs(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length >= 9) return digits.slice(-9);
+  return digits;
+}
+
+/**
+ * Endpoint GET ?action=comercioLogin&telefono=... para el Portal Móvil de Locales Comerciales.
+ * Devuelve estado de autorización del local, su historial reciente de alertas y el mapa público por cuadrante.
+ */
+function apiGetComercioLogin(telefono) {
+  const ss = obtenerSpreadsheet();
+  const shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
+  const shCA = ss.getSheetByName(SHEETS.COMERCIO_ALERTAS);
+  const telNorm = normalizePhoneGs(telefono);
+
+  let matchedLocal = null;
+  const mapLocales = [];
+
+  if (shCL && shCL.getLastRow() > 1) {
+    const rows = shCL.getRange(2, 1, shCL.getLastRow() - 1, 16).getDisplayValues();
+    rows.forEach(r => {
+      const id = String(r[0] || "").trim();
+      if (!id) return;
+      const estado = String(r[12] || "").trim().toUpperCase() || "PENDIENTE";
+      let perms = { robo: true, ambulancia: true, sospechoso: true };
+      try {
+        if (r[13]) {
+          const parsedP = JSON.parse(String(r[13]));
+          if (parsedP && typeof parsedP === "object") {
+            perms = {
+              robo: parsedP.robo !== false,
+              ambulancia: parsedP.ambulancia !== false,
+              sospechoso: parsedP.sospechoso !== false
+            };
+          }
+        }
+      } catch (ignoreP) {}
+
+      const obj = {
+        id: id,
+        fechaRegistro: String(r[1]).trim(),
+        nombreLocal: String(r[2]).trim(),
+        dueno: String(r[3]).trim(),
+        rut: String(r[4]).trim(),
+        telefono: String(r[5]).trim(),
+        direccion: String(r[6]).trim(),
+        cuadrante: String(r[7]).trim() || "252A",
+        lat: String(r[8]).trim(),
+        lng: String(r[9]).trim(),
+        wazeUrl: String(r[10]).trim() || (r[8] && r[9] ? ("https://waze.com/ul?ll=" + encodeURIComponent(String(r[8]).trim() + "," + String(r[9]).trim()) + "&navigate=yes") : ""),
+        fotoLocal: String(r[11]).trim(),
+        estado: estado,
+        permisos: perms,
+        observaciones: String(r[14]).trim()
+      };
+
+      if (estado === "AUTORIZADO" && obj.lat && obj.lng) {
+        mapLocales.push({
+          id: obj.id,
+          nombreLocal: obj.nombreLocal,
+          direccion: obj.direccion,
+          cuadrante: obj.cuadrante,
+          lat: obj.lat,
+          lng: obj.lng,
+          wazeUrl: obj.wazeUrl,
+          fotoLocal: obj.fotoLocal
+        });
+      }
+
+      if (telNorm && normalizePhoneGs(obj.telefono) === telNorm) {
+        matchedLocal = obj;
+      }
+    });
+  }
+
+  const recentAlerts = [];
+  if (matchedLocal && shCA && shCA.getLastRow() > 1) {
+    const countCA = Math.min(100, shCA.getLastRow() - 1);
+    const startCA = shCA.getLastRow() - countCA + 1;
+    const rowsCA = shCA.getRange(startCA, 1, countCA, 13).getDisplayValues();
+    rowsCA.reverse().forEach(r => {
+      if (String(r[2] || "").trim().toUpperCase() === matchedLocal.id.toUpperCase()) {
+        recentAlerts.push({
+          id: String(r[0]).trim(),
+          fecha: String(r[1]).trim(),
+          tipoEmergencia: String(r[7]).trim(),
+          cuadrante: String(r[8]).trim(),
+          folioCad: String(r[12]).trim()
+        });
+      }
+    });
+  }
+
+  return {
+    ok: true,
+    found: Boolean(matchedLocal),
+    authorized: Boolean(matchedLocal && matchedLocal.estado === "AUTORIZADO"),
+    local: matchedLocal,
+    recentAlerts: recentAlerts.slice(0, 20),
+    mapLocales: mapLocales
+  };
 }
