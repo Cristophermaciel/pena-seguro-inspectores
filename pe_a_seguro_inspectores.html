@@ -8736,7 +8736,7 @@
                 renderAllCencoPanels();
             }
             if (document.getElementById('view-inteligencia')?.classList.contains('active') && typeof renderIntelWorkspace === 'function') {
-                renderIntelWorkspace('insp');
+                renderIntelWorkspace('insp', true);
             }
             if (document.getElementById('view-setup')?.classList.contains('active')) {
                 populateVehicleSelectDropdown();
@@ -14926,7 +14926,7 @@
                 renderMalloquitoModule();
             }
             if (!document.getElementById('cad-mod-inteligencia')?.classList.contains('hidden') && typeof renderIntelWorkspace === 'function') {
-                renderIntelWorkspace('cenco');
+                renderIntelWorkspace('cenco', true);
             }
             if (!document.getElementById('cad-mod-sosafe')?.classList.contains('hidden') && typeof renderCencoSosafeModule === 'function') {
                 renderCencoSosafeModule();
@@ -17257,10 +17257,40 @@
             renderIntelWorkspace(ctx);
         }
 
-        function renderIntelWorkspace(ctx) {
+        function isIntelWorkspaceBusy(ctx, wrap) {
+            if (!wrap || !wrap.innerHTML.trim()) return false;
+            if (IntelState.tempPhotoB64) return true;
+            const activeEl = document.activeElement;
+            if (activeEl && wrap.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) {
+                return true;
+            }
+            const fields = wrap.querySelectorAll('input[type="text"], input[type="search"], input[type="number"], input[type="tel"], input[type="date"], input[type="time"], textarea');
+            for (const f of fields) {
+                if (String(f.value || '').trim().length > 0) return true;
+            }
+            const fileInputs = wrap.querySelectorAll('input[type="file"]');
+            for (const fi of fileInputs) {
+                if (fi.files && fi.files.length > 0) return true;
+            }
+            const lprActiveIds = [
+                `lpr-live-cam-wrap-${ctx}`,
+                `lpr-photo-crop-wrap-${ctx}`,
+                `lpr-scan-preview-${ctx}`,
+                `lpr-scan-status-${ctx}`,
+                `lpr-scan-result-${ctx}`
+            ];
+            for (const id of lprActiveIds) {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden')) return true;
+            }
+            return false;
+        }
+
+        function renderIntelWorkspace(ctx, isBackgroundSync = false) {
             updateIntelBadges();
             const wrap = document.getElementById(ctx === 'cenco' ? 'cenco-intel-content' : 'mobile-intel-content');
             if (!wrap) return;
+            if (isBackgroundSync && isIntelWorkspaceBusy(ctx, wrap)) return;
             const isDark = ctx === 'cenco';
             const cardCls = isDark ? 'cad-surface border cad-border rounded-xl p-4' : 'bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs';
             const inpCls = isDark ? 'cad-input w-full min-w-0' : 'w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-xs bg-white text-slate-900';
