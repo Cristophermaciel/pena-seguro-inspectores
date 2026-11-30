@@ -1312,6 +1312,10 @@
                                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-people-roof w-4 text-center text-amber-300"></i> SOSAFE</span>
                                     <span id="admin-sosafe-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">0</span>
                                 </button>
+                                <button type="button" onclick="switchAdminTab('comercio')" id="admin-tab-btn-comercio" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-store w-4 text-center text-red-400"></i> Comercio / Pánico</span>
+                                    <span id="admin-comercio-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-500 text-white">0</span>
+                                </button>
                                 <button type="button" onclick="switchAdminTab('emails')" id="admin-tab-btn-emails" class="admin-tab-btn admin-v2-nav-btn">
                                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-envelope-open-text w-4 text-center text-violet-300"></i> Correos</span>
                                 </button>
@@ -1943,6 +1947,154 @@
                     </div>
                 </div>
 
+                <!-- SUB-PANEL: COMERCIO / BOTÓN DE PÁNICO VIRTUAL (v116) -->
+                <div id="admin-panel-comercio" class="admin-panel-section hidden space-y-4">
+                    <div class="bg-gradient-to-r from-red-900 via-rose-900 to-slate-900 rounded-2xl p-4 text-white border border-red-400/30 shadow-lg flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-black flex items-center gap-2"><i class="fa-solid fa-store text-red-300"></i> Red Comercio Seguro — Botón de Pánico Virtual 1410</h3>
+                            <p class="text-[11px] text-red-100/90 mt-0.5">Autoriza, deshabilita, asigna permisos por botón y ubica locales comerciales por cuadrante con enlace Waze directo a CENCO CAD.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <a href="./comercio.html" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white text-red-800 font-black text-xs shadow flex items-center gap-1.5">
+                                <i class="fa-solid fa-mobile-screen-button"></i> Abrir Portal Comercio
+                            </a>
+                            <button type="button" onclick="copyComercioPortalLink()" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs border border-red-300/40 flex items-center gap-1.5">
+                                <i class="fa-solid fa-copy"></i> Copiar Enlace Instalación
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                        <!-- Formulario Alta / Edición de Local Comercial -->
+                        <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                                <h4 id="adm-com-form-title" class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-solid fa-plus-circle text-red-600 mr-1"></i> Registrar / Editar Local Comercial</h4>
+                                <button type="button" onclick="resetAdminComercioForm()" class="text-[11px] font-bold text-slate-500 hover:text-slate-800">Limpiar</button>
+                            </div>
+                            <form id="form-admin-comercio" class="space-y-2.5" onsubmit="saveAdminComercioLocal(event)">
+                                <input type="hidden" id="adm-com-id">
+                                <input type="hidden" id="adm-com-foto-existing">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Nombre Local Comercial *</label>
+                                        <input type="text" id="adm-com-nombre" required placeholder="Ej: Minimarket San José" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Nombre del Dueño *</label>
+                                        <input type="text" id="adm-com-dueno" required placeholder="Ej: Juan Pérez" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900">
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">RUT *</label>
+                                        <input type="text" id="adm-com-rut" required placeholder="12.345.678-9" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Teléfono Login *</label>
+                                        <input type="tel" id="adm-com-telefono" required placeholder="+56912345678" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900">
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div class="col-span-2">
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Dirección Comercial *</label>
+                                        <input type="text" id="adm-com-direccion" required placeholder="Ej: Vicuña Mackenna 1420, Peñaflor" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Cuadrante *</label>
+                                        <select id="adm-com-cuadrante" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900">
+                                            <option value="252A">252A</option><option value="252B">252B</option><option value="252C">252C</option>
+                                            <option value="253A">253A</option><option value="253B">253B</option>
+                                            <option value="SRA">SRA</option><option value="SRB">SRB</option><option value="SRA1">SRA1</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Latitud GPS (Clic en mapa) *</label>
+                                        <input type="text" id="adm-com-lat" required placeholder="-33.606300" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-900">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Longitud GPS (Clic en mapa) *</label>
+                                        <input type="text" id="adm-com-lng" required placeholder="-70.876800" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-900">
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Estado Acceso</label>
+                                        <select id="adm-com-estado" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-black text-slate-900">
+                                            <option value="AUTORIZADO">✅ AUTORIZADO</option>
+                                            <option value="PENDIENTE">⏳ PENDIENTE</option>
+                                            <option value="DESHABILITADO">🚫 DESHABILITADO</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Foto del Local (Drive)</label>
+                                        <input type="file" id="adm-com-foto-file" accept="image/*" class="w-full text-[11px] text-slate-600">
+                                    </div>
+                                </div>
+                                <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-1.5">
+                                    <span class="block text-[10px] font-black uppercase text-slate-700">Permisos de Botones Habilitados:</span>
+                                    <div class="flex flex-wrap gap-3 text-xs font-bold text-slate-800">
+                                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="adm-com-perm-robo" checked class="accent-red-600"> 🚨 Robo</label>
+                                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="adm-com-perm-amb" checked class="accent-sky-600"> 🚑 Ambulancia</label>
+                                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="adm-com-perm-sosp" checked class="accent-amber-600"> 👁️ Sospechoso/Mechero</label>
+                                    </div>
+                                </div>
+                                <input type="text" id="adm-com-obs" placeholder="Observaciones internas (horario, referencia fachada, etc.)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900">
+                                <button type="submit" id="btn-adm-com-save" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow">
+                                    <i class="fa-solid fa-floppy-disk mr-1"></i> GUARDAR FICHA DE LOCAL COMERCIAL
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Mapa Real de Locales Comerciales por Cuadrante -->
+                        <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h4 class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-solid fa-map-location-dot text-cyan-600 mr-1"></i> Mapa Real de Locales Comerciales por Cuadrante</h4>
+                                    <p class="text-[11px] text-slate-500">Haz clic en cualquier punto del mapa para fijar las coordenadas GPS exactas (Waze) del formulario.</p>
+                                </div>
+                                <select id="adm-com-map-quad" onchange="renderAdminComercioMap()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+                                    <option value="ALL">Todos los cuadrantes</option>
+                                    <option value="252A">252A</option><option value="252B">252B</option><option value="252C">252C</option>
+                                    <option value="253A">253A</option><option value="253B">253B</option>
+                                    <option value="SRA">SRA</option><option value="SRB">SRB</option><option value="SRA1">SRA1</option>
+                                </select>
+                            </div>
+                            <div id="admin-comercio-map" class="w-full h-[380px] rounded-2xl overflow-hidden border border-slate-300 z-0"></div>
+                            <div id="adm-com-map-legend" class="flex flex-wrap gap-1.5 text-[10px]"></div>
+                        </div>
+                    </div>
+
+                    <!-- Listado de Locales Registrados -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-solid fa-list text-red-600 mr-1"></i> Locales Comerciales Registrados (<span id="adm-com-count">0</span>)</h4>
+                            <div class="flex flex-wrap gap-2">
+                                <select id="adm-com-filter-estado" onchange="renderAdminComercioList()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+                                    <option value="ALL">Todos los estados</option>
+                                    <option value="PENDIENTE">⏳ Pendientes</option>
+                                    <option value="AUTORIZADO">✅ Autorizados</option>
+                                    <option value="DESHABILITADO">🚫 Deshabilitados</option>
+                                </select>
+                                <select id="adm-com-filter-quad" onchange="renderAdminComercioList()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+                                    <option value="ALL">Todos los cuadrantes</option>
+                                    <option value="252A">252A</option><option value="252B">252B</option><option value="252C">252C</option>
+                                    <option value="253A">253A</option><option value="253B">253B</option>
+                                    <option value="SRA">SRA</option><option value="SRB">SRB</option><option value="SRA1">SRA1</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="adm-com-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- Historial de Alertas de Pánico Comercial -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+                        <h4 class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-solid fa-bell text-red-600 mr-1"></i> Últimas Alertas de Pánico Comercial (<span id="adm-com-alerts-count">0</span>)</h4>
+                        <div id="adm-com-alerts-list" class="space-y-1.5 max-h-64 overflow-y-auto text-xs"></div>
+                    </div>
+                </div>
+
                 <!-- TAB 4: MONITOR OPERATIVO Y REGISTROS EN EXCEL DRIVE -->
                 <div id="admin-panel-monitor" class="admin-panel-section hidden space-y-4">
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -2067,6 +2219,31 @@
             <!-- 9. CENTRAL CENCO 1410 — ESTACIÓN DE TRABAJO CAD (RÉPLICA GOVERNA)  -->
             <!-- ================================================================== -->
             <section id="view-cenco" class="view-section" hidden>
+                <!-- OVERLAY ALERTA SONORA FUERTE — BOTÓN DE PÁNICO COMERCIO (v116) -->
+                <div id="cenco-comercio-panic-overlay" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[1150] w-[95vw] max-w-2xl rounded-3xl bg-gradient-to-r from-red-700 via-rose-700 to-red-800 border-4 border-amber-300 shadow-[0_0_50px_rgba(239,68,68,0.9)] p-4 text-white animate-pulse">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="flex items-start gap-3 min-w-0 flex-1">
+                            <img id="cenco-panic-photo" src="./logo-pena-seguro-1410.png" class="w-16 h-16 rounded-2xl object-cover bg-white/10 border-2 border-white/50 shrink-0" onerror="this.src='./logo-pena-seguro-1410.png'">
+                            <div class="min-w-0">
+                                <span id="cenco-panic-badge" class="inline-block px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] uppercase">🚨 BOTÓN DE PÁNICO COMERCIO</span>
+                                <h3 id="cenco-panic-title" class="text-base font-black leading-tight mt-1">ROBO EN LOCAL COMERCIAL</h3>
+                                <p id="cenco-panic-sub" class="text-xs text-red-100 font-bold mt-0.5"></p>
+                                <p id="cenco-panic-contact" class="text-[11px] text-amber-200 font-mono mt-0.5"></p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 shrink-0">
+                            <a id="cenco-panic-waze" href="#" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-black text-xs shadow flex items-center gap-1.5">
+                                <i class="fa-brands fa-waze"></i> Waze
+                            </a>
+                            <button type="button" id="cenco-panic-dispatch-btn" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow flex items-center gap-1.5">
+                                <i class="fa-solid fa-car-side"></i> Despachar Móvil
+                            </button>
+                            <button type="button" onclick="acknowledgeComercioPanicAlarm()" class="px-3 py-2 rounded-xl bg-slate-950/80 hover:bg-slate-900 text-white font-black text-xs border border-white/30">
+                                <i class="fa-solid fa-volume-xmark mr-1"></i> Silenciar
+                            </button>
+                        </div>
+                    </div>
+                </div>
                 <div id="cad-shell" class="cad-shell flex flex-col">
 
                     <!-- TOP BAR GLOBAL 64px (Réplica exacta penaseguro.governa.cl) -->
@@ -6419,7 +6596,7 @@
         // ADMINISTRATOR PANEL FUNCTIONS (USUARIOS, TAREAS, FLOTA, MONITOR)
         // ========================================================================
         function switchAdminTab(tabName) {
-            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'categories', 'fleet', 'maintenance', 'alerts', 'sosafe', 'monitor'];
+            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'categories', 'fleet', 'maintenance', 'alerts', 'sosafe', 'comercio', 'monitor'];
             const target = tabs.includes(tabName) ? tabName : 'dashboard';
             tabs.forEach(t => {
                 const panel = document.getElementById(`admin-panel-${t}`);
@@ -6428,6 +6605,9 @@
                 if (btn) btn.classList.toggle('is-active', t === target);
             });
             renderAllAdminPanels();
+            if (target === 'comercio' && typeof renderAdminComercioMap === 'function') {
+                setTimeout(renderAdminComercioMap, 80);
+            }
         }
 
         function renderAdminDashboardV2() {
@@ -6565,6 +6745,7 @@
             renderAdminMaintenancePanel();
             renderAdminFleetAlertsPanel();
             renderAdminSosafePanel();
+            if (typeof renderAdminComercioPanel === 'function') renderAdminComercioPanel();
             renderAdminMonitor();
         }
 
@@ -8622,6 +8803,16 @@
             }
             if (Array.isArray(data.sosafeAccessLogs)) {
                 saveSosafeAccessLogsDB(data.sosafeAccessLogs);
+            }
+            if (Array.isArray(data.comercioLocales)) {
+                localStorage.setItem('pena_seguro_comercio_locales_v1', JSON.stringify(data.comercioLocales));
+                if (typeof updateAdminComercioBadge === 'function') updateAdminComercioBadge();
+            }
+            if (Array.isArray(data.comercioAlertas)) {
+                localStorage.setItem('pena_seguro_comercio_alertas_v1', JSON.stringify(data.comercioAlertas));
+            }
+            if (typeof checkComercioPanicAlertsForCenco === 'function') {
+                checkComercioPanicAlertsForCenco();
             }
             if (typeof data.mailBridgeConfigured === 'boolean') {
                 AppState.mailBridgeConfigured = data.mailBridgeConfigured;
@@ -19283,6 +19474,372 @@
                 <div class="cad-muted"><strong>Malloquito:</strong> ${conf.malloquito?.cctv1 || '-'} / ${conf.malloquito?.cctv2 || '-'} | <strong>Pajaritos:</strong> ${conf.lasPraderas?.cctv1 || '-'} / ${conf.lasPraderas?.cctv2 || '-'}</div>
                 <div class="cad-muted"><strong>Porterías:</strong> Muni: ${conf.porterias?.municipalidad || '-'} • Bodega: ${conf.porterias?.bodegaMunicipal || '-'} • Trapiche: ${conf.porterias?.parqueTrapiche || '-'} • Espacio: ${conf.porterias?.espacioPenaflor || '-'}</div>
             `;
+        }
+
+        // ========================================================================
+        // PORTAL COMERCIO — GESTIÓN ADMIN + MAPA POR CUADRANTE + SIRENA CENCO (v116)
+        // ========================================================================
+        const COMERCIO_QUAD_COLORS = {
+            '252A': '#0284c7', '252B': '#7c3aed', '252C': '#db2777',
+            '253A': '#059669', '253B': '#d97706',
+            'SRA': '#ea580c', 'SRB': '#dc2626', 'SRA1': '#0d9488'
+        };
+        let _admComMap = null;
+        let _admComMarkers = null;
+        let _admComPickPin = null;
+        let _panicSirenTimer = null;
+        let _activePanicFolioId = null;
+
+        function getComercioLocalesDB() {
+            try { return JSON.parse(localStorage.getItem('pena_seguro_comercio_locales_v1') || '[]') || []; } catch (e) { return []; }
+        }
+        function saveComercioLocalesDB(list) {
+            localStorage.setItem('pena_seguro_comercio_locales_v1', JSON.stringify(Array.isArray(list) ? list : []));
+        }
+        function getComercioAlertasDB() {
+            try { return JSON.parse(localStorage.getItem('pena_seguro_comercio_alertas_v1') || '[]') || []; } catch (e) { return []; }
+        }
+
+        function updateAdminComercioBadge() {
+            const badge = document.getElementById('admin-comercio-tab-badge');
+            if (!badge) return;
+            const pend = getComercioLocalesDB().filter(l => String(l.estado || '').toUpperCase() === 'PENDIENTE').length;
+            badge.innerText = pend;
+            badge.classList.toggle('hidden', pend === 0);
+        }
+
+        function copyComercioPortalLink() {
+            const url = new URL('./comercio.html', window.location.href).href;
+            navigator.clipboard?.writeText(url).then(() => {
+                showToast('✓ Enlace del Portal Comercio copiado para enviar a locatarios', 'bg-emerald-600');
+            }).catch(() => {
+                prompt('Copia este enlace del Portal Comercio:', url);
+            });
+        }
+
+        function renderAdminComercioPanel() {
+            updateAdminComercioBadge();
+            renderAdminComercioList();
+            renderAdminComercioAlertsList();
+            if (!document.getElementById('admin-panel-comercio')?.classList.contains('hidden')) {
+                setTimeout(renderAdminComercioMap, 60);
+            }
+        }
+
+        function renderAdminComercioMap() {
+            const el = document.getElementById('admin-comercio-map');
+            if (!el || typeof L === 'undefined') return;
+            if (!_admComMap) {
+                _admComMap = L.map(el).setView([-33.6063, -70.8768], 14);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OSM' }).addTo(_admComMap);
+                _admComMarkers = L.layerGroup().addTo(_admComMap);
+                _admComMap.on('click', (ev) => {
+                    const lat = ev.latlng.lat.toFixed(6);
+                    const lng = ev.latlng.lng.toFixed(6);
+                    const latEl = document.getElementById('adm-com-lat');
+                    const lngEl = document.getElementById('adm-com-lng');
+                    if (latEl) latEl.value = lat;
+                    if (lngEl) lngEl.value = lng;
+                    if (_admComPickPin) _admComPickPin.setLatLng(ev.latlng);
+                    else _admComPickPin = L.marker(ev.latlng, { draggable: true }).addTo(_admComMap).on('dragend', () => {
+                        const ll = _admComPickPin.getLatLng();
+                        if (latEl) latEl.value = ll.lat.toFixed(6);
+                        if (lngEl) lngEl.value = ll.lng.toFixed(6);
+                    });
+                });
+            }
+            _admComMap.invalidateSize();
+            _admComMarkers.clearLayers();
+            const qFilter = document.getElementById('adm-com-map-quad')?.value || 'ALL';
+            const list = getComercioLocalesDB().filter(l => qFilter === 'ALL' || l.cuadrante === qFilter);
+            list.forEach(l => {
+                const lat = parseFloat(l.lat), lng = parseFloat(l.lng);
+                if (isNaN(lat) || isNaN(lng)) return;
+                const col = COMERCIO_QUAD_COLORS[l.cuadrante] || '#0284c7';
+                const isAut = String(l.estado || '').toUpperCase() === 'AUTORIZADO';
+                const wUrl = l.wazeUrl || `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+                L.circleMarker([lat, lng], {
+                    radius: 8,
+                    color: isAut ? '#ffffff' : '#f59e0b',
+                    weight: 2,
+                    fillColor: isAut ? col : '#94a3b8',
+                    fillOpacity: 0.92
+                }).addTo(_admComMarkers).bindPopup(`
+                    <div style="min-width:185px;font-family:Inter,sans-serif">
+                        <strong style="font-size:12px">${l.nombreLocal}</strong><br>
+                        <span style="font-size:10px;color:#334155">${l.dueno} • RUT ${l.rut}</span><br>
+                        <span style="font-size:10px;color:#0f172a">Cuadrante ${l.cuadrante} • ${l.direccion}</span><br>
+                        <span style="font-size:10px;font-weight:700;color:${isAut ? '#059669' : '#d97706'}">${l.estado}</span><br>
+                        <a href="${wUrl}" target="_blank" rel="noopener" style="display:inline-block;margin-top:5px;padding:3px 8px;background:#0284c7;color:#fff;border-radius:6px;font-size:10px;font-weight:700;text-decoration:none">Abrir en Waze</a>
+                    </div>
+                `);
+            });
+            const leg = document.getElementById('adm-com-map-legend');
+            if (leg) {
+                leg.innerHTML = Object.entries(COMERCIO_QUAD_COLORS).map(([q, c]) =>
+                    `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold"><span class="w-2.5 h-2.5 rounded-full" style="background:${c}"></span>${q}</span>`
+                ).join('');
+            }
+        }
+
+        function renderAdminComercioList() {
+            const wrap = document.getElementById('adm-com-list');
+            const cnt = document.getElementById('adm-com-count');
+            if (!wrap) return;
+            const fEst = document.getElementById('adm-com-filter-estado')?.value || 'ALL';
+            const fQuad = document.getElementById('adm-com-filter-quad')?.value || 'ALL';
+            const list = getComercioLocalesDB().filter(l =>
+                (fEst === 'ALL' || String(l.estado || '').toUpperCase() === fEst) &&
+                (fQuad === 'ALL' || l.cuadrante === fQuad)
+            );
+            if (cnt) cnt.innerText = list.length;
+            if (list.length === 0) {
+                wrap.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-slate-400">No hay locales comerciales registrados en este filtro.</div>';
+                return;
+            }
+            wrap.innerHTML = list.map(l => {
+                const est = String(l.estado || 'PENDIENTE').toUpperCase();
+                const estBadge = est === 'AUTORIZADO'
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : (est === 'PENDIENTE' ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-red-100 text-red-800 border-red-300');
+                const p = l.permisos || { robo: true, ambulancia: true, sospechoso: true };
+                const wUrl = l.wazeUrl || ((l.lat && l.lng) ? `https://waze.com/ul?ll=${encodeURIComponent(l.lat + ',' + l.lng)}&navigate=yes` : '#');
+                return `
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2 flex flex-col justify-between">
+                        <div class="space-y-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <h5 class="text-xs font-black text-slate-900 truncate">${l.nombreLocal}</h5>
+                                    <p class="text-[11px] text-slate-600 truncate">${l.dueno} • <span class="font-mono">${l.rut}</span></p>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black border shrink-0 ${estBadge}">${est}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-700"><i class="fa-solid fa-phone text-blue-600 mr-1"></i><strong class="font-mono">${l.telefono}</strong> • <span class="font-bold text-cyan-700">Cuad. ${l.cuadrante}</span></p>
+                            <p class="text-[11px] text-slate-600 truncate"><i class="fa-solid fa-location-dot text-red-500 mr-1"></i>${l.direccion}</p>
+                            <div class="flex flex-wrap gap-1 pt-0.5 text-[9px] font-black">
+                                <span class="px-1.5 py-0.5 rounded ${p.robo !== false ? 'bg-red-100 text-red-700' : 'bg-slate-200 text-slate-400 line-through'}">🚨 Robo</span>
+                                <span class="px-1.5 py-0.5 rounded ${p.ambulancia !== false ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-400 line-through'}">🚑 Amb</span>
+                                <span class="px-1.5 py-0.5 rounded ${p.sospechoso !== false ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-400 line-through'}">👁️ Sosp</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
+                            ${est !== 'AUTORIZADO'
+                                ? `<button type="button" onclick="toggleAdminComercioEstado('${l.id}','AUTORIZADO')" class="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px]">✓ Autorizar</button>`
+                                : `<button type="button" onclick="toggleAdminComercioEstado('${l.id}','DESHABILITADO')" class="flex-1 py-1.5 px-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black text-[10px]">Deshabilitar</button>`}
+                            <button type="button" onclick="editAdminComercioLocal('${l.id}')" class="py-1.5 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px]">Editar</button>
+                            <a href="${wUrl}" target="_blank" rel="noopener" class="py-1.5 px-2 rounded-lg bg-sky-100 text-sky-800 font-black text-[10px]"><i class="fa-brands fa-waze"></i></a>
+                            <button type="button" onclick="deleteAdminComercioLocal('${l.id}')" class="py-1.5 px-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-bold text-[10px]"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAdminComercioAlertsList() {
+            const wrap = document.getElementById('adm-com-alerts-list');
+            const cnt = document.getElementById('adm-com-alerts-count');
+            if (!wrap) return;
+            const list = getComercioAlertasDB();
+            if (cnt) cnt.innerText = list.length;
+            if (list.length === 0) {
+                wrap.innerHTML = '<p class="text-slate-400 text-center py-4">Sin alertas de pánico comercial registradas aún.</p>';
+                return;
+            }
+            wrap.innerHTML = list.slice(0, 30).map(a => `
+                <div class="rounded-xl bg-red-50 border border-red-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <strong class="text-red-800">${a.tipoEmergencia}</strong> — <strong class="text-slate-900">${a.nombreLocal}</strong> (${a.dueno})
+                        <span class="text-[11px] text-slate-600 block">${a.fecha} • Cuad. ${a.cuadrante} • ${a.direccion}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono text-[10px] font-black text-blue-800">${a.folioCad || a.id}</span>
+                        ${a.wazeUrl ? `<a href="${a.wazeUrl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-sky-600 text-white font-bold text-[10px]">Waze</a>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function resetAdminComercioForm() {
+            document.getElementById('form-admin-comercio')?.reset();
+            document.getElementById('adm-com-id').value = '';
+            document.getElementById('adm-com-foto-existing').value = '';
+            document.getElementById('adm-com-perm-robo').checked = true;
+            document.getElementById('adm-com-perm-amb').checked = true;
+            document.getElementById('adm-com-perm-sosp').checked = true;
+            document.getElementById('adm-com-form-title').innerHTML = '<i class="fa-solid fa-plus-circle text-red-600 mr-1"></i> Registrar / Editar Local Comercial';
+        }
+
+        function editAdminComercioLocal(id) {
+            const l = getComercioLocalesDB().find(x => x.id === id);
+            if (!l) return;
+            document.getElementById('adm-com-id').value = l.id;
+            document.getElementById('adm-com-foto-existing').value = l.fotoLocal || '';
+            document.getElementById('adm-com-nombre').value = l.nombreLocal || '';
+            document.getElementById('adm-com-dueno').value = l.dueno || '';
+            document.getElementById('adm-com-rut').value = l.rut || '';
+            document.getElementById('adm-com-telefono').value = l.telefono || '';
+            document.getElementById('adm-com-direccion').value = l.direccion || '';
+            document.getElementById('adm-com-cuadrante').value = l.cuadrante || '252A';
+            document.getElementById('adm-com-lat').value = l.lat || '';
+            document.getElementById('adm-com-lng').value = l.lng || '';
+            document.getElementById('adm-com-estado').value = l.estado || 'AUTORIZADO';
+            document.getElementById('adm-com-obs').value = l.observaciones || '';
+            const p = l.permisos || { robo: true, ambulancia: true, sospechoso: true };
+            document.getElementById('adm-com-perm-robo').checked = p.robo !== false;
+            document.getElementById('adm-com-perm-amb').checked = p.ambulancia !== false;
+            document.getElementById('adm-com-perm-sosp').checked = p.sospechoso !== false;
+            document.getElementById('adm-com-form-title').innerHTML = `<i class="fa-solid fa-pen-to-square text-blue-600 mr-1"></i> Editando: ${l.nombreLocal}`;
+            if (_admComMap && l.lat && l.lng) _admComMap.setView([parseFloat(l.lat), parseFloat(l.lng)], 16);
+        }
+
+        async function saveAdminComercioLocal(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-adm-com-save');
+            if (btn) { btn.disabled = true; btn.innerText = 'GUARDANDO...'; }
+            try {
+                const fileEl = document.getElementById('adm-com-foto-file');
+                const fotoB64 = (fileEl?.files?.[0] && typeof compressImageFileToBase64 === 'function')
+                    ? await compressImageFileToBase64(fileEl.files[0]) : '';
+                const payload = {
+                    action: 'COMERCIO_SAVE_LOCAL',
+                    id: document.getElementById('adm-com-id').value.trim() || undefined,
+                    nombreLocal: document.getElementById('adm-com-nombre').value.trim(),
+                    dueno: document.getElementById('adm-com-dueno').value.trim(),
+                    rut: document.getElementById('adm-com-rut').value.trim(),
+                    telefono: document.getElementById('adm-com-telefono').value.trim(),
+                    direccion: document.getElementById('adm-com-direccion').value.trim(),
+                    cuadrante: document.getElementById('adm-com-cuadrante').value,
+                    lat: document.getElementById('adm-com-lat').value.trim(),
+                    lng: document.getElementById('adm-com-lng').value.trim(),
+                    estado: document.getElementById('adm-com-estado').value,
+                    fotoLocal: document.getElementById('adm-com-foto-existing').value.trim(),
+                    fotoLocalBase64: fotoB64,
+                    permisos: {
+                        robo: document.getElementById('adm-com-perm-robo').checked,
+                        ambulancia: document.getElementById('adm-com-perm-amb').checked,
+                        sospechoso: document.getElementById('adm-com-perm-sosp').checked
+                    },
+                    observaciones: document.getElementById('adm-com-obs').value.trim(),
+                    autorizadoPor: AppState.userName || 'Administrador'
+                };
+                const res = await sendPayloadToGoogleSheets(payload);
+                if (res && res.ok) {
+                    const list = getComercioLocalesDB();
+                    const savedObj = Object.assign({}, payload, { id: res.id, fotoLocal: res.fotoLocal, wazeUrl: res.wazeUrl, estado: res.estado });
+                    const idx = list.findIndex(x => x.id === res.id);
+                    if (idx >= 0) list[idx] = savedObj; else list.unshift(savedObj);
+                    saveComercioLocalesDB(list);
+                    resetAdminComercioForm();
+                    renderAdminComercioPanel();
+                    showToast('✓ Local comercial guardado y sincronizado', 'bg-emerald-600');
+                } else {
+                    showToast(`⚠️ ${res?.error || 'Error guardando local'}`, 'bg-red-600');
+                }
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i> GUARDAR FICHA DE LOCAL COMERCIAL'; }
+            }
+        }
+
+        async function toggleAdminComercioEstado(id, newEstado) {
+            const list = getComercioLocalesDB();
+            const idx = list.findIndex(x => x.id === id);
+            if (idx >= 0) { list[idx].estado = newEstado; saveComercioLocalesDB(list); renderAdminComercioPanel(); }
+            await sendPayloadToGoogleSheets({ action: 'COMERCIO_TOGGLE_ESTADO', id, estado: newEstado, autorizadoPor: AppState.userName || 'Administrador' });
+            showToast(`✓ Local ${id} marcado como ${newEstado}`, newEstado === 'AUTORIZADO' ? 'bg-emerald-600' : 'bg-amber-600');
+        }
+
+        async function deleteAdminComercioLocal(id) {
+            if (!confirm('¿Eliminar permanentemente este local comercial?')) return;
+            saveComercioLocalesDB(getComercioLocalesDB().filter(x => x.id !== id));
+            renderAdminComercioPanel();
+            await sendPayloadToGoogleSheets({ action: 'COMERCIO_DELETE_LOCAL', id });
+            showToast('Local comercial eliminado', 'bg-slate-700');
+        }
+
+        // --- ALERTA SONORA FUERTE (SIRENA) EN CENCO CAD PARA BOTÓN DE PÁNICO COMERCIO ---
+        function playSingleComercioSirenBurst() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                const ctx = new Ctx();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.linearRampToValueAtTime(1320, now + 0.35);
+                osc.frequency.linearRampToValueAtTime(880, now + 0.7);
+                osc.frequency.linearRampToValueAtTime(1320, now + 1.05);
+                osc.frequency.linearRampToValueAtTime(880, now + 1.4);
+                gain.gain.setValueAtTime(0.32, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 1.45);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 1.48);
+                setTimeout(() => { try { ctx.close(); } catch (e) {} }, 1600);
+            } catch (e) {}
+        }
+
+        function startComercioPanicSiren() {
+            playSingleComercioSirenBurst();
+            if (!_panicSirenTimer) {
+                _panicSirenTimer = setInterval(playSingleComercioSirenBurst, 2200);
+            }
+        }
+
+        function stopComercioPanicSiren() {
+            if (_panicSirenTimer) { clearInterval(_panicSirenTimer); _panicSirenTimer = null; }
+        }
+
+        function acknowledgeComercioPanicAlarm() {
+            stopComercioPanicSiren();
+            if (_activePanicFolioId) {
+                const seen = JSON.parse(sessionStorage.getItem('cenco_seen_comercio_panics_v1') || '[]');
+                if (!seen.includes(_activePanicFolioId)) {
+                    seen.push(_activePanicFolioId);
+                    sessionStorage.setItem('cenco_seen_comercio_panics_v1', JSON.stringify(seen.slice(-50)));
+                }
+            }
+            document.getElementById('cenco-comercio-panic-overlay')?.classList.add('hidden');
+        }
+
+        function checkComercioPanicAlertsForCenco() {
+            if (!document.getElementById('view-cenco')?.classList.contains('active')) return;
+            const seen = JSON.parse(sessionStorage.getItem('cenco_seen_comercio_panics_v1') || '[]');
+            const activePanic = getCencoIncidentsDB().find(i =>
+                i &&
+                String(i.folioId || '').startsWith('PAN-COM-') &&
+                String(i.estado || '').toUpperCase() === 'INGRESADO' &&
+                !seen.includes(i.folioId)
+            );
+            if (!activePanic) return;
+            if (_activePanicFolioId === activePanic.folioId && !document.getElementById('cenco-comercio-panic-overlay')?.classList.contains('hidden')) return;
+
+            _activePanicFolioId = activePanic.folioId;
+            const overlay = document.getElementById('cenco-comercio-panic-overlay');
+            if (!overlay) return;
+            document.getElementById('cenco-panic-badge').innerText = `🚨 BOTÓN DE PÁNICO COMERCIO • ${activePanic.folioId} • CUAD. ${activePanic.cuadrante || 'S/C'}`;
+            document.getElementById('cenco-panic-title').innerText = `${activePanic.categoria || 'EMERGENCIA COMERCIAL'} — ${activePanic.ingresadoPor || ''}`;
+            document.getElementById('cenco-panic-sub').innerText = `${activePanic.direccion || ''} (${activePanic.gps || ''})`;
+            document.getElementById('cenco-panic-contact').innerText = `${activePanic.denunciante || ''} • Tel: ${activePanic.telefono || '-'}`;
+            const photoEl = document.getElementById('cenco-panic-photo');
+            const firstImg = Array.isArray(activePanic.imagenes) && activePanic.imagenes[0] ? activePanic.imagenes[0] : '';
+            if (photoEl) photoEl.src = firstImg ? (firstImg.match(/\/d\/([a-zA-Z0-9_-]+)/) ? `https://drive.google.com/thumbnail?id=${firstImg.match(/\/d\/([a-zA-Z0-9_-]+)/)[1]}&sz=w300` : firstImg) : './logo-pena-seguro-1410.png';
+            const wazeEl = document.getElementById('cenco-panic-waze');
+            if (wazeEl) {
+                const gpsClean = String(activePanic.gps || '').replace(/\s+/g, '');
+                wazeEl.href = gpsClean ? `https://waze.com/ul?ll=${encodeURIComponent(gpsClean)}&navigate=yes` : '#';
+            }
+            const dispBtn = document.getElementById('cenco-panic-dispatch-btn');
+            if (dispBtn) {
+                dispBtn.onclick = () => {
+                    acknowledgeComercioPanicAlarm();
+                    openCencoDispatchModal(activePanic.folioId, '', activePanic.cuadrante || '252A', '');
+                };
+            }
+            overlay.classList.remove('hidden');
+            startComercioPanicSiren();
         }
     </script>
 </body>

@@ -1,0 +1,25 @@
+{
+  "name": "Botón de Pánico Comercio — Peña Seguro 1410",
+  "short_name": "Pánico 1410",
+  "description": "Botón de pánico virtual oficial para locales comerciales autorizados de Peñaflor conectado en tiempo real con Central CENCO CAD 1410.",
+  "start_url": "./comercio.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070d1a",
+  "theme_color": "#b91c1c",
+  "icons": [
+    {
+      "src": "./logo-pena-seguro-1410.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./logo-pena-seguro-1410.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

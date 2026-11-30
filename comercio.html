@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Botón de Pánico Comercio — Peña Seguro 1410</title>
+    <meta name="theme-color" content="#b91c1c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Pánico 1410">
+    <link rel="manifest" href="./manifest-comercio.json">
+    <link rel="icon" type="image/png" href="./logo-pena-seguro-1410.png">
+    <link rel="apple-touch-icon" href="./logo-pena-seguro-1410.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #070d1a; color: #f8fafc; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+        .hero-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(circle at 18% 12%, rgba(220, 38, 38, 0.22), transparent 45%), radial-gradient(circle at 82% 85%, rgba(14, 165, 233, 0.18), transparent 48%), linear-gradient(180deg, #070d1a 0%, #0b152b 100%); }
+        .glass-card { background: linear-gradient(160deg, rgba(15, 23, 42, 0.88), rgba(7, 15, 32, 0.86)); border: 1px solid rgba(148, 163, 184, 0.2); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 18px 40px rgba(2, 6, 23, 0.55); }
+        .panic-btn { transition: transform 0.12s ease, box-shadow 0.15s ease; }
+        .panic-btn:active { transform: scale(0.97); }
+        .panic-pulse-red { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); animation: panicPulseRed 2.1s infinite; }
+        @keyframes panicPulseRed { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); } 70% { box-shadow: 0 0 0 16px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        .leaflet-container { background: #0f172a; font-family: 'Inter', sans-serif; }
+        .bottom-nav-btn.active { color: #f87171; background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); }
+    </style>
+</head>
+<body class="min-h-screen relative pb-20">
+    <div class="hero-bg"></div>
+
+    <!-- TOAST -->
+    <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[1200] px-4 py-2.5 rounded-2xl text-white text-xs font-extrabold shadow-2xl border border-white/20 max-w-[92vw] text-center"></div>
+
+    <!-- BANNER INSTALACIÓN PWA DIRECTO AL ESCRITORIO DEL CELULAR -->
+    <div id="pwa-install-banner" class="hidden relative z-20 max-w-md mx-auto px-4 pt-3">
+        <div class="rounded-2xl bg-gradient-to-r from-red-700/90 to-rose-700/90 border border-red-400/40 p-3 flex items-center justify-between gap-2.5 shadow-xl">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-mobile-screen-button text-white text-base"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-xs font-black text-white leading-tight">Instalar Botón de Pánico</p>
+                    <p class="text-[10px] text-red-100 leading-tight">Acceso directo en el escritorio de tu celular</p>
+                </div>
+            </div>
+            <button type="button" id="btn-install-pwa" onclick="triggerPwaInstall()" class="px-3 py-2 rounded-xl bg-white text-red-700 font-black text-[11px] shrink-0 shadow">
+                INSTALAR
+            </button>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- VISTA 1: LOGIN POR TELÉFONO AUTORIZADO POR ADMIN                   -->
+    <!-- ================================================================== -->
+    <div id="view-login" class="relative z-10 min-h-[90vh] flex flex-col items-center justify-center px-4 py-6 max-w-md mx-auto">
+        <div class="glass-card rounded-3xl p-6 w-full space-y-5">
+            <div class="text-center space-y-2">
+                <div class="flex items-center justify-center gap-3">
+                    <img src="./logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="w-16 h-16 rounded-2xl bg-white p-1.5 shadow-lg" onerror="this.style.display='none'">
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-[10px] font-black uppercase tracking-wider">
+                    <i class="fa-solid fa-shield-halved"></i> Red Comercio Seguro 1410
+                </span>
+                <h1 class="text-xl font-black text-white leading-tight">Botón de Pánico Virtual</h1>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Exclusivo para <strong>locales comerciales autorizados</strong> por Administración de Seguridad Pública Peñaflor. Conexión directa con alerta sonora a <strong>Central CENCO CAD 1410</strong>.
+                </p>
+            </div>
+
+            <form id="form-comercio-login" class="space-y-3.5" onsubmit="handleComercioLogin(event)">
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wide mb-1.5">
+                        <i class="fa-solid fa-phone text-red-400 mr-1"></i> Teléfono Autorizado del Local
+                    </label>
+                    <input type="tel" id="login-telefono" required autocomplete="tel" placeholder="+56 9 1234 5678"
+                        class="w-full px-4 py-3.5 rounded-2xl bg-slate-900/90 border border-slate-600 focus:border-red-400 focus:ring-2 focus:ring-red-500/30 text-white text-base font-black tracking-wider outline-none">
+                    <p class="text-[10px] text-slate-400 mt-1">Ingresa el número registrado en tu ficha comercial (9 dígitos).</p>
+                </div>
+
+                <button type="submit" id="btn-login-submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-black text-sm shadow-xl flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i> INGRESAR AL BOTÓN DE PÁNICO
+                </button>
+            </form>
+
+            <!-- Estado de verificación / rechazo -->
+            <div id="login-status-box" class="hidden rounded-2xl p-3.5 text-xs border"></div>
+
+            <div class="pt-3 border-t border-slate-700/70 space-y-2.5 text-center">
+                <p class="text-[11px] text-slate-400">¿Tu local comercial aún no está inscrito?</p>
+                <button type="button" onclick="openRegisterModal()" class="w-full py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-extrabold text-xs flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-store"></i> Solicitar Inscripción de Local Comercial
+                </button>
+                <button type="button" onclick="showIosInstallGuide()" class="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold text-[11px] flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-download text-amber-400"></i> ¿Cómo instalar en el escritorio del celular?
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- VISTA 2: PORTAL ACTIVO (BOTÓN DE PÁNICO + FICHA + MAPA REAL)       -->
+    <!-- ================================================================== -->
+    <div id="view-portal" class="hidden relative z-10 max-w-md mx-auto px-4 pt-3 space-y-4">
+        <!-- Header compacto del local -->
+        <header class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <img id="hdr-store-photo" src="./logo-pena-seguro-1410.png" alt="Local" class="w-11 h-11 rounded-xl object-cover bg-slate-800 border border-slate-600 shrink-0" onerror="this.src='./logo-pena-seguro-1410.png'">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                        <h2 id="hdr-store-name" class="text-sm font-black text-white truncate">Local Comercial</h2>
+                    </div>
+                    <p id="hdr-store-sub" class="text-[10px] text-slate-300 truncate">Cuadrante • Autorizado</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="refreshSessionFromCloud(true)" title="Sincronizar ficha" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 text-cyan-300 flex items-center justify-center">
+                    <i class="fa-solid fa-rotate text-xs"></i>
+                </button>
+                <button type="button" onclick="logoutComercio()" title="Cerrar sesión" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-300 hover:text-red-400 flex items-center justify-center">
+                    <i class="fa-solid fa-right-from-bracket text-xs"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- TAB 1: BOTONES DE PÁNICO VIRTUALES -->
+        <section id="tab-panico" class="space-y-3.5">
+            <!-- Aviso de Ubicación Fija (Sin GPS en vivo) -->
+            <div class="rounded-2xl bg-cyan-950/50 border border-cyan-500/35 p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[10px] font-black uppercase text-cyan-300"><i class="fa-solid fa-location-crosshairs mr-1"></i> Ubicación Fija Registrada (Sin espera GPS)</p>
+                    <p id="panic-fixed-address" class="text-xs font-bold text-white truncate mt-0.5">-</p>
+                    <p id="panic-fixed-coords" class="text-[10px] font-mono text-slate-300">-</p>
+                </div>
+                <a id="panic-waze-btn" href="#" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-300 font-black text-[11px] shrink-0 flex items-center gap-1.5">
+                    <i class="fa-brands fa-waze text-sm"></i> Waze
+                </a>
+            </div>
+
+            <!-- Confirmación última alerta disparada -->
+            <div id="last-alert-banner" class="hidden rounded-2xl bg-emerald-950/75 border border-emerald-400/50 p-3.5 space-y-1">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black text-emerald-300"><i class="fa-solid fa-tower-broadcast mr-1 animate-pulse"></i> ALERTA ENVIADA A CENCO CAD 1410</span>
+                    <span id="last-alert-folio" class="font-mono text-[11px] font-black text-white bg-emerald-600/40 px-2 py-0.5 rounded-lg">PAN-COM-00000</span>
+                </div>
+                <p id="last-alert-detail" class="text-[11px] text-emerald-100"></p>
+            </div>
+
+            <!-- 3 BOTONES DE PÁNICO -->
+            <div class="space-y-3">
+                <button type="button" id="btn-panic-robo" onclick="openPanicConfirm('ROBO')"
+                    class="panic-btn panic-pulse-red w-full rounded-3xl p-5 bg-gradient-to-br from-red-600 via-red-700 to-rose-800 border-2 border-red-300/60 text-left flex items-center gap-4 shadow-2xl">
+                    <div class="w-16 h-16 rounded-2xl bg-white/15 border border-white/30 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-skull-crossbones text-white text-3xl"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <span class="inline-block px-2 py-0.5 rounded-md bg-black/30 text-[9px] font-black text-red-100 uppercase tracking-wider">PRIORIDAD P1 • CRÍTICA</span>
+                        <h3 class="text-lg font-black text-white leading-tight mt-0.5">ROBO EN EL LUGAR</h3>
+                        <p class="text-[11px] text-red-100/90 mt-0.5 leading-snug">Asalto, robo en curso o intrusión inmediata en el local comercial.</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-white/70 text-lg shrink-0"></i>
+                </button>
+
+                <button type="button" id="btn-panic-ambulancia" onclick="openPanicConfirm('AMBULANCIA')"
+                    class="panic-btn w-full rounded-3xl p-5 bg-gradient-to-br from-sky-600 via-blue-700 to-cyan-800 border-2 border-sky-300/60 text-left flex items-center gap-4 shadow-2xl">
+                    <div class="w-16 h-16 rounded-2xl bg-white/15 border border-white/30 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-truck-medical text-white text-3xl"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <span class="inline-block px-2 py-0.5 rounded-md bg-black/30 text-[9px] font-black text-sky-100 uppercase tracking-wider">PRIORIDAD P1 • URGENCIA MÉDICA</span>
+                        <h3 class="text-lg font-black text-white leading-tight mt-0.5">SOLICITAR AMBULANCIA</h3>
+                        <p class="text-[11px] text-sky-100/90 mt-0.5 leading-snug">Desmayo, lesionado, accidente o emergencia de salud en el local.</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-white/70 text-lg shrink-0"></i>
+                </button>
+
+                <button type="button" id="btn-panic-sospechoso" onclick="openPanicConfirm('SOSPECHOSO')"
+                    class="panic-btn w-full rounded-3xl p-5 bg-gradient-to-br from-amber-500 via-orange-600 to-amber-700 border-2 border-amber-200/60 text-left flex items-center gap-4 shadow-2xl">
+                    <div class="w-16 h-16 rounded-2xl bg-white/15 border border-white/30 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-user-secret text-white text-3xl"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <span class="inline-block px-2 py-0.5 rounded-md bg-black/30 text-[9px] font-black text-amber-100 uppercase tracking-wider">PRIORIDAD P2 • PREVENTIVA</span>
+                        <h3 class="text-lg font-black text-white leading-tight mt-0.5">SOSPECHOSO / MECHERO</h3>
+                        <p class="text-[11px] text-amber-50/90 mt-0.5 leading-snug">Persona merodeando, actitud sospechosa o mechero identificado.</p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-white/70 text-lg shrink-0"></i>
+                </button>
+            </div>
+
+            <!-- Historial rápido de alertas del local -->
+            <div class="glass-card rounded-2xl p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-[11px] font-black uppercase text-slate-300"><i class="fa-solid fa-clock-rotate-left text-amber-400 mr-1"></i> Últimas Alertas del Local</h4>
+                    <span id="recent-alerts-count" class="text-[10px] font-bold text-slate-400">0</span>
+                </div>
+                <div id="recent-alerts-list" class="space-y-1.5 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- TAB 2: MAPA REAL POR CUADRANTE -->
+        <section id="tab-mapa" class="hidden space-y-3">
+            <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-black text-white"><i class="fa-solid fa-map-location-dot text-cyan-400 mr-1.5"></i>Mapa de Locales por Cuadrante</h3>
+                        <p class="text-[10px] text-slate-400">Red comercial autorizada conectada a CENCO 1410</p>
+                    </div>
+                    <select id="map-quad-filter" onchange="renderComercioMap()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-[11px] font-bold">
+                        <option value="ALL">Todos</option>
+                        <option value="252A">252A</option>
+                        <option value="252B">252B</option>
+                        <option value="252C">252C</option>
+                        <option value="253A">253A</option>
+                        <option value="253B">253B</option>
+                        <option value="SRA">SRA</option>
+                        <option value="SRB">SRB</option>
+                        <option value="SRA1">SRA1</option>
+                    </select>
+                </div>
+                <div id="comercio-leaflet-map" class="w-full h-[380px] rounded-2xl overflow-hidden border border-slate-700"></div>
+                <div id="map-quad-legend" class="flex flex-wrap gap-1.5 text-[10px]"></div>
+            </div>
+        </section>
+
+        <!-- TAB 3: FICHA DEL LOCAL COMERCIAL -->
+        <section id="tab-ficha" class="hidden space-y-3">
+            <div class="glass-card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-black text-white"><i class="fa-solid fa-store text-amber-400 mr-1.5"></i>Ficha Oficial del Local</h3>
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-black">AUTORIZADO</span>
+                </div>
+                <div id="ficha-photo-wrap" class="rounded-2xl overflow-hidden border border-slate-700 bg-slate-900/80 h-44 flex items-center justify-center">
+                    <img id="ficha-photo-img" src="./logo-pena-seguro-1410.png" class="w-full h-full object-cover" onerror="this.src='./logo-pena-seguro-1410.png'">
+                </div>
+                <div id="ficha-details-grid" class="grid grid-cols-2 gap-2 text-xs"></div>
+                <a id="ficha-waze-link" href="#" target="_blank" rel="noopener" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow">
+                    <i class="fa-brands fa-waze text-base"></i> Abrir Ubicación Exacta en Waze
+                </a>
+                <p class="text-[10px] text-slate-400 text-center">Para modificar datos, coordenadas o permisos, contacta a Administración Peña Seguro 1410.</p>
+            </div>
+        </section>
+    </div>
+
+    <!-- NAVEGACIÓN INFERIOR MÓVIL -->
+    <nav id="bottom-nav" class="hidden fixed bottom-0 left-0 right-0 z-30 bg-slate-950/95 border-t border-slate-800 backdrop-blur-lg">
+        <div class="max-w-md mx-auto grid grid-cols-3 gap-1 p-2">
+            <button type="button" id="nav-btn-panico" onclick="switchPortalTab('panico')" class="bottom-nav-btn active rounded-xl py-2 border border-transparent flex flex-col items-center gap-0.5 text-[10px] font-black text-slate-300">
+                <i class="fa-solid fa-triangle-exclamation text-base"></i>
+                <span>PÁNICO</span>
+            </button>
+            <button type="button" id="nav-btn-mapa" onclick="switchPortalTab('mapa')" class="bottom-nav-btn rounded-xl py-2 border border-transparent flex flex-col items-center gap-0.5 text-[10px] font-black text-slate-300">
+                <i class="fa-solid fa-map-location-dot text-base"></i>
+                <span>MAPA</span>
+            </button>
+            <button type="button" id="nav-btn-ficha" onclick="switchPortalTab('ficha')" class="bottom-nav-btn rounded-xl py-2 border border-transparent flex flex-col items-center gap-0.5 text-[10px] font-black text-slate-300">
+                <i class="fa-solid fa-id-card text-base"></i>
+                <span>MI FICHA</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODAL CONFIRMACIÓN DE PÁNICO (EVITA TOQUES ACCIDENTALES) -->
+    <div id="panic-confirm-modal" class="hidden fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+        <div class="glass-card rounded-3xl p-5 w-full max-w-md space-y-4 border-2 border-red-500/60">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <span id="confirm-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-600 text-white">ALERTA CRÍTICA</span>
+                    <h3 id="confirm-title" class="text-lg font-black text-white mt-1">Confirmar Alerta</h3>
+                </div>
+                <button type="button" onclick="closePanicConfirm()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center">&times;</button>
+            </div>
+            <p id="confirm-desc" class="text-xs text-slate-200 leading-relaxed"></p>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Detalle breve opcional (no obligatorio):</label>
+                <input type="text" id="confirm-nota" placeholder="Ej: 2 sujetos polerón negro / persona desmayada..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold outline-none focus:border-red-400">
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="closePanicConfirm()" class="py-3 rounded-2xl bg-slate-800 text-slate-200 font-bold text-xs">Cancelar</button>
+                <button type="button" id="btn-confirm-fire" onclick="firePanicAlert()" class="py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-black text-xs shadow-lg flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-bolt"></i> ENVIAR ALERTA AHORA
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SOLICITUD DE INSCRIPCIÓN (QUEDA PENDIENTE PARA ADMIN) -->
+    <div id="register-modal" class="hidden fixed inset-0 z-[1000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+        <div class="glass-card rounded-3xl p-5 w-full max-w-md space-y-3 my-auto max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black text-white"><i class="fa-solid fa-store text-cyan-400 mr-1.5"></i>Solicitar Inscripción Comercial</h3>
+                <button type="button" onclick="closeRegisterModal()" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center">&times;</button>
+            </div>
+            <p class="text-[11px] text-slate-300">Tu solicitud quedará en estado <strong>PENDIENTE</strong> hasta que Administración verifique los datos y autorice tu acceso.</p>
+            <form id="form-self-register" class="space-y-2.5" onsubmit="submitSelfRegister(event)">
+                <input type="text" id="reg-nombre-local" required placeholder="Nombre del Local Comercial *" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                <input type="text" id="reg-dueno" required placeholder="Nombre Completo del Dueño *" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="reg-rut" required placeholder="RUT (Ej: 12.345.678-9) *" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                    <input type="tel" id="reg-telefono" required placeholder="Teléfono (+569...) *" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <input type="text" id="reg-direccion" required placeholder="Dirección comercial *" class="col-span-2 w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                    <select id="reg-cuadrante" class="w-full px-2 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                        <option value="252A">252A</option><option value="252B">252B</option><option value="252C">252C</option>
+                        <option value="253A">253A</option><option value="253B">253B</option>
+                        <option value="SRA">SRA</option><option value="SRB">SRB</option><option value="SRA1">SRA1</option>
+                    </select>
+                </div>
+                <div class="space-y-1.5">
+                    <label class="block text-[10px] font-bold uppercase text-cyan-300">Toca el mapa para fijar la ubicación exacta de tu local (Waze):</label>
+                    <div id="reg-picker-map" class="w-full h-44 rounded-xl overflow-hidden border border-slate-700"></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="reg-lat" required placeholder="Latitud *" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-[11px]">
+                        <input type="text" id="reg-lng" required placeholder="Longitud *" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-[11px]">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-300 mb-1">Foto fachada del local (opcional):</label>
+                    <input type="file" id="reg-foto" accept="image/*" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-cyan-600 file:text-white file:font-bold">
+                </div>
+                <button type="submit" id="btn-reg-submit" class="w-full py-3 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs shadow-lg">
+                    ENVIAR SOLICITUD DE AUTORIZACIÓN
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzA-qJkVTWhnL_0YKPb3uA3k_-Pr7Wlp-gQUZXxQJjBacM5eHTJ7PiCh7eeTKN2LjxroA/exec';
+        const SESSION_KEY = 'pena_seguro_comercio_session_v1';
+        const QUAD_COLORS = {
+            '252A': '#38bdf8', '252B': '#a78bfa', '252C': '#f472b6',
+            '253A': '#34d399', '253B': '#fbbf24',
+            'SRA': '#fb923c', 'SRB': '#f87171', 'SRA1': '#2dd4bf'
+        };
+
+        const State = {
+            local: null,
+            recentAlerts: [],
+            mapLocales: [],
+            pendingTipo: null,
+            deferredPrompt: null,
+            mainMap: null,
+            mainMarkers: null,
+            regMap: null,
+            regPin: null
+        };
+
+        // PWA Service Worker + Install Prompt
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            State.deferredPrompt = e;
+            document.getElementById('pwa-install-banner')?.classList.remove('hidden');
+        });
+        async function triggerPwaInstall() {
+            if (State.deferredPrompt) {
+                State.deferredPrompt.prompt();
+                await State.deferredPrompt.userChoice;
+                State.deferredPrompt = null;
+                document.getElementById('pwa-install-banner')?.classList.add('hidden');
+            } else {
+                showIosInstallGuide();
+            }
+        }
+        function showIosInstallGuide() {
+            alert('📲 CÓMO INSTALAR EN TU CELULAR:\n\n• Android (Chrome): Toca el menú (⋮) arriba a la derecha → "Agregar a la pantalla principal" o "Instalar aplicación".\n\n• iPhone (Safari): Toca el botón Compartir (⬆️) abajo → "Agregar a inicio".');
+        }
+
+        function showToast(msg, cls = 'bg-slate-800') {
+            const t = document.getElementById('toast');
+            if (!t) return;
+            t.className = `fixed top-4 left-1/2 -translate-x-1/2 z-[1200] px-4 py-2.5 rounded-2xl text-white text-xs font-extrabold shadow-2xl border border-white/20 max-w-[92vw] text-center ${cls}`;
+            t.innerText = msg;
+            t.classList.remove('hidden');
+            clearTimeout(window._comToastTimer);
+            window._comToastTimer = setTimeout(() => t.classList.add('hidden'), 3800);
+        }
+
+        function driveThumbUrl(rawUrl) {
+            if (!rawUrl || rawUrl === 'Sin foto') return './logo-pena-seguro-1410.png';
+            const s = String(rawUrl).trim();
+            if (s.startsWith('data:')) return s;
+            const m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+            if (m) return `https://drive.google.com/thumbnail?id=${m[1]}&sz=w600`;
+            return s;
+        }
+
+        async function apiGet(params) {
+            const url = `${APPS_SCRIPT_URL}?${new URLSearchParams(params).toString()}&_t=${Date.now()}`;
+            const res = await fetch(url, { cache: 'no-store' });
+            return await res.json();
+        }
+
+        async function apiPost(payload) {
+            const res = await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
+        }
+
+        function setLoginStatus(html, tone = 'warn') {
+            const box = document.getElementById('login-status-box');
+            if (!box) return;
+            const cls = tone === 'err'
+                ? 'bg-red-950/70 border-red-500/50 text-red-200'
+                : (tone === 'ok' ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-200' : 'bg-amber-950/70 border-amber-500/50 text-amber-200');
+            box.className = `rounded-2xl p-3.5 text-xs border ${cls}`;
+            box.innerHTML = html;
+            box.classList.remove('hidden');
+        }
+
+        async function handleComercioLogin(e) {
+            if (e) e.preventDefault();
+            const tel = document.getElementById('login-telefono')?.value.trim() || '';
+            if (!tel) return;
+            const btn = document.getElementById('btn-login-submit');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> VERIFICANDO AUTORIZACIÓN...'; }
+            try {
+                const data = await apiGet({ action: 'comercioLogin', telefono: tel });
+                if (!data || !data.ok) {
+                    setLoginStatus('No se pudo conectar con Central 1410. Verifica tu conexión e intenta nuevamente.', 'err');
+                    return;
+                }
+                if (!data.found) {
+                    setLoginStatus('<strong>Teléfono no registrado.</strong> Solicita tu inscripción abajo o contacta a Administración Peña Seguro 1410.', 'warn');
+                    return;
+                }
+                if (!data.authorized) {
+                    const est = data.local?.estado || 'PENDIENTE';
+                    const msg = est === 'PENDIENTE'
+                        ? `<strong>Solicitud Pendiente de Autorización:</strong> El local <em>${data.local?.nombreLocal || ''}</em> está registrado pero aún espera aprobación del Administrador.`
+                        : `<strong>Acceso Deshabilitado:</strong> El local <em>${data.local?.nombreLocal || ''}</em> fue deshabilitado por Administración.`;
+                    setLoginStatus(msg, 'err');
+                    localStorage.removeItem(SESSION_KEY);
+                    return;
+                }
+                State.local = data.local;
+                State.recentAlerts = data.recentAlerts || [];
+                State.mapLocales = data.mapLocales || [];
+                localStorage.setItem(SESSION_KEY, JSON.stringify({ telefono: data.local.telefono, local: data.local }));
+                enterPortalView();
+            } catch (err) {
+                setLoginStatus('Error de conexión con el servidor. Intenta nuevamente.', 'err');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> INGRESAR AL BOTÓN DE PÁNICO'; }
+            }
+        }
+
+        async function refreshSessionFromCloud(notify = false) {
+            const saved = State.local?.telefono || (() => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || '{}').telefono || ''; } catch (e) { return ''; } })();
+            if (!saved) return;
+            try {
+                const data = await apiGet({ action: 'comercioLogin', telefono: saved });
+                if (data && data.ok) {
+                    if (!data.authorized) {
+                        localStorage.removeItem(SESSION_KEY);
+                        State.local = null;
+                        document.getElementById('view-portal').classList.add('hidden');
+                        document.getElementById('bottom-nav').classList.add('hidden');
+                        document.getElementById('view-login').classList.remove('hidden');
+                        setLoginStatus('Tu acceso fue suspendido o deshabilitado por Administración.', 'err');
+                        return;
+                    }
+                    State.local = data.local;
+                    State.recentAlerts = data.recentAlerts || [];
+                    State.mapLocales = data.mapLocales || [];
+                    localStorage.setItem(SESSION_KEY, JSON.stringify({ telefono: data.local.telefono, local: data.local }));
+                    renderPortalData();
+                    if (notify) showToast('✓ Ficha y permisos actualizados', 'bg-emerald-700');
+                }
+            } catch (e) {}
+        }
+
+        function enterPortalView() {
+            document.getElementById('view-login').classList.add('hidden');
+            document.getElementById('view-portal').classList.remove('hidden');
+            document.getElementById('bottom-nav').classList.remove('hidden');
+            renderPortalData();
+            switchPortalTab('panico');
+        }
+
+        function logoutComercio() {
+            if (!confirm('¿Cerrar sesión en este celular?')) return;
+            localStorage.removeItem(SESSION_KEY);
+            State.local = null;
+            document.getElementById('view-portal').classList.add('hidden');
+            document.getElementById('bottom-nav').classList.add('hidden');
+            document.getElementById('view-login').classList.remove('hidden');
+        }
+
+        function renderPortalData() {
+            const loc = State.local;
+            if (!loc) return;
+            const photoUrl = driveThumbUrl(loc.fotoLocal);
+            document.getElementById('hdr-store-photo').src = photoUrl;
+            document.getElementById('hdr-store-name').innerText = loc.nombreLocal || 'Local Comercial';
+            document.getElementById('hdr-store-sub').innerText = `Cuadrante ${loc.cuadrante || 'S/C'} • ${loc.dueno || ''}`;
+            document.getElementById('panic-fixed-address').innerText = `${loc.direccion || 'Sin dirección'} (Cuadrante ${loc.cuadrante || 'S/C'})`;
+            document.getElementById('panic-fixed-coords').innerText = (loc.lat && loc.lng) ? `GPS: ${loc.lat}, ${loc.lng}` : 'Sin coordenadas fijadas';
+            const wazeHref = loc.wazeUrl || ((loc.lat && loc.lng) ? `https://waze.com/ul?ll=${encodeURIComponent(loc.lat + ',' + loc.lng)}&navigate=yes` : '#');
+            document.getElementById('panic-waze-btn').href = wazeHref;
+            document.getElementById('ficha-waze-link').href = wazeHref;
+
+            // Permisos por botón configurados desde Admin
+            const perms = loc.permisos || { robo: true, ambulancia: true, sospechoso: true };
+            document.getElementById('btn-panic-robo').classList.toggle('hidden', perms.robo === false);
+            document.getElementById('btn-panic-ambulancia').classList.toggle('hidden', perms.ambulancia === false);
+            document.getElementById('btn-panic-sospechoso').classList.toggle('hidden', perms.sospechoso === false);
+
+            // Historial alertas
+            document.getElementById('recent-alerts-count').innerText = `${State.recentAlerts.length} registro(s)`;
+            const listEl = document.getElementById('recent-alerts-list');
+            if (State.recentAlerts.length === 0) {
+                listEl.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Sin alertas enviadas desde este local.</p>';
+            } else {
+                listEl.innerHTML = State.recentAlerts.slice(0, 8).map(a => `
+                    <div class="rounded-xl bg-slate-900/80 border border-slate-700/70 px-3 py-2 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="font-bold text-white text-[11px] truncate">${a.tipoEmergencia}</p>
+                            <p class="text-[10px] text-slate-400">${a.fecha}</p>
+                        </div>
+                        <span class="font-mono text-[10px] font-black text-cyan-300 shrink-0">${a.folioCad || a.id}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Ficha completa
+            document.getElementById('ficha-photo-img').src = photoUrl;
+            document.getElementById('ficha-details-grid').innerHTML = `
+                <div class="col-span-2 rounded-xl bg-slate-900/80 p-2.5 border border-slate-700/70"><span class="text-[10px] text-slate-400 block">Nombre del Local</span><strong class="text-white">${loc.nombreLocal || '-'}</strong></div>
+                <div class="rounded-xl bg-slate-900/80 p-2.5 border border-slate-700/70"><span class="text-[10px] text-slate-400 block">Dueño / Titular</span><strong class="text-white">${loc.dueno || '-'}</strong></div>
+                <div class="rounded-xl bg-slate-900/80 p-2.5 border border-slate-700/70"><span class="text-[10px] text-slate-400 block">RUT</span><strong class="text-white font-mono">${loc.rut || '-'}</strong></div>
+                <div class="rounded-xl bg-slate-900/80 p-2.5 border border-slate-700/70"><span class="text-[10px] text-slate-400 block">Teléfono Login</span><strong class="text-cyan-300 font-mono">${loc.telefono || '-'}</strong></div>
+                <div class="rounded-xl bg-slate-900/80 p-2.5 border border-slate-700/70"><span class="text-[10px] text-slate-400 block">Cuadrante</span><strong class="text-amber-300">${loc.cuadrante || '-'}</strong></div>
+                <div class="col-span-2 rounded-xl bg-slate-900/80 p-2.5 border border-slate-700/70"><span class="text-[10px] text-slate-400 block">Dirección Comercial</span><strong class="text-white">${loc.direccion || '-'}</strong></div>
+                <div class="col-span-2 rounded-xl bg-slate-900/80 p-2.5 border border-slate-700/70"><span class="text-[10px] text-slate-400 block">Coordenadas GPS Fijas</span><strong class="text-emerald-300 font-mono">${loc.lat || '-'}, ${loc.lng || '-'}</strong></div>
+            `;
+        }
+
+        function switchPortalTab(tab) {
+            ['panico', 'mapa', 'ficha'].forEach(t => {
+                document.getElementById(`tab-${t}`)?.classList.toggle('hidden', t !== tab);
+                document.getElementById(`nav-btn-${t}`)?.classList.toggle('active', t === tab);
+            });
+            if (tab === 'mapa') setTimeout(renderComercioMap, 60);
+        }
+
+        function openPanicConfirm(tipo) {
+            State.pendingTipo = tipo;
+            const meta = {
+                ROBO: { badge: '🚨 PRIORIDAD P1 — ROBO EN EL LUGAR', title: '¿Activar Alerta de ROBO?', desc: 'Se enviará una ALERTA SONORA FUERTE a Central CENCO CAD 1410 con las coordenadas fijas de tu local y enlace directo Waze para despacho policial/municipal inmediato.' },
+                AMBULANCIA: { badge: '🚑 PRIORIDAD P1 — SOLICITUD AMBULANCIA', title: '¿Solicitar AMBULANCIA al Local?', desc: 'Se notificará con alerta sonora a Central CENCO CAD 1410 con tu ubicación exacta para coordinar ambulancia y apoyo en terreno.' },
+                SOSPECHOSO: { badge: '👁️ PRIORIDAD P2 — SOSPECHOSO / MECHERO', title: '¿Reportar Sospechoso o Mechero?', desc: 'Se alertará a Central CENCO CAD 1410 para despacho preventivo de patrulla hacia tu local comercial.' }
+            }[tipo];
+            document.getElementById('confirm-badge').innerText = meta.badge;
+            document.getElementById('confirm-title').innerText = meta.title;
+            document.getElementById('confirm-desc').innerText = meta.desc;
+            document.getElementById('confirm-nota').value = '';
+            document.getElementById('panic-confirm-modal').classList.remove('hidden');
+        }
+
+        function closePanicConfirm() {
+            State.pendingTipo = null;
+            document.getElementById('panic-confirm-modal').classList.add('hidden');
+        }
+
+        async function firePanicAlert() {
+            const tipo = State.pendingTipo;
+            if (!tipo || !State.local) return;
+            const nota = document.getElementById('confirm-nota')?.value.trim() || '';
+            const btn = document.getElementById('btn-confirm-fire');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ENVIANDO...'; }
+            try {
+                const res = await apiPost({
+                    action: 'COMERCIO_DISPARAR_PANICO',
+                    localId: State.local.id,
+                    telefono: State.local.telefono,
+                    tipoEmergencia: tipo,
+                    nota: nota
+                });
+                if (!res || !res.ok) {
+                    showToast(`⚠️ ${res?.error || 'No se pudo enviar la alerta'}`, 'bg-red-700');
+                    return;
+                }
+                closePanicConfirm();
+                const banner = document.getElementById('last-alert-banner');
+                document.getElementById('last-alert-folio').innerText = res.folioId || 'PAN-COM';
+                document.getElementById('last-alert-detail').innerText = `${res.tipoEmergencia} enviada a las ${res.fecha} (Cuadrante ${res.cuadrante}). Central CENCO 1410 ya recibió la alerta sonora.`;
+                banner.classList.remove('hidden');
+                State.recentAlerts.unshift({ id: res.folioId, folioCad: res.folioId, fecha: res.fecha, tipoEmergencia: res.tipoEmergencia, cuadrante: res.cuadrante });
+                renderPortalData();
+                if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 400]);
+                showToast(`🚨 Alerta ${res.folioId} enviada a CENCO 1410`, 'bg-emerald-600');
+            } catch (err) {
+                showToast('Error de red al enviar la alerta. Reintenta de inmediato.', 'bg-red-700');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-bolt"></i> ENVIAR ALERTA AHORA'; }
+            }
+        }
+
+        function renderComercioMap() {
+            const el = document.getElementById('comercio-leaflet-map');
+            if (!el) return;
+            if (!State.mainMap) {
+                const cLat = parseFloat(State.local?.lat) || -33.6063;
+                const cLng = parseFloat(State.local?.lng) || -70.8768;
+                State.mainMap = L.map(el).setView([cLat, cLng], 14);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OSM' }).addTo(State.mainMap);
+                State.mainMarkers = L.layerGroup().addTo(State.mainMap);
+            }
+            State.mainMap.invalidateSize();
+            State.mainMarkers.clearLayers();
+            const qFilter = document.getElementById('map-quad-filter')?.value || 'ALL';
+            const list = State.mapLocales.filter(l => qFilter === 'ALL' || l.cuadrante === qFilter);
+
+            list.forEach(l => {
+                const lat = parseFloat(l.lat), lng = parseFloat(l.lng);
+                if (isNaN(lat) || isNaN(lng)) return;
+                const isMine = State.local && l.id === State.local.id;
+                const col = QUAD_COLORS[l.cuadrante] || '#38bdf8';
+                const marker = L.circleMarker([lat, lng], {
+                    radius: isMine ? 11 : 7,
+                    color: isMine ? '#ffffff' : col,
+                    weight: isMine ? 3 : 2,
+                    fillColor: isMine ? '#ef4444' : col,
+                    fillOpacity: 0.9
+                }).addTo(State.mainMarkers);
+                const wUrl = l.wazeUrl || `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+                marker.bindPopup(`
+                    <div style="min-width:170px;font-family:Inter,sans-serif">
+                        <strong style="font-size:12px">${isMine ? '⭐ ' : ''}${l.nombreLocal}</strong><br>
+                        <span style="font-size:10px;color:#475569">Cuadrante ${l.cuadrante} • ${l.direccion}</span><br>
+                        <a href="${wUrl}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:4px 8px;background:#0284c7;color:#fff;border-radius:6px;font-size:10px;font-weight:700;text-decoration:none">Abrir en Waze</a>
+                    </div>
+                `);
+                if (isMine) marker.openPopup();
+            });
+
+            document.getElementById('map-quad-legend').innerHTML = Object.entries(QUAD_COLORS).map(([q, c]) =>
+                `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-200"><span class="w-2 h-2 rounded-full" style="background:${c}"></span>${q}</span>`
+            ).join('');
+        }
+
+        // Auto-registro de local comercial (queda PENDIENTE hasta que Admin autorice)
+        function openRegisterModal() {
+            document.getElementById('register-modal').classList.remove('hidden');
+            setTimeout(() => {
+                const el = document.getElementById('reg-picker-map');
+                if (!State.regMap && el) {
+                    State.regMap = L.map(el).setView([-33.6063, -70.8768], 14);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(State.regMap);
+                    State.regPin = L.marker([-33.6063, -70.8768], { draggable: true }).addTo(State.regMap);
+                    const setCoords = (ll) => {
+                        document.getElementById('reg-lat').value = ll.lat.toFixed(6);
+                        document.getElementById('reg-lng').value = ll.lng.toFixed(6);
+                    };
+                    setCoords({ lat: -33.6063, lng: -70.8768 });
+                    State.regMap.on('click', (ev) => { State.regPin.setLatLng(ev.latlng); setCoords(ev.latlng); });
+                    State.regPin.on('dragend', () => setCoords(State.regPin.getLatLng()));
+                }
+                if (State.regMap) State.regMap.invalidateSize();
+            }, 80);
+        }
+        function closeRegisterModal() { document.getElementById('register-modal').classList.add('hidden'); }
+
+        function compressFileToBase64(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const max = 960;
+                        let w = img.width, h = img.height;
+                        if (w > max || h > max) { const r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+                        const c = document.createElement('canvas'); c.width = w; c.height = h;
+                        c.getContext('2d').drawImage(img, 0, 0, w, h);
+                        resolve(c.toDataURL('image/jpeg', 0.78));
+                    };
+                    img.onerror = () => resolve('');
+                    img.src = ev.target.result;
+                };
+                reader.onerror = () => resolve('');
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function submitSelfRegister(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-reg-submit');
+            if (btn) { btn.disabled = true; btn.innerText = 'ENVIANDO SOLICITUD...'; }
+            try {
+                const fotoInput = document.getElementById('reg-foto');
+                const fotoB64 = (fotoInput?.files?.[0]) ? await compressFileToBase64(fotoInput.files[0]) : '';
+                const res = await apiPost({
+                    action: 'COMERCIO_SAVE_LOCAL',
+                    selfRegister: true,
+                    nombreLocal: document.getElementById('reg-nombre-local').value.trim(),
+                    dueno: document.getElementById('reg-dueno').value.trim(),
+                    rut: document.getElementById('reg-rut').value.trim(),
+                    telefono: document.getElementById('reg-telefono').value.trim(),
+                    direccion: document.getElementById('reg-direccion').value.trim(),
+                    cuadrante: document.getElementById('reg-cuadrante').value,
+                    lat: document.getElementById('reg-lat').value.trim(),
+                    lng: document.getElementById('reg-lng').value.trim(),
+                    fotoLocalBase64: fotoB64
+                });
+                if (!res || !res.ok) {
+                    showToast(`⚠️ ${res?.error || 'Error al enviar solicitud'}`, 'bg-red-700');
+                    return;
+                }
+                closeRegisterModal();
+                document.getElementById('form-self-register').reset();
+                setLoginStatus('<strong>✓ Solicitud enviada correctamente.</strong> Tu local quedó en revisión para ser autorizado por Administración.', 'ok');
+                showToast('✓ Solicitud enviada a Administración', 'bg-emerald-600');
+            } catch (err) {
+                showToast('Error de conexión al enviar solicitud.', 'bg-red-700');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = 'ENVIAR SOLICITUD DE AUTORIZACIÓN'; }
+            }
+        }
+
+        // Auto-login si ya existe sesión guardada en el celular
+        (function init() {
+            try {
+                const raw = localStorage.getItem(SESSION_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.local && parsed.telefono) {
+                        State.local = parsed.local;
+                        enterPortalView();
+                        refreshSessionFromCloud(false);
+                    }
+                }
+            } catch (e) {}
+        })();
+    </script>
+</body>
+</html>

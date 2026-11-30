@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pena-seguro-1410-cache-v115';
+const CACHE_NAME = 'pena-seguro-1410-cache-v116';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,7 +6,9 @@ const APP_SHELL = [
   './vecinos.html',
   './policia.html',
   './mantenimiento.html',
+  './comercio.html',
   './manifest.json',
+  './manifest-comercio.json',
   './logo-pena-seguro-1410.png',
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
