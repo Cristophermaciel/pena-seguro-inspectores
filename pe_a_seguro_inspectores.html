@@ -10633,18 +10633,42 @@
                 if (!item || !item.folioId) return;
                 const isGeo = String(item.folioId).toUpperCase().startsWith('CAD-GPS-') || String(item.origen || '').toUpperCase() === 'ALERTA GPS GEOCERCA';
                 const isInFlightCreate = Number(item._localCreatedMs || 0) > 0 && (nowMs - Number(item._localCreatedMs)) <= 60000;
-                const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 30000;
+                const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 60000;
                 if (!map.has(item.folioId)) {
                     if (isInFlightCreate && !isGeo) map.set(item.folioId, item);
                 } else if (isInFlightUpdate && !isGeo) {
                     const cloudItem = map.get(item.folioId);
-                    if (cloudItem && !isClosedOrArchivedIncident(cloudItem)) {
+                    if (cloudItem && (!isClosedOrArchivedIncident(cloudItem) || isClosedOrArchivedIncident(item))) {
+                        const cloudHist = Array.isArray(cloudItem.historial) ? cloudItem.historial : [];
+                        const localHist = Array.isArray(item.historial) ? item.historial : [];
+                        const mergedHist = [...cloudHist];
+                        localHist.forEach(lh => {
+                            if (!lh || !lh.accion) return;
+                            const exists = mergedHist.some(ch => ch && ch.accion === lh.accion && (ch.usuario || '') === (lh.usuario || ''));
+                            if (!exists) mergedHist.push(lh);
+                        });
+                        const cloudImgs = Array.isArray(cloudItem.imagenes) ? cloudItem.imagenes : [];
+                        const localImgs = Array.isArray(item.imagenes) ? item.imagenes : [];
+                        const mergedImgs = [...cloudImgs];
+                        localImgs.forEach(li => {
+                            if (!li) return;
+                            const isDataUrl = String(li).startsWith('data:');
+                            if (isDataUrl) {
+                                if (cloudImgs.length < localImgs.length) mergedImgs.push(li);
+                            } else if (!mergedImgs.includes(li)) {
+                                mergedImgs.push(li);
+                            }
+                        });
                         map.set(item.folioId, Object.assign({}, cloudItem, {
                             estado: item.estado,
                             despachador: item.despachador || cloudItem.despachador,
                             movilesAsignados: item.movilesAsignados || cloudItem.movilesAsignados,
                             horaDespacho: item.horaDespacho || cloudItem.horaDespacho,
                             horaArribo: item.horaArribo || cloudItem.horaArribo,
+                            horaCierre: item.horaCierre || cloudItem.horaCierre,
+                            resolucion: item.resolucion || cloudItem.resolucion,
+                            historial: mergedHist,
+                            imagenes: mergedImgs,
                             _localUpdatedMs: item._localUpdatedMs
                         }));
                     }
@@ -10661,7 +10685,7 @@
             local.forEach(item => {
                 if (!item || !item.alertaId) return;
                 const isInFlightCreate = Number(item._localCreatedMs || 0) > 0 && (nowMs - Number(item._localCreatedMs)) <= 60000;
-                const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 30000;
+                const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 60000;
                 if (!map.has(item.alertaId)) {
                     if (isInFlightCreate) map.set(item.alertaId, item);
                 } else if (isInFlightUpdate) {
@@ -10889,7 +10913,7 @@
             local.forEach(item => {
                 if (!item || !item.id) return;
                 const isInFlightCreate = Number(item._localCreatedMs || 0) > 0 && (nowMs - Number(item._localCreatedMs)) <= 60000;
-                const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 30000;
+                const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 60000;
                 if (!map.has(item.id)) {
                     if (isInFlightCreate) map.set(item.id, item);
                 } else if (isInFlightUpdate) {
@@ -15877,8 +15901,10 @@
             const list = getCencoIncidentsDB();
             const idx = list.findIndex(i => i.folioId === folioId);
             const nowStr = new Date().toLocaleString('es-CL');
+            const nowMs = Date.now();
             if (idx >= 0) {
                 list[idx].estado = 'FINALIZADO';
+                list[idx]._localUpdatedMs = nowMs;
                 list[idx].horaCierre = nowStr;
                 list[idx].resolucion = resolucion;
                 list[idx].historial = [...(list[idx].historial || []), {
@@ -15889,11 +15915,23 @@
             }
             renderAllCencoPanels();
             closeCencoFolioModal();
-            await sendPayloadToGoogleSheets({
+            showToast(`✓ Folio ${folioId} cerrado y archivado`, 'bg-emerald-600');
+            const res = await sendPayloadToGoogleSheets({
                 action: 'CENCO_ACTUALIZAR_INCIDENTE', folioId, estado: 'FINALIZADO', horaCierre: nowStr, resolucion,
                 eventoHistorial: { rol: AppState.userRole, usuario: AppState.userName || AppState.userRut, accion: `Procedimiento CERRADO: ${resolucion}` }
             });
-            showToast(`✓ Folio ${folioId} cerrado y archivado`, 'bg-emerald-600');
+            const freshList = getCencoIncidentsDB();
+            const fIdx = freshList.findIndex(i => i.folioId === folioId);
+            if (fIdx >= 0) {
+                freshList[fIdx].estado = 'FINALIZADO';
+                freshList[fIdx]._localUpdatedMs = Date.now();
+                freshList[fIdx].horaCierre = freshList[fIdx].horaCierre || nowStr;
+                freshList[fIdx].resolucion = freshList[fIdx].resolucion || resolucion;
+                saveCencoIncidentsDB(freshList);
+            }
+            if (res && res.ok === false) {
+                showToast(`⚠️ Cierre guardado localmente; error en nube: ${res.error || 'reintente'}`, 'bg-amber-600');
+            }
         }
 
         async function dismissCencoCctvAlert(alertaId) {
@@ -16644,7 +16682,7 @@
                 showToast(`✓ Folio ${folioId} registrado${movAsignado ? ' y despachado a ' + movAsignado : ' en cola de Despacho'}${emailMsg}`, 'bg-emerald-600');
             });
 
-            // 3. Composer tipo Chat de la Bitácora Drawer (texto + fotos a Drive)
+            // 3. Composer tipo Chat de la Bitácora Drawer (texto + fotos a Drive — actualización optimista instantánea)
             document.getElementById('form-cad-bitacora-composer')?.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const folioId = CencoState.currentModalFolioId;
@@ -16654,30 +16692,58 @@
                 if (!folioId || (!msg && imgs.length === 0)) return;
 
                 const nowStr = new Date().toLocaleString('es-CL');
+                const rolClean = AppState.userRole.replace('CENCO_', '');
+                const userClean = AppState.userName || AppState.userRut;
                 const accionTxt = msg || `Adjuntó ${imgs.length} imagen(es) de evidencia a la bitácora`;
+
+                // 1) Actualización optimista inmediata en UI y localStorage
                 const list = getCencoIncidentsDB();
                 const idx = list.findIndex(i => i.folioId === folioId);
-
-                const res = await sendPayloadToGoogleSheets({
-                    action: 'CENCO_ACTUALIZAR_INCIDENTE',
-                    folioId,
-                    nuevasImagenesBase64: imgs,
-                    eventoHistorial: { rol: AppState.userRole.replace('CENCO_', ''), usuario: AppState.userName || AppState.userRut, accion: accionTxt }
-                });
-
                 if (idx >= 0) {
-                    const added = (res && Array.isArray(res.nuevasImagenes) && res.nuevasImagenes.length > 0) ? res.nuevasImagenes : imgs;
-                    if (added.length > 0) list[idx].imagenes = [...(list[idx].imagenes || []), ...added];
+                    if (imgs.length > 0) list[idx].imagenes = [...(list[idx].imagenes || []), ...imgs];
                     list[idx].historial = [...(list[idx].historial || []), {
-                        fecha: nowStr, rol: AppState.userRole.replace('CENCO_', ''), usuario: AppState.userName || AppState.userRut, accion: accionTxt
+                        fecha: nowStr, rol: rolClean, usuario: userClean, accion: accionTxt
                     }];
+                    list[idx]._localUpdatedMs = Date.now();
                     saveCencoIncidentsDB(list);
                 }
                 if (textEl) textEl.value = '';
                 clearCencoTempImages('modal');
                 openCencoFolioModal(folioId);
+                const modalBody = document.getElementById('cenco-modal-folio-body');
+                if (modalBody) modalBody.scrollTop = modalBody.scrollHeight;
                 renderAllCencoPanels();
-                showToast('✓ Evento guardado en Bitácora', 'bg-blue-600');
+                showToast(imgs.length > 0 ? `✓ Antecedente y ${imgs.length} foto(s) agregados` : '✓ Antecedente agregado a la Bitácora', 'bg-blue-600');
+
+                // 2) Envío a Google Sheets / Drive en segundo plano sin bloquear al operador
+                const res = await sendPayloadToGoogleSheets({
+                    action: 'CENCO_ACTUALIZAR_INCIDENTE',
+                    folioId,
+                    nuevasImagenesBase64: imgs,
+                    eventoHistorial: { rol: rolClean, usuario: userClean, accion: accionTxt }
+                });
+
+                // 3) Reemplazar vistas previas base64 por URLs reales de Drive al confirmar la nube
+                if (res && Array.isArray(res.nuevasImagenes) && res.nuevasImagenes.length > 0) {
+                    const freshList = getCencoIncidentsDB();
+                    const fIdx = freshList.findIndex(i => i.folioId === folioId);
+                    if (fIdx >= 0) {
+                        const curImgs = Array.isArray(freshList[fIdx].imagenes) ? [...freshList[fIdx].imagenes] : [];
+                        imgs.forEach((b64, i) => {
+                            const pos = curImgs.indexOf(b64);
+                            if (pos >= 0 && res.nuevasImagenes[i]) curImgs[pos] = res.nuevasImagenes[i];
+                            else if (res.nuevasImagenes[i] && !curImgs.includes(res.nuevasImagenes[i])) curImgs.push(res.nuevasImagenes[i]);
+                        });
+                        freshList[fIdx].imagenes = curImgs;
+                        freshList[fIdx]._localUpdatedMs = Date.now();
+                        saveCencoIncidentsDB(freshList);
+                        if (CencoState.currentModalFolioId === folioId && !document.getElementById('cad-bitacora-drawer-backdrop')?.classList.contains('hidden')) {
+                            openCencoFolioModal(folioId);
+                        }
+                    }
+                } else if (res && res.ok === false) {
+                    showToast(`⚠️ Antecedente guardado local; error al sincronizar: ${res.error || 'reintente'}`, 'bg-amber-600');
+                }
             });
 
             // 4. Alerta CCTV -> Despachador
