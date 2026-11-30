@@ -1200,15 +1200,24 @@
                             <p id="end-shift-tasks-warning" class="text-[11px] text-slate-600"></p>
                         </div>
 
-                        <div class="bg-slate-50 p-3 rounded-xl flex justify-between items-center text-xs border border-slate-200">
-                            <span class="text-slate-600 font-bold">Km Inicial Registrado:</span>
-                            <span id="display-km-inicial" class="font-mono font-extrabold text-[#1e3a8a] bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-sm">0</span>
+                        <div class="bg-slate-50 p-3 rounded-xl space-y-2 text-xs border border-slate-200">
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-600 font-bold">Km Inicial Registrado:</span>
+                                <span id="display-km-inicial" class="font-mono font-extrabold text-[#1e3a8a] bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-sm">0</span>
+                            </div>
+                            <div id="end-shift-fleet-km-row" class="hidden flex justify-between items-center pt-2 border-t border-slate-200">
+                                <span class="text-emerald-800 font-bold flex items-center gap-1"><i class="fa-solid fa-database text-emerald-600"></i> Último Km en Tabla Flota:</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span id="display-fleet-last-km" class="font-mono font-extrabold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 text-sm">0</span>
+                                    <button type="button" onclick="applyFleetKmToEndShift()" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black">Usar</button>
+                                </div>
+                            </div>
                         </div>
 
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1" for="km-termino">Kilometraje de Término <span class="text-red-500">*</span></label>
                             <div class="relative">
-                                <input type="number" id="km-termino" oninput="onEndShiftKmChange()" class="w-full p-3.5 pl-11 rounded-xl border-2 border-red-200 focus:ring-2 focus:ring-red-500 outline-none text-base font-mono font-bold" placeholder="Ej: 142620" required min="0">
+                                <input type="number" id="km-termino" oninput="onEndShiftKmChange()" class="w-full p-3.5 pl-11 rounded-xl border-2 border-red-200 focus:ring-2 focus:ring-red-500 outline-none text-base font-mono font-bold" placeholder="Ingrese kilometraje de término" required min="0">
                                 <i class="fa-solid fa-gauge-high absolute left-3.5 top-4 text-red-400 text-lg"></i>
                             </div>
                             <div id="end-shift-maint-alert" class="hidden mt-2 rounded-xl border p-3 text-xs"></div>
@@ -3537,6 +3546,20 @@
                                 <div>
                                     <label class="block text-[11px] font-bold cad-text mb-1">Relato / Observaciones del Patrullaje Virtual <span class="text-red-400">*</span></label>
                                     <textarea id="mall-detalle" rows="3" class="cad-input w-full resize-none" placeholder="Detalle el barrido virtual realizado, personas/vehículos observados o novedad detectada..." required></textarea>
+                                </div>
+
+                                <!-- Fotografías / Capturas de Evidencia -->
+                                <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="block text-[11px] font-bold cad-text"><i class="fa-solid fa-camera text-emerald-400 mr-1"></i>Fotografías / Capturas de Evidencia (máx. 4)</label>
+                                        <button type="button" onclick="clearCencoTempImages('mall')" class="text-[10px] text-red-400 hover:text-red-300 underline font-semibold">Limpiar</button>
+                                    </div>
+                                    <label class="cad-input w-full flex items-center justify-between cursor-pointer hover:border-emerald-400 transition">
+                                        <span class="truncate cad-muted text-[11px]"><i class="fa-solid fa-paperclip mr-1.5 text-emerald-400"></i>Adjuntar fotografías o capturas CCTV...</span>
+                                        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">Subir</span>
+                                        <input type="file" id="mall-images-input" accept="image/*" multiple onchange="handleCencoMultiImageSelect(event, 'mall')" class="hidden">
+                                    </label>
+                                    <div id="mall-images-preview" class="flex flex-wrap gap-1.5 mt-1.5"></div>
                                 </div>
 
                                 <!-- Tipo de Derivación al Despachador -->
@@ -6137,7 +6160,12 @@
             }
             if (viewId === 'view-end-shift') {
                 updateBadgeAndTasks();
+                syncEndShiftMileageFromFleet();
                 onEndShiftKmChange();
+                if (!window._lastEndShiftSyncMs || (Date.now() - window._lastEndShiftSyncMs) > 5000) {
+                    window._lastEndShiftSyncMs = Date.now();
+                    syncBootstrapFromCloud(false);
+                }
             }
             if (viewId === 'view-procedure') {
                 populateInspectorProcCategories();
@@ -8156,6 +8184,51 @@
             box.classList.remove('hidden');
         }
 
+        function syncEndShiftMileageFromFleet() {
+            const dispInit = document.getElementById('display-km-inicial');
+            const fleetRow = document.getElementById('end-shift-fleet-km-row');
+            const dispFleet = document.getElementById('display-fleet-last-km');
+            const kmTermEl = document.getElementById('km-termino');
+            if (!AppState.movil) return;
+
+            const fleet = getFleetDB();
+            const unit = fleet.find(f => f && (f.nombre === AppState.movil || (typeof normalizeVehicleKey === 'function' && normalizeVehicleKey(f.nombre) === normalizeVehicleKey(AppState.movil))));
+            const fleetKm = Number(unit?.kmActual || 0);
+            let kmIni = Number(AppState.kmInicial || 0);
+
+            // Si la tabla oficial de Flota tiene el kilometraje real corregido (o kmInicial quedó vacío/desfasado), sincronizar
+            if (fleetKm > 0 && (kmIni <= 0 || Math.abs(fleetKm - kmIni) > 2000)) {
+                kmIni = fleetKm;
+                AppState.kmInicial = String(fleetKm);
+            }
+            if (dispInit) dispInit.innerText = kmIni > 0 ? formatKm(kmIni) : '0';
+            if (fleetRow && dispFleet) {
+                if (fleetKm > 0) {
+                    dispFleet.innerText = `${formatKm(fleetKm)} km`;
+                    fleetRow.classList.remove('hidden');
+                } else {
+                    fleetRow.classList.add('hidden');
+                }
+            }
+            if (kmTermEl) {
+                const refKm = Math.max(kmIni, fleetKm);
+                kmTermEl.min = String(kmIni > 0 ? kmIni : 0);
+                kmTermEl.placeholder = refKm > 0 ? `Último en tabla: ${formatKm(refKm)} km` : 'Ingrese kilometraje de término';
+            }
+        }
+
+        function applyFleetKmToEndShift() {
+            const fleet = getFleetDB();
+            const unit = fleet.find(f => f && (f.nombre === AppState.movil || (typeof normalizeVehicleKey === 'function' && normalizeVehicleKey(f.nombre) === normalizeVehicleKey(AppState.movil))));
+            const fleetKm = Number(unit?.kmActual || AppState.kmInicial || 0);
+            const kmTermEl = document.getElementById('km-termino');
+            if (kmTermEl && fleetKm > 0) {
+                kmTermEl.value = String(fleetKm);
+                kmTermEl.focus();
+                onEndShiftKmChange();
+            }
+        }
+
         function onEndShiftKmChange() {
             const box = document.getElementById('end-shift-maint-alert');
             const kmTermEl = document.getElementById('km-termino');
@@ -8676,6 +8749,7 @@
                 renderInspectorQuadrantPatrols();
             }
             if (document.getElementById('view-end-shift')?.classList.contains('active')) {
+                if (typeof syncEndShiftMileageFromFleet === 'function') syncEndShiftMileageFromFleet();
                 onEndShiftKmChange();
             }
             if (AppState.isLoggedIn) {
@@ -10353,7 +10427,7 @@
             centralProcSubtab: 'crear',
             selectedCameraId: 'CAM-101',
             currentModalFolioId: '',
-            tempImages: { tel: [], cctv: [], modal: [] },
+            tempImages: { tel: [], cctv: [], modal: [], mall: [] },
             initialized: false,
             lightMode: false,
             fleetView: 'grid',
@@ -12594,6 +12668,7 @@
                 const modoAviso = document.querySelector('input[name="mall-modo-aviso"]:checked')?.value || 'PATRULLAJE_OK';
                 const isAlert = modoAviso === 'ALERTA_DESPACHADOR';
                 const folioId = `${isAlert ? 'MAL-ALR' : 'MAL-PV'}-${String(Date.now()).slice(-5)}`;
+                const imgsB64 = [...(CencoState.tempImages.mall || [])];
 
                 const payload = {
                     action: 'CENCO_CREAR_INCIDENTE',
@@ -12606,6 +12681,7 @@
                     subcategoria: `${subcategoria} (${camId})`,
                     cuadrante,
                     direccion: `${direccion}, Peñaflor, Chile`,
+                    gps: cam?.gps || '',
                     referenciaCamara: cam ? `${cam.id} - ${cam.nombre}` : camId,
                     denunciante: 'Inspector Malloquito CCTV',
                     telefono: '',
@@ -12616,7 +12692,7 @@
                     horaCierre: isAlert ? '' : fechaIngreso,
                     resolucion: isAlert ? '' : 'Patrullaje virtual preventivo registrado sin novedad',
                     turnoCencoId: getActiveCencoShift()?.turnoCencoId || '',
-                    imagenesBase64: [],
+                    imagenesBase64: imgsB64,
                     _localCreatedMs: Date.now(),
                     historial: [{
                         fecha: fechaIngreso,
@@ -12629,15 +12705,26 @@
                 };
 
                 const list = getCencoIncidentsDB();
-                list.unshift(Object.assign({}, payload, { imagenes: [] }));
+                list.unshift(Object.assign({}, payload, { imagenes: imgsB64 }));
                 saveCencoIncidentsDB(list);
 
                 e.target.reset();
+                clearCencoTempImages('mall');
                 populateMalloquitoSubcats();
                 renderAllCencoPanels();
                 renderMalloquitoModule();
                 showToast(isAlert ? `🚨 Aviso ${folioId} enviado al Despachador Central` : `✅ Patrullaje Virtual ${folioId} registrado y notificado`, isAlert ? 'bg-amber-600' : 'bg-emerald-600');
-                await sendPayloadToGoogleSheets(payload);
+                const res = await sendPayloadToGoogleSheets(payload);
+                if (res && Array.isArray(res.imagenes) && res.imagenes.length > 0) {
+                    const updatedList = getCencoIncidentsDB();
+                    const targetInc = updatedList.find(x => x.folioId === folioId);
+                    if (targetInc) {
+                        targetInc.imagenes = res.imagenes;
+                        saveCencoIncidentsDB(updatedList);
+                        renderAllCencoPanels();
+                        renderMalloquitoModule();
+                    }
+                }
             } catch (err) {
                 showToast('⚠️ Error al registrar: ' + (err.message || err), 'bg-red-600');
             } finally {
@@ -12791,6 +12878,20 @@
                 } else {
                     listEl.innerHTML = filtered.slice(0, 40).map(i => {
                         const isAlr = String(i.origen || '').toUpperCase() === 'MALLOQUITO CCTV';
+                        const rawImgs = Array.isArray(i.imagenes)
+                            ? i.imagenes
+                            : (typeof i.imagenes === 'string' && i.imagenes !== 'Sin foto' ? i.imagenes.split(/\s*\|\s*/) : []);
+                        const validImgs = rawImgs.filter(u => u && u !== 'Sin foto');
+                        const imgsHtml = validImgs.length > 0 ? `
+                            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                                ${validImgs.slice(0, 4).map((u, idx) => {
+                                    const thumb = intelDriveImgSrc(u);
+                                    const isHttp = String(u).startsWith('http');
+                                    return isHttp
+                                        ? `<a href="${escCcHtml(u)}" target="_blank" rel="noopener noreferrer" title="Abrir evidencia #${idx + 1} en Google Drive" class="block w-12 h-12 rounded-lg overflow-hidden border border-emerald-500/40 hover:border-emerald-300 transition shrink-0"><img src="${escCcHtml(thumb)}" class="w-full h-full object-cover" loading="lazy"></a>`
+                                        : `<div class="w-12 h-12 rounded-lg overflow-hidden border border-emerald-500/40 shrink-0"><img src="${thumb}" class="w-full h-full object-cover"></div>`;
+                                }).join('')}
+                            </div>` : '';
                         return `
                             <div class="cad-elevated border ${isAlr ? 'border-amber-500/50' : 'border-emerald-500/35'} rounded-xl p-3 space-y-1.5 text-xs">
                                 <div class="flex flex-wrap items-center justify-between gap-1.5">
@@ -12804,9 +12905,13 @@
                                 <div class="font-bold cad-text">${escCcHtml(i.categoria)} — <span class="text-cyan-300">${escCcHtml(i.subcategoria || '')}</span></div>
                                 <div class="text-[11px] cad-muted"><i class="fa-solid fa-video text-cyan-400 mr-1"></i>${escCcHtml(i.referenciaCamara || i.direccion || '')}</div>
                                 <div class="text-[11px] cad-text/90 bg-slate-900/50 rounded-lg px-2.5 py-1.5">${escCcHtml(i.detalle || '')}</div>
-                                <div class="flex items-center justify-between text-[10px] cad-muted pt-1 border-t cad-border">
+                                ${imgsHtml}
+                                <div class="flex items-center justify-between gap-2 text-[10px] cad-muted pt-1 border-t cad-border">
                                     <span>Operador: <strong class="cad-text">${escCcHtml(i.ingresadoPor || '-')}</strong></span>
-                                    <span>${getGovernaStatusPill(i.estado)}</span>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="openCencoFolioModal('${escCcHtml(i.folioId)}')" class="px-2 py-0.5 rounded cad-surface border cad-border hover:border-emerald-400 text-emerald-300 font-bold text-[10px]"><i class="fa-solid fa-camera mr-1"></i>Bitácora / Fotos</button>
+                                        <span>${getGovernaStatusPill(i.estado)}</span>
+                                    </div>
                                 </div>
                             </div>`;
                     }).join('');
