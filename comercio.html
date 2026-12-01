@@ -304,7 +304,15 @@
                     <input type="tel" id="reg-telefono" required placeholder="Teléfono (+569...) *" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
                 </div>
                 <div class="grid grid-cols-3 gap-2">
-                    <input type="text" id="reg-direccion" required placeholder="Dirección comercial *" class="col-span-2 w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                    <div class="col-span-2 flex gap-1.5">
+                        <input type="text" id="reg-direccion" required placeholder="Dirección comercial (Ej: Vicuña Mackenna 1420) *"
+                            oninput="scheduleComercioRegGeocode()" onblur="geocodeComercioRegAddress(false)"
+                            class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                        <button type="button" onclick="geocodeComercioRegAddress(true)" title="Ubicar coordenadas reales"
+                            class="px-2.5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black shrink-0">
+                            <i class="fa-solid fa-location-crosshairs"></i>
+                        </button>
+                    </div>
                     <select id="reg-cuadrante" class="w-full px-2 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
                         <option value="252A">252A</option><option value="252B">252B</option><option value="252C">252C</option>
                         <option value="253A">253A</option><option value="253B">253B</option>
@@ -312,7 +320,7 @@
                     </select>
                 </div>
                 <div class="space-y-1.5">
-                    <label class="block text-[10px] font-bold uppercase text-cyan-300">Toca el mapa para fijar la ubicación exacta de tu local (Waze):</label>
+                    <label id="reg-geo-status" class="block text-[10px] font-bold uppercase text-cyan-300">Al escribir tu dirección se calculan automáticamente las coordenadas reales (o toca el mapa):</label>
                     <div id="reg-picker-map" class="w-full h-44 rounded-xl overflow-hidden border border-slate-700"></div>
                     <div class="grid grid-cols-2 gap-2">
                         <input type="text" id="reg-lat" required placeholder="Latitud *" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-[11px]">
@@ -710,11 +718,60 @@
             });
         }
 
+        let _regGeoTimer = null;
+        let _regLastGeocodedDir = '';
+        function scheduleComercioRegGeocode() {
+            clearTimeout(_regGeoTimer);
+            _regGeoTimer = setTimeout(() => geocodeComercioRegAddress(false), 900);
+        }
+
+        async function geocodeComercioRegAddress(force = false) {
+            const dirEl = document.getElementById('reg-direccion');
+            const latEl = document.getElementById('reg-lat');
+            const lngEl = document.getElementById('reg-lng');
+            const stEl = document.getElementById('reg-geo-status');
+            const raw = String(dirEl?.value || '').trim();
+            if (raw.length < 4) return null;
+            if (!force && raw === _regLastGeocodedDir && latEl?.value && lngEl?.value) return null;
+            if (stEl) { stEl.className = 'block text-[10px] font-bold uppercase text-sky-300'; stEl.innerText = 'Buscando coordenadas reales en Peñaflor...'; }
+            try {
+                const q = raw.replace(/\bav\.?\s+/gi, 'Avenida ') + ', Peñaflor, Región Metropolitana, Chile';
+                const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=cl&bounded=1&viewbox=-70.965,-33.545,-70.815,-33.665&q=${encodeURIComponent(q)}`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                const arr = await resp.json();
+                if (Array.isArray(arr) && arr.length > 0) {
+                    const la = parseFloat(arr[0].lat), lo = parseFloat(arr[0].lon);
+                    if (!isNaN(la) && !isNaN(lo)) {
+                        _regLastGeocodedDir = raw;
+                        if (latEl) latEl.value = la.toFixed(6);
+                        if (lngEl) lngEl.value = lo.toFixed(6);
+                        if (State.regPin && State.regMap) {
+                            State.regPin.setLatLng([la, lo]);
+                            State.regMap.setView([la, lo], 16);
+                        }
+                        if (stEl) { stEl.className = 'block text-[10px] font-bold uppercase text-emerald-400'; stEl.innerText = `✓ Coordenadas reales ubicadas: ${la.toFixed(6)}, ${lo.toFixed(6)}`; }
+                        return { lat: la.toFixed(6), lng: lo.toFixed(6) };
+                    }
+                }
+                if (stEl) { stEl.className = 'block text-[10px] font-bold uppercase text-amber-300'; stEl.innerText = 'No se encontró exacto. Toca el mapa para fijar el punto de tu local.'; }
+            } catch (err) {
+                if (stEl) { stEl.className = 'block text-[10px] font-bold uppercase text-amber-300'; stEl.innerText = 'Toca el mapa para fijar la ubicación exacta de tu local.'; }
+            }
+            return null;
+        }
+
         async function submitSelfRegister(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-reg-submit');
             if (btn) { btn.disabled = true; btn.innerText = 'ENVIANDO SOLICITUD...'; }
             try {
+                const curLat = document.getElementById('reg-lat').value.trim();
+                const curLng = document.getElementById('reg-lng').value.trim();
+                const isDefaultCenter = (!curLat || !curLng || (Math.abs(parseFloat(curLat) + 33.6063) < 0.0001 && Math.abs(parseFloat(curLng) + 70.8768) < 0.0001));
+                if (isDefaultCenter) {
+                    await geocodeComercioRegAddress(true);
+                }
                 const fotoInput = document.getElementById('reg-foto');
                 const fotoB64 = (fotoInput?.files?.[0]) ? await compressFileToBase64(fotoInput.files[0]) : '';
                 const res = await apiPost({

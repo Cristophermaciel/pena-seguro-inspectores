@@ -1997,7 +1997,16 @@
                                 <div class="grid grid-cols-3 gap-2">
                                     <div class="col-span-2">
                                         <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Dirección Comercial *</label>
-                                        <input type="text" id="adm-com-direccion" required placeholder="Ej: Vicuña Mackenna 1420, Peñaflor" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900">
+                                        <div class="flex gap-1.5">
+                                            <input type="text" id="adm-com-direccion" required placeholder="Ej: Vicuña Mackenna 1420, Peñaflor"
+                                                oninput="scheduleAdminComercioGeocode()" onblur="geocodeAdminComercioAddress(false)"
+                                                class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900">
+                                            <button type="button" id="btn-adm-com-geo" onclick="geocodeAdminComercioAddress(true)" title="Ubicar coordenadas reales automáticamente"
+                                                class="px-2.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black shrink-0">
+                                                <i class="fa-solid fa-location-crosshairs"></i>
+                                            </button>
+                                        </div>
+                                        <p id="adm-com-geo-status" class="text-[10px] font-semibold text-slate-500 mt-0.5">Al escribir la dirección se calculan automáticamente las coordenadas reales.</p>
                                     </div>
                                     <div>
                                         <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Cuadrante *</label>
@@ -15521,15 +15530,23 @@
                 const activeShifts = getActiveCheckedInShifts();
                 vehWrap.innerHTML = activeShifts.length === 0
                     ? '<div class="col-span-2 cad-elevated border cad-border rounded-lg p-2.5 text-[11px] cad-muted">Sin móviles en turno activo con checklist.</div>'
-                    : activeShifts.map(sh => `
+                    : activeShifts.map(sh => {
+                        const isMan = String(sh.turnoId || '').toUpperCase().startsWith('MAN-') || String(sh.estadoChecklist || '').toLowerCase().includes('manual');
+                        const badge = isMan
+                            ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[8px] font-black">MANUAL</span>'
+                            : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[8px] font-black">✓ CHECKLIST</span>';
+                        return `
                         <div class="cad-elevated border border-emerald-500/30 rounded-lg p-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold text-emerald-400">${sh.movil}</span>
-                                <span class="text-[9px] font-bold cad-muted">${sh.cuadrante}</span>
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[11px] font-bold text-emerald-400 truncate">${sh.movil}</span>
+                                <span class="text-[9px] font-bold cad-muted shrink-0">${sh.cuadrante}</span>
                             </div>
-                            <div class="text-[10px] cad-text truncate mt-0.5">${sh.rut}</div>
-                        </div>
-                    `).join('');
+                            <div class="flex items-center justify-between gap-1 mt-0.5">
+                                <span class="text-[10px] cad-text truncate">${sh.rut}</span>
+                                ${badge}
+                            </div>
+                        </div>`;
+                    }).join('');
             }
         }
 
@@ -15997,18 +16014,46 @@
                     </div>
                 `;
 
-                // Recolectar lista limpia de vehículos del turno (vehiculosCierre o conformacion)
-                const vehSet = new Set();
+                // Recolectar lista limpia de vehículos y personal del turno (checklist activo + conformación + cierre)
+                const vehMap = new Map();
+                const normVehKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                const addVehEntry = (mov, insp, src) => {
+                    const cleanMov = String(mov || '').trim();
+                    if (!cleanMov) return;
+                    const k = normVehKey(cleanMov);
+                    const prev = vehMap.get(k);
+                    if (!prev || (src === 'CHECKLIST' && prev.src !== 'CHECKLIST')) {
+                        vehMap.set(k, { movil: cleanMov, inspector: String(insp || '').trim(), src: src || 'MANUAL' });
+                    }
+                };
                 if (Array.isArray(s.vehiculosCierre)) {
-                    s.vehiculosCierre.forEach(v => { if (v && v.movil) vehSet.add(String(v.movil).trim()); });
+                    s.vehiculosCierre.forEach(v => { if (v && (v.movil || v.unidad)) addVehEntry(v.movil || v.unidad, v.rut || v.nombre, 'CIERRE'); });
                 }
                 if (s.conformacion) {
-                    (s.conformacion.moviles || []).forEach(v => { const nm = v && (v.movil || v.unidad); if (nm) vehSet.add(String(nm).trim()); });
-                    (s.conformacion.motoristas || []).forEach(v => { const nm = v && (v.movil || v.unidad); if (nm) vehSet.add(String(nm).trim()); });
+                    (s.conformacion.moviles || []).forEach(v => { if (v && (v.movil || v.unidad)) addVehEntry(v.movil || v.unidad, v.nombre || v.rut, v.origen === 'AUTO_CHECKLIST' ? 'CHECKLIST' : 'MANUAL'); });
+                    (s.conformacion.motoristas || []).forEach(v => { if (v && (v.movil || v.unidad)) addVehEntry(v.movil || v.unidad, v.nombre || v.rut, v.origen === 'AUTO_CHECKLIST' ? 'CHECKLIST' : 'MANUAL'); });
                 }
-                const vehList = Array.from(vehSet);
-                const vehHtml = vehList.length > 0
-                    ? `<div class="text-sky-400 font-semibold leading-snug">${escCcHtml(vehList.join(', '))}</div>`
+                if (isOpen) {
+                    getActiveCheckedInShifts().forEach(sh => {
+                        const isMan = String(sh.turnoId || '').toUpperCase().startsWith('MAN-') || String(sh.estadoChecklist || '').toLowerCase().includes('manual');
+                        addVehEntry(sh.movil, sh.rut, isMan ? 'MANUAL' : 'CHECKLIST');
+                    });
+                } else if (!isNaN(shiftStartMs)) {
+                    (AppState.cloudRecentShifts || []).forEach(sh => {
+                        const shMs = parseShiftStartMs(sh);
+                        if (!isNaN(shMs) && shMs >= (shiftStartMs - 2 * 60 * 60 * 1000) && (isNaN(shiftEndMs) || shMs <= (shiftEndMs + 30 * 60 * 1000))) {
+                            const isMan = String(sh.turnoId || '').toUpperCase().startsWith('MAN-') || String(sh.estadoChecklist || '').toLowerCase().includes('manual');
+                            addVehEntry(sh.movil, sh.rut, isMan ? 'MANUAL' : 'CHECKLIST');
+                        }
+                    });
+                }
+                const vehEntries = Array.from(vehMap.values());
+                const vehHtml = vehEntries.length > 0
+                    ? `<div class="flex flex-wrap gap-1">${vehEntries.map(v => {
+                        const isChk = v.src === 'CHECKLIST';
+                        const cls = isChk ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : 'bg-sky-500/15 text-sky-300 border-sky-500/35';
+                        return `<span title="${escCcHtml(v.inspector || 'Inspector')} (${isChk ? 'Checklist' : 'Manual'})" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold ${cls}">${isChk ? '✓ ' : ''}${escCcHtml(v.movil)}${v.inspector ? ` <span class="opacity-75 font-normal">(${escCcHtml(v.inspector.split(' ')[0])})</span>` : ''}</span>`;
+                    }).join('')}</div>`
                     : `<div class="cad-muted text-[11px]">${escCcHtml(s.puesto || 'Central Peña Seguro — Despacho Radial')}</div>`;
 
                 const pdfCell = isOpen
@@ -17513,7 +17558,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v118';
+            const TARGET_STORAGE_VER = 'v119';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -17554,7 +17599,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v118') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v119') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
@@ -19925,11 +19970,77 @@
             if (_admComMap && l.lat && l.lng) _admComMap.setView([parseFloat(l.lat), parseFloat(l.lng)], 16);
         }
 
+        let _admComGeoTimer = null;
+        let _admComLastGeocodedDir = '';
+        function scheduleAdminComercioGeocode() {
+            clearTimeout(_admComGeoTimer);
+            _admComGeoTimer = setTimeout(() => geocodeAdminComercioAddress(false), 900);
+        }
+
+        async function geocodeAdminComercioAddress(force = false) {
+            const dirEl = document.getElementById('adm-com-direccion');
+            const latEl = document.getElementById('adm-com-lat');
+            const lngEl = document.getElementById('adm-com-lng');
+            const quadEl = document.getElementById('adm-com-cuadrante');
+            const stEl = document.getElementById('adm-com-geo-status');
+            const rawDir = String(dirEl?.value || '').trim();
+            if (rawDir.length < 4) return null;
+            if (!force && rawDir === _admComLastGeocodedDir && latEl?.value && lngEl?.value) return null;
+
+            if (stEl) { stEl.className = 'text-[10px] font-bold text-blue-600 mt-0.5'; stEl.innerText = 'Buscando coordenadas reales en Peñaflor...'; }
+            try {
+                const hit = typeof geocodePenaflorAddress === 'function' ? await geocodePenaflorAddress(rawDir) : null;
+                if (hit && typeof hit.lat === 'number' && typeof hit.lon === 'number') {
+                    _admComLastGeocodedDir = rawDir;
+                    const latStr = hit.lat.toFixed(6);
+                    const lngStr = hit.lon.toFixed(6);
+                    if (latEl) latEl.value = latStr;
+                    if (lngEl) lngEl.value = lngStr;
+                    let dq = '';
+                    if (typeof detectQuadrantForPoint === 'function') {
+                        dq = detectQuadrantForPoint(hit.lat, hit.lon) || '';
+                        if (dq && quadEl && Array.from(quadEl.options).some(o => o.value === dq)) quadEl.value = dq;
+                    }
+                    if (_admComMap) {
+                        const ll = [hit.lat, hit.lon];
+                        if (_admComPickPin) _admComPickPin.setLatLng(ll);
+                        else _admComPickPin = L.marker(ll, { draggable: true }).addTo(_admComMap).on('dragend', () => {
+                            const p = _admComPickPin.getLatLng();
+                            if (latEl) latEl.value = p.lat.toFixed(6);
+                            if (lngEl) lngEl.value = p.lng.toFixed(6);
+                        });
+                        _admComMap.setView(ll, 16);
+                    }
+                    if (stEl) {
+                        stEl.className = 'text-[10px] font-bold text-emerald-700 mt-0.5';
+                        stEl.innerText = `✓ Ubicado: ${latStr}, ${lngStr}${dq ? ' • Cuadrante ' + dq : ''}`;
+                    }
+                    return { lat: latStr, lng: lngStr, cuadrante: dq };
+                } else if (stEl) {
+                    stEl.className = 'text-[10px] font-bold text-amber-600 mt-0.5';
+                    stEl.innerText = 'Dirección no encontrada automáticamente. Haz clic en el mapa para fijar el pin.';
+                }
+            } catch (err) {
+                if (stEl) {
+                    stEl.className = 'text-[10px] font-bold text-amber-600 mt-0.5';
+                    stEl.innerText = 'No se pudo consultar geocodificador. Haz clic en el mapa para fijar el pin.';
+                }
+            }
+            return null;
+        }
+
         async function saveAdminComercioLocal(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-adm-com-save');
             if (btn) { btn.disabled = true; btn.innerText = 'GUARDANDO...'; }
             try {
+                // Si no hay coordenadas o siguen en el centro genérico, geocodificar la dirección automáticamente
+                const curLat = document.getElementById('adm-com-lat').value.trim();
+                const curLng = document.getElementById('adm-com-lng').value.trim();
+                const isDefaultCenter = (!curLat || !curLng || (Math.abs(parseFloat(curLat) + 33.6063) < 0.0001 && Math.abs(parseFloat(curLng) + 70.8768) < 0.0001));
+                if (isDefaultCenter) {
+                    await geocodeAdminComercioAddress(true);
+                }
                 const fileEl = document.getElementById('adm-com-foto-file');
                 const fotoB64 = (fileEl?.files?.[0] && typeof compressImageFileToBase64 === 'function')
                     ? await compressImageFileToBase64(fileEl.files[0]) : '';
