@@ -13626,6 +13626,15 @@
                 }
             }, gpsJitterMs);
 
+            // Polling ultra-rápido (cada 4s, <1KB desde caché RAM) exclusivamente para Botón de Pánico Comercio
+            if (CencoState.panicFastPollTimer) clearInterval(CencoState.panicFastPollTimer);
+            pollComercioPanicFast();
+            CencoState.panicFastPollTimer = setInterval(() => {
+                if (!document.hidden && document.getElementById('view-cenco')?.classList.contains('active')) {
+                    pollComercioPanicFast();
+                }
+            }, 4000);
+
             if (CencoState.scheduledAlertTimer) clearInterval(CencoState.scheduledAlertTimer);
             checkUpcomingCallCenterServices();
             checkDailyTasksDispatcherAlerts();
@@ -17558,7 +17567,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v119';
+            const TARGET_STORAGE_VER = 'v120';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -17599,7 +17608,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v119') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v120') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
@@ -20146,6 +20155,40 @@
                 }
             }
             document.getElementById('cenco-comercio-panic-overlay')?.classList.add('hidden');
+        }
+
+        let _panicFastPollInFlight = false;
+        async function pollComercioPanicFast() {
+            if (_panicFastPollInFlight) return;
+            if (!document.getElementById('view-cenco')?.classList.contains('active')) return;
+            const scriptUrl = typeof getGoogleScriptUrl === 'function' ? getGoogleScriptUrl() : '';
+            if (!scriptUrl) return;
+            _panicFastPollInFlight = true;
+            try {
+                const sep = scriptUrl.includes('?') ? '&' : '?';
+                const res = await fetch(`${scriptUrl}${sep}action=comercioPanicPoll&t=${Date.now()}`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    redirect: 'follow',
+                    cache: 'no-store'
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const ap = data && data.ok ? data.activePanic : null;
+                if (ap && ap.folioId && String(ap.estado || '').toUpperCase() === 'INGRESADO') {
+                    const list = getCencoIncidentsDB();
+                    if (!list.some(x => x && x.folioId === ap.folioId)) {
+                        list.unshift(Object.assign({}, ap, { _localCreatedMs: Date.now() }));
+                        saveCencoIncidentsDB(list);
+                        if (typeof renderAllCencoPanels === 'function') renderAllCencoPanels();
+                        syncBootstrapFromCloud(false);
+                    }
+                    checkComercioPanicAlertsForCenco();
+                }
+            } catch (ignoreFast) {} finally {
+                _panicFastPollInFlight = false;
+            }
         }
 
         function checkComercioPanicAlertsForCenco() {

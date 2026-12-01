@@ -501,6 +501,16 @@ function doGet(e) {
       return respuestaJSON(apiGetComercioLogin(telParam));
     }
 
+    if (action === "comercioPanicPoll") {
+      return respuestaJSON(apiGetComercioPanicFast());
+    }
+
+    if (action === "comercioAlertStatus") {
+      const folioParam = (e && e.parameter && e.parameter.folioId) ? String(e.parameter.folioId).trim() : "";
+      const localParam = (e && e.parameter && e.parameter.localId) ? String(e.parameter.localId).trim() : "";
+      return respuestaJSON(apiGetComercioAlertStatus(folioParam, localParam));
+    }
+
     return respuestaJSON({ ok: true, service: "Peña Seguro 1410 API" });
   } catch (err) {
     return respuestaJSON({ ok: false, error: err.toString() });
@@ -3075,6 +3085,34 @@ function apiHandleAction(payload) {
         } catch (tgErr) {}
       }
 
+      // Actualizar caché instantáneo de retorno al Portal Comercio si es alerta de Botón de Pánico
+      if (folioId.indexOf("PAN-COM-") === 0) {
+        try {
+          const cache = CacheService.getScriptCache();
+          const statusObj = {
+            folioId: folioId,
+            estado: newEstado,
+            movilesAsignados: newMoviles || "",
+            despachador: newDespachador || "",
+            horaDespacho: newHoraDespacho || "",
+            horaArribo: newHoraArribo || "",
+            horaCierre: newHoraCierre || "",
+            resultado: newResolucion || "",
+            updatedAt: nowFormatted
+          };
+          cache.put("PANIC_STATUS_" + folioId, JSON.stringify(statusObj), 21600);
+          if (newEstado !== "INGRESADO") {
+            const curRaw = cache.get("COMERCIO_PANIC_ACTIVE_V1");
+            if (curRaw) {
+              try {
+                const cur = JSON.parse(curRaw);
+                if (cur && cur.folioId === folioId) cache.remove("COMERCIO_PANIC_ACTIVE_V1");
+              } catch (ignoreRm) { cache.remove("COMERCIO_PANIC_ACTIVE_V1"); }
+            }
+          }
+        } catch (cacheErr) {}
+      }
+
       return { ok: true, action: action, folioId: folioId, estado: newEstado, imagenes: allImgs, nuevasImagenes: newlySavedUrls };
     }
 
@@ -3573,6 +3611,43 @@ function apiHandleAction(payload) {
 
       try { SpreadsheetApp.flush(); } catch (ignoreFl) {}
       invalidateBootstrapCache();
+
+      // Guardar inmediatamente en caché RAM de Apps Script para alerta ultra-rápida (2-4s) en CENCO y retorno de estado al local
+      try {
+        const cache = CacheService.getScriptCache();
+        const fastPanicObj = {
+          folioId: folioId,
+          fechaIngreso: nowFormatted,
+          origen: "BOTÓN PÁNICO COMERCIO",
+          estado: "INGRESADO",
+          prioridad: tipoMeta.prio,
+          categoria: tipoMeta.cat,
+          subcategoria: tipoMeta.sub,
+          cuadrante: local.cuadrante,
+          direccion: local.direccion,
+          gps: gpsStr,
+          wazeUrl: local.wazeUrl,
+          denunciante: local.nombreLocal + " — " + local.dueno + " (RUT " + local.rut + ")",
+          telefono: local.telefono,
+          detalle: detalleCompleto,
+          ingresadoPor: local.nombreLocal,
+          imagenes: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? [local.fotoLocal] : [],
+          historial: histInit,
+          localId: local.id
+        };
+        cache.put("COMERCIO_PANIC_ACTIVE_V1", JSON.stringify(fastPanicObj), 600);
+        cache.put("PANIC_STATUS_" + folioId, JSON.stringify({
+          folioId: folioId,
+          estado: "INGRESADO",
+          movilesAsignados: "",
+          despachador: "",
+          horaDespacho: "",
+          horaArribo: "",
+          horaCierre: "",
+          resultado: "",
+          updatedAt: nowFormatted
+        }), 21600);
+      } catch (cacheErr) {}
 
       // 3) Respaldo inmediato en Telegram con foto del local + GPS + Waze
       try {
@@ -4509,6 +4584,105 @@ function normalizePhoneGs(raw) {
  * Endpoint GET ?action=comercioLogin&telefono=... para el Portal Móvil de Locales Comerciales.
  * Devuelve estado de autorización del local, su historial reciente de alertas y el mapa público por cuadrante.
  */
+function apiGetComercioPanicFast() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const cachedRaw = cache.get("COMERCIO_PANIC_ACTIVE_V1");
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (parsed && parsed.folioId && String(parsed.estado || "").toUpperCase() === "INGRESADO") {
+        return { ok: true, activePanic: parsed, fromCache: true };
+      }
+    }
+    const ss = obtenerSpreadsheet();
+    const shBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
+    if (shBit && shBit.getLastRow() > 1) {
+      const count = Math.min(25, shBit.getLastRow() - 1);
+      const startRow = shBit.getLastRow() - count + 1;
+      const rows = shBit.getRange(startRow, 1, count, 24).getDisplayValues();
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const r = rows[i];
+        const fid = String(r[0] || "").trim();
+        const est = String(r[3] || "").trim().toUpperCase();
+        if (fid.indexOf("PAN-COM-") === 0 && est === "INGRESADO") {
+          let hist = [];
+          try { if (r[23]) hist = JSON.parse(String(r[23])); } catch (e) {}
+          const imgs = String(r[20] || "").split("|").map(s => s.trim()).filter(s => s && s !== "Sin foto");
+          const activeObj = {
+            folioId: fid,
+            fechaIngreso: String(r[1] || "").trim(),
+            origen: String(r[2] || "BOTÓN PÁNICO COMERCIO").trim(),
+            estado: est,
+            prioridad: String(r[4] || "P1 - CRÍTICA").trim(),
+            categoria: String(r[5] || "").trim(),
+            subcategoria: String(r[6] || "").trim(),
+            cuadrante: String(r[7] || "").trim(),
+            direccion: String(r[8] || "").trim(),
+            gps: String(r[9] || "").trim(),
+            denunciante: String(r[10] || "").trim(),
+            telefono: String(r[11] || "").trim(),
+            detalle: String(r[12] || "").trim(),
+            ingresadoPor: String(r[13] || "").trim(),
+            imagenes: imgs,
+            historial: hist
+          };
+          cache.put("COMERCIO_PANIC_ACTIVE_V1", JSON.stringify(activeObj), 120);
+          return { ok: true, activePanic: activeObj, fromCache: false };
+        }
+      }
+    }
+    return { ok: true, activePanic: null };
+  } catch (err) {
+    return { ok: false, error: err.toString() };
+  }
+}
+
+function apiGetComercioAlertStatus(folioId, localId) {
+  try {
+    const cleanFolio = String(folioId || "").trim();
+    const cleanLocal = String(localId || "").trim().toUpperCase();
+    const cache = CacheService.getScriptCache();
+    if (cleanFolio) {
+      const cRaw = cache.get("PANIC_STATUS_" + cleanFolio);
+      if (cRaw) {
+        const st = JSON.parse(cRaw);
+        if (st && st.folioId) return { ok: true, status: st, fromCache: true };
+      }
+    }
+    const ss = obtenerSpreadsheet();
+    const shBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
+    if (shBit && shBit.getLastRow() > 1) {
+      const count = Math.min(50, shBit.getLastRow() - 1);
+      const startRow = shBit.getLastRow() - count + 1;
+      const rows = shBit.getRange(startRow, 1, count, 24).getDisplayValues();
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const r = rows[i];
+        const fid = String(r[0] || "").trim();
+        const rowLocal = String(r[22] || "").trim().toUpperCase();
+        const match = (cleanFolio && fid === cleanFolio) || (!cleanFolio && cleanLocal && fid.indexOf("PAN-COM-") === 0 && rowLocal === cleanLocal);
+        if (match) {
+          const statusObj = {
+            folioId: fid,
+            fechaIngreso: String(r[1] || "").trim(),
+            estado: String(r[3] || "INGRESADO").trim().toUpperCase(),
+            despachador: String(r[14] || "").trim(),
+            movilesAsignados: String(r[15] || "").trim(),
+            horaDespacho: String(r[16] || "").trim(),
+            horaArribo: String(r[17] || "").trim(),
+            horaCierre: String(r[18] || "").trim(),
+            resultado: String(r[19] || "").trim()
+          };
+          cache.put("PANIC_STATUS_" + fid, JSON.stringify(statusObj), 300);
+          return { ok: true, status: statusObj, fromCache: false };
+        }
+      }
+    }
+    return { ok: true, status: null };
+  } catch (err) {
+    return { ok: false, error: err.toString() };
+  }
+}
+
 function apiGetComercioLogin(telefono) {
   const ss = obtenerSpreadsheet();
   const shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);

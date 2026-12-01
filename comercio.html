@@ -140,13 +140,17 @@
                 </a>
             </div>
 
-            <!-- Confirmación última alerta disparada -->
-            <div id="last-alert-banner" class="hidden rounded-2xl bg-emerald-950/75 border border-emerald-400/50 p-3.5 space-y-1">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-black text-emerald-300"><i class="fa-solid fa-tower-broadcast mr-1 animate-pulse"></i> ALERTA ENVIADA A CENCO CAD 1410</span>
+            <!-- Confirmación última alerta disparada + Retorno en vivo del Móvil Despachado -->
+            <div id="last-alert-banner" class="hidden rounded-2xl bg-emerald-950/80 border border-emerald-400/50 p-3.5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="last-alert-title" class="text-xs font-black text-emerald-300"><i class="fa-solid fa-tower-broadcast mr-1 animate-pulse"></i> ALERTA ENVIADA A CENCO CAD 1410</span>
                     <span id="last-alert-folio" class="font-mono text-[11px] font-black text-white bg-emerald-600/40 px-2 py-0.5 rounded-lg">PAN-COM-00000</span>
                 </div>
                 <p id="last-alert-detail" class="text-[11px] text-emerald-100"></p>
+                <div id="last-alert-dispatch-box" class="rounded-xl bg-slate-900/80 border border-cyan-400/40 px-3 py-2 text-[11px] text-cyan-100 flex items-center gap-2">
+                    <i class="fa-solid fa-spinner fa-spin text-cyan-300"></i>
+                    <span>Esperando confirmación de despacho de móvil desde Central CENCO 1410...</span>
+                </div>
             </div>
 
             <!-- 3 BOTONES DE PÁNICO -->
@@ -551,7 +555,7 @@
                     <div class="rounded-xl bg-slate-900/80 border border-slate-700/70 px-3 py-2 flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <p class="font-bold text-white text-[11px] truncate">${a.tipoEmergencia}</p>
-                            <p class="text-[10px] text-slate-400">${a.fecha}</p>
+                            <p class="text-[10px] text-slate-400">${a.fecha}${a.movilesAsignados ? ` • <span class="text-sky-300 font-bold">🚓 ${a.movilesAsignados}</span>` : ''}</p>
                         </div>
                         <span class="font-mono text-[10px] font-black text-cyan-300 shrink-0">${a.folioCad || a.id}</span>
                     </div>
@@ -621,15 +625,132 @@
                 document.getElementById('last-alert-folio').innerText = res.folioId || 'PAN-COM';
                 document.getElementById('last-alert-detail').innerText = `${res.tipoEmergencia} enviada a las ${res.fecha} (Cuadrante ${res.cuadrante}). Central CENCO 1410 ya recibió la alerta sonora.`;
                 banner.classList.remove('hidden');
-                State.recentAlerts.unshift({ id: res.folioId, folioCad: res.folioId, fecha: res.fecha, tipoEmergencia: res.tipoEmergencia, cuadrante: res.cuadrante });
+                State.recentAlerts.unshift({ id: res.folioId, folioCad: res.folioId, fecha: res.fecha, tipoEmergencia: res.tipoEmergencia, cuadrante: res.cuadrante, estado: 'INGRESADO', movilesAsignados: '' });
                 renderPortalData();
                 if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 400]);
                 showToast(`🚨 Alerta ${res.folioId} enviada a CENCO 1410`, 'bg-emerald-600');
+                if (res.folioId) startPanicStatusPolling(res.folioId);
             } catch (err) {
                 showToast('Error de red al enviar la alerta. Reintenta de inmediato.', 'bg-red-700');
             } finally {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-bolt"></i> ENVIAR ALERTA AHORA'; }
             }
+        }
+
+        let _panicStatusTimer = null;
+        let _panicStatusLastKey = '';
+        let _activeTrackedFolio = '';
+
+        function playDispatchConfirmTone() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                const ctx = new Ctx();
+                const now = ctx.currentTime;
+                [523.25, 659.25, 783.99].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.12);
+                    gain.gain.setValueAtTime(0.22, now + i * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.12 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.12);
+                    osc.stop(now + i * 0.12 + 0.28);
+                });
+                setTimeout(() => { try { ctx.close(); } catch (e) {} }, 900);
+            } catch (e) {}
+        }
+
+        function applyPanicDispatchStatusUI(st) {
+            if (!st || !st.folioId) return;
+            const banner = document.getElementById('last-alert-banner');
+            const titleEl = document.getElementById('last-alert-title');
+            const folioEl = document.getElementById('last-alert-folio');
+            const box = document.getElementById('last-alert-dispatch-box');
+            if (!banner || !box) return;
+
+            banner.classList.remove('hidden');
+            if (folioEl) folioEl.innerText = st.folioId;
+
+            const est = String(st.estado || 'INGRESADO').toUpperCase();
+            const mov = String(st.movilesAsignados || '').trim();
+            const statusKey = `${st.folioId}|${est}|${mov}`;
+            const changed = _panicStatusLastKey && _panicStatusLastKey !== statusKey;
+            _panicStatusLastKey = statusKey;
+
+            // Actualizar también en el historial local de alertas
+            const idx = State.recentAlerts.findIndex(a => (a.folioCad || a.id) === st.folioId);
+            if (idx >= 0) {
+                State.recentAlerts[idx].estado = est;
+                State.recentAlerts[idx].movilesAsignados = mov;
+                renderPortalData();
+            }
+
+            if (est === 'DESPACHADO' || (mov && est === 'INGRESADO')) {
+                banner.className = 'rounded-2xl bg-sky-950/90 border-2 border-sky-400 p-3.5 space-y-2 shadow-xl';
+                if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-car-on mr-1 animate-bounce text-sky-300"></i> ¡MÓVIL DESPACHADO HACIA TU LOCAL!';
+                box.className = 'rounded-xl bg-sky-500/20 border border-sky-300/60 px-3 py-2.5 text-xs text-white font-bold';
+                box.innerHTML = `
+                    <div class="flex items-center gap-2 text-sky-200 text-sm font-black">
+                        <i class="fa-solid fa-shield-halved text-sky-300"></i>
+                        <span>🚓 EN CAMINO: ${mov || 'Móvil de Seguridad Pública 1410'}</span>
+                    </div>
+                    <p class="text-[11px] text-sky-100 font-normal mt-1">
+                        Central CENCO 1410 despachó apoyo${st.horaDespacho ? ' a las ' + st.horaDespacho : ''}${st.despachador ? ' (Operador: ' + st.despachador + ')' : ''}. Mantén la calma, el móvil va en ruta a tu ubicación.
+                    </p>`;
+                if (changed) {
+                    playDispatchConfirmTone();
+                    if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+                    showToast(`🚓 ¡Móvil en camino: ${mov || 'Patrulla 1410'}!`, 'bg-sky-600');
+                }
+            } else if (est === 'EN_LUGAR' || est === 'EN_PROCEDIMIENTO') {
+                banner.className = 'rounded-2xl bg-emerald-950/90 border-2 border-emerald-400 p-3.5 space-y-2 shadow-xl';
+                if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-circle-check mr-1 text-emerald-300"></i> PERSONAL EN EL LUGAR';
+                box.className = 'rounded-xl bg-emerald-500/20 border border-emerald-300/60 px-3 py-2.5 text-xs text-white font-bold';
+                box.innerHTML = `
+                    <div class="text-emerald-200 text-sm font-black">✅ EN EL LUGAR: ${mov || 'Móvil 1410'}</div>
+                    <p class="text-[11px] text-emerald-100 font-normal mt-1">
+                        Personal municipal arribó a tu local${st.horaArribo ? ' a las ' + st.horaArribo : ''}.
+                    </p>`;
+                if (changed) {
+                    playDispatchConfirmTone();
+                    if (navigator.vibrate) navigator.vibrate([150, 80, 300]);
+                    showToast(`✅ ${mov || 'Móvil 1410'} llegó al lugar`, 'bg-emerald-600');
+                }
+            } else if (est === 'FINALIZADO' || est === 'CANCELADO') {
+                banner.className = 'rounded-2xl bg-slate-900/90 border border-slate-600 p-3.5 space-y-2';
+                if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-flag-checkered mr-1 text-slate-300"></i> ALERTA ${est}`;
+                box.className = 'rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-[11px] text-slate-200';
+                box.innerHTML = `<strong>✓ Atención completada${mov ? ' por ' + mov : ''}.</strong>${st.resultado ? ' ' + st.resultado : ''}`;
+                stopPanicStatusPolling();
+            } else {
+                box.className = 'rounded-xl bg-slate-900/80 border border-cyan-400/40 px-3 py-2 text-[11px] text-cyan-100 flex items-center gap-2';
+                box.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-cyan-300"></i><span>Alerta recibida en Central CENCO 1410. Esperando asignación de móvil...</span>';
+            }
+        }
+
+        function stopPanicStatusPolling() {
+            if (_panicStatusTimer) { clearInterval(_panicStatusTimer); _panicStatusTimer = null; }
+        }
+
+        function startPanicStatusPolling(folioId) {
+            if (!folioId) return;
+            _activeTrackedFolio = folioId;
+            _panicStatusLastKey = `${folioId}|INGRESADO|`;
+            stopPanicStatusPolling();
+            const pollOnce = async () => {
+                if (!_activeTrackedFolio || !State.local) return;
+                try {
+                    const data = await apiGet({ action: 'comercioAlertStatus', folioId: _activeTrackedFolio, localId: State.local.id });
+                    if (data && data.ok && data.status) {
+                        applyPanicDispatchStatusUI(data.status);
+                    }
+                } catch (ignore) {}
+            };
+            pollOnce();
+            _panicStatusTimer = setInterval(pollOnce, 4000);
         }
 
         function renderComercioMap() {
