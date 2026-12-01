@@ -395,17 +395,33 @@
 
         async function apiGet(params) {
             const url = `${APPS_SCRIPT_URL}?${new URLSearchParams(params).toString()}&_t=${Date.now()}`;
-            const res = await fetch(url, { cache: 'no-store' });
-            return await res.json();
+            const res = await fetch(url, {
+                method: 'GET',
+                mode: 'cors',
+                credentials: 'omit',
+                redirect: 'follow',
+                cache: 'no-store'
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const text = await res.text();
+            if (!text || text.trim().startsWith('<')) throw new Error('Respuesta inválida del servidor');
+            return JSON.parse(text);
         }
 
         async function apiPost(payload) {
             const res = await fetch(APPS_SCRIPT_URL, {
                 method: 'POST',
+                mode: 'cors',
+                credentials: 'omit',
+                redirect: 'follow',
+                cache: 'no-store',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify(payload)
             });
-            return await res.json();
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const text = await res.text();
+            if (!text || text.trim().startsWith('<')) throw new Error('Respuesta inválida del servidor');
+            return JSON.parse(text);
         }
 
         function setLoginStatus(html, tone = 'warn') {

@@ -5274,8 +5274,58 @@
                 return DEFAULT_USERS;
             }
         }
+        function safeLocalStorageSet(key, valueStr) {
+            try {
+                localStorage.setItem(key, valueStr);
+                return true;
+            } catch (quotaErr) {
+                // Liberar espacio de cachés prescindibles / base64 antiguos ante QuotaExceededError
+                try {
+                    localStorage.removeItem(STORAGE_KEYS.GEOCODE_CACHE);
+                } catch (e) {}
+                try {
+                    const hist = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_HISTORY) || '[]');
+                    if (Array.isArray(hist) && hist.length > 60) {
+                        localStorage.setItem(STORAGE_KEYS.LOCAL_HISTORY, JSON.stringify(hist.slice(-60)));
+                    }
+                } catch (e) {}
+                try {
+                    const alerts = JSON.parse(localStorage.getItem(STORAGE_KEYS.FLEET_ALERTS) || '[]');
+                    if (Array.isArray(alerts)) {
+                        const slimAlerts = alerts.slice(0, 120).map(a => {
+                            if (!a) return a;
+                            const c = Object.assign({}, a);
+                            if (typeof c.foto === 'string' && c.foto.startsWith('data:')) c.foto = '';
+                            delete c.fotoBase64;
+                            return c;
+                        });
+                        localStorage.setItem(STORAGE_KEYS.FLEET_ALERTS, JSON.stringify(slimAlerts));
+                    }
+                } catch (e) {}
+                try {
+                    const incs = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_INCIDENTS) || '[]');
+                    if (Array.isArray(incs)) {
+                        const slimIncs = incs.slice(0, 100).map(it => {
+                            if (!it) return it;
+                            const c = Object.assign({}, it);
+                            delete c.imagenesBase64;
+                            if (Array.isArray(c.imagenes)) c.imagenes = c.imagenes.filter(x => typeof x === 'string' && !x.startsWith('data:'));
+                            return c;
+                        });
+                        localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(slimIncs));
+                    }
+                } catch (e) {}
+                try {
+                    localStorage.setItem(key, valueStr);
+                    return true;
+                } catch (finalErr) {
+                    console.warn('[Storage] No se pudo guardar en localStorage:', key, finalErr);
+                    return false;
+                }
+            }
+        }
         function saveUsersDB(list) {
-            localStorage.setItem(STORAGE_KEYS.USERS_DB, JSON.stringify(list));
+            safeLocalStorageSet(STORAGE_KEYS.USERS_DB, JSON.stringify(list));
         }
 
         const STAFF_CARGOS_LIST = [
@@ -5300,7 +5350,7 @@
             }
         }
         function saveStaffDB(list) {
-            localStorage.setItem(STORAGE_KEYS.STAFF_DIRECTORY, JSON.stringify(Array.isArray(list) ? list : []));
+            safeLocalStorageSet(STORAGE_KEYS.STAFF_DIRECTORY, JSON.stringify(Array.isArray(list) ? list : []));
         }
 
         function getEmailDirectoryDB() {
@@ -5310,7 +5360,7 @@
             } catch (e) { return []; }
         }
         function saveEmailDirectoryDB(list) {
-            localStorage.setItem(STORAGE_KEYS.EMAIL_DIRECTORY, JSON.stringify(Array.isArray(list) ? list : []));
+            safeLocalStorageSet(STORAGE_KEYS.EMAIL_DIRECTORY, JSON.stringify(Array.isArray(list) ? list : []));
         }
 
         function getSosafeReportsDB() {
@@ -5320,7 +5370,7 @@
             } catch (e) { return []; }
         }
         function saveSosafeReportsDB(list) {
-            localStorage.setItem(STORAGE_KEYS.SOSAFE_REPORTS, JSON.stringify(Array.isArray(list) ? list : []));
+            safeLocalStorageSet(STORAGE_KEYS.SOSAFE_REPORTS, JSON.stringify(Array.isArray(list) ? list : []));
         }
 
         function getSosafeAccessLogsDB() {
@@ -5330,7 +5380,7 @@
             } catch (e) { return []; }
         }
         function saveSosafeAccessLogsDB(list) {
-            localStorage.setItem(STORAGE_KEYS.SOSAFE_ACCESS_LOGS, JSON.stringify(Array.isArray(list) ? list : []));
+            safeLocalStorageSet(STORAGE_KEYS.SOSAFE_ACCESS_LOGS, JSON.stringify(Array.isArray(list) ? list : []));
         }
 
         function resolveStaffNameFromIdentifier(val) {
@@ -5396,7 +5446,7 @@
             }
         }
         function saveTasksCatalogDB(list) {
-            localStorage.setItem(STORAGE_KEYS.TASKS_DB, JSON.stringify(list));
+            safeLocalStorageSet(STORAGE_KEYS.TASKS_DB, JSON.stringify(list));
         }
 
         function getFleetDB() {
@@ -5407,7 +5457,7 @@
             }
         }
         function saveFleetDB(list) {
-            localStorage.setItem(STORAGE_KEYS.FLEET_DB, JSON.stringify(list));
+            safeLocalStorageSet(STORAGE_KEYS.FLEET_DB, JSON.stringify(list));
             populateVehicleSelectDropdown();
         }
 
@@ -5538,7 +5588,15 @@
         }
 
         function saveFleetAlertsDB(list) {
-            localStorage.setItem(STORAGE_KEYS.FLEET_ALERTS, JSON.stringify(list));
+            const cleaned = (Array.isArray(list) ? list : []).slice(0, 150).map(a => {
+                if (!a || typeof a !== 'object') return a;
+                const copy = Object.assign({}, a);
+                // Nunca persistir data:image base64 en localStorage para no agotar la cuota de 5MB
+                if (typeof copy.foto === 'string' && copy.foto.startsWith('data:')) copy.foto = '';
+                delete copy.fotoBase64;
+                return copy;
+            });
+            safeLocalStorageSet(STORAGE_KEYS.FLEET_ALERTS, JSON.stringify(cleaned));
         }
 
         function getPendingFleetAlerts() {
@@ -5934,7 +5992,7 @@
             const completed = getCompletedTaskIds();
             if (!completed.includes(taskId)) {
                 completed.push(taskId);
-                localStorage.setItem(STORAGE_KEYS.COMPLETED_TASKS, JSON.stringify(completed));
+                safeLocalStorageSet(STORAGE_KEYS.COMPLETED_TASKS, JSON.stringify(completed));
             }
         }
 
@@ -6011,34 +6069,46 @@
         }
 
         // --- Persistencia de Sesión y Turno en Memoria Caché (localStorage) ---
-        function saveActiveSessionState() {
+        function saveActiveSessionState(viewOverride = '') {
             try {
                 if (!AppState.isLoggedIn) {
                     localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+                    try { sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION); } catch (e) {}
                     return;
                 }
                 const sessionPayload = {
                     isLoggedIn: AppState.isLoggedIn,
                     turnoActivo: AppState.turnoActivo,
-                    currentView: AppState.currentView,
+                    currentView: viewOverride || AppState.currentView,
                     turnoId: AppState.turnoId,
                     fechaInicioTurno: AppState.fechaInicioTurno,
                     userRut: AppState.userRut,
                     userName: AppState.userName,
                     userCargo: AppState.userCargo,
                     userRole: AppState.userRole,
+                    baseCencoRole: AppState.baseCencoRole || '',
                     movil: AppState.movil,
                     cuadrante: AppState.cuadrante,
                     kmInicial: AppState.kmInicial,
                     rangoHorario: AppState.rangoHorario
                 };
-                localStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, JSON.stringify(sessionPayload));
+                const jsonStr = JSON.stringify(sessionPayload);
+                safeLocalStorageSet(STORAGE_KEYS.ACTIVE_SESSION, jsonStr);
+                try { sessionStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, jsonStr); } catch (e) {}
             } catch (e) {}
+        }
+
+        function clearActiveSessionStorage() {
+            try { localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION); } catch (e) {}
+            try { sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION); } catch (e) {}
         }
 
         function restoreActiveSessionState() {
             try {
-                const raw = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
+                let raw = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
+                if (!raw) {
+                    try { raw = sessionStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION); } catch (e) {}
+                }
                 if (!raw) return false;
                 const saved = JSON.parse(raw);
                 if (!saved || !saved.isLoggedIn) return false;
@@ -6051,6 +6121,7 @@
                 AppState.userName = saved.userName || saved.userRut || '';
                 AppState.userCargo = saved.userCargo || 'INSPECTOR MUNICIPAL';
                 AppState.userRole = saved.userRole || 'INSPECTOR';
+                AppState.baseCencoRole = saved.baseCencoRole || '';
                 AppState.movil = saved.movil || '';
                 AppState.cuadrante = saved.cuadrante || '';
                 AppState.kmInicial = saved.kmInicial || 0;
@@ -6143,7 +6214,7 @@
             AppState.isLoggedIn = false;
             AppState.turnoActivo = false;
             AppState.maintAlertShownThisLogin = false;
-            localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+            clearActiveSessionStorage();
             navigateTo('view-login');
         }
 
@@ -6304,10 +6375,10 @@
             }
 
             if (viewId === 'view-admin') {
-                renderAllAdminPanels();
+                try { renderAllAdminPanels(); } catch (err) { console.error('[Admin] render error:', err); }
             }
             if (viewId === 'view-cenco') {
-                initCencoView();
+                try { initCencoView(); } catch (err) { console.error('[CENCO] init error:', err); }
             }
             if (viewId === 'view-setup') {
                 populateVehicleSelectDropdown();
@@ -8492,10 +8563,11 @@
         function getGoogleScriptUrl() {
             const stored = normalizeScriptUrl(localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || '');
             const defUrl = normalizeScriptUrl(DEFAULT_GOOGLE_SCRIPT_URL);
-            // Si hay una URL oficial por defecto y lo guardado en localStorage está vacío o no es un script de Google válido, usar la oficial
-            if (!stored || !stored.includes('script.google.com/macros/s/')) {
+            const isManualOverride = localStorage.getItem('pena_seguro_script_url_manual_v1') === '1';
+            // Si el usuario NO forzó manualmente otra URL desde Admin, mantener siempre sincronizada con la URL oficial más reciente
+            if (!stored || !stored.includes('script.google.com/macros/s/') || (!isManualOverride && defUrl && stored !== defUrl)) {
                 if (defUrl) {
-                    localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, defUrl);
+                    safeLocalStorageSet(STORAGE_KEYS.SCRIPT_URL, defUrl);
                 }
                 return defUrl;
             }
@@ -8544,8 +8616,11 @@
                 delete cleanCopy.fotoBase64;
                 delete cleanCopy.fotoGeneralBase64;
                 delete cleanCopy.fotoDesperfectoBase64;
+                delete cleanCopy.imagenesBase64;
+                delete cleanCopy.fotoCarnetBase64;
+                delete cleanCopy.pdfBase64;
                 hist.push(cleanCopy);
-                localStorage.setItem(STORAGE_KEYS.LOCAL_HISTORY, JSON.stringify(hist));
+                safeLocalStorageSet(STORAGE_KEYS.LOCAL_HISTORY, JSON.stringify(hist.slice(-200)));
             } catch (e) {}
         }
 
@@ -8606,7 +8681,14 @@
         function saveCloudConfig() {
             const input = document.getElementById('input-script-url');
             const val = normalizeScriptUrl(input ? input.value : '');
-            localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, val || normalizeScriptUrl(DEFAULT_GOOGLE_SCRIPT_URL));
+            const defUrl = normalizeScriptUrl(DEFAULT_GOOGLE_SCRIPT_URL);
+            const finalUrl = val || defUrl;
+            safeLocalStorageSet(STORAGE_KEYS.SCRIPT_URL, finalUrl);
+            if (val && val !== defUrl) {
+                safeLocalStorageSet('pena_seguro_script_url_manual_v1', '1');
+            } else {
+                try { localStorage.removeItem('pena_seguro_script_url_manual_v1'); } catch (e) {}
+            }
             updateCloudStatusUI();
             closeCloudConfigModal();
             showToast('URL de Google Sheets actualizada', 'bg-emerald-600');
@@ -8648,42 +8730,53 @@
             });
         }
 
-        // Envío HTTP robusto sin cookies de sesión multi-cuenta (credentials: 'omit')
+        // Envío HTTP robusto sin cookies de sesión multi-cuenta (credentials: 'omit') y verificación real de respuesta
         async function postPayloadToScriptUrl(scriptUrl, payload) {
             const bodyStr = JSON.stringify(payload);
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
+            let res;
             try {
-                const res = await fetch(scriptUrl, {
+                res = await fetch(scriptUrl, {
                     method: 'POST',
                     mode: 'cors',
                     credentials: 'omit',
                     redirect: 'follow',
+                    cache: 'no-store',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: bodyStr
+                    body: bodyStr,
+                    signal: ctrl ? ctrl.signal : undefined
                 });
-                if (res.ok || res.type === 'opaque') {
-                    try {
-                        const data = await res.json();
-                        if (data && data.ok === false) {
-                            throw new Error(data.error || 'Error reportado por Apps Script');
-                        }
-                        return { ok: true, data: data };
-                    } catch (parseIgnore) {
-                        return { ok: true };
-                    }
-                }
-            } catch (corsErr) {
-                // Fallback a no-cors con credentials: 'omit' si el navegador bloquea la lectura del redirect
-                await fetch(scriptUrl, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    credentials: 'omit',
-                    redirect: 'follow',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: bodyStr
-                });
-                return { ok: true };
+            } catch (netErr) {
+                if (timeoutId) clearTimeout(timeoutId);
+                throw new Error(netErr && netErr.name === 'AbortError'
+                    ? 'Tiempo de espera agotado al guardar en Google Sheets'
+                    : (netErr?.message || 'Error de conexión con Google Sheets'));
+            } finally {
+                if (timeoutId) clearTimeout(timeoutId);
             }
-            throw new Error('No se pudo completar el envío HTTP');
+
+            if (!res.ok) {
+                throw new Error(`Error HTTP ${res.status} al guardar en Google Sheets`);
+            }
+
+            const rawText = await res.text();
+            const trimmed = String(rawText || '').trim();
+            if (!trimmed || trimmed.startsWith('<')) {
+                throw new Error('Google Apps Script devolvió una página HTML en lugar de JSON (verificar permisos o despliegue)');
+            }
+
+            let data;
+            try {
+                data = JSON.parse(trimmed);
+            } catch (parseErr) {
+                throw new Error('Respuesta no válida desde Google Apps Script');
+            }
+
+            if (!data || data.ok === false) {
+                throw new Error((data && data.error) ? data.error : 'Error reportado por Apps Script');
+            }
+            return Object.assign({ ok: true, data: data }, data);
         }
 
         async function sendPayloadToGoogleSheets(payload, skipAutoFlush = false) {
@@ -8805,11 +8898,11 @@
                 saveSosafeAccessLogsDB(data.sosafeAccessLogs);
             }
             if (Array.isArray(data.comercioLocales)) {
-                localStorage.setItem('pena_seguro_comercio_locales_v1', JSON.stringify(data.comercioLocales));
+                safeLocalStorageSet('pena_seguro_comercio_locales_v1', JSON.stringify(data.comercioLocales));
                 if (typeof updateAdminComercioBadge === 'function') updateAdminComercioBadge();
             }
             if (Array.isArray(data.comercioAlertas)) {
-                localStorage.setItem('pena_seguro_comercio_alertas_v1', JSON.stringify(data.comercioAlertas));
+                safeLocalStorageSet('pena_seguro_comercio_alertas_v1', JSON.stringify(data.comercioAlertas));
             }
             if (typeof checkComercioPanicAlertsForCenco === 'function') {
                 checkComercioPanicAlertsForCenco();
@@ -8841,7 +8934,7 @@
             if (Array.isArray(data.completedTaskIds)) {
                 const localCompleted = getCompletedTaskIds();
                 const merged = Array.from(new Set([...localCompleted, ...data.completedTaskIds]));
-                localStorage.setItem(STORAGE_KEYS.COMPLETED_TASKS, JSON.stringify(merged));
+                safeLocalStorageSet(STORAGE_KEYS.COMPLETED_TASKS, JSON.stringify(merged));
             }
             if (Array.isArray(data.fleetAlerts)) {
                 const localAlerts = getFleetAlertsDB();
@@ -8900,7 +8993,7 @@
             if (Array.isArray(data.intelPuntosCalor)) saveIntelCalorDB(data.intelPuntosCalor);
             if (typeof updateIntelBadges === 'function') updateIntelBadges();
             if (Array.isArray(data.cencoDispatches)) {
-                localStorage.setItem(STORAGE_KEYS.CENCO_DISPATCHES, JSON.stringify(data.cencoDispatches));
+                safeLocalStorageSet(STORAGE_KEYS.CENCO_DISPATCHES, JSON.stringify(data.cencoDispatches));
             }
             if (Array.isArray(data.cencoGeofenceAuths)) {
                 const localAuths = getGeofenceAuthsDB();
@@ -8965,12 +9058,16 @@
                 return;
             }
             try {
-                const res = await fetch(`${scriptUrl}?action=bootstrap`, {
+                const sep = scriptUrl.includes('?') ? '&' : '?';
+                const freshParam = showFeedback ? '&fresh=1' : '';
+                const res = await fetch(`${scriptUrl}${sep}action=bootstrap${freshParam}&t=${Date.now()}`, {
                     method: 'GET',
                     mode: 'cors',
                     credentials: 'omit',
-                    redirect: 'follow'
+                    redirect: 'follow',
+                    cache: 'no-store'
                 });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 applyBootstrapData(data, showFeedback);
             } catch (e) {
@@ -9084,6 +9181,7 @@
                 const flexRoles = ['CENCO_CCTV', 'CENCO_TELEFONISTA', 'CENCO_DESPACHADOR'];
                 if (flexRoles.includes(String(AppState.userRole || '').toUpperCase())) {
                     AppState.baseCencoRole = String(AppState.userRole || '').toUpperCase();
+                    saveActiveSessionState('view-cenco');
                     openCencoRolePickerModal(false);
                 } else {
                     document.getElementById('header-shift-display').innerText = AppState.userRole.replace('CENCO_', 'CENCO ');
@@ -9238,7 +9336,7 @@
                 cenco: (obj && typeof obj.cenco === 'object' && !Array.isArray(obj.cenco)) ? obj.cenco : {},
                 inspector: (obj && typeof obj.inspector === 'object' && !Array.isArray(obj.inspector)) ? obj.inspector : {}
             };
-            localStorage.setItem('pena_seguro_custom_categories_v1', JSON.stringify(clean));
+            safeLocalStorageSet('pena_seguro_custom_categories_v1', JSON.stringify(clean));
         }
 
         function getEffectiveCencoCategories() {
@@ -9811,14 +9909,15 @@
             }
             AppState.confirmedKmOverride = '';
             
-            AppState.turnoId = AppState.turnoId || `T-${Date.now()}`;
+            AppState.turnoId = (!AppState.turnoActivo || !AppState.turnoId) ? `T-${Date.now()}` : AppState.turnoId;
             AppState.fechaInicioTurno = document.getElementById('current-datetime')?.innerText || new Date().toLocaleString('es-CL');
             AppState.userCargo = document.getElementById('setup-cargo')?.value || 'INSPECTOR MUNICIPAL';
             AppState.movil = document.getElementById('movil').value;
             AppState.cuadrante = document.getElementById('cuadrante').value;
             AppState.kmInicial = document.getElementById('km-inicial').value;
             AppState.isLoggedIn = true;
-            AppState.turnoActivo = true;
+            // No marcar turnoActivo=true hasta que el inspector complete y envíe el Checklist (INICIO_TURNO_CHECKLIST)
+            AppState.turnoActivo = false;
 
             const maintOnStart = updateVehicleMileageLocal(AppState.movil, Number(AppState.kmInicial));
             const startedUnit = getFleetDB().find(f => f.nombre === AppState.movil);
@@ -9856,94 +9955,105 @@
                 submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO EN EXCEL DRIVE...`;
             }
 
-            const radioButtons = document.querySelectorAll('#checklist-container input[type="radio"]:checked');
-            const respuestasChecklist = {};
-            const itemsMalosList = [];
-            const alertasChecklist = [];
-            const obsChecklist = document.getElementById('checklist-observaciones')?.value.trim() || '';
-            const fechaAlerta = AppState.fechaInicioTurno || new Date().toLocaleString('es-CL');
-            const inspectorAlerta = AppState.userName || AppState.userRut || 'Inspector';
+            try {
+                const radioButtons = document.querySelectorAll('#checklist-container input[type="radio"]:checked');
+                const respuestasChecklist = {};
+                const itemsMalosList = [];
+                const alertasChecklist = [];
+                const obsChecklist = document.getElementById('checklist-observaciones')?.value.trim() || '';
+                const fechaAlerta = AppState.fechaInicioTurno || new Date().toLocaleString('es-CL');
+                const inspectorAlerta = AppState.userName || AppState.userRut || 'Inspector';
 
-            radioButtons.forEach((radio, idx) => {
-                respuestasChecklist[radio.name] = radio.value;
-                if (CHECKLIST_ALERT_VALUES.has(radio.value)) {
-                    const defect = classifyChecklistDefect(radio.name, radio.value);
-                    const partDetail = (document.getElementById(`chk-part-text-${radio.name}`)?.value || '').trim();
-                    const fullItemLabel = partDetail ? `${defect.itemLabel} — [${partDetail}]` : defect.itemLabel;
-                    const itemObsCombined = [partDetail ? `Parte/Falla exacta: ${partDetail}` : '', obsChecklist].filter(Boolean).join(' | ');
-                    const itemFotoB64 = (window.ChecklistItemPhotos && window.ChecklistItemPhotos[radio.name]) ? window.ChecklistItemPhotos[radio.name] : '';
-                    itemsMalosList.push(`${fullItemLabel}: ${radio.value}`);
-                    alertasChecklist.push({
-                        id: `ALR-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`,
-                        fecha: fechaAlerta,
-                        movil: AppState.movil || '',
-                        cuadrante: AppState.cuadrante || '',
-                        inspector: inspectorAlerta,
-                        categoria: defect.categoria,
-                        prioridad: defect.prioridad,
-                        itemId: defect.itemId,
-                        itemLabel: fullItemLabel,
-                        parteEspecifica: partDetail,
-                        estadoReportado: defect.estadoReportado,
-                        accionRecomendada: partDetail ? `${defect.accionRecomendada} (${partDetail})` : defect.accionRecomendada,
-                        observaciones: itemObsCombined,
-                        foto: itemFotoB64 || '',
-                        fotoBase64: itemFotoB64 || '',
-                        estadoGestion: 'PENDIENTE',
-                        fechaResolucion: '',
-                        resueltoPor: '',
-                        notaResolucion: ''
-                    });
+                radioButtons.forEach((radio, idx) => {
+                    respuestasChecklist[radio.name] = radio.value;
+                    if (CHECKLIST_ALERT_VALUES.has(radio.value)) {
+                        const defect = classifyChecklistDefect(radio.name, radio.value);
+                        const partDetail = (document.getElementById(`chk-part-text-${radio.name}`)?.value || '').trim();
+                        const fullItemLabel = partDetail ? `${defect.itemLabel} — [${partDetail}]` : defect.itemLabel;
+                        const itemObsCombined = [partDetail ? `Parte/Falla exacta: ${partDetail}` : '', obsChecklist].filter(Boolean).join(' | ');
+                        const itemFotoB64 = (window.ChecklistItemPhotos && window.ChecklistItemPhotos[radio.name]) ? window.ChecklistItemPhotos[radio.name] : '';
+                        itemsMalosList.push(`${fullItemLabel}: ${radio.value}`);
+                        alertasChecklist.push({
+                            id: `ALR-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`,
+                            fecha: fechaAlerta,
+                            movil: AppState.movil || '',
+                            cuadrante: AppState.cuadrante || '',
+                            inspector: inspectorAlerta,
+                            categoria: defect.categoria,
+                            prioridad: defect.prioridad,
+                            itemId: defect.itemId,
+                            itemLabel: fullItemLabel,
+                            parteEspecifica: partDetail,
+                            estadoReportado: defect.estadoReportado,
+                            accionRecomendada: partDetail ? `${defect.accionRecomendada} (${partDetail})` : defect.accionRecomendada,
+                            observaciones: itemObsCombined,
+                            foto: '',
+                            fotoBase64: itemFotoB64 || '',
+                            estadoGestion: 'PENDIENTE',
+                            fechaResolucion: '',
+                            resueltoPor: '',
+                            notaResolucion: ''
+                        });
+                    }
+                });
+
+                if (alertasChecklist.length > 0) {
+                    const currentAlerts = getFleetAlertsDB();
+                    saveFleetAlertsDB([...alertasChecklist, ...currentAlerts]);
                 }
-            });
 
-            if (alertasChecklist.length > 0) {
-                const currentAlerts = getFleetAlertsDB();
-                saveFleetAlertsDB([...alertasChecklist, ...currentAlerts]);
+                const genFotoFile = getPhotoFile('chk-general');
+                const defFotoFile = getPhotoFile('chk-defect');
+
+                const fotoGeneralBase64 = genFotoFile
+                    ? await compressImageFileToBase64(genFotoFile)
+                    : '';
+                const fotoDesperfectoBase64 = defFotoFile
+                    ? await compressImageFileToBase64(defFotoFile)
+                    : '';
+
+                const payload = {
+                    action: 'INICIO_TURNO_CHECKLIST',
+                    turnoId: AppState.turnoId || `T-${Date.now()}`,
+                    fechaInicio: AppState.fechaInicioTurno || new Date().toLocaleString('es-CL'),
+                    rut: AppState.userName || AppState.userRut,
+                    rangoHorario: AppState.rangoHorario,
+                    movil: AppState.movil,
+                    cuadrante: AppState.cuadrante,
+                    kmInicial: AppState.kmInicial,
+                    estadoChecklist: itemsMalosList.length > 0 ? 'CON OBSERVACIONES' : 'OK',
+                    itemsMalos: itemsMalosList.length > 0 ? itemsMalosList.join(', ') : 'Ninguno',
+                    observaciones: obsChecklist,
+                    respuestasChecklist: respuestasChecklist,
+                    alertasChecklist: alertasChecklist,
+                    fotoGeneralBase64: fotoGeneralBase64,
+                    fotoDesperfectoBase64: fotoDesperfectoBase64
+                };
+                AppState.turnoId = payload.turnoId;
+                AppState.turnoActivo = true;
+                saveActiveSessionState('view-menu');
+
+                const res = await sendPayloadToGoogleSheets(payload);
+                if (res && res.ok) {
+                    if (alertasChecklist.length > 0) {
+                        showToast(`✓ Inicio de Turno y Checklist guardados • ${alertasChecklist.length} alerta(s) notificada(s)`, 'bg-amber-600');
+                    } else {
+                        showToast('✓ Inicio de Turno y Checklist guardados en Google Sheets', 'bg-emerald-600');
+                    }
+                    setTimeout(() => syncBootstrapFromCloud(false), 1500);
+                } else {
+                    showToast('⚠️ Sin conexión con Sheets: Turno guardado en cola local y se subirá automáticamente', 'bg-amber-600');
+                }
+                navigateTo('view-menu');
+            } catch (err) {
+                console.error('[Checklist] Error al iniciar turno:', err);
+                showToast(`⚠️ Error al guardar inicio de turno: ${err?.message || 'Reintente'}`, 'bg-red-600');
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origText;
+                }
             }
-
-            const genFotoFile = getPhotoFile('chk-general');
-            const defFotoFile = getPhotoFile('chk-defect');
-
-            const fotoGeneralBase64 = genFotoFile
-                ? await compressImageFileToBase64(genFotoFile)
-                : '';
-            const fotoDesperfectoBase64 = defFotoFile
-                ? await compressImageFileToBase64(defFotoFile)
-                : '';
-
-            const payload = {
-                action: 'INICIO_TURNO_CHECKLIST',
-                turnoId: AppState.turnoId,
-                fechaInicio: AppState.fechaInicioTurno,
-                rut: AppState.userName || AppState.userRut,
-                rangoHorario: AppState.rangoHorario,
-                movil: AppState.movil,
-                cuadrante: AppState.cuadrante,
-                kmInicial: AppState.kmInicial,
-                estadoChecklist: itemsMalosList.length > 0 ? 'CON OBSERVACIONES' : 'OK',
-                itemsMalos: itemsMalosList.length > 0 ? itemsMalosList.join(', ') : 'Ninguno',
-                observaciones: obsChecklist,
-                respuestasChecklist: respuestasChecklist,
-                alertasChecklist: alertasChecklist,
-                fotoGeneralBase64: fotoGeneralBase64,
-                fotoDesperfectoBase64: fotoDesperfectoBase64
-            };
-
-            AppState.turnoActivo = true;
-            saveActiveSessionState('view-menu');
-
-            const res = await sendPayloadToGoogleSheets(payload);
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = origText;
-            }
-            if (alertasChecklist.length > 0) {
-                showToast(`✓ Checklist guardado • ${alertasChecklist.length} alerta(s) notificada(s) al Administrador`, 'bg-amber-600');
-            } else {
-                showToast(res && res.ok ? '✓ Inicio de Turno y Checklist guardados en Drive' : 'Guardado en memoria local', 'bg-emerald-600');
-            }
-            navigateTo('view-menu');
         });
 
         // 3. Form Procedure -> SE GUARDA SIEMPRE EN PLANILLA EXCEL DRIVE + SE ENVÍA POR WHATSAPP
@@ -10141,7 +10251,12 @@
             AppState.turnoActivo = false;
             AppState.isLoggedIn = false;
             AppState.maintAlertShownThisLogin = false;
-            localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+            AppState.turnoId = '';
+            AppState.fechaInicioTurno = '';
+            AppState.movil = '';
+            AppState.cuadrante = '';
+            AppState.kmInicial = 0;
+            clearActiveSessionStorage();
 
             if (maintOnEnd && maintOnEnd.status === 'VENCIDO') {
                 showToast(`🚨 Turno cerrado. AVISO: ${closedMovilName} listo para ${maintOnEnd.isMoto ? 'cambio de aceite (3.000 km)' : 'mantención (10.000 km)'}`, 'bg-red-600');
@@ -10735,7 +10850,7 @@
             } catch (e) { return mergeDefaultJjvvCameras(DEFAULT_CENCO_CAMERAS); }
         }
         function saveCencoCamerasDB(list) {
-            localStorage.setItem(STORAGE_KEYS.CENCO_CAMERAS, JSON.stringify(list));
+            safeLocalStorageSet(STORAGE_KEYS.CENCO_CAMERAS, JSON.stringify(list));
         }
         function markCencoShiftClosedLocally(turnoCencoId) {
             if (!turnoCencoId) return;
@@ -10773,7 +10888,7 @@
             if (!shiftObj) localStorage.removeItem(STORAGE_KEYS.CENCO_ACTIVE_SHIFT);
             else {
                 const toSave = Object.assign({}, shiftObj, { _savedAtMs: shiftObj._savedAtMs || Date.now() });
-                localStorage.setItem(STORAGE_KEYS.CENCO_ACTIVE_SHIFT, JSON.stringify(toSave));
+                safeLocalStorageSet(STORAGE_KEYS.CENCO_ACTIVE_SHIFT, JSON.stringify(toSave));
             }
         }
         function syncActiveCencoShiftFromCloud(cloudShifts) {
@@ -10799,7 +10914,10 @@
                 } else {
                     const ageMs = localS && localS._savedAtMs ? (Date.now() - Number(localS._savedAtMs)) : Infinity;
                     const explicitlyClosedInCloud = localS && sanitized.some(s => s && s.turnoCencoId === localS.turnoCencoId && String(s.estado || '').toUpperCase() !== 'ACTIVO');
-                    if (localS && (explicitlyClosedInCloud || ageMs > 15000 || isCencoShiftClosedLocally(localS.turnoCencoId))) {
+                    const isQueuedForSync = localS && getSyncQueue().some(q =>
+                        q && (q.action === 'CENCO_INICIO_TURNO' || q.action === 'CENCO_GUARDAR_CONFORMACION') && q.turnoCencoId === localS.turnoCencoId
+                    );
+                    if (localS && !isQueuedForSync && (explicitlyClosedInCloud || ageMs > 90000 || isCencoShiftClosedLocally(localS.turnoCencoId))) {
                         saveActiveCencoShift(null);
                         if (typeof updateCencoShiftHeaderUI === 'function') updateCencoShiftHeaderUI();
                         if (typeof renderConformacionSummaryCard === 'function') renderConformacionSummaryCard();
@@ -11134,7 +11252,7 @@
         }
 
         function saveCallCenterServicesDB(list) {
-            localStorage.setItem(STORAGE_KEYS.CALLCENTER_SERVICES, JSON.stringify((list || []).slice(0, 300)));
+            safeLocalStorageSet(STORAGE_KEYS.CALLCENTER_SERVICES, JSON.stringify((list || []).slice(0, 300)));
         }
 
         function mergeCallCenterServicesFromCloud(cloudList) {
@@ -14077,7 +14195,7 @@
             } catch (e) { return []; }
         }
         function saveGeofenceAuthsDB(list) {
-            localStorage.setItem(STORAGE_KEYS.CENCO_GEOFENCE_AUTHS, JSON.stringify((list || []).slice(0, 120)));
+            safeLocalStorageSet(STORAGE_KEYS.CENCO_GEOFENCE_AUTHS, JSON.stringify((list || []).slice(0, 120)));
         }
 
         function getGeofenceCooldownsDB() {
@@ -14978,10 +15096,11 @@
             const raw = AppState.cloudRecentShifts || [];
             const nowMs = Date.now();
             const MAX_SHIFT_AGE_MS = 14 * 60 * 60 * 1000;
+            const normMovKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
             // raw viene ordenado del más reciente al más antiguo: solo el último registro de cada móvil define su estado actual
             const latestByMovil = new Map();
             raw.forEach(s => {
-                const movKey = String(s.movil || '').trim().toUpperCase();
+                const movKey = normMovKey(s.movil);
                 if (!movKey || latestByMovil.has(movKey)) return;
                 latestByMovil.set(movKey, s);
             });
@@ -14990,11 +15109,12 @@
             latestByMovil.forEach((s, movKey) => {
                 const est = String(s.estadoTurno || '').trim().toUpperCase();
                 const hasTermino = Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
-                const hasChecklist = s.hasChecklist !== undefined
+                const isManual = String(s.turnoId || '').toUpperCase().startsWith('MAN-') || String(s.estadoChecklist || '').toLowerCase().includes('manual');
+                const hasChecklist = isManual || (s.hasChecklist !== undefined
                     ? Boolean(s.hasChecklist)
-                    : Boolean(String(s.estadoChecklist || '').trim());
+                    : Boolean(String(s.estadoChecklist || '').trim()));
                 const startMs = parseShiftStartMs(s);
-                const isRecent = !isNaN(startMs) && (nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 60 * 60 * 1000);
+                const isRecent = isNaN(startMs) || ((nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 4 * 60 * 60 * 1000));
                 if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent) {
                     active.push(s);
                     activeMovKeys.add(movKey);
@@ -15010,8 +15130,8 @@
                         Array.isArray(activeCenco.conformacion.motoristas) ? activeCenco.conformacion.motoristas : []
                     );
                     confUnits.forEach(u => {
-                        const movName = String(u?.movil || '').trim();
-                        const movKey = movName.toUpperCase();
+                        const movName = String(u?.movil || u?.unidad || '').trim();
+                        const movKey = normMovKey(movName);
                         if (!movKey || activeMovKeys.has(movKey)) return;
                         // Si en la nube ya figura un cierre posterior para este mismo turnoId manual, respetarlo
                         const cloudLatest = latestByMovil.get(movKey);
@@ -15401,7 +15521,7 @@
                 const activeShifts = getActiveCheckedInShifts();
                 vehWrap.innerHTML = activeShifts.length === 0
                     ? '<div class="col-span-2 cad-elevated border cad-border rounded-lg p-2.5 text-[11px] cad-muted">Sin móviles en turno activo con checklist.</div>'
-                    : activeShifts.slice(0, 12).map(sh => `
+                    : activeShifts.map(sh => `
                         <div class="cad-elevated border border-emerald-500/30 rounded-lg p-2">
                             <div class="flex items-center justify-between">
                                 <span class="text-[11px] font-bold text-emerald-400">${sh.movil}</span>
@@ -15883,8 +16003,8 @@
                     s.vehiculosCierre.forEach(v => { if (v && v.movil) vehSet.add(String(v.movil).trim()); });
                 }
                 if (s.conformacion) {
-                    (s.conformacion.moviles || []).forEach(v => { if (v && v.unidad) vehSet.add(String(v.unidad).trim()); });
-                    (s.conformacion.motoristas || []).forEach(v => { if (v && v.unidad) vehSet.add(String(v.unidad).trim()); });
+                    (s.conformacion.moviles || []).forEach(v => { const nm = v && (v.movil || v.unidad); if (nm) vehSet.add(String(nm).trim()); });
+                    (s.conformacion.motoristas || []).forEach(v => { const nm = v && (v.movil || v.unidad); if (nm) vehSet.add(String(nm).trim()); });
                 }
                 const vehList = Array.from(vehSet);
                 const vehHtml = vehList.length > 0
@@ -15935,13 +16055,14 @@
             if (!wrap) return;
             const fleet = getFleetDB();
             const activeShifts = getActiveCheckedInShifts();
+            const normFleetKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
             const activeMap = new Map();
-            activeShifts.forEach(s => activeMap.set(String(s.movil || '').toUpperCase(), s));
+            activeShifts.forEach(s => activeMap.set(normFleetKey(s.movil), s));
 
             if (CencoState.fleetView === 'grid') {
                 wrap.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                     ${fleet.map(u => {
-                        const sh = activeMap.get(String(u.nombre || '').toUpperCase());
+                        const sh = activeMap.get(normFleetKey(u.nombre));
                         const isMoto = isMotorcycleUnit(u);
                         return `
                             <div class="cad-surface border ${sh ? 'border-emerald-500/50' : 'cad-border'} rounded-lg p-3.5 flex flex-col items-center text-center gap-1.5">
@@ -15962,7 +16083,7 @@
                     </tr></thead>
                     <tbody class="divide-y divide-slate-800/70">
                         ${fleet.map(u => {
-                            const sh = activeMap.get(String(u.nombre || '').toUpperCase());
+                            const sh = activeMap.get(normFleetKey(u.nombre));
                             return `<tr>
                                 <td class="py-2.5 px-3 font-bold cad-text">${u.nombre}</td>
                                 <td class="py-2.5 px-3 cad-muted">${u.tipo}</td>
@@ -16849,25 +16970,37 @@
             // 1. Inicio de Turno CENCO
             document.getElementById('form-cenco-start-shift')?.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const shiftObj = {
-                    turnoCencoId: `CENCO-T-${Date.now().toString().slice(-6)}`,
-                    fechaInicio: new Date().toLocaleString('es-CL'),
-                    rut: AppState.userRut,
-                    operador: AppState.userName || AppState.userRut,
-                    rolCenco: document.getElementById('cenco-start-rol').value,
-                    puesto: document.getElementById('cenco-start-puesto').value,
-                    rangoHorario: document.getElementById('cenco-start-rango').value,
-                    novedadesInicio: document.getElementById('cenco-start-novedades').value.trim() || 'Sin novedades al recibir turno',
-                    estado: 'ACTIVO'
-                };
-                saveActiveCencoShift(shiftObj);
-                const shifts = getCencoShiftsDB();
-                shifts.unshift(shiftObj);
-                saveCencoShiftsDB(shifts);
-                updateCencoShiftHeaderUI();
-                renderAllCencoPanels();
-                showToast('✓ Turno CENCO iniciado y registrado en Google Sheets', 'bg-emerald-600');
-                await sendPayloadToGoogleSheets(Object.assign({ action: 'CENCO_INICIO_TURNO' }, shiftObj));
+                const btn = e.target.querySelector('button[type="submit"]');
+                const origHtml = btn ? btn.innerHTML : '';
+                if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO TURNO...'; }
+                try {
+                    const shiftObj = {
+                        turnoCencoId: `CENCO-T-${Date.now().toString().slice(-6)}`,
+                        fechaInicio: new Date().toLocaleString('es-CL'),
+                        rut: AppState.userRut,
+                        operador: AppState.userName || AppState.userRut,
+                        rolCenco: document.getElementById('cenco-start-rol').value,
+                        puesto: document.getElementById('cenco-start-puesto').value,
+                        rangoHorario: document.getElementById('cenco-start-rango').value,
+                        novedadesInicio: document.getElementById('cenco-start-novedades').value.trim() || 'Sin novedades al recibir turno',
+                        estado: 'ACTIVO'
+                    };
+                    saveActiveCencoShift(shiftObj);
+                    const shifts = getCencoShiftsDB();
+                    shifts.unshift(shiftObj);
+                    saveCencoShiftsDB(shifts);
+                    updateCencoShiftHeaderUI();
+                    renderAllCencoPanels();
+                    const res = await sendPayloadToGoogleSheets(Object.assign({ action: 'CENCO_INICIO_TURNO' }, shiftObj));
+                    if (res && res.ok) {
+                        showToast('✓ Turno CENCO iniciado y guardado en Google Sheets', 'bg-emerald-600');
+                        setTimeout(() => syncBootstrapFromCloud(false), 1500);
+                    } else {
+                        showToast('⚠️ Sin conexión con Sheets: Turno CENCO guardado en cola local para sincronizar', 'bg-amber-600');
+                    }
+                } finally {
+                    if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+                }
             });
 
             // 2. Registrar Emergencia (Central -> + Crear)
@@ -17365,7 +17498,7 @@
                     AppState.turnoActivo = false;
                     AppState.maintAlertShownThisLogin = false;
                     AppState.cencoActiveRoleOverride = '';
-                    localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+                    clearActiveSessionStorage();
                     document.getElementById('form-login')?.reset();
                     navigateTo('view-login');
                     showToast(`✓ Turno cerrado y enviado a Drive/Telegram (${vehiculosCierre.length} móvil(es)). Sesión cerrada para el próximo turno.`, 'bg-emerald-600');
@@ -17378,8 +17511,60 @@
             });
         }
 
+        // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
+        function runStorageMaintenanceMigration() {
+            const TARGET_STORAGE_VER = 'v118';
+            try {
+                if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
+                // 1. Limpiar cachés prescindibles
+                try { localStorage.removeItem(STORAGE_KEYS.GEOCODE_CACHE); } catch (e) {}
+                // 2. Recortar historial local y quitar base64 pesados en alertas/incidentes locales sin tocar sesión ni cola offline
+                try {
+                    const hist = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_HISTORY) || '[]');
+                    if (Array.isArray(hist) && hist.length > 150) {
+                        localStorage.setItem(STORAGE_KEYS.LOCAL_HISTORY, JSON.stringify(hist.slice(-150)));
+                    }
+                } catch (e) {}
+                try {
+                    const alerts = JSON.parse(localStorage.getItem(STORAGE_KEYS.FLEET_ALERTS) || '[]');
+                    if (Array.isArray(alerts)) {
+                        const slim = alerts.slice(0, 120).map(a => {
+                            if (!a || typeof a !== 'object') return a;
+                            const c = Object.assign({}, a);
+                            if (typeof c.foto === 'string' && c.foto.startsWith('data:')) c.foto = '';
+                            delete c.fotoBase64;
+                            return c;
+                        });
+                        localStorage.setItem(STORAGE_KEYS.FLEET_ALERTS, JSON.stringify(slim));
+                    }
+                } catch (e) {}
+                try {
+                    const incs = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_INCIDENTS) || '[]');
+                    if (Array.isArray(incs)) {
+                        const slimIncs = incs.slice(0, 150).map(it => {
+                            if (!it || typeof it !== 'object') return it;
+                            const c = Object.assign({}, it);
+                            delete c.imagenesBase64;
+                            if (Array.isArray(c.imagenes)) c.imagenes = c.imagenes.filter(x => typeof x === 'string' && !x.startsWith('data:'));
+                            return c;
+                        });
+                        localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(slimIncs));
+                    }
+                } catch (e) {}
+                // 3. Limpiar cachés antiguos del Service Worker si existen
+                if ('caches' in window) {
+                    caches.keys().then(keys => {
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v118') caches.delete(k).catch(() => {}); });
+                    }).catch(() => {});
+                }
+                safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
+            } catch (e) {}
+        }
+
         // --- DOM Initialization ---
         window.addEventListener('DOMContentLoaded', () => {
+            // Auto-limpieza de cuota y cachés viejos sin cerrar sesión del usuario
+            runStorageMaintenanceMigration();
             // Limpiar cualquier cola antigua de versiones previas para que no quede nada atascado
             localStorage.removeItem('pena_seguro_sync_queue');
 
@@ -17434,13 +17619,13 @@
         };
 
         function getIntelMecherosDB() { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.INTEL_MECHEROS)) || []; } catch (e) { return []; } }
-        function saveIntelMecherosDB(list) { localStorage.setItem(STORAGE_KEYS.INTEL_MECHEROS, JSON.stringify(list || [])); }
+        function saveIntelMecherosDB(list) { safeLocalStorageSet(STORAGE_KEYS.INTEL_MECHEROS, JSON.stringify(list || [])); }
         function getIntelRobadosDB() { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.INTEL_ROBADOS)) || []; } catch (e) { return []; } }
-        function saveIntelRobadosDB(list) { localStorage.setItem(STORAGE_KEYS.INTEL_ROBADOS, JSON.stringify(list || [])); }
+        function saveIntelRobadosDB(list) { safeLocalStorageSet(STORAGE_KEYS.INTEL_ROBADOS, JSON.stringify(list || [])); }
         function getIntelCalleDB() { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.INTEL_CALLE)) || []; } catch (e) { return []; } }
-        function saveIntelCalleDB(list) { localStorage.setItem(STORAGE_KEYS.INTEL_CALLE, JSON.stringify(list || [])); }
+        function saveIntelCalleDB(list) { safeLocalStorageSet(STORAGE_KEYS.INTEL_CALLE, JSON.stringify(list || [])); }
         function getIntelCalorDB() { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.INTEL_CALOR)) || []; } catch (e) { return []; } }
-        function saveIntelCalorDB(list) { localStorage.setItem(STORAGE_KEYS.INTEL_CALOR, JSON.stringify(list || [])); }
+        function saveIntelCalorDB(list) { safeLocalStorageSet(STORAGE_KEYS.INTEL_CALOR, JSON.stringify(list || [])); }
 
         function normalizePlate(str) {
             return String(str || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
@@ -19489,13 +19674,17 @@
                 renderConformacionSummaryCard();
                 renderAllCencoPanels();
                 closeCencoConformacionModal();
-                showToast('✓ Conformación de turno guardada en Sheets y enviada a Telegram', 'bg-emerald-600');
 
-                await sendPayloadToGoogleSheets(Object.assign({
+                const res = await sendPayloadToGoogleSheets(Object.assign({
                     action: 'CENCO_GUARDAR_CONFORMACION',
                     conformacionResumen
                 }, shiftObj));
-                setTimeout(() => syncBootstrapFromCloud(false), 1200);
+                if (res && res.ok) {
+                    showToast('✓ Conformación de turno guardada en Sheets y enviada a Telegram', 'bg-emerald-600');
+                    setTimeout(() => syncBootstrapFromCloud(false), 1500);
+                } else {
+                    showToast('⚠️ Sin conexión con Sheets: Conformación guardada en cola local para sincronizar', 'bg-amber-600');
+                }
             } finally {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check-double"></i> Guardar Conformación de Turno (Sheets + Telegram)'; }
             }
@@ -19538,7 +19727,7 @@
             try { return JSON.parse(localStorage.getItem('pena_seguro_comercio_locales_v1') || '[]') || []; } catch (e) { return []; }
         }
         function saveComercioLocalesDB(list) {
-            localStorage.setItem('pena_seguro_comercio_locales_v1', JSON.stringify(Array.isArray(list) ? list : []));
+            safeLocalStorageSet('pena_seguro_comercio_locales_v1', JSON.stringify(Array.isArray(list) ? list : []));
         }
         function getComercioAlertasDB() {
             try { return JSON.parse(localStorage.getItem('pena_seguro_comercio_alertas_v1') || '[]') || []; } catch (e) { return []; }

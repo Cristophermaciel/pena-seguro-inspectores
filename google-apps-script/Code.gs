@@ -483,7 +483,8 @@ function doGet(e) {
     }
 
     if (action === "bootstrap" || action === "getCompletedTasks") {
-      return respuestaJSON(apiGetBootstrapData());
+      const forceFresh = Boolean(e && e.parameter && (e.parameter.fresh === "1" || e.parameter.nocache === "1"));
+      return respuestaJSON(apiGetBootstrapData(forceFresh));
     }
 
     if (action === "gpsLive") {
@@ -531,9 +532,9 @@ function doPost(e) {
 function ensureSheetsInitializedFast() {
   try {
     const cache = CacheService.getScriptCache();
-    if (cache.get("SHEETS_INIT_OK_V46") === "1") return;
+    if (cache.get("SHEETS_INIT_OK_V118") === "1") return;
     inicializarHojas();
-    cache.put("SHEETS_INIT_OK_V46", "1", 21600); // 6 horas
+    cache.put("SHEETS_INIT_OK_V118", "1", 21600); // 6 horas
   } catch (e) {
     inicializarHojas();
   }
@@ -1306,7 +1307,9 @@ function apiGetBootstrapData(forceRefresh) {
  */
 function apiHandleAction(payload) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(25000)) {
+    return { ok: false, error: "Servidor ocupado procesando otros registros. Reintente en unos segundos." };
+  }
 
   try {
     ensureSheetsInitializedFast();

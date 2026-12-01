@@ -1050,8 +1050,17 @@
         }
 
         async function fetchBootstrap() {
-            const res = await fetch(`${APPS_SCRIPT_URL}?action=bootstrap&t=${Date.now()}`, { cache: 'no-store' });
-            const data = await res.json();
+            const res = await fetch(`${APPS_SCRIPT_URL}?action=bootstrap&t=${Date.now()}`, {
+                method: 'GET',
+                mode: 'cors',
+                credentials: 'omit',
+                redirect: 'follow',
+                cache: 'no-store'
+            });
+            if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar datos`);
+            const raw = await res.text();
+            if (!raw || raw.trim().startsWith('<')) throw new Error('El servidor devolvió una respuesta inválida');
+            const data = JSON.parse(raw);
             if (!data || data.ok === false) throw new Error(data?.error || 'Error cargando datos');
             State.users = Array.isArray(data.users) ? data.users : [];
             State.mecheros = Array.isArray(data.intelMecheros) ? data.intelMecheros : [];
@@ -1069,10 +1078,17 @@
             const flatBody = Object.assign({ action }, payload || {});
             const res = await fetch(APPS_SCRIPT_URL, {
                 method: 'POST',
+                mode: 'cors',
+                credentials: 'omit',
+                redirect: 'follow',
+                cache: 'no-store',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify(flatBody)
             });
-            const data = await res.json();
+            if (!res.ok) throw new Error(`Error HTTP ${res.status} al guardar`);
+            const raw = await res.text();
+            if (!raw || raw.trim().startsWith('<')) throw new Error('El servidor devolvió una respuesta inválida al guardar');
+            const data = JSON.parse(raw);
             if (!data || data.ok === false) throw new Error(data?.error || 'Error en servidor');
             return data;
         }

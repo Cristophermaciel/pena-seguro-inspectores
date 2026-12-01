@@ -814,6 +814,10 @@
                 try {
                     const resp = await fetch(API_URL, {
                         method: 'POST',
+                        mode: 'cors',
+                        credentials: 'omit',
+                        redirect: 'follow',
+                        cache: 'no-store',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({
                             action: 'SOSAFE_REGISTRAR_ACCESO',
@@ -1000,6 +1004,10 @@
             try {
                 const resp = await fetch(API_URL, {
                     method: 'POST',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    redirect: 'follow',
+                    cache: 'no-store',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
                         action: 'SOSAFE_CREAR_REPORTE',
@@ -1017,7 +1025,10 @@
                         fotosBase64: State.reportFotos
                     })
                 });
-                const json = await resp.json();
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const rawTxt = await resp.text();
+                if (!rawTxt || rawTxt.trim().startsWith('<')) throw new Error('Respuesta inválida del servidor');
+                const json = JSON.parse(rawTxt);
                 if (json && json.ok) {
                     const createdRep = {
                         id: json.id || ('SOS-' + String(Date.now()).slice(-4)),
@@ -1052,7 +1063,13 @@
         async function loadMySosafeReports(notify = false) {
             if (!State.vecino || !State.vecino.rut) return;
             try {
-                const resp = await fetch(`${API_URL}?action=sosafePublic&rut=${encodeURIComponent(State.vecino.rut)}`);
+                const resp = await fetch(`${API_URL}?action=sosafePublic&rut=${encodeURIComponent(State.vecino.rut)}&_t=${Date.now()}`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    redirect: 'follow',
+                    cache: 'no-store'
+                });
                 const data = await resp.json();
                 if (data && data.ok) {
                     State.myReports = Array.isArray(data.myReports) ? data.myReports : [];
