@@ -10640,20 +10640,61 @@
         function getCencoIncidentsDB() {
             try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_INCIDENTS)) || []; } catch (e) { return []; }
         }
+        function sanitizeCencoRecordForStorage(rec, stripAllDataUrls = false) {
+            if (!rec || typeof rec !== 'object') return rec;
+            const clean = Object.assign({}, rec);
+            delete clean.imagenesBase64;
+            delete clean.nuevasImagenesBase64;
+            delete clean.fotoBase64;
+            delete clean.pdfBase64;
+            if (Array.isArray(clean.imagenes)) {
+                clean.imagenes = clean.imagenes.filter(u => {
+                    if (!u) return false;
+                    const isData = String(u).startsWith('data:');
+                    return stripAllDataUrls ? !isData : true;
+                });
+            }
+            return clean;
+        }
         function saveCencoIncidentsDB(list) {
-            localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(list.slice(0, 350)));
+            const arr = Array.isArray(list) ? list.slice(0, 300) : [];
+            const cleaned = arr.map((item, idx) => sanitizeCencoRecordForStorage(item, idx >= 2));
+            try {
+                localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(cleaned));
+            } catch (e) {
+                try {
+                    const slim = arr.slice(0, 180).map(item => sanitizeCencoRecordForStorage(item, true));
+                    localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(slim));
+                } catch (e2) {
+                    try {
+                        const minimal = arr.slice(0, 80).map(item => sanitizeCencoRecordForStorage(item, true));
+                        localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(minimal));
+                    } catch (ignore) {}
+                }
+            }
         }
         function getCencoShiftsDB() {
             try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_SHIFTS)) || []; } catch (e) { return []; }
         }
         function saveCencoShiftsDB(list) {
-            localStorage.setItem(STORAGE_KEYS.CENCO_SHIFTS, JSON.stringify(list.slice(0, 100)));
+            try {
+                localStorage.setItem(STORAGE_KEYS.CENCO_SHIFTS, JSON.stringify((list || []).slice(0, 100)));
+            } catch (e) {}
         }
         function getCencoCctvAlertsDB() {
             try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_CCTV_ALERTS)) || []; } catch (e) { return []; }
         }
         function saveCencoCctvAlertsDB(list) {
-            localStorage.setItem(STORAGE_KEYS.CENCO_CCTV_ALERTS, JSON.stringify(list.slice(0, 150)));
+            const arr = Array.isArray(list) ? list.slice(0, 150) : [];
+            const cleaned = arr.map((item, idx) => sanitizeCencoRecordForStorage(item, idx >= 2));
+            try {
+                localStorage.setItem(STORAGE_KEYS.CENCO_CCTV_ALERTS, JSON.stringify(cleaned));
+            } catch (e) {
+                try {
+                    const slim = arr.slice(0, 60).map(item => sanitizeCencoRecordForStorage(item, true));
+                    localStorage.setItem(STORAGE_KEYS.CENCO_CCTV_ALERTS, JSON.stringify(slim));
+                } catch (ignore) {}
+            }
         }
         function mergeDefaultJjvvCameras(list) {
             const base = Array.isArray(list) ? list.slice() : [];
@@ -12920,7 +12961,9 @@
                 };
 
                 const list = getCencoIncidentsDB();
-                list.unshift(Object.assign({}, payload, { imagenes: imgsB64 }));
+                const localInc = Object.assign({}, payload, { imagenes: imgsB64 });
+                delete localInc.imagenesBase64;
+                list.unshift(localInc);
                 saveCencoIncidentsDB(list);
 
                 e.target.reset();
@@ -12935,6 +12978,7 @@
                     const targetInc = updatedList.find(x => x.folioId === folioId);
                     if (targetInc) {
                         targetInc.imagenes = res.imagenes;
+                        delete targetInc.imagenesBase64;
                         saveCencoIncidentsDB(updatedList);
                         renderAllCencoPanels();
                         renderMalloquitoModule();
