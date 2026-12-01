@@ -8743,7 +8743,7 @@
         async function postPayloadToScriptUrl(scriptUrl, payload) {
             const bodyStr = JSON.stringify(payload);
             const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
+            const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 60000) : null;
             let res;
             try {
                 res = await fetch(scriptUrl, {
@@ -17567,7 +17567,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v120';
+            const TARGET_STORAGE_VER = 'v121';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -17608,7 +17608,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v120') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v121') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);

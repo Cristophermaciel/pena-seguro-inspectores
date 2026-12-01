@@ -2563,6 +2563,8 @@ function apiHandleAction(payload) {
         const scanT = Math.min(80, lastRowT - 1);
         const startRowT = lastRowT - scanT + 1;
         const rowsT = shInspTurnos.getRange(startRowT, 1, scanT, 17).getValues();
+        const closingRango = String(payload.rangoHorario || "").trim().toUpperCase();
+        const nowCloseMs = Date.now();
         for (let i = 0; i < rowsT.length; i++) {
           const r = rowsT[i];
           const tid = String(r[0] || "").trim();
@@ -2572,6 +2574,15 @@ function apiHandleAction(payload) {
           const mov = String(r[4] || "").trim();
           const nk = normVeh(mov);
           const match = (tid && cierreByTid[tid]) || (nk && cierreByMov[nk]) || null;
+          const rowRango = String(r[3] || "").trim().toUpperCase();
+          // Proteger checklists del turno entrante (otro rango horario o iniciados hace < 2h) si no están en vehiculosCierre
+          if (!match) {
+            if (closingRango && rowRango && rowRango !== closingRango) continue;
+            if (tid.indexOf("T-") === 0) {
+              const tStartMs = (r[1] instanceof Date) ? r[1].getTime() : Date.parse(String(r[1] || ""));
+              if (!isNaN(tStartMs) && (nowCloseMs - tStartMs) < 2 * 60 * 60 * 1000) continue;
+            }
+          }
           const kmIni = Number(r[6] || (match ? match.kmInicial : 0) || 0);
           const kmTerm = match && Number(match.kmTermino || 0) > 0 ? Number(match.kmTermino) : kmIni;
           const kmRec = kmTerm > kmIni ? (kmTerm - kmIni) : 0;
