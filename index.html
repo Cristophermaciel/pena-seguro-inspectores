@@ -5738,17 +5738,6 @@
                             { id: "moto_mec_escape_fugas", label: "Escape / Silenciador y Fugas de aceite o combustible" },
                             { id: "moto_mec_espejos", label: "Espejos retrovisores, pata de apoyo, estanque y carenado" }
                         ]
-                    },
-                    {
-                        title: "5. EPP Motorista",
-                        icon: "fa-helmet-safety",
-                        defaultOptions: ["Porta", "No porta"],
-                        items: [
-                            { id: "moto_epp_casco", label: "Casco certificado", options: ["Porta", "No porta"], noDetail: true },
-                            { id: "moto_epp_guantes", label: "Guantes de motorista", options: ["Porta", "No porta"], noDetail: true },
-                            { id: "moto_epp_rodilleras", label: "Rodilleras / Protecciones", options: ["Porta", "No porta"], noDetail: true },
-                            { id: "moto_seg_chalecos", label: "Chaleco reflectante de alta visibilidad", options: ["Porta", "No porta"], noDetail: true }
-                        ]
                     }
                 ];
             } else {
@@ -5810,20 +5799,7 @@
                         ]
                     },
                     {
-                        title: "5. Equipamiento de Emergencia y Seguridad",
-                        icon: "fa-kit-medical",
-                        defaultOptions: ["Porta", "No porta"],
-                        items: [
-                            { id: "auto_seg_extintor", label: "Extintor con carga vigente", options: ["Con Carga", "Sin Carga", "Vencido"], noDetail: true },
-                            { id: "auto_seg_botiquin", label: "Botiquín de primeros auxilios completo", options: ["Completo", "Faltan Implementos"], noDetail: true },
-                            { id: "auto_seg_conos", label: "Conos de seguridad", options: ["Porta 4 Conos", "Menos de 4 Conos", "No porta"], noDetail: true },
-                            { id: "auto_seg_triangulos", label: "Triángulo de seguridad", options: ["Porta Triángulo", "No porta Triángulo"], noDetail: true },
-                            { id: "auto_seg_chalecos", label: "Chalecos reflectantes de alta visibilidad", options: ["Porta", "No porta"], noDetail: true },
-                            { id: "auto_seg_linterna", label: "Linterna táctica y Cables puente batería", options: ["Porta", "No porta"], noDetail: true }
-                        ]
-                    },
-                    {
-                        title: "6. Carrocería, Vidrios e Interior",
+                        title: "5. Carrocería, Vidrios e Interior",
                         icon: "fa-car",
                         defaultOptions: ["Bueno", "Malo"],
                         items: [
@@ -17567,7 +17543,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v121';
+            const TARGET_STORAGE_VER = 'v122';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -17608,7 +17584,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v121') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v122') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);

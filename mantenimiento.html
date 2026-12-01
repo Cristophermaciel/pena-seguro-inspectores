@@ -306,6 +306,16 @@
                             <option value="RESUELTO">🟢 Historial Resueltas</option>
                             <option value="ALL">Todas</option>
                         </select>
+                        <select id="alert-filter-date" onchange="renderAlertasTab()" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-bold">
+                            <option value="ALL">📅 Todas las Fechas</option>
+                            <option value="TODAY">📅 Solo Hoy</option>
+                        </select>
+                        <select id="alert-filter-turno" onchange="renderAlertasTab()" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-bold">
+                            <option value="ALL">🕒 Todos los Turnos</option>
+                            <option value="MANANA">🌅 Turno Mañana</option>
+                            <option value="TARDE">☀️ Turno Tarde</option>
+                            <option value="NOCHE">🌙 Turno Noche</option>
+                        </select>
                         <select id="alert-filter-unit" onchange="renderAlertasTab()" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-bold">
                             <option value="ALL">🚘 Todas las Unidades</option>
                         </select>
@@ -320,7 +330,7 @@
                         </select>
                     </div>
                 </div>
-                <div id="alertas-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+                <div id="alertas-list" class="space-y-4"></div>
             </section>
 
             <!-- ========================================================== -->
@@ -1294,101 +1304,219 @@
             switchTab('reportes');
         }
 
+        function resolveAlertShiftSlot(a, dateInfo) {
+            const aMov = String(a?.movil || '').trim().toUpperCase();
+            if (aMov && Array.isArray(State.shifts) && State.shifts.length > 0) {
+                const matchShift = State.shifts.find(s => {
+                    if (!s || String(s.movil || '').trim().toUpperCase() !== aMov) return false;
+                    if (a.fecha && s.fechaInicio && String(a.fecha).trim() === String(s.fechaInicio).trim()) return true;
+                    const sInfo = parseShiftDateInfo(s);
+                    return sInfo.dayKey === dateInfo.dayKey && Math.abs((sInfo.ts || 0) - (dateInfo.ts || 0)) <= 2 * 60 * 60 * 1000;
+                });
+                if (matchShift && matchShift.rangoHorario) {
+                    return normalizeShiftSlot(matchShift.rangoHorario, dateInfo.hour);
+                }
+            }
+            return normalizeShiftSlot(a?.rangoHorario || '', dateInfo.hour);
+        }
+
+        function populateAlertDateFilterOptions(enrichedAll) {
+            const sel = document.getElementById('alert-filter-date');
+            if (!sel) return;
+            const cur = sel.value || 'ALL';
+            const dayMap = new Map();
+            enrichedAll.forEach(item => {
+                if (!dayMap.has(item.dateInfo.dayKey)) dayMap.set(item.dateInfo.dayKey, item.dateInfo.dayLabel);
+            });
+            const sortedDays = [...dayMap.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+            sel.innerHTML = `<option value="ALL">📅 Todas las Fechas</option><option value="TODAY">📅 Solo Hoy</option>` +
+                sortedDays.map(([dk, lbl]) => `<option value="${esc(dk)}">📅 ${esc(lbl)}</option>`).join('');
+            if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+        }
+
+        function renderAlertCardHtml(a, slotMeta) {
+            const isRes = isAlertResolved(a);
+            const prio = String(a.prioridad || 'MEDIA').toUpperCase();
+            const prioCls = prio.includes('CRIT') ? 'bg-red-600 text-white' : (prio === 'ALTA' ? 'bg-orange-500 text-slate-950' : 'bg-amber-400/25 text-amber-200 border border-amber-400/40');
+            const thumb = driveThumbUrl(a.foto);
+            const { baseLabel, exactPart } = splitAlertItemAndPart(a.itemLabel);
+            return `
+                <div class="glass-card rounded-2xl p-4 space-y-2.5 text-xs border ${isRes ? 'border-emerald-500/40' : (prio.includes('CRIT') ? 'border-red-500/60' : 'border-amber-500/45')}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${prioCls}">${esc(prio)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/35">${esc(formatAlertCategory(a.categoria))}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black border ${slotMeta.badgeCls}">${slotMeta.icon} ${esc(slotMeta.title)}</span>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${isRes ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-red-500/20 text-red-300 border border-red-500/40'}">${isRes ? '🟢 RESUELTO' : '🔴 PENDIENTE'}</span>
+                    </div>
+
+                    <div class="flex items-start gap-3">
+                        ${thumb ? `<a href="${esc(a.foto)}" target="_blank" rel="noopener" title="Ver fotografía completa de la falla" class="shrink-0 w-24 h-24 rounded-xl overflow-hidden border border-slate-500 bg-slate-950 hover:border-cyan-400 transition block relative"><img src="${esc(thumb)}" alt="Falla" class="w-full h-full object-contain bg-slate-950" onerror="this.parentElement.style.display='none'"><span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-[9px] text-white font-bold">🔍</span></a>` : ''}
+                        <div class="flex-1 min-w-0 space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-sm font-black text-white">${esc(a.movil || 'Unidad')}</span>
+                                ${a.cuadrante ? `<span class="text-[11px] font-bold text-cyan-300">• ${esc(a.cuadrante)}</span>` : ''}
+                                <span class="font-mono text-[10px] text-slate-400 ml-auto">${esc(a.id)}</span>
+                            </div>
+                            <div class="text-[13px] font-black text-rose-300 leading-snug">
+                                ${esc(baseLabel)}
+                                ${a.estadoReportado ? `<span class="ml-1.5 inline-block px-2 py-0.5 rounded-md bg-red-600/35 border border-red-400/50 text-red-200 text-[11px] font-black">${esc(a.estadoReportado)}</span>` : ''}
+                            </div>
+                            ${exactPart ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 text-[11px] font-black text-amber-200"><i class="fa-solid fa-location-crosshairs text-amber-400"></i> Parte exacta: ${esc(exactPart)}</div>` : ''}
+                        </div>
+                    </div>
+
+                    ${a.accionRecomendada ? `
+                        <div class="rounded-xl bg-blue-950/65 border border-sky-400/35 px-3 py-2 text-[12px] font-black text-sky-200 flex items-center gap-2">
+                            <i class="fa-solid fa-wrench text-sky-400"></i>
+                            <span>${esc(a.accionRecomendada)}</span>
+                        </div>
+                    ` : ''}
+
+                    ${a.observaciones ? `
+                        <div class="rounded-xl bg-slate-900/80 border border-slate-700/80 p-2.5 text-[11px] text-slate-200">
+                            <strong class="text-amber-300">Observación del Inspector:</strong> ${esc(a.observaciones)}
+                        </div>
+                    ` : ''}
+
+                    <div class="text-[10px] text-slate-300 space-y-0.5 pt-1 border-t border-slate-700/60">
+                        <div><i class="fa-solid fa-user-shield text-cyan-400 mr-1"></i> Reportado por: <strong class="text-white">${esc(a.inspector || '-')}</strong></div>
+                        <div><i class="fa-regular fa-clock text-slate-400 mr-1"></i> ${esc(a.fecha || '')}</div>
+                    </div>
+
+                    ${isRes ? `
+                        <div class="rounded-xl bg-emerald-950/55 border border-emerald-500/35 p-2.5 text-[11px] text-emerald-200 space-y-1">
+                            <div><strong>Resolución (${esc(a.resueltoPor || 'Mantenimiento')}):</strong> ${esc(a.notaResolucion || 'Resuelto')}</div>
+                            ${a.fechaResolucion ? `<div class="text-[10px] text-emerald-300/80">${esc(a.fechaResolucion)}</div>` : ''}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button type="button" onclick="sendAlertOrderWhatsApp('${esc(a.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-green-600/85 hover:bg-green-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
+                                <i class="fa-brands fa-whatsapp"></i> Reenviar Orden WhatsApp
+                            </button>
+                            <button type="button" onclick="openAlertInFicha('${esc(a.id)}')" class="py-2 px-3 rounded-xl bg-sky-600/35 hover:bg-sky-600 text-sky-100 hover:text-white border border-sky-400/40 font-black text-[11px] flex items-center gap-1">
+                                <i class="fa-solid fa-envelope"></i> Ficha
+                            </button>
+                        </div>
+                    ` : `
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button type="button" onclick="resolveFleetAlert('${esc(a.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
+                                <i class="fa-solid fa-check-double"></i> Marcar Resuelta
+                            </button>
+                            <button type="button" onclick="sendAlertOrderWhatsApp('${esc(a.id)}')" class="py-2 px-3 rounded-xl bg-green-600 hover:bg-green-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
+                                <i class="fa-brands fa-whatsapp"></i> Orden
+                            </button>
+                            <button type="button" onclick="openAlertInFicha('${esc(a.id)}')" class="py-2 px-3 rounded-xl bg-sky-600/35 hover:bg-sky-600 text-sky-100 hover:text-white border border-sky-400/40 font-black text-[11px] flex items-center gap-1">
+                                <i class="fa-solid fa-envelope"></i> Ficha
+                            </button>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
         function renderAlertasTab() {
             const fSt = document.getElementById('alert-filter-status')?.value || 'PENDIENTE';
+            const fDate = document.getElementById('alert-filter-date')?.value || 'ALL';
+            const fTurno = document.getElementById('alert-filter-turno')?.value || 'ALL';
             const fUnit = document.getElementById('alert-filter-unit')?.value || 'ALL';
             const fCat = document.getElementById('alert-filter-cat')?.value || 'ALL';
-            const list = State.alerts.filter(a => {
-                const isRes = isAlertResolved(a);
-                if (fSt === 'PENDIENTE' && isRes) return false;
-                if (fSt === 'RESUELTO' && !isRes) return false;
-                if (fUnit !== 'ALL' && String(a.movil || '').trim().toUpperCase() !== fUnit.toUpperCase()) return false;
-                if (fCat !== 'ALL' && String(a.categoria || '').trim().toUpperCase() !== fCat.toUpperCase()) return false;
+            const today = new Date();
+            const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+            const enrichedAll = (State.alerts || []).map(a => {
+                const dateInfo = parseShiftDateInfo({ fechaInicio: a.fecha });
+                const shiftSlot = resolveAlertShiftSlot(a, dateInfo);
+                return { a, dateInfo, shiftSlot, isRes: isAlertResolved(a) };
+            });
+            populateAlertDateFilterOptions(enrichedAll);
+
+            const filtered = enrichedAll.filter(item => {
+                if (fSt === 'PENDIENTE' && item.isRes) return false;
+                if (fSt === 'RESUELTO' && !item.isRes) return false;
+                if (fDate === 'TODAY' && item.dateInfo.dayKey !== todayKey) return false;
+                if (fDate !== 'ALL' && fDate !== 'TODAY' && item.dateInfo.dayKey !== fDate) return false;
+                if (fTurno !== 'ALL' && item.shiftSlot !== fTurno) return false;
+                if (fUnit !== 'ALL' && String(item.a.movil || '').trim().toUpperCase() !== fUnit.toUpperCase()) return false;
+                if (fCat !== 'ALL' && String(item.a.categoria || '').trim().toUpperCase() !== fCat.toUpperCase()) return false;
                 return true;
             });
+
             const el = document.getElementById('alertas-list');
-            if (list.length === 0) {
-                el.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-xs text-slate-300">No hay alertas de flota en este filtro.</div>`;
+            if (filtered.length === 0) {
+                el.innerHTML = `<div class="glass-card rounded-2xl p-8 text-center text-xs text-slate-300">No hay alertas de flota en este filtro.</div>`;
                 return;
             }
-            el.innerHTML = list.map(a => {
-                const isRes = isAlertResolved(a);
-                const prio = String(a.prioridad || 'MEDIA').toUpperCase();
-                const prioCls = prio.includes('CRIT') ? 'bg-red-600 text-white' : (prio === 'ALTA' ? 'bg-orange-500 text-slate-950' : 'bg-amber-400/25 text-amber-200 border border-amber-400/40');
-                const thumb = driveThumbUrl(a.foto);
-                const { baseLabel, exactPart } = splitAlertItemAndPart(a.itemLabel);
+
+            // Agrupar por Día (más reciente primero) y dentro de cada día por Turno (Mañana -> Tarde -> Noche)
+            const dayGroupsMap = new Map();
+            filtered.forEach(item => {
+                const dk = item.dateInfo.dayKey;
+                if (!dayGroupsMap.has(dk)) dayGroupsMap.set(dk, { dayInfo: item.dateInfo, slots: new Map() });
+                const dg = dayGroupsMap.get(dk);
+                if (!dg.slots.has(item.shiftSlot)) dg.slots.set(item.shiftSlot, []);
+                dg.slots.get(item.shiftSlot).push(item);
+            });
+
+            const sortedDayGroups = [...dayGroupsMap.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+
+            el.innerHTML = sortedDayGroups.map(([, dg]) => {
+                const allDayItems = [...dg.slots.values()].flat();
+                const dayPend = allDayItems.filter(x => !x.isRes).length;
+                const dayRes = allDayItems.length - dayPend;
+
+                const sortedSlots = [...dg.slots.entries()].sort((a, b) => {
+                    const ordA = SHIFT_SLOT_META[a[0]]?.order || 99;
+                    const ordB = SHIFT_SLOT_META[b[0]]?.order || 99;
+                    return ordA - ordB;
+                });
+
+                const slotsHtml = sortedSlots.map(([slotKey, slotItems]) => {
+                    slotItems.sort((a, b) => b.dateInfo.ts - a.dateInfo.ts);
+                    const meta = SHIFT_SLOT_META[slotKey] || {
+                        order: 99,
+                        title: `Turno ${slotKey}`,
+                        schedule: '',
+                        icon: '🕒',
+                        badgeCls: 'bg-slate-700/60 text-slate-200 border-slate-500/40',
+                        wrapCls: 'border-slate-700/70 bg-slate-900/35'
+                    };
+                    const slotPend = slotItems.filter(x => !x.isRes).length;
+                    const cardsHtml = slotItems.map(x => renderAlertCardHtml(x.a, meta)).join('');
+                    return `
+                        <div class="rounded-2xl border p-3.5 space-y-3 ${meta.wrapCls}">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-3 py-1 rounded-xl border text-xs font-black ${meta.badgeCls}">${meta.icon} ${esc(meta.title)}</span>
+                                    ${meta.schedule ? `<span class="text-[11px] font-semibold text-slate-300">${esc(meta.schedule)}</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-2 text-[11px] font-bold">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-slate-900/90 text-white border border-slate-700">${slotItems.length} ${slotItems.length === 1 ? 'alerta' : 'alertas'}</span>
+                                    ${slotPend > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-red-500/25 text-red-200 border border-red-400/40">🔴 ${slotPend} pendiente(s)</span>` : `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">🟢 Todo resuelto</span>`}
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${cardsHtml}</div>
+                        </div>`;
+                }).join('');
+
                 return `
-                    <div class="glass-card rounded-2xl p-4 space-y-2.5 text-xs border ${isRes ? 'border-emerald-500/40' : (prio.includes('CRIT') ? 'border-red-500/60' : 'border-amber-500/45')}">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${prioCls}">${esc(prio)}</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/35">${esc(formatAlertCategory(a.categoria))}</span>
+                    <div class="glass-card rounded-2xl p-4 space-y-4 border border-cyan-500/35">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-700/80">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-black">
+                                    <i class="fa-regular fa-calendar mr-1.5"></i>${esc(dg.dayInfo.dayLabel)}
+                                </span>
+                                ${dg.dayInfo.dayTag ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/45 text-amber-200 text-[10px] font-black">${esc(dg.dayInfo.dayTag)}</span>` : ''}
+                                <span class="text-[11px] text-slate-400 font-mono">${esc(dg.dayInfo.dateShort)}</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${isRes ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-red-500/20 text-red-300 border border-red-500/40'}">${isRes ? '🟢 RESUELTO' : '🔴 PENDIENTE'}</span>
-                        </div>
-
-                        <div class="flex items-start gap-3">
-                            ${thumb ? `<a href="${esc(a.foto)}" target="_blank" rel="noopener" title="Ver fotografía completa de la falla" class="shrink-0 w-24 h-24 rounded-xl overflow-hidden border border-slate-500 bg-slate-950 hover:border-cyan-400 transition block relative"><img src="${esc(thumb)}" alt="Falla" class="w-full h-full object-contain bg-slate-950" onerror="this.parentElement.style.display='none'"><span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-[9px] text-white font-bold">🔍</span></a>` : ''}
-                            <div class="flex-1 min-w-0 space-y-1.5">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="text-sm font-black text-white">${esc(a.movil || 'Unidad')}</span>
-                                    ${a.cuadrante ? `<span class="text-[11px] font-bold text-cyan-300">• ${esc(a.cuadrante)}</span>` : ''}
-                                    <span class="font-mono text-[10px] text-slate-400 ml-auto">${esc(a.id)}</span>
-                                </div>
-                                <div class="text-[13px] font-black text-rose-300 leading-snug">
-                                    ${esc(baseLabel)}
-                                    ${a.estadoReportado ? `<span class="ml-1.5 inline-block px-2 py-0.5 rounded-md bg-red-600/35 border border-red-400/50 text-red-200 text-[11px] font-black">${esc(a.estadoReportado)}</span>` : ''}
-                                </div>
-                                ${exactPart ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 text-[11px] font-black text-amber-200"><i class="fa-solid fa-location-crosshairs text-amber-400"></i> Parte exacta: ${esc(exactPart)}</div>` : ''}
+                            <div class="flex items-center gap-2 text-[11px] font-bold">
+                                <span class="px-2.5 py-0.5 rounded-full bg-slate-900/90 text-white border border-slate-700">${allDayItems.length} ${allDayItems.length === 1 ? 'alerta' : 'alertas'}</span>
+                                ${dayRes > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">🟢 ${dayRes} resueltas</span>` : ''}
+                                ${dayPend > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-200 border border-red-400/40">🔴 ${dayPend} pendientes</span>` : ''}
                             </div>
                         </div>
-
-                        ${a.accionRecomendada ? `
-                            <div class="rounded-xl bg-blue-950/65 border border-sky-400/35 px-3 py-2 text-[12px] font-black text-sky-200 flex items-center gap-2">
-                                <i class="fa-solid fa-wrench text-sky-400"></i>
-                                <span>${esc(a.accionRecomendada)}</span>
-                            </div>
-                        ` : ''}
-
-                        ${a.observaciones ? `
-                            <div class="rounded-xl bg-slate-900/80 border border-slate-700/80 p-2.5 text-[11px] text-slate-200">
-                                <strong class="text-amber-300">Observación del Inspector:</strong> ${esc(a.observaciones)}
-                            </div>
-                        ` : ''}
-
-                        <div class="text-[10px] text-slate-300 space-y-0.5 pt-1 border-t border-slate-700/60">
-                            <div><i class="fa-solid fa-user-shield text-cyan-400 mr-1"></i> Reportado por: <strong class="text-white">${esc(a.inspector || '-')}</strong></div>
-                            <div><i class="fa-regular fa-clock text-slate-400 mr-1"></i> ${esc(a.fecha || '')}</div>
-                        </div>
-
-                        ${isRes ? `
-                            <div class="rounded-xl bg-emerald-950/55 border border-emerald-500/35 p-2.5 text-[11px] text-emerald-200 space-y-1">
-                                <div><strong>Resolución (${esc(a.resueltoPor || 'Mantenimiento')}):</strong> ${esc(a.notaResolucion || 'Resuelto')}</div>
-                                ${a.fechaResolucion ? `<div class="text-[10px] text-emerald-300/80">${esc(a.fechaResolucion)}</div>` : ''}
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2 pt-1">
-                                <button type="button" onclick="sendAlertOrderWhatsApp('${esc(a.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-green-600/85 hover:bg-green-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
-                                    <i class="fa-brands fa-whatsapp"></i> Reenviar Orden WhatsApp
-                                </button>
-                                <button type="button" onclick="openAlertInFicha('${esc(a.id)}')" class="py-2 px-3 rounded-xl bg-sky-600/35 hover:bg-sky-600 text-sky-100 hover:text-white border border-sky-400/40 font-black text-[11px] flex items-center gap-1">
-                                    <i class="fa-solid fa-envelope"></i> Ficha
-                                </button>
-                            </div>
-                        ` : `
-                            <div class="flex flex-wrap items-center gap-2 pt-1">
-                                <button type="button" onclick="resolveFleetAlert('${esc(a.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
-                                    <i class="fa-solid fa-check-double"></i> Marcar Resuelta
-                                </button>
-                                <button type="button" onclick="sendAlertOrderWhatsApp('${esc(a.id)}')" class="py-2 px-3 rounded-xl bg-green-600 hover:bg-green-500 text-white font-black text-[11px] flex items-center gap-1.5 shadow">
-                                    <i class="fa-brands fa-whatsapp"></i> Orden
-                                </button>
-                                <button type="button" onclick="openAlertInFicha('${esc(a.id)}')" class="py-2 px-3 rounded-xl bg-sky-600/35 hover:bg-sky-600 text-sky-100 hover:text-white border border-sky-400/40 font-black text-[11px] flex items-center gap-1">
-                                    <i class="fa-solid fa-envelope"></i> Ficha
-                                </button>
-                            </div>
-                        `}
-                    </div>
-                `;
+                        <div class="space-y-3">${slotsHtml}</div>
+                    </div>`;
             }).join('');
         }
 
