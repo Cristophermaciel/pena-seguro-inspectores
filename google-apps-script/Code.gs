@@ -3033,6 +3033,15 @@ function apiHandleAction(payload) {
       }
 
       shBit.getRange(rowIndex, 4).setValue(newEstado);
+      // Permitir edición de campos estipulados del procedimiento (Categoría, Subcategoría, Prioridad, Cuadrante, Dirección, Denunciante, Teléfono, Detalle)
+      if (payload.prioridad !== undefined) shBit.getRange(rowIndex, 5).setValue(String(payload.prioridad).trim());
+      if (payload.categoria !== undefined) shBit.getRange(rowIndex, 6).setValue(String(payload.categoria).trim());
+      if (payload.subcategoria !== undefined) shBit.getRange(rowIndex, 7).setValue(String(payload.subcategoria).trim());
+      if (payload.cuadrante !== undefined) shBit.getRange(rowIndex, 8).setValue(String(payload.cuadrante).trim());
+      if (payload.direccion !== undefined) shBit.getRange(rowIndex, 9).setValue(String(payload.direccion).trim());
+      if (payload.denunciante !== undefined) shBit.getRange(rowIndex, 11).setValue(String(payload.denunciante).trim());
+      if (payload.telefono !== undefined) shBit.getRange(rowIndex, 12).setValue(String(payload.telefono).trim());
+      if (payload.detalle !== undefined) shBit.getRange(rowIndex, 13).setValue(String(payload.detalle).trim());
       shBit.getRange(rowIndex, 15, 1, 7).setValues([[
         newDespachador,
         newMoviles,

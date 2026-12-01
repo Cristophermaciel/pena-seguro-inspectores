@@ -16222,12 +16222,74 @@
                 <button type="button" onclick="quickAdvanceCencoStatus('${inc.folioId}', 'EN_LUGAR')" class="cad-surface border cad-border hover:border-blue-400 cad-text text-[11px] font-bold px-2.5 py-1.5 rounded-md">En Lugar</button>
                 <button type="button" onclick="quickAdvanceCencoStatus('${inc.folioId}', 'EN_PROCEDIMIENTO')" class="cad-surface border cad-border hover:border-indigo-400 cad-text text-[11px] font-bold px-2.5 py-1.5 rounded-md">En Proc.</button>
                 <button type="button" onclick="quickFinishCencoFolio('${inc.folioId}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-md">Cerrar Procedimiento</button>
+                <button type="button" onclick="toggleCencoFolioEdit('${inc.folioId}')" class="bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-400/50 text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-pen-to-square mr-1"></i>Editar</button>
             `;
 
             const imgs = inc.imagenes || [];
             const hist = inc.historial || [];
 
             document.getElementById('cenco-modal-folio-body').innerHTML = `
+                <!-- Formulario inline de edición del procedimiento (v124) -->
+                <form id="cenco-folio-edit-panel" class="hidden cad-elevated border-2 border-amber-400/60 rounded-xl p-3 space-y-2.5" onsubmit="saveCencoFolioEdits(event, '${inc.folioId}')">
+                    <div class="flex items-center justify-between border-b cad-border pb-1.5">
+                        <span class="text-[11px] font-black uppercase text-amber-300"><i class="fa-solid fa-pen-to-square mr-1"></i> Editar Procedimiento ${escCcHtml(inc.folioId)}</span>
+                        <button type="button" onclick="toggleCencoFolioEdit('${inc.folioId}')" class="text-[11px] cad-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase cad-muted mb-0.5">Categoría</label>
+                            <select id="edit-folio-cat" onchange="onEditFolioCategoryChange(this.value)" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs font-bold"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase cad-muted mb-0.5">Subcategoría</label>
+                            <select id="edit-folio-sub" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs font-bold"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase cad-muted mb-0.5">Prioridad</label>
+                            <select id="edit-folio-prio" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs font-bold">
+                                <option value="CRITICA">CRÍTICA</option>
+                                <option value="ALTA">ALTA</option>
+                                <option value="MEDIA">MEDIA</option>
+                                <option value="BAJA">BAJA</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase cad-muted mb-0.5">Cuadrante</label>
+                            <select id="edit-folio-quad" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs font-bold">
+                                <option value="252A">252A</option><option value="252B">252B</option><option value="252C">252C</option>
+                                <option value="253A">253A</option><option value="253B">253B</option>
+                                <option value="SRA">SRA</option><option value="SRB">SRB</option><option value="SRA1">SRA1</option>
+                                <option value="VOLANTE">VOLANTE</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-bold uppercase cad-muted mb-0.5">Dirección / Lugar</label>
+                            <input type="text" id="edit-folio-dir" value="${escCcHtml(inc.direccion || '')}" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase cad-muted mb-0.5">Denunciante</label>
+                            <input type="text" id="edit-folio-den" value="${escCcHtml(inc.denunciante || '')}" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase cad-muted mb-0.5">Teléfono</label>
+                            <input type="text" id="edit-folio-tel" value="${escCcHtml(inc.telefono || '')}" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs font-mono">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-bold uppercase cad-muted mb-0.5">Descripción inicial / Relato</label>
+                            <textarea id="edit-folio-det" rows="3" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs">${escCcHtml(inc.detalle || '')}</textarea>
+                        </div>
+                        ${inc.resolucion ? `
+                        <div class="sm:col-span-2">
+                            <label class="block text-[10px] font-bold uppercase text-emerald-400 mb-0.5">Resolución de Cierre</label>
+                            <textarea id="edit-folio-res" rows="2" class="w-full px-2.5 py-1.5 rounded-lg cad-surface border cad-border cad-text text-xs">${escCcHtml(inc.resolucion || '')}</textarea>
+                        </div>` : ''}
+                    </div>
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        <button type="button" onclick="toggleCencoFolioEdit('${inc.folioId}')" class="px-3 py-1.5 rounded-lg cad-surface border cad-border cad-text text-[11px] font-bold">Cancelar</button>
+                        <button type="submit" id="btn-save-folio-edit" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black"><i class="fa-solid fa-floppy-disk mr-1"></i>Guardar Cambios</button>
+                    </div>
+                </form>
+
                 <div class="cad-elevated border cad-border rounded-lg p-3 space-y-2">
                     <div class="grid grid-cols-2 gap-2 text-[11px]">
                         <div><span class="cad-muted">Creación:</span> <strong class="cad-text">${inc.fechaIngreso}</strong></div>
@@ -16282,6 +16344,143 @@
 
         function closeCencoFolioModal() {
             document.getElementById('cad-bitacora-drawer-backdrop')?.classList.add('hidden');
+        }
+
+        function onEditFolioCategoryChange(catVal, preselectSub = '') {
+            const subSel = document.getElementById('edit-folio-sub');
+            if (!subSel) return;
+            const cats = typeof getEffectiveCencoCategories === 'function' ? getEffectiveCencoCategories() : (CENCO_CATEGORIES || {});
+            const subs = Array.isArray(cats[catVal]) ? cats[catVal].slice() : [];
+            if (preselectSub && !subs.includes(preselectSub)) subs.unshift(preselectSub);
+            if (subs.length === 0) subs.push(preselectSub || 'General');
+            subSel.innerHTML = subs.map(s => `<option value="${escCcHtml(s)}">${escCcHtml(s)}</option>`).join('');
+            if (preselectSub) subSel.value = preselectSub;
+        }
+
+        function toggleCencoFolioEdit(folioId) {
+            const panel = document.getElementById('cenco-folio-edit-panel');
+            if (!panel) return;
+            const willOpen = panel.classList.contains('hidden');
+            panel.classList.toggle('hidden');
+            if (!willOpen) return;
+
+            const inc = getCencoIncidentsDB().find(i => i.folioId === folioId);
+            if (!inc) return;
+            const catSel = document.getElementById('edit-folio-cat');
+            if (catSel) {
+                const cats = typeof getEffectiveCencoCategories === 'function' ? getEffectiveCencoCategories() : (CENCO_CATEGORIES || {});
+                const catKeys = Object.keys(cats);
+                if (inc.categoria && !catKeys.includes(inc.categoria)) catKeys.unshift(inc.categoria);
+                catSel.innerHTML = catKeys.map(k => `<option value="${escCcHtml(k)}">${escCcHtml(k)}</option>`).join('');
+                catSel.value = inc.categoria || catKeys[0] || '';
+                onEditFolioCategoryChange(catSel.value, inc.subcategoria || '');
+            }
+            const prioSel = document.getElementById('edit-folio-prio');
+            if (prioSel) {
+                const pUp = String(inc.prioridad || 'MEDIA').toUpperCase();
+                if (pUp.includes('CRIT')) prioSel.value = 'CRITICA';
+                else if (pUp.includes('ALTA')) prioSel.value = 'ALTA';
+                else if (pUp.includes('BAJA')) prioSel.value = 'BAJA';
+                else prioSel.value = 'MEDIA';
+            }
+            const quadSel = document.getElementById('edit-folio-quad');
+            if (quadSel && inc.cuadrante) {
+                if (!Array.from(quadSel.options).some(o => o.value === inc.cuadrante)) {
+                    const opt = document.createElement('option');
+                    opt.value = inc.cuadrante; opt.textContent = inc.cuadrante;
+                    quadSel.appendChild(opt);
+                }
+                quadSel.value = inc.cuadrante;
+            }
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        async function saveCencoFolioEdits(e, folioId) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-save-folio-edit');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Guardando...'; }
+            try {
+                const list = getCencoIncidentsDB();
+                const idx = list.findIndex(i => i.folioId === folioId);
+                if (idx < 0) return;
+                const inc = list[idx];
+
+                const newCat = document.getElementById('edit-folio-cat')?.value.trim() || inc.categoria;
+                const newSub = document.getElementById('edit-folio-sub')?.value.trim() || inc.subcategoria;
+                const newPrio = document.getElementById('edit-folio-prio')?.value.trim() || inc.prioridad;
+                const newQuad = document.getElementById('edit-folio-quad')?.value.trim() || inc.cuadrante;
+                const newDir = document.getElementById('edit-folio-dir')?.value.trim() || inc.direccion;
+                const newDen = document.getElementById('edit-folio-den')?.value.trim() || 'Anónimo';
+                const newTel = document.getElementById('edit-folio-tel')?.value.trim() || '';
+                const newDet = document.getElementById('edit-folio-det')?.value.trim() || '';
+                const resEl = document.getElementById('edit-folio-res');
+                const newRes = resEl ? resEl.value.trim() : undefined;
+
+                const changedFields = [];
+                if (newCat !== inc.categoria) changedFields.push('Categoría');
+                if (newSub !== inc.subcategoria) changedFields.push('Subcategoría');
+                if (newPrio !== inc.prioridad) changedFields.push('Prioridad');
+                if (newQuad !== inc.cuadrante) changedFields.push('Cuadrante');
+                if (newDir !== inc.direccion) changedFields.push('Dirección');
+                if (newDen !== (inc.denunciante || '')) changedFields.push('Denunciante');
+                if (newTel !== (inc.telefono || '')) changedFields.push('Teléfono');
+                if (newDet !== (inc.detalle || '')) changedFields.push('Descripción');
+                if (newRes !== undefined && newRes !== (inc.resolucion || '')) changedFields.push('Resolución');
+
+                const nowStr = new Date().toLocaleString('es-CL');
+                const editSummary = changedFields.length > 0
+                    ? `✏️ Editó procedimiento (${changedFields.join(', ')})`
+                    : '✏️ Editó datos del procedimiento';
+
+                inc.categoria = newCat;
+                inc.subcategoria = newSub;
+                inc.prioridad = newPrio;
+                inc.cuadrante = newQuad;
+                inc.direccion = newDir;
+                inc.denunciante = newDen;
+                inc.telefono = newTel;
+                inc.detalle = newDet;
+                if (newRes !== undefined) inc.resolucion = newRes;
+                inc._localUpdatedMs = Date.now();
+                inc.historial = [...(inc.historial || []), {
+                    fecha: nowStr,
+                    rol: AppState.userRole,
+                    usuario: AppState.userName || AppState.userRut,
+                    accion: editSummary
+                }];
+                saveCencoIncidentsDB(list);
+
+                const payload = {
+                    action: 'CENCO_ACTUALIZAR_INCIDENTE',
+                    folioId,
+                    estado: inc.estado,
+                    categoria: newCat,
+                    subcategoria: newSub,
+                    prioridad: newPrio,
+                    cuadrante: newQuad,
+                    direccion: newDir,
+                    denunciante: newDen,
+                    telefono: newTel,
+                    detalle: newDet,
+                    eventoHistorial: {
+                        rol: AppState.userRole,
+                        usuario: AppState.userName || AppState.userRut,
+                        accion: editSummary
+                    }
+                };
+                if (newRes !== undefined) payload.resolucion = newRes;
+
+                const res = await sendPayloadToGoogleSheets(payload);
+                renderAllCencoPanels();
+                openCencoFolioModal(folioId);
+                if (res && res.ok) {
+                    showToast(`✓ Procedimiento ${folioId} actualizado en Google Sheets`, 'bg-emerald-600');
+                } else {
+                    showToast(`⚠️ Cambios guardados localmente (en cola para sincronizar)`, 'bg-amber-600');
+                }
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i>Guardar Cambios'; }
+            }
         }
 
         // --- Modal Despacho Móvil ---
@@ -17543,7 +17742,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v123';
+            const TARGET_STORAGE_VER = 'v124';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -17584,7 +17783,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v123') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v124') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
