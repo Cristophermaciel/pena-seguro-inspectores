@@ -3754,6 +3754,10 @@
                                     <button type="button" id="mall-tab-btn-mapa" onclick="switchMalloquitoSubtab('mapa')" class="px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5">
                                         <i class="fa-solid fa-map-location-dot"></i> <span>Mapa JJ.VV. y Villas</span>
                                     </button>
+                                    <button type="button" id="mall-tab-btn-bodycamhist" onclick="switchMalloquitoSubtab('bodycamhist')" class="px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5">
+                                        <i class="fa-solid fa-clock-rotate-left text-teal-400"></i> <span>Historial Bodycam</span>
+                                        <span id="mall-bchist-badge" class="px-1.5 py-0.2 rounded-full bg-teal-500/30 text-teal-200 text-[10px] font-black">0</span>
+                                    </button>
                                 </div>
                                 <button type="button" onclick="toggleMalloquitoNewCamForm()" class="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs">
                                     + Cámara JJ.VV.
@@ -3840,6 +3844,48 @@
                                 </div>
                             </form>
                             <div id="mall-bodycam-entregas-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
+                        </div>
+
+                        <!-- SUB-PESTAÑA 5: HISTORIAL COMPLETO DE CÁMARAS BODY AXON 4 (v130: apartado separado de Procedimientos) -->
+                        <div id="mall-pane-bodycamhist" class="hidden cad-surface border border-teal-500/40 rounded-xl p-4 space-y-3 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b cad-border pb-2.5">
+                                <div>
+                                    <h3 class="text-sm font-black text-teal-300 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-clock-rotate-left text-teal-400"></i> Historial Completo de Entregas y Reintegros — Body Axon 4
+                                    </h3>
+                                    <p class="text-[11px] cad-muted">Registro histórico de todos los turnos anteriores (separado de Procedimientos). Al cerrar turno, los contadores del turno activo se reinician y todo queda archivado aquí y en el PDF oficial.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select id="mall-bchist-filter-turno" onchange="renderMalloquitoBodycamHistory()" class="cad-input py-1.5 px-2.5 text-xs">
+                                        <option value="ALL">Todos los Turnos</option>
+                                        <option value="MANANA">Mañana</option>
+                                        <option value="TARDE">Tarde</option>
+                                        <option value="NOCHE">Noche</option>
+                                    </select>
+                                    <select id="mall-bchist-filter-estado" onchange="renderMalloquitoBodycamHistory()" class="cad-input py-1.5 px-2.5 text-xs">
+                                        <option value="ALL">Todos los Estados</option>
+                                        <option value="EN_TERRENO">🚓 En Terreno</option>
+                                        <option value="DEVUELTA">🏢 Reintegradas a Bodega</option>
+                                    </select>
+                                    <input type="text" id="mall-bchist-filter-search" oninput="renderMalloquitoBodycamHistory()" placeholder="Buscar cámara o funcionario..." class="cad-input py-1.5 px-2.5 text-xs">
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto rounded-xl border cad-border">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="cad-elevated cad-muted uppercase text-[10px] font-black">
+                                        <tr>
+                                            <th class="py-2 px-3">Cámara / Serie</th>
+                                            <th class="py-2 px-3">Funcionario</th>
+                                            <th class="py-2 px-3">Turno / ID Turno</th>
+                                            <th class="py-2 px-3">Entrega</th>
+                                            <th class="py-2 px-3">Reintegro Bodega</th>
+                                            <th class="py-2 px-3">Estado</th>
+                                            <th class="py-2 px-3">Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="mall-bchist-tbody" class="divide-y divide-slate-800/70"></tbody>
+                                </table>
+                            </div>
                         </div>
 
                         <!-- SUB-PESTAÑA 1: BITÁCORA Y PATRULLAJE VIRTUAL -->
@@ -12896,22 +12942,28 @@
         }
 
         function switchMalloquitoSubtab(tab) {
-            const active = (tab === 'agenda' || tab === 'camaras' || tab === 'mapa') ? tab : 'bitacora';
+            const active = (tab === 'agenda' || tab === 'camaras' || tab === 'mapa' || tab === 'bodycamhist') ? tab : 'bitacora';
             document.getElementById('mall-pane-bitacora')?.classList.toggle('hidden', active !== 'bitacora');
             document.getElementById('mall-pane-agenda')?.classList.toggle('hidden', active !== 'agenda');
             document.getElementById('mall-pane-camaras')?.classList.toggle('hidden', active !== 'camaras');
             document.getElementById('mall-pane-mapa')?.classList.toggle('hidden', active !== 'mapa');
+            document.getElementById('mall-pane-bodycamhist')?.classList.toggle('hidden', active !== 'bodycamhist');
             const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5';
             const idleCls = 'px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5';
             const b1 = document.getElementById('mall-tab-btn-bitacora');
             const b2 = document.getElementById('mall-tab-btn-agenda');
             const b3 = document.getElementById('mall-tab-btn-camaras');
             const b4 = document.getElementById('mall-tab-btn-mapa');
+            const b5 = document.getElementById('mall-tab-btn-bodycamhist');
             if (b1) b1.className = active === 'bitacora' ? activeCls : idleCls;
             if (b2) b2.className = active === 'agenda' ? activeCls : idleCls;
             if (b3) b3.className = active === 'camaras' ? activeCls : idleCls;
             if (b4) b4.className = active === 'mapa' ? activeCls : idleCls;
+            if (b5) b5.className = active === 'bodycamhist' ? activeCls : idleCls;
             renderMalloquitoModule();
+            if (active === 'bodycamhist' && typeof renderMalloquitoBodycamHistory === 'function') {
+                renderMalloquitoBodycamHistory();
+            }
             if (active === 'mapa') {
                 setTimeout(() => initMalloquitoMap(), 60);
             }
@@ -17967,6 +18019,7 @@
                     renderGpsGeofencePanel();
                     populateCentralActiveVehiclesSelect();
                     renderAllCencoPanels();
+                    if (typeof renderMalloquitoBodycamSection === 'function') renderMalloquitoBodycamSection();
 
                     // Cerrar sesión limpiamente y volver al Login listo para el próximo turno (sin refrescar página)
                     if (CencoState.pollTimer) { clearInterval(CencoState.pollTimer); CencoState.pollTimer = null; }
@@ -17990,7 +18043,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v129';
+            const TARGET_STORAGE_VER = 'v130';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -18031,7 +18084,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v129') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v130') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
@@ -20930,14 +20983,60 @@
 
         function getBodycamEntregasForShift(shiftObj) {
             const all = getBodycamEntregasDB();
-            const tid = shiftObj?.turnoCencoId || '';
-            const todayStr = new Date().toLocaleDateString('es-CL');
+            const tid = String(shiftObj?.turnoCencoId || '').trim();
+            // Regla de reinicio limpio entre turnos (v130):
+            // Solo incluir entregas del turno activo (mismo turnoCencoId) + cámaras que aún siguen EN_TERRENO sin reintegrar.
+            // Las entregas DEVUELTA de turnos ya cerrados pasan únicamente a la viñeta "Historial Bodycam" y al PDF del turno cerrado.
             return all.filter(b => {
                 if (!b) return false;
-                if (tid && b.turnoCencoId && b.turnoCencoId === tid) return true;
-                if (String(b.estado || '').toUpperCase() === 'EN_TERRENO') return true;
-                return String(b.fechaEntrega || '').includes(todayStr.slice(0, 8));
+                const isEnTerr = String(b.estado || '').toUpperCase() === 'EN_TERRENO';
+                if (isEnTerr) return true;
+                if (tid && String(b.turnoCencoId || '').trim() === tid) return true;
+                return false;
             });
+        }
+
+        function renderMalloquitoBodycamHistory() {
+            const all = getBodycamEntregasDB();
+            const badge = document.getElementById('mall-bchist-badge');
+            if (badge) badge.innerText = all.length;
+            const tbody = document.getElementById('mall-bchist-tbody');
+            if (!tbody) return;
+            const fTurno = document.getElementById('mall-bchist-filter-turno')?.value || 'ALL';
+            const fEst = document.getElementById('mall-bchist-filter-estado')?.value || 'ALL';
+            const q = (document.getElementById('mall-bchist-filter-search')?.value || '').trim().toUpperCase();
+            const filtered = all.filter(b => {
+                if (!b) return false;
+                if (fTurno !== 'ALL' && String(b.turno || '').toUpperCase() !== fTurno) return false;
+                if (fEst !== 'ALL' && String(b.estado || '').toUpperCase() !== fEst) return false;
+                if (q && !(`${b.codigo} ${b.serie} ${b.funcionario} ${b.observaciones} ${b.turnoCencoId}`).toUpperCase().includes(q)) return false;
+                return true;
+            });
+            tbody.innerHTML = filtered.length === 0
+                ? '<tr><td colspan="7" class="py-8 text-center cad-muted">No hay registros de entregas Body Axon 4 en este filtro.</td></tr>'
+                : filtered.map(b => {
+                    const enTerr = String(b.estado || '').toUpperCase() === 'EN_TERRENO';
+                    return `
+                        <tr class="hover:bg-teal-500/5">
+                            <td class="py-2 px-3 whitespace-nowrap">
+                                <div class="font-mono font-black text-teal-300">📹 Body ${escCcHtml(b.codigo)}</div>
+                                <div class="text-[10px] font-mono cad-muted">${escCcHtml(b.serie || '-')}</div>
+                            </td>
+                            <td class="py-2 px-3 font-bold cad-text">${escCcHtml(b.funcionario || '-')}</td>
+                            <td class="py-2 px-3 whitespace-nowrap">
+                                <span class="font-bold cad-text">${escCcHtml(b.turno || '-')}</span>
+                                <div class="text-[10px] font-mono text-blue-400">${escCcHtml(b.turnoCencoId || 'Sin turno')}</div>
+                            </td>
+                            <td class="py-2 px-3 font-mono text-[11px] cad-muted whitespace-nowrap">${escCcHtml(b.fechaEntrega || '-')}</td>
+                            <td class="py-2 px-3 font-mono text-[11px] ${b.fechaDevolucion ? 'text-emerald-300' : 'cad-muted'} whitespace-nowrap">${escCcHtml(b.fechaDevolucion || 'Pendiente')}</td>
+                            <td class="py-2 px-3 whitespace-nowrap">
+                                ${enTerr
+                                    ? `<button type="button" onclick="markBodycamDevuelta('${escCcHtml(b.id)}')" class="px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black">🚓 En Terreno • Reintegrar</button>`
+                                    : '<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-[10px] font-black">🏢 En Bodega</span>'}
+                            </td>
+                            <td class="py-2 px-3 text-[11px] cad-muted max-w-[260px]">${escCcHtml(b.observaciones || '-')}</td>
+                        </tr>`;
+                }).join('');
         }
 
         function renderMalloquitoBodycamSection() {
@@ -20949,6 +21048,7 @@
 
             const activeShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
             const entregasTurno = getBodycamEntregasForShift(activeShift);
+            renderMalloquitoBodycamHistory();
             const inUseCodes = new Set(entregasTurno.filter(e => String(e.estado || '').toUpperCase() === 'EN_TERRENO').map(e => String(e.codigo || '').toUpperCase()));
 
             if (camSel) {
