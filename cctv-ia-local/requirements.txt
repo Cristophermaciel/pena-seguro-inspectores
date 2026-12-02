@@ -1,0 +1,17 @@
+# Motor IA Local — Peña Seguro 1410 (Vision Analytics + Color + LPR Chile)
+# Si tienes GPU NVIDIA, instala primero PyTorch con CUDA:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+opencv-python>=4.10.0
+numpy>=1.26.0
+pillow>=10.4.0
+ultralytics>=8.3.0
+pyyaml>=6.0.2
+requests>=2.32.0
+
+# OCR de patentes (rápido en CPU y GPU). Si falla en algún entorno, el motor
+# también soporta easyocr como respaldo automático.
+fast-plate-ocr>=0.3.0

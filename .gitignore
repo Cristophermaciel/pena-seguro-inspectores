@@ -1,0 +1,19 @@
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Archivos temporales de editores
+.vscode/
+.idea/
+*.swp
+*.bak
+*.tmp
+
+# Motor IA Local CCTV (entorno virtual, evidencias, modelos pesados y claves RTSP locales)
+cctv-ia-local/.venv/
+cctv-ia-local/__pycache__/
+cctv-ia-local/data/
+cctv-ia-local/models/*.pt
+cctv-ia-local/models/*.onnx
+cctv-go2rtc-local/go2rtc.yaml

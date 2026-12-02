@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peña Seguro 1410 — Analítica IA CCTV & Lectura de Patentes (LPR)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    :root {
+      --bg-main: #090d16;
+      --bg-card: #111827;
+      --bg-elev: #182235;
+      --border-sub: #24324a;
+    }
+    body {
+      background: var(--bg-main);
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-sub);
+    }
+    .plate-badge {
+      font-family: 'Consolas', 'Courier New', monospace;
+      letter-spacing: 0.08em;
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+      border: 2px solid #1e293b;
+      box-shadow: inset 0 1px 0 #fff;
+    }
+    .watchlist-pulse {
+      animation: wlPulse 1.4s infinite;
+    }
+    @keyframes wlPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    .color-dot {
+      width: 20px; height: 20px; border-radius: 9999px;
+      border: 2px solid rgba(255,255,255,0.28);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .color-dot.active {
+      transform: scale(1.2);
+      border-color: #22d3ee;
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.35);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #26354d; border-radius: 4px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior -->
+  <header class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-4 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="logo-pena-seguro-1410.png" onerror="this.style.display='none'" alt="Peña Seguro 1410" class="h-9 w-9 rounded-lg object-contain bg-slate-900 p-0.5 border border-cyan-500/40" />
+        <div>
+          <h1 class="text-sm md:text-base font-black tracking-tight text-white flex items-center gap-2">
+            <span>ANALÍTICA IA CCTV & PATENTES (LPR)</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 font-bold">PEÑA SEGURO 1410</span>
+          </h1>
+          <p class="text-[11px] text-slate-400">Detección YOLO + ByteTrack · Reconocimiento de Color IA (12 colores) · Lectura de Patentes Chile</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Estado conexión Motor Local -->
+        <div id="engine-status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs">
+          <span id="engine-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span id="engine-status-text" class="font-semibold text-slate-200">Conectando...</span>
+        </div>
+
+        <button onclick="openServerModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200" title="Cambiar IP del Motor IA Local">
+          <i class="fa-solid fa-server text-cyan-400 mr-1"></i> Servidor IA
+        </button>
+
+        <button id="btn-demo-toggle" onclick="toggleDemoMode()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/40 text-xs font-bold text-indigo-300">
+          <i class="fa-solid fa-flask mr-1"></i> Modo Demo
+        </button>
+
+        <a href="index.html" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300">
+          <i class="fa-solid fa-arrow-left mr-1"></i> Volver a CENCO
+        </a>
+      </div>
+    </div>
+
+    <!-- Navegación por Pestañas -->
+    <div class="max-w-[1600px] mx-auto mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-800/80 pt-2">
+      <button data-tab="gallery" onclick="switchTab('gallery')" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-cyan-500 text-slate-950">
+        <i class="fa-solid fa-table-cells-large mr-1.5"></i>Galería Forense
+      </button>
+      <button data-tab="cameras" onclick="switchTab('cameras')" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-slate-900 text-slate-300 hover:bg-slate-800">
+        <i class="fa-solid fa-video mr-1.5"></i>Cámaras RTSP &amp; Líneas
+      </button>
+      <button data-tab="watchlist" onclick="switchTab('watchlist')" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-slate-900 text-slate-300 hover:bg-slate-800">
+        <i class="fa-solid fa-shield-halved mr-1.5"></i>Lista Negra Patentes
+        <span id="watchlist-tab-badge" class="hidden ml-1 px-1.5 py-0.2 bg-red-600 text-white rounded-full text-[10px]">0</span>
+      </button>
+      <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-slate-900 text-slate-300 hover:bg-slate-800">
+        <i class="fa-solid fa-chart-column mr-1.5"></i>Dashboard &amp; Reportes
+      </button>
+    </div>
+  </header>
+
+  <!-- Banner de Alerta Watchlist en Vivo -->
+  <div id="live-alert-banner" class="hidden bg-red-950/95 border-b border-red-500 px-4 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded bg-red-600 text-white font-black text-xs watchlist-pulse">
+          <i class="fa-solid fa-triangle-exclamation mr-1"></i> ALERTA PATENTE BUSCADA
+        </span>
+        <span id="live-alert-text" class="text-sm font-bold text-red-100"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="live-alert-inspect-btn" class="px-3 py-1 rounded bg-white text-red-900 font-black text-xs">Ver Evidencia</button>
+        <button onclick="document.getElementById('live-alert-banner').classList.add('hidden')" class="px-2 py-1 text-red-300 hover:text-white text-xs">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4">
+
+    <!-- ==================== TAB 1: GALERÍA FORENSE ==================== -->
+    <section id="tab-gallery" class="tab-section grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- Grilla de Recortes (Izquierda / Centro) -->
+      <div class="xl:col-span-9 space-y-3">
+        <div class="panel rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3 text-xs">
+            <span class="font-bold text-cyan-300"><i class="fa-solid fa-magnifying-glass mr-1"></i>Resultados: <strong id="gallery-total" class="text-white">0</strong></span>
+            <span id="gallery-active-filters" class="text-slate-400"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="loadEvents()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
+              <i class="fa-solid fa-rotate mr-1"></i>Actualizar
+            </button>
+            <button onclick="exportCsv()" class="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-xs font-bold text-emerald-300">
+              <i class="fa-solid fa-file-csv mr-1"></i>Exportar CSV
+            </button>
+          </div>
+        </div>
+
+        <div id="events-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+        <div id="events-empty" class="hidden panel rounded-xl p-10 text-center space-y-2">
+          <i class="fa-solid fa-camera-retro text-3xl text-slate-600"></i>
+          <p class="text-sm font-bold text-slate-300">No hay eventos que coincidan con los filtros actuales.</p>
+          <p class="text-xs text-slate-500">Inicia una cámara RTSP en la pestaña "Cámaras RTSP &amp; Líneas", sube un video MP4 o activa el "Modo Demo".</p>
+        </div>
+      </div>
+
+      <!-- Panel Lateral de Filtros (Derecha — estilo OpenViewer) -->
+      <aside class="xl:col-span-3 space-y-3">
+        <div class="panel rounded-xl p-4 space-y-4 sticky top-28">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h2 class="text-xs font-black uppercase tracking-wider text-cyan-400">
+              <i class="fa-solid fa-filter mr-1.5"></i>Filtros Forenses
+            </h2>
+            <button onclick="resetFilters()" class="text-[11px] text-slate-400 hover:text-cyan-300 underline">Limpiar</button>
+          </div>
+
+          <!-- Búsqueda por Patente -->
+          <div>
+            <label class="block text-[11px] font-bold text-slate-300 mb-1">Patente (exacta o parcial)</label>
+            <div class="relative">
+              <input id="f-plate" type="text" placeholder="Ej: ABCD12 o JK" oninput="debouncedLoadEvents()" class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-lg px-3 py-2 text-xs font-mono uppercase text-white outline-none" />
+              <i class="fa-solid fa-id-card absolute right-3 top-2.5 text-slate-500 text-xs"></i>
+            </div>
+          </div>
+
+          <!-- Cámara -->
+          <div>
+            <label class="block text-[11px] font-bold text-slate-300 mb-1">Cámara / Fuente</label>
+            <select id="f-camera" onchange="loadEvents()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white">
+              <option value="ALL">Todas las cámaras</option>
+            </select>
+          </div>
+
+          <!-- Dirección -->
+          <div>
+            <label class="block text-[11px] font-bold text-slate-300 mb-1">Dirección de Cruce</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-dir="ALL" onclick="setDirFilter('ALL')" class="dir-btn px-2 py-1.5 rounded text-xs font-bold bg-cyan-500 text-slate-950">Todas</button>
+              <button data-dir="IN" onclick="setDirFilter('IN')" class="dir-btn px-2 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700">Entrada (IN)</button>
+              <button data-dir="OUT" onclick="setDirFilter('OUT')" class="dir-btn px-2 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700">Salida (OUT)</button>
+            </div>
+          </div>
+
+          <!-- Tipo de Vehículo -->
+          <div>
+            <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Tipo de Objeto</label>
+            <div class="grid grid-cols-2 gap-1.5" id="vehicle-filter-group">
+              <button data-veh="ALL" onclick="setVehicleFilter('ALL')" class="veh-btn px-2.5 py-1.5 rounded text-xs font-bold bg-cyan-500 text-slate-950 text-left">Todos</button>
+              <button data-veh="auto" onclick="setVehicleFilter('auto')" class="veh-btn px-2.5 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 text-left"><i class="fa-solid fa-car mr-1.5 text-cyan-400"></i>Auto</button>
+              <button data-veh="moto" onclick="setVehicleFilter('moto')" class="veh-btn px-2.5 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 text-left"><i class="fa-solid fa-motorcycle mr-1.5 text-amber-400"></i>Moto</button>
+              <button data-veh="camion" onclick="setVehicleFilter('camion')" class="veh-btn px-2.5 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 text-left"><i class="fa-solid fa-truck mr-1.5 text-orange-400"></i>Camión</button>
+              <button data-veh="bus" onclick="setVehicleFilter('bus')" class="veh-btn px-2.5 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 text-left"><i class="fa-solid fa-bus mr-1.5 text-fuchsia-400"></i>Bus</button>
+              <button data-veh="persona" onclick="setVehicleFilter('persona')" class="veh-btn px-2.5 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 text-left"><i class="fa-solid fa-person-walking mr-1.5 text-emerald-400"></i>Persona</button>
+            </div>
+          </div>
+
+          <!-- Reconocimiento de Color IA (12 colores) -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-[11px] font-bold text-slate-300">Color IA (12 clases)</label>
+              <span id="selected-color-label" class="text-[11px] font-bold text-cyan-300">Todos</span>
+            </div>
+            <div id="color-swatches" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Toggles Rápidos -->
+          <div class="space-y-2 pt-1 border-t border-slate-800">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="f-with-plate" type="checkbox" onchange="loadEvents()" class="rounded bg-slate-950 border-slate-600 text-cyan-500" />
+              <span>Solo vehículos con patente leída</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-red-300 cursor-pointer font-semibold">
+              <input id="f-watchlist-only" type="checkbox" onchange="loadEvents()" class="rounded bg-slate-950 border-slate-600 text-red-500" />
+              <span>Solo Alertas de Lista Negra</span>
+            </label>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== TAB 2: CÁMARAS RTSP & LÍNEAS ==================== -->
+    <section id="tab-cameras" class="tab-section hidden grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- Lista de Cámaras RTSP -->
+      <div class="xl:col-span-5 space-y-3">
+        <div class="panel rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-black text-white"><i class="fa-solid fa-video text-cyan-400 mr-1.5"></i>Cámaras RTSP (go2rtc / Dahua)</h2>
+            <div class="flex gap-1.5">
+              <button onclick="importFromGo2rtc()" class="px-2.5 py-1 rounded bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-[11px] font-bold text-cyan-300">
+                <i class="fa-solid fa-file-import mr-1"></i>Importar go2rtc.yaml
+              </button>
+              <button onclick="toggleAddCameraBox()" class="px-2.5 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-[11px] font-black text-slate-950">
+                + RTSP
+              </button>
+            </div>
+          </div>
+
+          <!-- Formulario Nueva Cámara -->
+          <form id="add-camera-form" onsubmit="saveNewCamera(event)" class="hidden bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="nc-id" required placeholder="ID (ej. CAM-123)" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+              <input id="nc-name" required placeholder="Nombre / Intersección" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+            </div>
+            <input id="nc-rtsp" required placeholder="RTSP Sub-stream (ej. rtsp://user:pass@IP:554/...&subtype=1)" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-white" />
+            <input id="nc-hd" placeholder="RTSP HD para Patentes (opcional, subtype=0)" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-white" />
+            <div class="flex items-center justify-between pt-1">
+              <label class="text-xs text-slate-300 flex items-center gap-1.5"><input id="nc-lpr" type="checkbox" checked /> Activar LPR Patentes</label>
+              <button type="submit" class="px-3 py-1 rounded bg-cyan-500 text-slate-950 font-black text-xs">Guardar Cámara</button>
+            </div>
+          </form>
+
+          <div id="cameras-list" class="space-y-2 max-h-[540px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Editor Visual de Línea de Cruce + Prueba de Video MP4 -->
+      <div class="xl:col-span-7 space-y-4">
+        <div class="panel rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-black text-white"><i class="fa-solid fa-draw-polygon text-amber-400 mr-1.5"></i>Editor de Línea de Cruce (IN / OUT)</h2>
+              <p id="editor-cam-subtitle" class="text-[11px] text-slate-400">Selecciona una cámara a la izquierda y arrastra sobre la imagen para definir la línea virtual.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="line-mode-select" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white">
+                <option value="both">Bidireccional (IN + OUT)</option>
+                <option value="in">Solo Entrada (IN)</option>
+                <option value="out">Solo Salida (OUT)</option>
+              </select>
+              <button onclick="saveCurrentLine()" class="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">
+                <i class="fa-solid fa-floppy-disk mr-1"></i>Guardar Línea
+              </button>
+            </div>
+          </div>
+
+          <div class="relative w-full aspect-video bg-slate-950 rounded-lg overflow-hidden border border-slate-700 select-none">
+            <img id="editor-stream-img" class="w-full h-full object-contain hidden" alt="Vista Cámara" />
+            <div id="editor-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 text-xs p-6 text-center">
+              <i class="fa-solid fa-road text-4xl mb-2 text-slate-700"></i>
+              <p>Vista previa de cámara RTSP / Zona de dibujo</p>
+              <p class="text-[11px] text-slate-600 mt-1">Haz clic y arrastra para trazar la línea de conteo y lectura de patentes</p>
+            </div>
+            <canvas id="line-canvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
+          </div>
+        </div>
+
+        <!-- Analizador de Videos MP4 -->
+        <div class="panel rounded-xl p-4 space-y-3">
+          <h3 class="text-sm font-black text-white"><i class="fa-solid fa-film text-indigo-400 mr-1.5"></i>Analizar Video Grabado (.MP4) — Prueba Offline</h3>
+          <p class="text-xs text-slate-400">Sube una grabación de cámara o video de prueba para ejecutar YOLO + ByteTrack + Color + LPR Chile usando la línea dibujada arriba.</p>
+          <form onsubmit="uploadVideoForAnalysis(event)" class="flex flex-wrap items-center gap-2.5">
+            <input id="video-file-input" type="file" accept="video/*" required class="text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white file:font-bold" />
+            <input id="video-cam-name" type="text" placeholder="Etiqueta (ej. Av. Peñaflor Prueba)" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white flex-1 min-w-[180px]" />
+            <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs">
+              <i class="fa-solid fa-play mr-1"></i>Analizar Video
+            </button>
+          </form>
+          <div id="video-job-status" class="hidden space-y-1.5 pt-1">
+            <div class="flex justify-between text-xs">
+              <span id="video-job-label" class="text-indigo-300 font-bold">Procesando...</span>
+              <span id="video-job-pct" class="font-mono text-white">0%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+              <div id="video-job-bar" class="h-full bg-indigo-500 transition-all" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: WATCHLIST (PATENTES BUSCADAS) ==================== -->
+    <section id="tab-watchlist" class="tab-section hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-5 space-y-4">
+        <div class="panel rounded-xl p-4 space-y-3">
+          <h2 class="text-sm font-black text-red-400"><i class="fa-solid fa-shield-halved mr-1.5"></i>Registrar Patente de Interés / Encargo por Robo</h2>
+          <form onsubmit="addWatchlist(event)" class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-400 mb-1">Patente (sin guiones)</label>
+                <input id="wl-plate" required maxlength="8" placeholder="Ej: KLPW48" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono uppercase font-black text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-400 mb-1">Prioridad</label>
+                <select id="wl-priority" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-bold text-white">
+                  <option value="ALTA">ALTA (Encargo por Robo / P1)</option>
+                  <option value="MEDIA">MEDIA (Interés Policial)</option>
+                  <option value="BAJA">BAJA (Seguimiento Preventivo)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">Motivo / Descripción</label>
+              <input id="wl-reason" required placeholder="Ej: Robo con intimidación sector Malloco - Auto rojo" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+            </div>
+            <button type="submit" class="w-full py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black text-xs">
+              <i class="fa-solid fa-plus mr-1"></i>Agregar a Lista de Alertas en Vivo
+            </button>
+          </form>
+        </div>
+
+        <!-- Integración Webhook CENCO -->
+        <div class="panel rounded-xl p-4 space-y-2.5">
+          <h3 class="text-xs font-black text-cyan-300 uppercase"><i class="fa-solid fa-satellite-dish mr-1.5"></i>Derivación Automática a CENCO CAD 1410</h3>
+          <p class="text-[11px] text-slate-400">Pega aquí tu URL de Google Apps Script (`/exec`) para que cada coincidencia de Lista Negra envíe automáticamente una alerta P1 a la hoja `CENCO_Alertas_CCTV`.</p>
+          <div class="flex gap-2">
+            <input id="cenco-webhook-url" type="text" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+            <button onclick="saveCencoWebhook()" class="px-3 py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-black text-xs">Guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 panel rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black text-white">Patentes Activas en Monitoreo</h2>
+          <span id="watchlist-count" class="text-xs font-bold text-slate-400">0 patentes</span>
+        </div>
+        <div id="watchlist-table" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: DASHBOARD & REPORTES ==================== -->
+    <section id="tab-dashboard" class="tab-section hidden space-y-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="panel rounded-xl p-4">
+          <p class="text-[11px] text-slate-400 font-bold uppercase">Total Vehículos Detectados</p>
+          <p id="kpi-total" class="text-3xl font-black text-white mt-1">0</p>
+        </div>
+        <div class="panel rounded-xl p-4">
+          <p class="text-[11px] text-slate-400 font-bold uppercase">Patentes Leídas (LPR)</p>
+          <p id="kpi-plates" class="text-3xl font-black text-cyan-400 mt-1">0</p>
+        </div>
+        <div class="panel rounded-xl p-4">
+          <p class="text-[11px] text-slate-400 font-bold uppercase">Alertas Lista Negra</p>
+          <p id="kpi-watchlist" class="text-3xl font-black text-red-400 mt-1">0</p>
+        </div>
+        <div class="panel rounded-xl p-4">
+          <p class="text-[11px] text-slate-400 font-bold uppercase">Flujo Entrada / Salida</p>
+          <p id="kpi-inout" class="text-2xl font-black text-emerald-400 mt-1">0 / 0</p>
+        </div>
+      </div>
+
+      <div class="panel rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black text-white"><i class="fa-solid fa-clock text-cyan-400 mr-1.5"></i>Flujo Vehicular por Hora (00:00 — 23:00)</h2>
+          <button onclick="exportCsv()" class="px-3 py-1 rounded bg-emerald-600/20 border border-emerald-500/40 text-xs font-bold text-emerald-300">
+            <i class="fa-solid fa-download mr-1"></i>Descargar CSV
+          </button>
+        </div>
+        <div id="hourly-chart" class="h-52 flex items-end gap-1.5 pt-6 pb-2 border-b border-slate-800"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="panel rounded-xl p-4 space-y-2.5">
+          <h3 class="text-xs font-black uppercase text-slate-300">Distribución por Tipo de Vehículo</h3>
+          <div id="stats-by-vehicle" class="space-y-2"></div>
+        </div>
+        <div class="panel rounded-xl p-4 space-y-2.5">
+          <h3 class="text-xs font-black uppercase text-slate-300">Distribución por Color IA</h3>
+          <div id="stats-by-color" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Evidencia Ampliada -->
+  <div id="evidence-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950">
+        <h3 id="ev-modal-title" class="text-sm font-black text-white">Detalle de Evento</h3>
+        <button onclick="closeEvidenceModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 p-4">
+        <div class="md:col-span-8 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center min-h-[260px]">
+          <img id="ev-modal-frame" class="max-h-[440px] w-full object-contain" alt="Evidencia completa" />
+        </div>
+        <div class="md:col-span-4 space-y-3 text-xs">
+          <div id="ev-modal-plate-box" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 text-center space-y-2">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Patente Detectada</p>
+            <div id="ev-modal-plate" class="plate-badge inline-block px-4 py-1.5 rounded-md text-lg font-black"></div>
+            <img id="ev-modal-plate-crop" class="hidden mx-auto max-h-14 rounded border border-slate-700" alt="Recorte Patente" />
+          </div>
+          <div id="ev-modal-meta" class="space-y-1.5 bg-slate-950 p-3 rounded-xl border border-slate-800"></div>
+          <button onclick="copyCencoReport()" class="w-full py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs">
+            <i class="fa-solid fa-copy mr-1.5"></i>Copiar Reporte para CENCO / WhatsApp
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Configuración Servidor IA -->
+  <div id="server-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="panel rounded-xl max-w-md w-full p-5 space-y-3">
+      <h3 class="text-sm font-black text-white"><i class="fa-solid fa-server text-cyan-400 mr-1.5"></i>Servidor Motor IA Local</h3>
+      <p class="text-xs text-slate-400">Dirección donde corre `INICIAR_IA_CCTV.bat` en el PC de la Central CCTV.</p>
+      <input id="server-url-input" type="text" placeholder="http://localhost:8090" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="document.getElementById('server-modal').classList.add('hidden')" class="px-3 py-1.5 rounded bg-slate-800 text-xs font-bold text-slate-300">Cancelar</button>
+        <button onclick="saveServerUrl()" class="px-3.5 py-1.5 rounded bg-cyan-500 text-slate-950 text-xs font-black">Conectar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== CONFIGURACIÓN Y ESTADO ====================
+    const DEFAULT_API = (location.protocol.startsWith('http') && location.port === '8090')
+      ? location.origin
+      : (localStorage.getItem('pena_ia_api_url') || 'http://localhost:8090');
+
+    let API_URL = DEFAULT_API.replace(/\/+$/, '');
+    let demoMode = false;
+    let ws = null;
+    let camerasCache = [];
+    let selectedCameraId = null;
+    let currentLine = { x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both' };
+    let isDrawingLine = false;
+    let currentModalEvent = null;
+
+    const filters = {
+      camera_id: 'ALL',
+      vehicle_type: 'ALL',
+      color: 'ALL',
+      direction: 'ALL',
+      plate: '',
+      with_plate_only: false,
+      watchlist_only: false,
+    };
+
+    const COLOR_PALETTE = [
+      { id: 'ALL', label: 'Todos', hex: 'conic-gradient(#ef4444,#eab308,#22c55e,#3b82f6,#a855f7,#ef4444)' },
+      { id: 'rojo', label: 'Rojo', hex: '#dc2626' },
+      { id: 'azul', label: 'Azul', hex: '#2563eb' },
+      { id: 'celeste', label: 'Celeste', hex: '#38bdf8' },
+      { id: 'verde', label: 'Verde', hex: '#16a34a' },
+      { id: 'amarillo', label: 'Amarillo', hex: '#facc15' },
+      { id: 'naranjo', label: 'Naranjo', hex: '#f97316' },
+      { id: 'blanco', label: 'Blanco', hex: '#f8fafc' },
+      { id: 'plata', label: 'Plata', hex: '#cbd5e1' },
+      { id: 'gris', label: 'Gris', hex: '#64748b' },
+      { id: 'negro', label: 'Negro', hex: '#0f172a' },
+      { id: 'cafe', label: 'Café', hex: '#78350f' },
+      { id: 'morado', label: 'Morado', hex: '#7e22ce' },
+    ];
+
+    const VEHICLE_LABEL = { auto: 'Auto', moto: 'Moto', camion: 'Camión', bus: 'Bus', persona: 'Persona' };
+
+    // ==================== DATOS DEMO (PARA PROBAR SIN MOTOR LOCAL) ====================
+    function makeDemoSvg(bg, text, plate) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="${bg}"/></linearGradient></defs>
+        <rect width="320" height="200" fill="url(#g)"/>
+        <rect x="65" y="75" width="190" height="72" rx="18" fill="${bg}" stroke="rgba(255,255,255,0.45)" stroke-width="3"/>
+        <rect x="95" y="55" width="130" height="34" rx="10" fill="rgba(15,23,42,0.75)"/>
+        <circle cx="105" cy="148" r="16" fill="#0f172a" stroke="#94a3b8" stroke-width="3"/>
+        <circle cx="215" cy="148" r="16" fill="#0f172a" stroke="#94a3b8" stroke-width="3"/>
+        <text x="160" y="34" fill="#e2e8f0" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">${text}</text>
+        ${plate ? `<rect x="108" y="106" width="104" height="24" rx="4" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/><text x="160" y="123" fill="#0f172a" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">${plate}</text>` : ''}
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const DEMO_CAMERAS = [
+      { id: 'CAM-121', name: 'CAM-121 — Ulkantún Fija (HD LPR)', rtsp_url: 'rtsp://.../CAM-121', lpr_enabled: true, color_enabled: true, line: { x1: 0.12, y1: 0.64, x2: 0.88, y2: 0.64, mode: 'both' }, runtime: { running: true, status: 'demo', fps: 8.0 } },
+      { id: 'CAM-122', name: 'CAM-122 — 21 de Mayo Fija (HD LPR)', rtsp_url: 'rtsp://.../CAM-122', lpr_enabled: true, color_enabled: true, line: { x1: 0.15, y1: 0.60, x2: 0.85, y2: 0.60, mode: 'both' }, runtime: { running: true, status: 'demo', fps: 7.5 } },
+      { id: 'CAM-108', name: 'CAM-108 — Av. Bernardo O. - Av. La Paz', rtsp_url: 'rtsp://.../CAM-108', lpr_enabled: true, color_enabled: true, line: { x1: 0.2, y1: 0.58, x2: 0.8, y2: 0.58, mode: 'both' }, runtime: { running: false, status: 'stopped', fps: 0 } },
+      { id: 'CAM-110', name: 'CAM-110 — Av. Peñaflor - Cam. Mallarauco', rtsp_url: 'rtsp://.../CAM-110', lpr_enabled: true, color_enabled: true, line: { x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both' }, runtime: { running: true, status: 'demo', fps: 6.2 } },
+    ];
+
+    let DEMO_WATCHLIST = [
+      { id: 1, plate: 'KLPW48', reason: 'Encargo por Robo con Intimidación — Sector Malloco', priority: 'ALTA', active: true, created_at: '2026-12-02 14:20:00' },
+      { id: 2, plate: 'RFTB92', reason: 'Vehículo de interés policial (PDI Peñaflor)', priority: 'MEDIA', active: true, created_at: '2026-12-02 15:05:00' },
+    ];
+
+    const DEMO_EVENTS = [
+      { id: 101, camera_id: 'CAM-121', camera_name: 'CAM-121 — Ulkantún Fija', vehicle_type: 'auto', confidence: 0.94, direction: 'IN', color: 'rojo', color_conf: 0.91, plate: 'KLPW48', plate_formatted: 'KLPW·48', plate_conf: 0.93, plate_valid_cl: true, watchlist_hit: true, watchlist_note: 'ALTA: Encargo por Robo con Intimidación — Sector Malloco', crop_url: makeDemoSvg('#dc2626', 'AUTO ROJO', 'KLPW·48'), frame_url: makeDemoSvg('#dc2626', 'CAM-121 ULKANTÚN — ALERTA LPR', 'KLPW·48'), created_at: '2026-12-02 16:58:12', source_type: 'rtsp' },
+      { id: 102, camera_id: 'CAM-122', camera_name: 'CAM-122 — 21 de Mayo Fija', vehicle_type: 'auto', confidence: 0.92, direction: 'OUT', color: 'blanco', color_conf: 0.89, plate: 'GHJT34', plate_formatted: 'GHJT·34', plate_conf: 0.90, plate_valid_cl: true, watchlist_hit: false, watchlist_note: '', crop_url: makeDemoSvg('#cbd5e1', 'AUTO BLANCO', 'GHJT·34'), frame_url: makeDemoSvg('#cbd5e1', 'CAM-122 21 DE MAYO', 'GHJT·34'), created_at: '2026-12-02 16:54:40', source_type: 'rtsp' },
+      { id: 103, camera_id: 'CAM-110', camera_name: 'CAM-110 — Av. Peñaflor', vehicle_type: 'moto', confidence: 0.88, direction: 'IN', color: 'amarillo', color_conf: 0.87, plate: 'BCR52', plate_formatted: 'BCR·52', plate_conf: 0.81, plate_valid_cl: true, watchlist_hit: false, watchlist_note: '', crop_url: makeDemoSvg('#eab308', 'MOTO AMARILLA', 'BCR·52'), frame_url: makeDemoSvg('#eab308', 'CAM-110 AV. PEÑAFLOR', 'BCR·52'), created_at: '2026-12-02 16:48:05', source_type: 'rtsp' },
+      { id: 104, camera_id: 'CAM-121', camera_name: 'CAM-121 — Ulkantún Fija', vehicle_type: 'camion', confidence: 0.95, direction: 'IN', color: 'azul', color_conf: 0.90, plate: 'PLKS19', plate_formatted: 'PLKS·19', plate_conf: 0.88, plate_valid_cl: true, watchlist_hit: false, watchlist_note: '', crop_url: makeDemoSvg('#2563eb', 'CAMIÓN AZUL', 'PLKS·19'), frame_url: makeDemoSvg('#2563eb', 'CAM-121 ULKANTÚN', 'PLKS·19'), created_at: '2026-12-02 16:31:22', source_type: 'rtsp' },
+      { id: 105, camera_id: 'CAM-122', camera_name: 'CAM-122 — 21 de Mayo Fija', vehicle_type: 'auto', confidence: 0.91, direction: 'OUT', color: 'negro', color_conf: 0.86, plate: 'RFTB92', plate_formatted: 'RFTB·92', plate_conf: 0.92, plate_valid_cl: true, watchlist_hit: true, watchlist_note: 'MEDIA: Vehículo de interés policial (PDI Peñaflor)', crop_url: makeDemoSvg('#1e293b', 'AUTO NEGRO', 'RFTB·92'), frame_url: makeDemoSvg('#1e293b', 'CAM-122 — ALERTA PDI', 'RFTB·92'), created_at: '2026-12-02 15:42:10', source_type: 'rtsp' },
+      { id: 106, camera_id: 'CAM-110', camera_name: 'CAM-110 — Av. Peñaflor', vehicle_type: 'bus', confidence: 0.93, direction: 'IN', color: 'verde', color_conf: 0.88, plate: 'DFLW77', plate_formatted: 'DFLW·77', plate_conf: 0.84, plate_valid_cl: true, watchlist_hit: false, watchlist_note: '', crop_url: makeDemoSvg('#16a34a', 'BUS VERDE', 'DFLW·77'), frame_url: makeDemoSvg('#16a34a', 'CAM-110 AV. PEÑAFLOR', 'DFLW·77'), created_at: '2026-12-02 15:18:55', source_type: 'rtsp' },
+      { id: 107, camera_id: 'CAM-121', camera_name: 'CAM-121 — Ulkantún Fija', vehicle_type: 'auto', confidence: 0.89, direction: 'OUT', color: 'plata', color_conf: 0.82, plate: 'VWXY10', plate_formatted: 'VWXY·10', plate_conf: 0.86, plate_valid_cl: true, watchlist_hit: false, watchlist_note: '', crop_url: makeDemoSvg('#94a3b8', 'AUTO PLATA', 'VWXY·10'), frame_url: makeDemoSvg('#94a3b8', 'CAM-121 ULKANTÚN', 'VWXY·10'), created_at: '2026-12-02 14:25:19', source_type: 'rtsp' },
+      { id: 108, camera_id: 'CAM-122', camera_name: 'CAM-122 — 21 de Mayo Fija', vehicle_type: 'moto', confidence: 0.86, direction: 'IN', color: 'rojo', color_conf: 0.84, plate: '', plate_formatted: '', plate_conf: 0, plate_valid_cl: false, watchlist_hit: false, watchlist_note: '', crop_url: makeDemoSvg('#b91c1c', 'MOTO ROJA', ''), frame_url: makeDemoSvg('#b91c1c', 'CAM-122 21 DE MAYO', ''), created_at: '2026-12-02 13:50:04', source_type: 'rtsp' },
+    ];
+
+    // ==================== INICIALIZACIÓN ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      renderColorSwatches();
+      setupLineCanvas();
+      await checkHealthAndInit();
+    });
+
+    function renderColorSwatches() {
+      const container = document.getElementById('color-swatches');
+      container.innerHTML = COLOR_PALETTE.map(c => `
+        <button type="button" title="${c.label}" onclick="setColorFilter('${c.id}')"
+          data-color="${c.id}"
+          class="color-dot ${filters.color === c.id ? 'active' : ''}"
+          style="background:${c.hex};"></button>
+      `).join('');
+    }
+
+    async function checkHealthAndInit() {
+      const dot = document.getElementById('engine-dot');
+      const txt = document.getElementById('engine-status-text');
+      try {
+        const res = await fetch(`${API_URL}/api/health`, { signal: AbortSignal.timeout(2500) });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const h = await res.json();
+        demoMode = false;
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        txt.textContent = `Motor IA OK (${h.device.startsWith('cuda') ? 'GPU' : 'CPU'} · OCR: ${h.ocr_backend})`;
+        updateDemoButtonUI();
+        connectWebSocket();
+        await Promise.all([loadCameras(), loadEvents(), loadWatchlist(), loadStats(), loadCencoWebhook()]);
+      } catch (err) {
+        // Si el motor local no está encendido aún, activar Modo Demo automáticamente para vista inmediata
+        demoMode = true;
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        txt.textContent = 'Motor Local Offline (Modo Demo activo)';
+        updateDemoButtonUI();
+        await Promise.all([loadCameras(), loadEvents(), loadWatchlist(), loadStats()]);
+      }
+    }
+
+    function toggleDemoMode() {
+      demoMode = !demoMode;
+      updateDemoButtonUI();
+      if (!demoMode) {
+        checkHealthAndInit();
+      } else {
+        document.getElementById('engine-dot').className = 'w-2.5 h-2.5 rounded-full bg-indigo-400';
+        document.getElementById('engine-status-text').textContent = 'Modo Demo Interactivo';
+        loadCameras(); loadEvents(); loadWatchlist(); loadStats();
+      }
+    }
+
+    function updateDemoButtonUI() {
+      const btn = document.getElementById('btn-demo-toggle');
+      btn.innerHTML = demoMode
+        ? '<i class="fa-solid fa-plug mr-1"></i> Conectar Motor Real'
+        : '<i class="fa-solid fa-flask mr-1"></i> Modo Demo';
+    }
+
+    function connectWebSocket() {
+      if (ws) { try { ws.close(); } catch {} }
+      const wsUrl = API_URL.replace(/^http/, 'ws') + '/ws/events';
+      try {
+        ws = new WebSocket(wsUrl);
+        ws.onmessage = (msg) => {
+          const payload = JSON.parse(msg.data);
+          if (payload.type === 'event') {
+            const ev = payload.data;
+            if (ev.watchlist_hit) triggerWatchlistAlert(ev);
+            loadEvents();
+            loadStats();
+          }
+        };
+      } catch {}
+    }
+
+    function triggerWatchlistAlert(ev) {
+      const banner = document.getElementById('live-alert-banner');
+      document.getElementById('live-alert-text').textContent =
+        `Patente ${ev.plate_formatted || ev.plate} detectada en ${ev.camera_name} (${ev.direction}) — ${ev.watchlist_note}`;
+      document.getElementById('live-alert-inspect-btn').onclick = () => openEvidenceModal(ev);
+      banner.classList.remove('hidden');
+      // Alerta sonora Web Audio
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.value = 880;
+        gain.gain.value = 0.12;
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, 320);
+      } catch {}
+    }
+
+    // ==================== NAVEGACIÓN ====================
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.className = active
+          ? 'tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-cyan-500 text-slate-950'
+          : 'tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-slate-900 text-slate-300 hover:bg-slate-800';
+      });
+      if (tab === 'dashboard') loadStats();
+      if (tab === 'cameras') drawLineOverlay();
+    }
+
+    // ==================== FILTROS Y GALERÍA FORENSE ====================
+    let debounceTimer = null;
+    function debouncedLoadEvents() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(loadEvents, 220);
+    }
+
+    function setDirFilter(dir) {
+      filters.direction = dir;
+      document.querySelectorAll('.dir-btn').forEach(b => {
+        const active = b.dataset.dir === dir;
+        b.className = active
+          ? 'dir-btn px-2 py-1.5 rounded text-xs font-bold bg-cyan-500 text-slate-950'
+          : 'dir-btn px-2 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700';
+      });
+      loadEvents();
+    }
+
+    function setVehicleFilter(v) {
+      filters.vehicle_type = v;
+      document.querySelectorAll('.veh-btn').forEach(b => {
+        const active = b.dataset.veh === v;
+        b.className = active
+          ? 'veh-btn px-2.5 py-1.5 rounded text-xs font-bold bg-cyan-500 text-slate-950 text-left'
+          : 'veh-btn px-2.5 py-1.5 rounded text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 text-left';
+      });
+      loadEvents();
+    }
+
+    function setColorFilter(c) {
+      filters.color = c;
+      const item = COLOR_PALETTE.find(x => x.id === c);
+      document.getElementById('selected-color-label').textContent = item ? item.label : c;
+      renderColorSwatches();
+      loadEvents();
+    }
+
+    function resetFilters() {
+      document.getElementById('f-plate').value = '';
+      document.getElementById('f-camera').value = 'ALL';
+      document.getElementById('f-with-plate').checked = false;
+      document.getElementById('f-watchlist-only').checked = false;
+      filters.camera_id = 'ALL';
+      setDirFilter('ALL');
+      setVehicleFilter('ALL');
+      setColorFilter('ALL');
+    }
+
+    function buildFilterParams() {
+      const p = new URLSearchParams();
+      const cam = document.getElementById('f-camera').value;
+      const plate = document.getElementById('f-plate').value.trim();
+      if (cam && cam !== 'ALL') p.set('camera_id', cam);
+      if (filters.vehicle_type !== 'ALL') p.set('vehicle_type', filters.vehicle_type);
+      if (filters.color !== 'ALL') p.set('color', filters.color);
+      if (filters.direction !== 'ALL') p.set('direction', filters.direction);
+      if (plate) p.set('plate', plate);
+      if (document.getElementById('f-with-plate').checked) p.set('with_plate_only', 'true');
+      if (document.getElementById('f-watchlist-only').checked) p.set('watchlist_only', 'true');
+      return p;
+    }
+
+    async function loadEvents() {
+      let data;
+      if (demoMode) {
+        const cam = document.getElementById('f-camera').value;
+        const plate = document.getElementById('f-plate').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const withPlate = document.getElementById('f-with-plate').checked;
+        const wlOnly = document.getElementById('f-watchlist-only').checked;
+        const filtered = DEMO_EVENTS.filter(ev => {
+          if (cam !== 'ALL' && ev.camera_id !== cam) return false;
+          if (filters.vehicle_type !== 'ALL' && ev.vehicle_type !== filters.vehicle_type) return false;
+          if (filters.color !== 'ALL' && ev.color !== filters.color) return false;
+          if (filters.direction !== 'ALL' && ev.direction !== filters.direction) return false;
+          if (plate && !ev.plate.includes(plate)) return false;
+          if (withPlate && !ev.plate) return false;
+          if (wlOnly && !ev.watchlist_hit) return false;
+          return true;
+        });
+        data = { total: filtered.length, items: filtered };
+      } else {
+        const res = await fetch(`${API_URL}/api/events?${buildFilterParams().toString()}`);
+        data = await res.json();
+      }
+
+      document.getElementById('gallery-total').textContent = data.total;
+      const grid = document.getElementById('events-grid');
+      const empty = document.getElementById('events-empty');
+
+      if (!data.items.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = data.items.map(ev => {
+        const imgSrc = ev.crop_url || (ev.crop_path ? `${API_URL}/captures/${ev.crop_path}` : makeDemoSvg('#1e293b', ev.vehicle_type.toUpperCase(), ev.plate_formatted));
+        const colorObj = COLOR_PALETTE.find(c => c.id === ev.color) || { hex: '#64748b', label: ev.color };
+        const dirBadge = ev.direction === 'IN'
+          ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black">IN</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-black">OUT</span>';
+        const wlBorder = ev.watchlist_hit ? 'border-red-500 ring-2 ring-red-500/40' : 'border-slate-800 hover:border-cyan-500/60';
+
+        return `
+          <article onclick='openEvidenceModal(${JSON.stringify(ev).replace(/'/g, "&#39;")})'
+            class="bg-slate-900 border ${wlBorder} rounded-xl overflow-hidden cursor-pointer transition group flex flex-col">
+            <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+              <img src="${imgSrc}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" alt="Crop" />
+              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-bold text-cyan-300">${Math.round((ev.confidence || 0) * 100)}%</span>
+              ${ev.watchlist_hit ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black watchlist-pulse">ALERTA</span>' : ''}
+              ${ev.plate_formatted ? `<span class="plate-badge absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[11px] font-black">${ev.plate_formatted}</span>` : ''}
+            </div>
+            <div class="p-2.5 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-black text-white">${VEHICLE_LABEL[ev.vehicle_type] || ev.vehicle_type}</span>
+                ${dirBadge}
+              </div>
+              <div class="flex items-center justify-between text-slate-400">
+                <span class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full inline-block border border-white/30" style="background:${colorObj.hex}"></span>
+                  ${colorObj.label || ev.color}
+                </span>
+                <span class="font-mono text-[10px]">${(ev.created_at || '').slice(11, 19)}</span>
+              </div>
+              <p class="text-[10px] text-slate-500 truncate">${ev.camera_name || ev.camera_id}</p>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openEvidenceModal(ev) {
+      currentModalEvent = ev;
+      document.getElementById('ev-modal-title').textContent =
+        `${VEHICLE_LABEL[ev.vehicle_type] || ev.vehicle_type} · ${ev.camera_name || ev.camera_id} · ${ev.created_at}`;
+      const frameSrc = ev.frame_url || (ev.frame_path ? `${API_URL}/captures/${ev.frame_path}` : (ev.crop_path ? `${API_URL}/captures/${ev.crop_path}` : ''));
+      document.getElementById('ev-modal-frame').src = frameSrc;
+
+      const pBox = document.getElementById('ev-modal-plate-box');
+      if (ev.plate) {
+        pBox.classList.remove('hidden');
+        document.getElementById('ev-modal-plate').textContent = ev.plate_formatted || ev.plate;
+        const pCrop = document.getElementById('ev-modal-plate-crop');
+        if (ev.plate_crop_path) {
+          pCrop.src = `${API_URL}/captures/${ev.plate_crop_path}`;
+          pCrop.classList.remove('hidden');
+        } else {
+          pCrop.classList.add('hidden');
+        }
+      } else {
+        pBox.classList.add('hidden');
+      }
+
+      document.getElementById('ev-modal-meta').innerHTML = `
+        <div class="flex justify-between"><span class="text-slate-400">Vehículo:</span><strong class="text-white">${VEHICLE_LABEL[ev.vehicle_type] || ev.vehicle_type} (${Math.round(ev.confidence*100)}%)</strong></div>
+        <div class="flex justify-between"><span class="text-slate-400">Color IA:</span><strong class="text-white uppercase">${ev.color} (${Math.round((ev.color_conf||0)*100)}%)</strong></div>
+        <div class="flex justify-between"><span class="text-slate-400">Dirección:</span><strong class="${ev.direction==='IN'?'text-emerald-400':'text-amber-400'}">${ev.direction}</strong></div>
+        <div class="flex justify-between"><span class="text-slate-400">Formato Chile:</span><strong class="text-cyan-300">${ev.plate ? (ev.plate_valid_cl ? 'Válido ✓' : 'Parcial') : 'Sin lectura'}</strong></div>
+        ${ev.watchlist_hit ? `<div class="p-2 rounded bg-red-950 border border-red-500 text-red-200 font-bold mt-2">🚨 ${ev.watchlist_note}</div>` : ''}
+      `;
+      document.getElementById('evidence-modal').classList.remove('hidden');
+    }
+
+    function closeEvidenceModal() {
+      document.getElementById('evidence-modal').classList.add('hidden');
+    }
+
+    function copyCencoReport() {
+      if (!currentModalEvent) return;
+      const e = currentModalEvent;
+      const txt = [
+        `🛡️ REPORTE ANALÍTICA IA — PEÑA SEGURO 1410`,
+        `📍 Cámara: ${e.camera_name || e.camera_id}`,
+        `🕒 Fecha/Hora: ${e.created_at}`,
+        `🚗 Vehículo: ${(VEHICLE_LABEL[e.vehicle_type] || e.vehicle_type).toUpperCase()} | Color: ${(e.color || '').toUpperCase()} | Sentido: ${e.direction}`,
+        `🪪 Patente: ${e.plate_formatted || e.plate || 'No legible'}`,
+        e.watchlist_hit ? `🚨 ALERTA LISTA NEGRA: ${e.watchlist_note}` : ''
+      ].filter(Boolean).join('\n');
+      navigator.clipboard.writeText(txt);
+      alert('Reporte copiado al portapapeles para pegar en CENCO o WhatsApp.');
+    }
+
+    function exportCsv() {
+      if (demoMode) {
+        alert('En Modo Real este botón descarga el CSV completo desde SQLite.');
+        return;
+      }
+      window.open(`${API_URL}/api/events/export.csv?${buildFilterParams().toString()}`, '_blank');
+    }
+
+    // ==================== CÁMARAS RTSP & EDITOR DE LÍNEAS ====================
+    async function loadCameras() {
+      if (demoMode) {
+        camerasCache = DEMO_CAMERAS;
+      } else {
+        const res = await fetch(`${API_URL}/api/cameras`);
+        const data = await res.json();
+        camerasCache = data.items || [];
+      }
+
+      const sel = document.getElementById('f-camera');
+      const prev = sel.value;
+      sel.innerHTML = '<option value="ALL">Todas las cámaras</option>' +
+        camerasCache.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      sel.value = prev || 'ALL';
+
+      const list = document.getElementById('cameras-list');
+      list.innerHTML = camerasCache.map(c => {
+        const running = c.runtime && c.runtime.running;
+        const selected = selectedCameraId === c.id;
+        return `
+          <div onclick="selectCameraForEditor('${c.id}')" class="p-3 rounded-lg border cursor-pointer transition ${selected ? 'bg-cyan-950/40 border-cyan-400' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-black text-white truncate">${c.name}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">
+                  ${running ? `<span class="text-emerald-400 font-bold">● EN VIVO (${c.runtime.fps || 0} FPS)</span>` : '<span class="text-slate-500">○ Detenida</span>'}
+                  · LPR: ${c.lpr_enabled ? 'ON' : 'OFF'}
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+                ${running
+                  ? `<button onclick="toggleCameraWorker('${c.id}', false)" class="px-2.5 py-1 rounded bg-red-600/25 hover:bg-red-600 text-red-300 hover:text-white text-[11px] font-bold">Detener</button>`
+                  : `<button onclick="toggleCameraWorker('${c.id}', true)" class="px-2.5 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white text-[11px] font-bold">Iniciar IA</button>`
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (!selectedCameraId && camerasCache.length) {
+        selectCameraForEditor(camerasCache[0].id);
+      }
+    }
+
+    function selectCameraForEditor(camId) {
+      selectedCameraId = camId;
+      const cam = camerasCache.find(c => c.id === camId);
+      if (!cam) return;
+      currentLine = Object.assign({ x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both' }, cam.line || {});
+      document.getElementById('line-mode-select').value = currentLine.mode || 'both';
+      document.getElementById('editor-cam-subtitle').textContent = `Editando: ${cam.name}`;
+
+      const img = document.getElementById('editor-stream-img');
+      const ph = document.getElementById('editor-placeholder');
+      if (!demoMode) {
+        const running = cam.runtime && cam.runtime.running;
+        img.src = running ? `${API_URL}/api/cameras/${cam.id}/mjpeg?t=${Date.now()}` : `${API_URL}/api/cameras/${cam.id}/snapshot?t=${Date.now()}`;
+        img.onload = () => { img.classList.remove('hidden'); ph.classList.add('hidden'); drawLineOverlay(); };
+        img.onerror = () => { img.classList.add('hidden'); ph.classList.remove('hidden'); drawLineOverlay(); };
+      } else {
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+      drawLineOverlay();
+      loadCamerasListHighlight();
+    }
+
+    function loadCamerasListHighlight() {
+      // Re-render rápido sin volver a pedir API
+      const list = document.getElementById('cameras-list');
+      if (!list) return;
+      Array.from(list.children).forEach((el, idx) => {
+        const c = camerasCache[idx];
+        if (!c) return;
+        const selected = c.id === selectedCameraId;
+        el.className = `p-3 rounded-lg border cursor-pointer transition ${selected ? 'bg-cyan-950/40 border-cyan-400' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}`;
+      });
+    }
+
+    async function toggleCameraWorker(camId, start) {
+      if (demoMode) {
+        const c = DEMO_CAMERAS.find(x => x.id === camId);
+        if (c) c.runtime = { running: start, status: start ? 'demo' : 'stopped', fps: start ? 7.0 : 0 };
+        loadCameras();
+        return;
+      }
+      await fetch(`${API_URL}/api/cameras/${camId}/${start ? 'start' : 'stop'}`, { method: 'POST' });
+      await loadCameras();
+      if (selectedCameraId === camId) selectCameraForEditor(camId);
+    }
+
+    async function importFromGo2rtc() {
+      if (demoMode) { alert('Conecta el Motor IA Local para importar directamente tu go2rtc.yaml.'); return; }
+      const res = await fetch(`${API_URL}/api/cameras/import-go2rtc`, { method: 'POST' });
+      const data = await res.json();
+      alert(`Se importaron ${data.imported} cámaras desde cctv-go2rtc-local/go2rtc.yaml`);
+      loadCameras();
+    }
+
+    function toggleAddCameraBox() {
+      document.getElementById('add-camera-form').classList.toggle('hidden');
+    }
+
+    async function saveNewCamera(e) {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('nc-id').value.trim(),
+        name: document.getElementById('nc-name').value.trim(),
+        rtsp_url: document.getElementById('nc-rtsp').value.trim(),
+        hd_rtsp_url: document.getElementById('nc-hd').value.trim(),
+        lpr_enabled: document.getElementById('nc-lpr').checked,
+        color_enabled: true,
+      };
+      if (demoMode) {
+        DEMO_CAMERAS.push({ ...payload, line: { x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both' }, runtime: { running: false, fps: 0 } });
+      } else {
+        await fetch(`${API_URL}/api/cameras`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      }
+      e.target.reset();
+      toggleAddCameraBox();
+      loadCameras();
+    }
+
+    // Canvas interactivo para dibujar línea IN/OUT
+    function setupLineCanvas() {
+      const canvas = document.getElementById('line-canvas');
+      const getNorm = (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0.02, Math.min(0.98, (ev.clientX - rect.left) / rect.width)),
+          y: Math.max(0.02, Math.min(0.98, (ev.clientY - rect.top) / rect.height)),
+        };
+      };
+      canvas.addEventListener('mousedown', (ev) => {
+        isDrawingLine = true;
+        const p = getNorm(ev);
+        currentLine.x1 = p.x; currentLine.y1 = p.y;
+        currentLine.x2 = p.x; currentLine.y2 = p.y;
+        drawLineOverlay();
+      });
+      canvas.addEventListener('mousemove', (ev) => {
+        if (!isDrawingLine) return;
+        const p = getNorm(ev);
+        currentLine.x2 = p.x; currentLine.y2 = p.y;
+        drawLineOverlay();
+      });
+      window.addEventListener('mouseup', () => { isDrawingLine = false; });
+      window.addEventListener('resize', drawLineOverlay);
+    }
+
+    function drawLineOverlay() {
+      const canvas = document.getElementById('line-canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const x1 = currentLine.x1 * canvas.width;
+      const y1 = currentLine.y1 * canvas.height;
+      const x2 = currentLine.x2 * canvas.width;
+      const y2 = currentLine.y2 * canvas.height;
+
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 4]);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Puntos extremos
+      [ [x1, y1], [x2, y2] ].forEach(([px, py]) => {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Etiqueta IN / OUT
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(mx - 48, my - 13, 96, 22);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('LÍNEA IN / OUT', mx, my + 2);
+    }
+
+    async function saveCurrentLine() {
+      if (!selectedCameraId) return;
+      currentLine.mode = document.getElementById('line-mode-select').value;
+      if (demoMode) {
+        const c = DEMO_CAMERAS.find(x => x.id === selectedCameraId);
+        if (c) c.line = { ...currentLine };
+        alert('Línea guardada (Modo Demo).');
+        return;
+      }
+      await fetch(`${API_URL}/api/cameras/${selectedCameraId}/line`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(currentLine),
+      });
+      alert('Línea de conteo guardada en la cámara ' + selectedCameraId);
+    }
+
+    // ==================== ANÁLISIS VIDEO MP4 ====================
+    async function uploadVideoForAnalysis(e) {
+      e.preventDefault();
+      if (demoMode) {
+        alert('Enciende el Motor IA Local (INICIAR_IA_CCTV.bat) para analizar archivos MP4 reales.');
+        return;
+      }
+      const file = document.getElementById('video-file-input').files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('camera_name', document.getElementById('video-cam-name').value.trim() || file.name);
+      fd.append('line_json', JSON.stringify(currentLine));
+      fd.append('lpr_enabled', 'true');
+      fd.append('color_enabled', 'true');
+
+      const box = document.getElementById('video-job-status');
+      box.classList.remove('hidden');
+      document.getElementById('video-job-label').textContent = 'Subiendo y analizando video...';
+
+      const res = await fetch(`${API_URL}/api/videos/analyze`, { method: 'POST', body: fd });
+      const { job_id } = await res.json();
+
+      const poll = setInterval(async () => {
+        const r = await fetch(`${API_URL}/api/jobs/${job_id}`);
+        const j = await r.json();
+        document.getElementById('video-job-pct').textContent = j.progress + '%';
+        document.getElementById('video-job-bar').style.width = j.progress + '%';
+        document.getElementById('video-job-label').textContent =
+          j.status === 'completed'
+            ? `Completado — ${j.events_found} vehículos detectados`
+            : (j.status === 'error' ? `Error: ${j.error}` : `Analizando... (${j.events_found} eventos)`);
+        if (j.status === 'completed' || j.status === 'error') {
+          clearInterval(poll);
+          loadEvents();
+          loadStats();
+        }
+      }, 1200);
+    }
+
+    // ==================== WATCHLIST ====================
+    async function loadWatchlist() {
+      let items;
+      if (demoMode) {
+        items = DEMO_WATCHLIST;
+      } else {
+        const res = await fetch(`${API_URL}/api/watchlist`);
+        items = (await res.json()).items || [];
+      }
+      document.getElementById('watchlist-count').textContent = `${items.length} patentes`;
+      const badge = document.getElementById('watchlist-tab-badge');
+      badge.textContent = items.length;
+      badge.classList.toggle('hidden', items.length === 0);
+
+      document.getElementById('watchlist-table').innerHTML = items.length
+        ? items.map(w => `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-950 border border-slate-800">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="plate-badge px-2.5 py-1 rounded text-xs font-black">${w.plate}</span>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-white truncate">${w.reason}</p>
+                <p class="text-[10px] text-slate-400">Prioridad: <strong class="${w.priority==='ALTA'?'text-red-400':'text-amber-300'}">${w.priority}</strong> · ${w.created_at}</p>
+              </div>
+            </div>
+            <button onclick="deleteWatchlist(${w.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white text-xs">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        `).join('')
+        : '<p class="text-xs text-slate-500 text-center py-6">No hay patentes registradas en la Lista Negra.</p>';
+    }
+
+    async function addWatchlist(e) {
+      e.preventDefault();
+      const payload = {
+        plate: document.getElementById('wl-plate').value.trim().toUpperCase(),
+        priority: document.getElementById('wl-priority').value,
+        reason: document.getElementById('wl-reason').value.trim(),
+      };
+      if (demoMode) {
+        DEMO_WATCHLIST.unshift({ id: Date.now(), ...payload, active: true, created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
+      } else {
+        await fetch(`${API_URL}/api/watchlist`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      }
+      e.target.reset();
+      loadWatchlist();
+    }
+
+    async function deleteWatchlist(id) {
+      if (demoMode) {
+        DEMO_WATCHLIST = DEMO_WATCHLIST.filter(x => x.id !== id);
+      } else {
+        await fetch(`${API_URL}/api/watchlist/${id}`, { method: 'DELETE' });
+      }
+      loadWatchlist();
+    }
+
+    async function loadCencoWebhook() {
+      try {
+        const r = await fetch(`${API_URL}/api/settings/cenco_apps_script_url`);
+        const d = await r.json();
+        document.getElementById('cenco-webhook-url').value = d.value || '';
+      } catch {}
+    }
+
+    async function saveCencoWebhook() {
+      const val = document.getElementById('cenco-webhook-url').value.trim();
+      if (demoMode) { alert('Conecta el Motor IA Local para guardar el webhook.'); return; }
+      await fetch(`${API_URL}/api/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: 'cenco_apps_script_url', value: val }),
+      });
+      alert('Webhook CENCO guardado.');
+    }
+
+    // ==================== DASHBOARD ====================
+    async function loadStats() {
+      let s;
+      if (demoMode) {
+        const by_vehicle = {}, by_color = {}, by_direction = { IN: 0, OUT: 0 };
+        const hourlyMap = {};
+        for (let h = 0; h < 24; h++) hourlyMap[String(h).padStart(2, '0')] = 0;
+        DEMO_EVENTS.forEach(e => {
+          by_vehicle[e.vehicle_type] = (by_vehicle[e.vehicle_type] || 0) + 1;
+          by_color[e.color] = (by_color[e.color] || 0) + 1;
+          by_direction[e.direction] = (by_direction[e.direction] || 0) + 1;
+          const hh = e.created_at.slice(11, 13);
+          if (hourlyMap[hh] !== undefined) hourlyMap[hh]++;
+        });
+        s = {
+          total: DEMO_EVENTS.length,
+          total_plates: DEMO_EVENTS.filter(e => e.plate).length,
+          total_watchlist: DEMO_EVENTS.filter(e => e.watchlist_hit).length,
+          by_vehicle, by_color, by_direction,
+          hourly: Object.entries(hourlyMap).map(([hour, count]) => ({ hour, count })),
+        };
+      } else {
+        const r = await fetch(`${API_URL}/api/stats`);
+        s = await r.json();
+      }
+
+      document.getElementById('kpi-total').textContent = s.total;
+      document.getElementById('kpi-plates').textContent = s.total_plates;
+      document.getElementById('kpi-watchlist').textContent = s.total_watchlist;
+      document.getElementById('kpi-inout').textContent = `${s.by_direction.IN || 0} / ${s.by_direction.OUT || 0}`;
+
+      const maxH = Math.max(1, ...s.hourly.map(h => h.count));
+      document.getElementById('hourly-chart').innerHTML = s.hourly.map(h => {
+        const pct = Math.round((h.count / maxH) * 100);
+        return `
+          <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+            <span class="text-[9px] text-slate-400 font-mono">${h.count || ''}</span>
+            <div class="w-full rounded-t bg-gradient-to-t from-cyan-600 to-cyan-400 transition-all" style="height:${Math.max(4, pct)}%"></div>
+            <span class="text-[9px] text-slate-500 font-mono">${h.hour}</span>
+          </div>
+        `;
+      }).join('');
+
+      const renderBars = (elId, dict, colorFn) => {
+        const entries = Object.entries(dict).sort((a, b) => b[1] - a[1]);
+        const maxV = Math.max(1, ...entries.map(e => e[1]));
+        document.getElementById(elId).innerHTML = entries.length
+          ? entries.map(([k, v]) => `
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-bold text-slate-200 uppercase">${VEHICLE_LABEL[k] || k}</span><span class="font-mono text-cyan-300">${v}</span></div>
+              <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${(v/maxV)*100}%; background:${colorFn(k)}"></div></div>
+            </div>
+          `).join('')
+          : '<p class="text-xs text-slate-500">Sin datos todavía.</p>';
+      };
+
+      renderBars('stats-by-vehicle', s.by_vehicle, () => '#22d3ee');
+      renderBars('stats-by-color', s.by_color, (k) => (COLOR_PALETTE.find(c => c.id === k)?.hex || '#64748b'));
+    }
+
+    // ==================== SERVIDOR MODAL ====================
+    function openServerModal() {
+      document.getElementById('server-url-input').value = API_URL;
+      document.getElementById('server-modal').classList.remove('hidden');
+    }
+    function saveServerUrl() {
+      const url = document.getElementById('server-url-input').value.trim().replace(/\/+$/, '');
+      if (!url) return;
+      API_URL = url;
+      localStorage.setItem('pena_ia_api_url', API_URL);
+      document.getElementById('server-modal').classList.add('hidden');
+      checkHealthAndInit();
+    }
+  </script>
+</body>
+</html>

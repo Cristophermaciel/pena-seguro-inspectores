@@ -1,0 +1,32 @@
+GUIA RAPIDA: MOTOR IA CCTV + LECTURA DE PATENTES (PENA SEGURO 1410)
+===================================================================
+
+IMPORTANTE: Esta carpeta corre SOLO en el PC de la Central CCTV.
+            Las fotos, base de datos SQLite y claves RTSP quedan 100% locales.
+
+1. INSTALACION (1 sola vez)
+   - Haz doble clic en "INSTALAR_IA_CCTV.bat".
+   - (Opcional GPU NVIDIA) Si el PC tiene tarjeta NVIDIA RTX/GTX, instala PyTorch CUDA:
+       .venv\Scripts\pip.exe install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+
+2. INICIO DIARIO
+   - Haz doble clic en "INICIAR_IA_CCTV.bat".
+   - Se abrira automaticamente el Portal de Analitica IA en:
+       http://localhost:8090
+   - Al iniciar por primera vez, el motor importa automaticamente tus 22 camaras
+     desde ..\cctv-go2rtc-local\go2rtc.yaml y genera la URL HD (subtype=0) para LPR.
+
+3. RECOMENDACIONES PARA LECTURA DE PATENTES (LPR CHILE)
+   - Prioriza camaras FIJAS apuntando a calzadas (ej. CAM-121 Ulkantun Fija,
+     CAM-122 21 de Mayo Fija) con flujo HD (subtype=0).
+   - Dibuja la linea de cruce (IN/OUT) en la zona inferior-media de la imagen,
+     donde la patente se ve mas grande y nitida.
+   - Si deseas aun mayor precision de ubicacion de patente, puedes colocar un modelo
+     YOLO entrenado para placas en:
+       cctv-ia-local\models\license_plate_detector.pt
+   - Y para clasificacion de color por CNN (12 colores), coloca el modelo ONNX en:
+       cctv-ia-local\models\vehicle_color_cnn.onnx
+
+4. PRUEBA SIN CAMARAS (MODO VIDEO MP4)
+   - En el portal (pestana "Camaras / Video"), puedes subir cualquier archivo .MP4
+     de prueba, dibujar la linea y probar deteccion + color + patentes al instante.

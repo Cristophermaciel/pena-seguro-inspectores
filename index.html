@@ -1333,6 +1333,9 @@
                             <button type="button" onclick="navigateTo('view-cenco')" class="w-full py-2 px-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black shadow flex items-center justify-center gap-1.5 transition">
                                 <i class="fa-solid fa-headset"></i> Central CENCO CAD
                             </button>
+                            <a href="./analitica-ia.html" target="_blank" rel="noopener" class="w-full py-2 px-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black shadow flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-brain"></i> Analítica IA + Patentes
+                            </a>
                             <a href="https://docs.google.com/spreadsheets/d/1E8xewBE2aUIzy0yUfydUc1ljiVWh09WVGwsAooD-_FQ/edit" target="_blank" rel="noopener" class="w-full py-2 px-3 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-white text-xs font-extrabold shadow flex items-center justify-center gap-1.5 transition">
                                 <i class="fa-solid fa-file-excel"></i> Excel en Drive
                             </a>
@@ -2400,6 +2403,10 @@
                                 <button type="button" onclick="switchCencoModule('cctv')" id="cad-nav-cctv" class="cad-nav-link flex items-center gap-1.5">
                                     <span>CCTV</span>
                                     <span id="cad-badge-cctv" class="hidden px-1.5 py-0.2 rounded-full bg-cyan-500 text-slate-950 text-[10px] font-black">0</span>
+                                </button>
+                                <button type="button" onclick="switchCencoModule('analitica')" id="cad-nav-analitica" class="cad-nav-link flex items-center gap-1.5">
+                                    <i class="fa-solid fa-brain text-indigo-400 text-[11px]"></i>
+                                    <span>Analítica IA</span>
                                 </button>
                                 <button type="button" onclick="switchCencoModule('callcenter')" id="cad-nav-callcenter" class="cad-nav-link flex items-center gap-1.5">
                                     <span>Call Center</span>
@@ -4384,6 +4391,27 @@
                                 <button type="button" onclick="switchIntelTab('calor','cenco')" id="cad-intel-tab-calor" class="px-3 py-1.5 rounded-md cad-muted"><i class="fa-solid fa-fire mr-1"></i>Mapa Calor (<span id="intel-cnt-calor">0</span>)</button>
                             </div>
                         <div id="cenco-intel-content" class="space-y-4"></div>
+                    </div>
+
+                    <!-- ================================================================ -->
+                    <!-- MÓDULO INDEPENDIENTE: ANALÍTICA IA CCTV + LECTURA DE PATENTES    -->
+                    <!-- ================================================================ -->
+                    <div id="cad-mod-analitica" class="cad-module hidden flex-1 flex flex-col min-h-[calc(100vh-64px)]">
+                        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b cad-border cad-surface">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-brain text-indigo-400"></i>
+                                <span class="text-xs font-black cad-text uppercase tracking-wide">Módulo Independiente — Analítica IA (Color + Conteo + Patentes LPR)</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="const f=document.getElementById('cad-analitica-iframe'); if(f) f.src='./analitica-ia.html?t='+Date.now();" class="px-2.5 py-1 rounded-md cad-elevated border cad-border text-[11px] font-bold cad-text hover:border-indigo-400">
+                                    <i class="fa-solid fa-rotate mr-1"></i> Recargar
+                                </button>
+                                <a href="./analitica-ia.html" target="_blank" rel="noopener" class="px-3 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold inline-flex items-center gap-1.5">
+                                    <i class="fa-solid fa-up-right-from-square"></i> Abrir Pantalla Completa
+                                </a>
+                            </div>
+                        </div>
+                        <iframe id="cad-analitica-iframe" src="about:blank" class="w-full flex-1 border-0 bg-slate-950" style="min-height: calc(100vh - 112px);" title="Portal Analítica IA y Patentes LPR"></iframe>
                     </div>
 
                     <!-- ================================================================ -->
@@ -13738,19 +13766,19 @@
         function getAllowedCencoModulesForRole(role) {
             const r = String(role || AppState.userRole || '').trim().toUpperCase();
             if (r === 'ADMIN' || r === 'CENCO_SUPERVISOR') {
-                return ['central', 'procedimientos', 'cctv', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
+                return ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
             }
             if (r === 'CENCO_MALLOQUITO') {
-                return ['malloquito', 'seguridad', 'inteligencia'];
+                return ['malloquito', 'analitica', 'seguridad', 'inteligencia'];
             }
             if (r === 'CENCO_CCTV') {
-                return ['central', 'cctv', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
+                return ['central', 'cctv', 'analitica', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
             }
             if (r === 'CENCO_TELEFONISTA') {
                 return ['callcenter', 'central', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
             }
             if (r === 'CENCO_DESPACHADOR') {
-                return ['central', 'callcenter', 'malloquito', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
+                return ['central', 'analitica', 'callcenter', 'malloquito', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
             }
             return ['central', 'callcenter', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
         }
@@ -13763,7 +13791,7 @@
             const allowed = getAllowedCencoModulesForRole(role);
 
             // Mostrar solo los módulos permitidos en la barra superior
-            const allMods = ['central', 'procedimientos', 'cctv', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
+            const allMods = ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
             allMods.forEach(m => {
                 const btn = document.getElementById(`cad-nav-${m}`);
                 if (btn) btn.classList.toggle('hidden', !allowed.includes(m));
@@ -13931,6 +13959,11 @@
             renderAllCencoPanels();
             if (modName === 'central') {
                 setTimeout(() => initOrRefreshCadMap(), 120);
+            } else if (modName === 'analitica') {
+                const f = document.getElementById('cad-analitica-iframe');
+                if (f && (!f.getAttribute('src') || f.getAttribute('src') === 'about:blank')) {
+                    f.setAttribute('src', './analitica-ia.html');
+                }
             } else if (modName === 'inteligencia') {
                 renderIntelWorkspace('cenco');
             } else if (modName === 'seguridad') {

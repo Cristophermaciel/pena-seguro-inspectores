@@ -1,8 +1,9 @@
-const CACHE_NAME = 'pena-seguro-1410-cache-v130';
+const CACHE_NAME = 'pena-seguro-1410-cache-v131';
 const APP_SHELL = [
   './',
   './index.html',
   './pe_a_seguro_inspectores.html',
+  './analitica-ia.html',
   './vecinos.html',
   './policia.html',
   './mantenimiento.html',
@@ -49,12 +50,14 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Nunca cachear llamadas a la API de Google Apps Script ni tiles de mapas
+  // Nunca cachear llamadas a la API de Google Apps Script, motor IA local, go2rtc ni tiles de mapas
   if (
     url.hostname.includes('script.google.com') ||
     url.hostname.includes('googleusercontent.com') ||
     url.hostname.includes('openstreetmap.org') ||
-    url.hostname.includes('arcgisonline.com')
+    url.hostname.includes('arcgisonline.com') ||
+    url.port === '8090' ||
+    url.port === '1984'
   ) {
     return;
   }
