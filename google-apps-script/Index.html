@@ -2040,7 +2040,12 @@
                                     <option value="MANTENIMIENTO">🔧 En Mantenimiento</option>
                                     <option value="MALO">🚫 Malos / Deshabilitados</option>
                                 </select>
-                                <input type="text" id="adm-inv-filter-search" oninput="renderAdminInventarioPanel()" placeholder="Buscar código o serie..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs text-slate-800">
+                                <select id="adm-inv-filter-ubicacion" onchange="renderAdminInventarioPanel()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+                                    <option value="ALL">📍 Terreno y Bodega</option>
+                                    <option value="TERRENO">🚓 Solo En Terreno</option>
+                                    <option value="BODEGA">🏢 Solo En Bodega</option>
+                                </select>
+                                <input type="text" id="adm-inv-filter-search" oninput="renderAdminInventarioPanel()" placeholder="Buscar código, serie o funcionario..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs text-slate-800">
                             </div>
                             <span id="adm-inv-count" class="text-[11px] font-bold text-slate-500">0 ítems</span>
                         </div>
@@ -2052,6 +2057,7 @@
                                         <th class="py-2 px-3">Tipo</th>
                                         <th class="py-2 px-3">Código / N°</th>
                                         <th class="py-2 px-3">Serie / Modelo</th>
+                                        <th class="py-2 px-3">Ubicación / Portador</th>
                                         <th class="py-2 px-3">Estado</th>
                                         <th class="py-2 px-3">Observaciones</th>
                                         <th class="py-2 px-3 text-right">Acciones</th>
@@ -17984,7 +17990,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v127';
+            const TARGET_STORAGE_VER = 'v128';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -18025,7 +18031,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v127') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v128') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
@@ -20805,28 +20811,75 @@
             showToast('Ítem eliminado del inventario', 'bg-slate-700');
         }
 
+        function getInventarioInFieldMap() {
+            const map = new Map(); // key: "TIPO:CODIGO" -> { holder, detail }
+            // 1. Cámaras Body Axon 4 entregadas en terreno desde Malloquito
+            getBodycamEntregasDB().forEach(b => {
+                if (!b || String(b.estado || '').toUpperCase() !== 'EN_TERRENO') return;
+                const code = String(b.codigo || '').trim().toUpperCase();
+                if (!code) return;
+                const k = `BODYCAM:${code}`;
+                if (!map.has(k)) {
+                    map.set(k, {
+                        holder: b.funcionario || 'Funcionario en terreno',
+                        detail: `Malloquito • ${b.fechaEntrega || ''}`
+                    });
+                }
+            });
+            // 2. Radios Portátiles y Pilas confirmadas en la Conformación de Turno CENCO activa
+            const activeShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
+            if (activeShift && String(activeShift.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' && activeShift.conformacion) {
+                const units = [].concat(
+                    Array.isArray(activeShift.conformacion.moviles) ? activeShift.conformacion.moviles : [],
+                    Array.isArray(activeShift.conformacion.motoristas) ? activeShift.conformacion.motoristas : []
+                );
+                units.forEach(u => {
+                    if (!u) return;
+                    const holder = String(u.nombre || u.movil || 'Inspector en turno').trim();
+                    const detail = [u.movil || '', u.cuadrante ? `[${u.cuadrante}]` : ''].filter(Boolean).join(' ');
+                    const rCode = String(u.radio || '').trim().toUpperCase();
+                    if (rCode) map.set(`RADIO:${rCode}`, { holder, detail: detail || 'Conformación Turno' });
+                    const pCode = String(u.pila || '').trim().toUpperCase();
+                    if (pCode) map.set(`PILA:${pCode}`, { holder, detail: detail || 'Conformación Turno' });
+                });
+            }
+            return map;
+        }
+
         function renderAdminInventarioPanel() {
             const tbody = document.getElementById('adm-inv-tbody');
             if (!tbody) return;
             const all = getInventarioEquiposDB();
-            const opCnt = all.filter(x => x.estado === 'OPERATIVO').length;
+            const inFieldMap = getInventarioInFieldMap();
+            const enriched = all.map(x => {
+                const key = `${String(x.tipo || '').toUpperCase()}:${String(x.codigo || '').trim().toUpperCase()}`;
+                const fieldInfo = inFieldMap.get(key) || null;
+                return { item: x, fieldInfo, inField: Boolean(fieldInfo) };
+            });
+
+            const terrenoCnt = enriched.filter(e => e.inField).length;
+            const bodegaCnt = enriched.filter(e => !e.inField && e.item.estado === 'OPERATIVO').length;
             const mantCnt = all.filter(x => x.estado === 'MANTENIMIENTO').length;
             const badCnt = all.filter(x => x.estado === 'MALO').length;
             const kpis = document.getElementById('adm-inv-kpis');
             if (kpis) {
                 kpis.innerHTML = `
-                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">✅ ${opCnt} Operativos</span>
+                    <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 border border-sky-200">🚓 ${terrenoCnt} En Terreno</span>
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">🏢 ${bodegaCnt} En Bodega</span>
                     <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">🔧 ${mantCnt} Mant.</span>
                     <span class="px-2.5 py-1 rounded-full bg-red-100 text-red-800 border border-red-200">🚫 ${badCnt} Malos</span>`;
             }
 
             const fTipo = document.getElementById('adm-inv-filter-tipo')?.value || 'ALL';
             const fEst = document.getElementById('adm-inv-filter-estado')?.value || 'ALL';
+            const fUbi = document.getElementById('adm-inv-filter-ubicacion')?.value || 'ALL';
             const q = (document.getElementById('adm-inv-filter-search')?.value || '').trim().toUpperCase();
-            const filtered = all.filter(x => {
+            const filtered = enriched.filter(({ item: x, fieldInfo, inField }) => {
                 if (fTipo !== 'ALL' && x.tipo !== fTipo) return false;
                 if (fEst !== 'ALL' && x.estado !== fEst) return false;
-                if (q && !(`${x.codigo} ${x.serie} ${x.observaciones}`).toUpperCase().includes(q)) return false;
+                if (fUbi === 'TERRENO' && !inField) return false;
+                if (fUbi === 'BODEGA' && (inField || x.estado !== 'OPERATIVO')) return false;
+                if (q && !(`${x.codigo} ${x.serie} ${x.observaciones} ${fieldInfo?.holder || ''} ${fieldInfo?.detail || ''}`).toUpperCase().includes(q)) return false;
                 return true;
             });
             const cnt = document.getElementById('adm-inv-count');
@@ -20844,14 +20897,25 @@
                     : '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-black text-[10px]">🚫 MALO</span>');
 
             tbody.innerHTML = filtered.length === 0
-                ? '<tr><td colspan="6" class="py-6 text-center text-slate-400">Sin ítems en este filtro.</td></tr>'
-                : filtered.map(x => `
-                    <tr class="hover:bg-slate-50">
+                ? '<tr><td colspan="7" class="py-6 text-center text-slate-400">Sin ítems en este filtro.</td></tr>'
+                : filtered.map(({ item: x, fieldInfo, inField }) => {
+                    const ubicHtml = inField
+                        ? `<div class="space-y-0.5">
+                               <span class="inline-block px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-300 font-black text-[10px]">🚓 EN TERRENO</span>
+                               <div class="text-[11px] font-extrabold text-slate-900">${escCcHtml(fieldInfo.holder)}</div>
+                               <div class="text-[10px] text-slate-500 font-mono">${escCcHtml(fieldInfo.detail || '')}</div>
+                           </div>`
+                        : (x.estado === 'OPERATIVO'
+                            ? '<span class="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-black text-[10px]">🏢 EN BODEGA</span>'
+                            : '<span class="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-bold text-[10px]">🔧 EN BODEGA / TÉCNICO</span>');
+                    return `
+                    <tr class="hover:bg-slate-50 ${inField ? 'bg-sky-50/40' : ''}">
                         <td class="py-2 px-3 whitespace-nowrap">${tipoBadge(x.tipo)}</td>
                         <td class="py-2 px-3 font-mono font-black text-slate-900 whitespace-nowrap">${escCcHtml(x.codigo)}</td>
                         <td class="py-2 px-3 font-mono text-slate-700">${escCcHtml(x.serie || '-')}</td>
+                        <td class="py-2 px-3">${ubicHtml}</td>
                         <td class="py-2 px-3 whitespace-nowrap">${estBadge(x.estado)}</td>
-                        <td class="py-2 px-3 text-slate-600 max-w-[240px]">${escCcHtml(x.observaciones || '-')}</td>
+                        <td class="py-2 px-3 text-slate-600 max-w-[220px]">${escCcHtml(x.observaciones || '-')}</td>
                         <td class="py-2 px-3 text-right whitespace-nowrap space-x-1">
                             <button type="button" onclick="editAdminInventarioItem('${escCcHtml(x.id)}')" class="px-2 py-1 rounded bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-[10px]">Editar</button>
                             ${x.estado === 'OPERATIVO'
@@ -20860,8 +20924,8 @@
                                 : `<button type="button" onclick="quickToggleAdminInventario('${escCcHtml(x.id)}','OPERATIVO')" class="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-[10px]">Habilitar</button>`}
                             <button type="button" onclick="deleteAdminInventarioItem('${escCcHtml(x.id)}')" class="px-2 py-1 rounded bg-slate-200 hover:bg-red-600 text-slate-700 hover:text-white font-bold text-[10px]">✕</button>
                         </td>
-                    </tr>
-                `).join('');
+                    </tr>`;
+                }).join('');
         }
 
         function getBodycamEntregasForShift(shiftObj) {
