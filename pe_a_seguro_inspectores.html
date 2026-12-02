@@ -17990,7 +17990,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v128';
+            const TARGET_STORAGE_VER = 'v129';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -18031,7 +18031,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v128') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v129') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
@@ -20976,13 +20976,15 @@
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5">
                                         <span class="font-mono font-black text-teal-300 text-xs">📹 Body ${escCcHtml(b.codigo)}</span>
-                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${enTerr ? 'bg-teal-500/20 text-teal-200' : 'bg-slate-700 text-slate-300'}">${enTerr ? 'EN TERRENO' : 'DEVUELTA'}</span>
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${enTerr ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'}">${enTerr ? '🚓 EN TERRENO' : '🏢 EN BODEGA'}</span>
                                     </div>
                                     <div class="text-[11px] font-bold cad-text truncate mt-0.5">${escCcHtml(b.funcionario)}</div>
-                                    <div class="text-[10px] cad-muted font-mono truncate">${escCcHtml(b.serie || '')} • ${escCcHtml(b.fechaEntrega || '')}</div>
+                                    <div class="text-[10px] cad-muted font-mono truncate">${escCcHtml(b.serie || '')} • Ent: ${escCcHtml(b.fechaEntrega || '')}</div>
                                     ${b.observaciones ? `<div class="text-[10px] text-amber-300 truncate mt-0.5">${escCcHtml(b.observaciones)}</div>` : ''}
                                 </div>
-                                ${enTerr ? `<button type="button" onclick="markBodycamDevuelta('${escCcHtml(b.id)}')" class="shrink-0 px-2 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-[10px] font-black">Devolver</button>` : `<span class="text-[9px] text-emerald-400 font-mono shrink-0">${escCcHtml(String(b.fechaDevolucion || '').slice(-8))}</span>`}
+                                ${enTerr
+                                    ? `<button type="button" onclick="markBodycamDevuelta('${escCcHtml(b.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black shadow flex items-center gap-1" title="Registrar regreso de cámara a bodega Malloquito"><i class="fa-solid fa-box-archive"></i> Reintegrar</button>`
+                                    : `<span class="text-[9px] text-emerald-400 font-mono shrink-0 text-right">✓ Reintegrada<br>${escCcHtml(String(b.fechaDevolucion || '').slice(-8))}</span>`}
                             </div>`;
                     }).join('');
             }
@@ -21033,13 +21035,28 @@
             const list = getBodycamEntregasDB();
             const idx = list.findIndex(x => x.id === entregaId);
             if (idx < 0) return;
+            const cur = list[idx];
+            const obsRecep = prompt(
+                `📥 Reintegrar Cámara Body ${cur.codigo} (${cur.funcionario}) a Bodega Malloquito.\n\nEstado / observación de recepción:`,
+                'Recibida conforme en bodega sin novedades'
+            );
+            if (obsRecep === null) return;
             const nowStr = new Date().toLocaleString('es-CL');
+            const recibePor = AppState.userName || AppState.userRut || 'Malloquito';
+            const notaFinal = [cur.observaciones ? `Entrega: ${cur.observaciones}` : '', `Reintegro (${recibePor}): ${obsRecep.trim() || 'Conforme'}`].filter(Boolean).join(' | ');
             list[idx].estado = 'DEVUELTA';
             list[idx].fechaDevolucion = nowStr;
+            list[idx].observaciones = notaFinal;
             saveBodycamEntregasDB(list);
             renderMalloquitoBodycamSection();
-            await sendPayloadToGoogleSheets({ action: 'MALLOQUITO_DEVOLVER_BODYCAM', id: entregaId, fechaDevolucion: nowStr });
-            showToast(`✓ Body ${list[idx].codigo} marcada como DEVUELTA`, 'bg-emerald-600');
+            if (typeof renderAdminInventarioPanel === 'function') renderAdminInventarioPanel();
+            const res = await sendPayloadToGoogleSheets({
+                action: 'MALLOQUITO_DEVOLVER_BODYCAM',
+                id: entregaId,
+                fechaDevolucion: nowStr,
+                observaciones: notaFinal
+            });
+            showToast(res && res.ok ? `✓ Body ${cur.codigo} reintegrada a Bodega (${nowStr})` : `⚠️ Reintegro guardado localmente (en cola)`, res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
         }
     </script>
 </body>
