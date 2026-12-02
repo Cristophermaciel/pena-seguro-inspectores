@@ -50,7 +50,9 @@ const SHEETS = {
   COMERCIO_ALERTAS: "Comercio_Alertas_Panico",
   // --- Inventario Equipos (Bodycam Axon 4, Radios Kenwood NX-100, Pilas) + Entregas Malloquito (v126) ---
   INVENTARIO_EQUIPOS: "Inventario_Equipos",
-  BODYCAM_ENTREGAS: "Malloquito_Bodycam_Entregas"
+  BODYCAM_ENTREGAS: "Malloquito_Bodycam_Entregas",
+  // --- Analítica IA CCTV + Lectura de Patentes LPR (v131) ---
+  IA_ANALITICA: "IA_Analitica_Eventos"
 };
 
 /**
@@ -277,6 +279,15 @@ function inicializarHojas() {
         "ID Entrega", "Fecha/Hora Entrega", "ID Cámara", "Código Cámara", "Serie",
         "Funcionario", "Turno", "Entregado Por", "Estado",
         "Fecha/Hora Devolución", "Observaciones", "ID Turno CENCO"
+      ]
+    },
+    {
+      name: SHEETS.IA_ANALITICA,
+      headers: [
+        "ID Evento", "Fecha/Hora", "Camara ID", "Camara Nombre", "Tipo Vehiculo",
+        "Confianza", "Direccion", "Color", "Confianza Color", "Patente",
+        "Patente Formateada", "Confianza Patente", "Formato CL Valido",
+        "Alerta Lista Negra", "Motivo Alerta", "Foto Vehiculo (URL)", "Foto Patente (URL)"
       ]
     }
   ];
@@ -558,6 +569,10 @@ function doGet(e) {
       return respuestaJSON(apiGetComercioAlertStatus(folioParam, localParam));
     }
 
+    if (action === "iaEventos") {
+      return respuestaJSON(apiGetIaEventos(e && e.parameter ? e.parameter : {}));
+    }
+
     return respuestaJSON({ ok: true, service: "Peña Seguro 1410 API" });
   } catch (err) {
     return respuestaJSON({ ok: false, error: err.toString() });
@@ -589,9 +604,9 @@ function doPost(e) {
 function ensureSheetsInitializedFast() {
   try {
     const cache = CacheService.getScriptCache();
-    if (cache.get("SHEETS_INIT_OK_V126") === "1") return;
+    if (cache.get("SHEETS_INIT_OK_V131") === "1") return;
     inicializarHojas();
-    cache.put("SHEETS_INIT_OK_V126", "1", 21600); // 6 horas
+    cache.put("SHEETS_INIT_OK_V131", "1", 21600); // 6 horas
   } catch (e) {
     inicializarHojas();
   }
@@ -1424,6 +1439,10 @@ function apiHandleAction(payload) {
     const ss = obtenerSpreadsheet();
     const nowFormatted = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
     const todayISO = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+    if (action === "IA_SAVE_EVENT") {
+      return apiSaveIaEvent(ss, payload);
+    }
 
     if (action === "ADMIN_SAVE_USER") {
       const sheet = ss.getSheetByName(SHEETS.USUARIOS);
@@ -4991,5 +5010,174 @@ function apiGetComercioLogin(telefono) {
     local: matchedLocal,
     recentAlerts: recentAlerts.slice(0, 20),
     mapLocales: mapLocales
+  };
+}
+
+// ============================================================================
+// ANALÍTICA IA CCTV + LECTURA DE PATENTES (SINCRONIZACIÓN LOCAL -> WEB NUBE)
+// ============================================================================
+
+function _driveUrlToDirectImg(driveUrl) {
+  if (!driveUrl || typeof driveUrl !== "string") return "";
+  const m = driveUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || driveUrl.match(/id=([a-zA-Z0-9_-]+)/);
+  if (m && m[1]) {
+    return "https://lh3.googleusercontent.com/d/" + m[1] + "=w640";
+  }
+  return driveUrl;
+}
+
+function apiSaveIaEvent(ss, payload) {
+  let sheet = ss.getSheetByName(SHEETS.IA_ANALITICA);
+  if (!sheet) {
+    inicializarHojas();
+    sheet = ss.getSheetByName(SHEETS.IA_ANALITICA);
+  }
+  const ev = payload.event || payload;
+  const nowStr = ev.created_at || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+  const evId = String(ev.id || ("IA-" + Date.now()));
+
+  let cropUrl = "";
+  if (payload.crop_base64 && String(payload.crop_base64).length > 30) {
+    const rawUrl = guardarFotoEnDrive(payload.crop_base64, "IA_" + (ev.camera_id || "CAM") + "_" + evId + ".jpg");
+    if (rawUrl && rawUrl.indexOf("Error") !== 0) {
+      cropUrl = _driveUrlToDirectImg(rawUrl);
+    }
+  }
+
+  let plateCropUrl = "";
+  if (payload.plate_crop_base64 && String(payload.plate_crop_base64).length > 30) {
+    const rawPlateUrl = guardarFotoEnDrive(payload.plate_crop_base64, "LPR_" + (ev.plate || evId) + ".jpg");
+    if (rawPlateUrl && rawPlateUrl.indexOf("Error") !== 0) {
+      plateCropUrl = _driveUrlToDirectImg(rawPlateUrl);
+    }
+  }
+
+  sheet.appendRow([
+    evId,
+    nowStr,
+    String(ev.camera_id || ""),
+    String(ev.camera_name || ev.camera_id || ""),
+    String(ev.vehicle_type || "auto"),
+    Number(ev.confidence || 0),
+    String(ev.direction || "IN"),
+    String(ev.color || "desconocido"),
+    Number(ev.color_conf || 0),
+    String(ev.plate || ""),
+    String(ev.plate_formatted || ""),
+    Number(ev.plate_conf || 0),
+    ev.plate_valid_cl ? "SI" : "NO",
+    ev.watchlist_hit ? "SI" : "NO",
+    String(ev.watchlist_note || ""),
+    cropUrl,
+    plateCropUrl
+  ]);
+
+  // Si coincide con Lista Negra, registrar también alerta P1 en CENCO_Alertas_CCTV
+  if (ev.watchlist_hit) {
+    try {
+      const shAlert = ss.getSheetByName(SHEETS.CENCO_CCTV_ALERTAS);
+      if (shAlert) {
+        shAlert.appendRow([
+          "IA-WL-" + Date.now(),
+          nowStr,
+          String(ev.camera_id || ""),
+          String(ev.camera_name || ""),
+          "P1 - ALERTA PATENTE IA",
+          "Patente " + (ev.plate_formatted || ev.plate) + " (" + (ev.vehicle_type || "") + " " + (ev.color || "") + ") — " + (ev.watchlist_note || ""),
+          cropUrl,
+          "PENDIENTE"
+        ]);
+      }
+    } catch (ignore) {}
+  }
+
+  return { ok: true, id: evId, cropUrl: cropUrl, plateCropUrl: plateCropUrl };
+}
+
+function apiGetIaEventos(params) {
+  const ss = obtenerSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.IA_ANALITICA);
+  if (!sheet || sheet.getLastRow() <= 1) {
+    return {
+      ok: true,
+      total: 0,
+      items: [],
+      stats: { total: 0, total_plates: 0, total_watchlist: 0, by_vehicle: {}, by_color: {}, by_direction: { IN: 0, OUT: 0 }, hourly: [] }
+    };
+  }
+
+  const lastRow = sheet.getLastRow();
+  const maxRows = Math.min(lastRow - 1, 300);
+  const startRow = Math.max(2, lastRow - maxRows + 1);
+  const rows = sheet.getRange(startRow, 1, lastRow - startRow + 1, 17).getValues();
+
+  const items = [];
+  const by_vehicle = {};
+  const by_color = {};
+  const by_direction = { IN: 0, OUT: 0 };
+  const hourlyMap = {};
+  for (let h = 0; h < 24; h++) hourlyMap[(h < 10 ? "0" : "") + h] = 0;
+  let total_plates = 0;
+  let total_watchlist = 0;
+
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    if (!r[0] && !r[2]) continue;
+    const createdStr = r[1] instanceof Date
+      ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss")
+      : String(r[1] || "");
+    const veh = String(r[4] || "auto");
+    const dir = String(r[6] || "IN");
+    const col = String(r[7] || "desconocido");
+    const plate = String(r[9] || "");
+    const wl = String(r[13] || "").toUpperCase() === "SI";
+
+    const ev = {
+      id: String(r[0] || i),
+      created_at: createdStr,
+      camera_id: String(r[2] || ""),
+      camera_name: String(r[3] || ""),
+      vehicle_type: veh,
+      confidence: Number(r[5] || 0),
+      direction: dir,
+      color: col,
+      color_conf: Number(r[8] || 0),
+      plate: plate,
+      plate_formatted: String(r[10] || plate),
+      plate_conf: Number(r[11] || 0),
+      plate_valid_cl: String(r[12] || "").toUpperCase() === "SI",
+      watchlist_hit: wl,
+      watchlist_note: String(r[14] || ""),
+      crop_url: String(r[15] || ""),
+      frame_url: String(r[15] || ""),
+      plate_crop_url: String(r[16] || ""),
+      source_type: "cloud"
+    };
+    items.push(ev);
+
+    by_vehicle[veh] = (by_vehicle[veh] || 0) + 1;
+    by_color[col] = (by_color[col] || 0) + 1;
+    by_direction[dir] = (by_direction[dir] || 0) + 1;
+    if (plate) total_plates++;
+    if (wl) total_watchlist++;
+    const hh = createdStr.slice(11, 13);
+    if (hourlyMap[hh] !== undefined) hourlyMap[hh]++;
+  }
+
+  const hourly = Object.keys(hourlyMap).sort().map(h => ({ hour: h, count: hourlyMap[h] }));
+
+  return {
+    ok: true,
+    total: items.length,
+    items: items,
+    stats: {
+      total: items.length,
+      total_plates: total_plates,
+      total_watchlist: total_watchlist,
+      by_vehicle: by_vehicle,
+      by_color: by_color,
+      by_direction: by_direction,
+      hourly: hourly
+    }
   };
 }

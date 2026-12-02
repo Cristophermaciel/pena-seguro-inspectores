@@ -457,8 +457,14 @@
       ? location.origin
       : (localStorage.getItem('pena_ia_api_url') || 'http://localhost:8090');
 
+    const DEFAULT_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbzA-qJkVTWhnL_0YKPb3uA3k_-Pr7Wlp-gQUZXxQJjBacM5eHTJ7PiCh7eeTKN2LjxroA/exec';
+    let CLOUD_URL = (localStorage.getItem('pena_seguro_google_script_url') || DEFAULT_CLOUD_URL).trim();
+
     let API_URL = DEFAULT_API.replace(/\/+$/, '');
     let demoMode = false;
+    let cloudMode = false;
+    let cloudEventsCache = [];
+    let cloudStatsCache = null;
     let ws = null;
     let camerasCache = [];
     let selectedCameraId = null;
@@ -553,24 +559,65 @@
       const dot = document.getElementById('engine-dot');
       const txt = document.getElementById('engine-status-text');
       try {
-        const res = await fetch(`${API_URL}/api/health`, { signal: AbortSignal.timeout(2500) });
+        const res = await fetch(`${API_URL}/api/health`, { signal: AbortSignal.timeout(2200) });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const h = await res.json();
         demoMode = false;
+        cloudMode = false;
         dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-        txt.textContent = `Motor IA OK (${h.device.startsWith('cuda') ? 'GPU' : 'CPU'} · OCR: ${h.ocr_backend})`;
+        txt.textContent = `Motor Local + Nube OK (${h.device.startsWith('cuda') ? 'GPU' : 'CPU'} · ${h.plate_detector || 'LPR'})`;
         updateDemoButtonUI();
         connectWebSocket();
         await Promise.all([loadCameras(), loadEvents(), loadWatchlist(), loadStats(), loadCencoWebhook()]);
       } catch (err) {
-        // Si el motor local no está encendido aún, activar Modo Demo automáticamente para vista inmediata
+        // Si no hay Motor Local en este PC/celular, conectar automáticamente a la Nube (Google Sheets/Drive)
+        try {
+          const rCloud = await fetch(`${CLOUD_URL}?action=iaEventos`, { signal: AbortSignal.timeout(8000) });
+          const dCloud = await rCloud.json();
+          if (dCloud && dCloud.ok) {
+            demoMode = false;
+            cloudMode = true;
+            cloudEventsCache = dCloud.items || [];
+            cloudStatsCache = dCloud.stats || null;
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400';
+            txt.textContent = `Modo Web Nube (${cloudEventsCache.length} registros en vivo)`;
+            updateDemoButtonUI();
+            await Promise.all([loadCameras(), loadEvents(), loadWatchlist(), loadStats()]);
+            return;
+          }
+        } catch (cloudErr) {}
+
+        // Solo si fallan tanto Local como Nube, usar Modo Demo
         demoMode = true;
+        cloudMode = false;
         dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-        txt.textContent = 'Motor Local Offline (Modo Demo activo)';
+        txt.textContent = 'Sin conexión Local/Nube (Modo Demo)';
         updateDemoButtonUI();
         await Promise.all([loadCameras(), loadEvents(), loadWatchlist(), loadStats()]);
       }
     }
+
+    async function refreshCloudData() {
+      if (!cloudMode || demoMode) return;
+      try {
+        const r = await fetch(`${CLOUD_URL}?action=iaEventos`, { signal: AbortSignal.timeout(8000) });
+        const d = await r.json();
+        if (d && d.ok) {
+          cloudEventsCache = d.items || [];
+          cloudStatsCache = d.stats || null;
+          document.getElementById('engine-status-text').textContent = `Modo Web Nube (${cloudEventsCache.length} registros en vivo)`;
+        }
+      } catch {}
+    }
+
+    // Auto-refresco cada 15s cuando se visualiza desde la web (Modo Nube)
+    setInterval(async () => {
+      if (cloudMode && !demoMode) {
+        await refreshCloudData();
+        loadEvents();
+        loadStats();
+      }
+    }, 15000);
 
     function toggleDemoMode() {
       demoMode = !demoMode;
@@ -704,17 +751,21 @@
 
     async function loadEvents() {
       let data;
-      if (demoMode) {
+      if (demoMode || cloudMode) {
+        if (cloudMode && !cloudEventsCache.length) {
+          await refreshCloudData();
+        }
+        const sourceList = demoMode ? DEMO_EVENTS : cloudEventsCache;
         const cam = document.getElementById('f-camera').value;
         const plate = document.getElementById('f-plate').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
         const withPlate = document.getElementById('f-with-plate').checked;
         const wlOnly = document.getElementById('f-watchlist-only').checked;
-        const filtered = DEMO_EVENTS.filter(ev => {
+        const filtered = sourceList.filter(ev => {
           if (cam !== 'ALL' && ev.camera_id !== cam) return false;
           if (filters.vehicle_type !== 'ALL' && ev.vehicle_type !== filters.vehicle_type) return false;
           if (filters.color !== 'ALL' && ev.color !== filters.color) return false;
           if (filters.direction !== 'ALL' && ev.direction !== filters.direction) return false;
-          if (plate && !ev.plate.includes(plate)) return false;
+          if (plate && !(ev.plate || '').toUpperCase().includes(plate)) return false;
           if (withPlate && !ev.plate) return false;
           if (wlOnly && !ev.watchlist_hit) return false;
           return true;
@@ -784,8 +835,8 @@
         pBox.classList.remove('hidden');
         document.getElementById('ev-modal-plate').textContent = ev.plate_formatted || ev.plate;
         const pCrop = document.getElementById('ev-modal-plate-crop');
-        if (ev.plate_crop_path) {
-          pCrop.src = `${API_URL}/captures/${ev.plate_crop_path}`;
+        if (ev.plate_crop_url || ev.plate_crop_path) {
+          pCrop.src = ev.plate_crop_url || `${API_URL}/captures/${ev.plate_crop_path}`;
           pCrop.classList.remove('hidden');
         } else {
           pCrop.classList.add('hidden');
@@ -824,8 +875,17 @@
     }
 
     function exportCsv() {
-      if (demoMode) {
-        alert('En Modo Real este botón descarga el CSV completo desde SQLite.');
+      if (demoMode || cloudMode) {
+        const rows = demoMode ? DEMO_EVENTS : cloudEventsCache;
+        const header = 'ID,Fecha_Hora,Camara,Vehiculo,Direccion,Color,Patente,Alerta_Lista_Negra\n';
+        const body = rows.map(e =>
+          [e.id, e.created_at, `"${(e.camera_name || e.camera_id || '').replace(/"/g, '""')}"`, e.vehicle_type, e.direction, e.color, e.plate_formatted || e.plate || '', e.watchlist_hit ? 'SI' : 'NO'].join(',')
+        ).join('\n');
+        const blob = new Blob(['\ufeff' + header + body], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'analitica_ia_pena_seguro.csv';
+        a.click();
         return;
       }
       window.open(`${API_URL}/api/events/export.csv?${buildFilterParams().toString()}`, '_blank');
@@ -835,6 +895,15 @@
     async function loadCameras() {
       if (demoMode) {
         camerasCache = DEMO_CAMERAS;
+      } else if (cloudMode) {
+        // En Modo Web Nube derivar listado de cámaras únicas presentes en los eventos
+        const map = {};
+        cloudEventsCache.forEach(e => {
+          if (e.camera_id && !map[e.camera_id]) {
+            map[e.camera_id] = { id: e.camera_id, name: e.camera_name || e.camera_id, lpr_enabled: true, runtime: { running: false, status: 'cloud', fps: 0 } };
+          }
+        });
+        camerasCache = Object.values(map);
       } else {
         const res = await fetch(`${API_URL}/api/cameras`);
         const data = await res.json();
@@ -849,16 +918,26 @@
 
       const list = document.getElementById('cameras-list');
       list.innerHTML = camerasCache.map(c => {
-        const running = c.runtime && c.runtime.running;
+        const rt = c.runtime || {};
+        const running = !!rt.running;
         const selected = selectedCameraId === c.id;
+        let statusHtml = '<span class="text-slate-500">○ Detenida</span>';
+        if (running) {
+          if (rt.status === 'running' || rt.status === 'demo') {
+            statusHtml = `<span class="text-emerald-400 font-bold">● EN VIVO (${rt.fps || 0} FPS)</span>`;
+          } else if (rt.error) {
+            statusHtml = `<span class="text-red-400 font-bold">✕ ${rt.error}</span>`;
+          } else {
+            statusHtml = `<span class="text-amber-400 font-bold">◌ Conectando RTSP...</span>`;
+          }
+        }
         return `
           <div onclick="selectCameraForEditor('${c.id}')" class="p-3 rounded-lg border cursor-pointer transition ${selected ? 'bg-cyan-950/40 border-cyan-400' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <p class="text-xs font-black text-white truncate">${c.name}</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">
-                  ${running ? `<span class="text-emerald-400 font-bold">● EN VIVO (${c.runtime.fps || 0} FPS)</span>` : '<span class="text-slate-500">○ Detenida</span>'}
-                  · LPR: ${c.lpr_enabled ? 'ON' : 'OFF'}
+                <p class="text-[10px] text-slate-400 mt-0.5 truncate">
+                  ${statusHtml} · LPR: ${c.lpr_enabled ? 'ON' : 'OFF'}
                 </p>
               </div>
               <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
@@ -877,6 +956,53 @@
       }
     }
 
+    let livePreviewTimer = null;
+    let livePreviewToken = 0;
+
+    function stopLivePreview() {
+      livePreviewToken++;
+      if (livePreviewTimer) {
+        clearTimeout(livePreviewTimer);
+        livePreviewTimer = null;
+      }
+    }
+
+    function startLivePreview(camId, continuous) {
+      stopLivePreview();
+      const token = ++livePreviewToken;
+      const img = document.getElementById('editor-stream-img');
+      const ph = document.getElementById('editor-placeholder');
+
+      const fetchNextFrame = () => {
+        if (token !== livePreviewToken || demoMode) return;
+        const tabHidden = document.getElementById('tab-cameras').classList.contains('hidden');
+        if (tabHidden) {
+          livePreviewTimer = setTimeout(fetchNextFrame, 600);
+          return;
+        }
+        const loader = new Image();
+        loader.onload = () => {
+          if (token !== livePreviewToken) return;
+          img.src = loader.src;
+          img.classList.remove('hidden');
+          ph.classList.add('hidden');
+          drawLineOverlay();
+          if (continuous) {
+            livePreviewTimer = setTimeout(fetchNextFrame, 220);
+          }
+        };
+        loader.onerror = () => {
+          if (token !== livePreviewToken) return;
+          if (continuous) {
+            livePreviewTimer = setTimeout(fetchNextFrame, 1200);
+          }
+        };
+        loader.src = `${API_URL}/api/cameras/${encodeURIComponent(camId)}/snapshot?t=${Date.now()}`;
+      };
+
+      fetchNextFrame();
+    }
+
     function selectCameraForEditor(camId) {
       selectedCameraId = camId;
       const cam = camerasCache.find(c => c.id === camId);
@@ -887,11 +1013,10 @@
 
       const img = document.getElementById('editor-stream-img');
       const ph = document.getElementById('editor-placeholder');
+      stopLivePreview();
       if (!demoMode) {
-        const running = cam.runtime && cam.runtime.running;
-        img.src = running ? `${API_URL}/api/cameras/${cam.id}/mjpeg?t=${Date.now()}` : `${API_URL}/api/cameras/${cam.id}/snapshot?t=${Date.now()}`;
-        img.onload = () => { img.classList.remove('hidden'); ph.classList.add('hidden'); drawLineOverlay(); };
-        img.onerror = () => { img.classList.add('hidden'); ph.classList.remove('hidden'); drawLineOverlay(); };
+        const running = !!(cam.runtime && cam.runtime.running);
+        startLivePreview(cam.id, running);
       } else {
         img.classList.add('hidden');
         ph.classList.remove('hidden');
@@ -921,8 +1046,19 @@
       }
       await fetch(`${API_URL}/api/cameras/${camId}/${start ? 'start' : 'stop'}`, { method: 'POST' });
       await loadCameras();
-      if (selectedCameraId === camId) selectCameraForEditor(camId);
+      if (start) {
+        selectCameraForEditor(camId);
+      } else if (selectedCameraId === camId) {
+        selectCameraForEditor(camId);
+      }
     }
+
+    // Refrescar estado y FPS de cámaras en vivo cada 4 segundos
+    setInterval(() => {
+      if (!demoMode && !document.getElementById('tab-cameras').classList.contains('hidden')) {
+        loadCameras();
+      }
+    }, 4000);
 
     async function importFromGo2rtc() {
       if (demoMode) { alert('Conecta el Motor IA Local para importar directamente tu go2rtc.yaml.'); return; }
@@ -1082,6 +1218,8 @@
       let items;
       if (demoMode) {
         items = DEMO_WATCHLIST;
+      } else if (cloudMode) {
+        items = [];
       } else {
         const res = await fetch(`${API_URL}/api/watchlist`);
         items = (await res.json()).items || [];
@@ -1174,6 +1312,8 @@
           by_vehicle, by_color, by_direction,
           hourly: Object.entries(hourlyMap).map(([hour, count]) => ({ hour, count })),
         };
+      } else if (cloudMode) {
+        s = cloudStatsCache || { total: 0, total_plates: 0, total_watchlist: 0, by_vehicle: {}, by_color: {}, by_direction: { IN: 0, OUT: 0 }, hourly: [] };
       } else {
         const r = await fetch(`${API_URL}/api/stats`);
         s = await r.json();

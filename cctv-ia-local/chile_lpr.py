@@ -130,30 +130,48 @@ class PlateConsensusTracker:
 
 class LPREngine:
     """
-    Detector de placa patente + OCR.
-    - Si existe `models/license_plate_detector.pt`, usa YOLO para ubicar la patente con precisión.
-    - Si no existe, usa búsqueda morfológica de rectángulos de patente en la zona inferior del vehículo.
-    - Para OCR intenta cargar `fast-plate-ocr` (ONNX) y, si no está disponible, `easyocr`.
+    Detector de placa patente (YOLOv9 ONNX) + OCR (fast-plate-ocr ONNX).
+    - Prioridad 1: `open-image-models` (`yolo-v9-t-384-license-plate-end2end`, ONNX rápido y preciso).
+    - Prioridad 2: `models/license_plate_detector.pt` (YOLO custom si existe).
+    - Prioridad 3: Búsqueda geométrica en la zona inferior del vehículo.
+    - OCR: `fast-plate-ocr` (`cct-xs-v1-global-model`) con extracción de `PlatePrediction.plate`
+      y confianza real por carácter (`char_probs`), con respaldo en `EasyOCR`.
     """
 
     def __init__(self, models_dir: Path):
         self.models_dir = models_dir
+        self.onnx_plate_detector = None
         self.plate_detector = None
+        self.detector_backend = "geometric-roi"
         self.ocr_backend = "none"
         self._fast_ocr = None
         self._easy_ocr = None
         self._init_models()
 
     def _init_models(self) -> None:
-        # 1) Detector opcional YOLO de patentes
-        plate_pt = self.models_dir / "license_plate_detector.pt"
-        if plate_pt.exists():
-            try:
-                from ultralytics import YOLO
+        # 1A) Detector ONNX especializado YOLOv9 para placas patentes
+        try:
+            from open_image_models import LicensePlateDetector
 
-                self.plate_detector = YOLO(str(plate_pt))
-            except Exception:
-                self.plate_detector = None
+            self.onnx_plate_detector = LicensePlateDetector(
+                detection_model="yolo-v9-t-384-license-plate-end2end",
+                conf_thresh=0.35,
+            )
+            self.detector_backend = "yolov9-onnx"
+        except Exception:
+            self.onnx_plate_detector = None
+
+        # 1B) Detector opcional YOLO .pt custom si no se cargó ONNX
+        if self.onnx_plate_detector is None:
+            plate_pt = self.models_dir / "license_plate_detector.pt"
+            if plate_pt.exists():
+                try:
+                    from ultralytics import YOLO
+
+                    self.plate_detector = YOLO(str(plate_pt))
+                    self.detector_backend = "yolo-custom"
+                except Exception:
+                    self.plate_detector = None
 
         # 2) OCR rápido ONNX (fast-plate-ocr)
         try:
@@ -177,12 +195,33 @@ class LPREngine:
 
     def _locate_plate_candidates(self, vehicle_crop: np.ndarray) -> List[np.ndarray]:
         h, w = vehicle_crop.shape[:2]
-        if h < 36 or w < 48:
+        if h < 32 or w < 44:
             return []
 
         candidates: List[np.ndarray] = []
 
-        # Opción A: Modelo YOLO dedicado para patentes
+        # Opción A: Detector YOLOv9 ONNX especializado en patentes
+        if self.onnx_plate_detector is not None:
+            try:
+                dets = self.onnx_plate_detector.predict(vehicle_crop)
+                dets_sorted = sorted(dets, key=lambda d: float(d.confidence), reverse=True)
+                for d in dets_sorted[:2]:
+                    bb = d.bounding_box
+                    x1, y1, x2, y2 = int(bb.x1), int(bb.y1), int(bb.x2), int(bb.y2)
+                    pad_x = max(3, int((x2 - x1) * 0.08))
+                    pad_y = max(3, int((y2 - y1) * 0.12))
+                    crop = vehicle_crop[
+                        max(0, y1 - pad_y) : min(h, y2 + pad_y),
+                        max(0, x1 - pad_x) : min(w, x2 + pad_x),
+                    ]
+                    if crop.size > 0 and crop.shape[1] >= 24 and crop.shape[0] >= 10:
+                        candidates.append(crop)
+            except Exception:
+                pass
+            if candidates:
+                return candidates
+
+        # Opción B: Modelo YOLO .pt dedicado para patentes
         if self.plate_detector is not None:
             try:
                 res = self.plate_detector.predict(vehicle_crop, conf=0.25, verbose=False)
@@ -199,7 +238,7 @@ class LPREngine:
             if candidates:
                 return candidates
 
-        # Opción B: Detección geométrica en la mitad inferior del vehículo (parachoques)
+        # Opción C: Detección geométrica en la mitad inferior del vehículo (parachoques)
         roi_y1 = int(h * 0.42)
         roi = vehicle_crop[roi_y1:h, :]
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
@@ -215,39 +254,41 @@ class LPREngine:
             if bh < 10 or bw < 28:
                 continue
             aspect = bw / float(bh)
-            # Patente chilena estándar tiene relación ~2.6 a 3.2 (motos ~1.5)
             if 1.4 <= aspect <= 5.2 and bw <= w * 0.65:
-                area = bw * bh
-                scored.append((area, x, y, bw, bh))
+                scored.append((bw * bh, x, y, bw, bh))
 
         scored.sort(key=lambda t: t[0], reverse=True)
-        for _, x, y, bw, bh in scored[:3]:
+        for _, x, y, bw, bh in scored[:2]:
             crop = roi[max(0, y - 3) : min(roi.shape[0], y + bh + 3), max(0, x - 4) : min(roi.shape[1], x + bw + 4)]
             if crop.size > 0:
                 candidates.append(crop)
-
-        # Fallback: franja inferior central
-        if not candidates:
-            sub = vehicle_crop[int(h * 0.55) : int(h * 0.95), int(w * 0.15) : int(w * 0.85)]
-            if sub.size > 0:
-                candidates.append(sub)
 
         return candidates
 
     def _run_ocr(self, plate_crop: np.ndarray) -> Tuple[str, float]:
         if self._fast_ocr is not None:
             try:
-                gray = cv2.cvtColor(plate_crop, cv2.COLOR_BGR2GRAY) if plate_crop.ndim == 3 else plate_crop
-                res = self._fast_ocr.run(gray)
+                # Mejorar nitidez/contraste suavemente si el recorte es pequeño
+                proc = plate_crop
+                if proc.shape[1] < 120:
+                    scale = 140.0 / max(proc.shape[1], 1)
+                    proc = cv2.resize(proc, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+                res = self._fast_ocr.run(proc, return_confidence=True)
                 if isinstance(res, list) and res:
-                    text = str(res[0]).replace("_", "").strip()
-                    return text, 0.82 if len(text) >= 5 else 0.4
+                    pred = res[0]
+                    text = str(getattr(pred, "plate", pred)).replace("_", "").strip().upper()
+                    probs = getattr(pred, "char_probs", None)
+                    if probs is not None and len(text) > 0:
+                        char_slice = probs[: len(text)]
+                        conf = float(np.mean(char_slice)) if len(char_slice) > 0 else 0.0
+                    else:
+                        conf = 0.80 if len(text) >= 5 else 0.40
+                    return text, round(min(0.99, max(0.0, conf)), 3)
             except Exception:
                 pass
 
         if self._easy_ocr is not None:
             try:
-                # Mejorar contraste antes de EasyOCR
                 up = cv2.resize(plate_crop, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
                 results = self._easy_ocr.readtext(up, allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
                 if results:
@@ -261,6 +302,7 @@ class LPREngine:
     def read_plate(self, vehicle_crop: np.ndarray) -> Tuple[str, str, float, bool, Optional[np.ndarray]]:
         """
         Devuelve (plate_clean, plate_formatted, confidence, valid_chile, best_plate_crop).
+        Filtra lecturas de baja confianza para garantizar un registro preciso.
         """
         if self.ocr_backend == "none":
             return "", "", 0.0, False, None
@@ -276,11 +318,15 @@ class LPREngine:
             plate, formatted, valid_cl = normalize_chilean_plate(raw_text)
             if not plate:
                 continue
+            # Umbral de precisión: exigir >=0.65 para formato chileno válido, >=0.85 para otros
+            min_req = 0.65 if valid_cl else 0.85
+            if raw_conf < min_req:
+                continue
             rank = raw_conf + (1.0 if valid_cl else 0.0)
             if rank > best_rank:
                 best_rank = rank
                 best_result = (plate, formatted, round(min(0.99, raw_conf), 3), valid_cl, cand)
-                if valid_cl and raw_conf >= 0.8:
+                if valid_cl and raw_conf >= 0.85:
                     break
 
         return best_result

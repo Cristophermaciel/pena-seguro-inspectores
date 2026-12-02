@@ -12,6 +12,7 @@ ultralytics>=8.3.0
 pyyaml>=6.0.2
 requests>=2.32.0
 
-# OCR de patentes (rápido en CPU y GPU). Si falla en algún entorno, el motor
-# también soporta easyocr como respaldo automático.
-fast-plate-ocr>=0.3.0
+# Detector de placas YOLOv9 ONNX + OCR de patentes (rápido en CPU y GPU).
+open-image-models>=0.6.0
+fast-plate-ocr[onnx]>=0.3.0
+onnxruntime>=1.19.0

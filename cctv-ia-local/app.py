@@ -143,7 +143,7 @@ def api_health():
         "device": manager.shared.device,
         "color_backend": manager.shared.color_classifier.backend,
         "ocr_backend": manager.shared.lpr_engine.ocr_backend,
-        "plate_detector": "yolo-custom" if manager.shared.lpr_engine.plate_detector else "geometric-roi",
+        "plate_detector": manager.shared.lpr_engine.detector_backend,
         "cameras_total": len(cams),
         "cameras_running": active_workers,
     }

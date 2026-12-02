@@ -5,13 +5,17 @@ Peña Seguro 1410 — YOLO + ByteTrack + Color + LPR Chile + Watchlist.
 
 from __future__ import annotations
 
+import base64
 import os
+import queue
+import socket
 import threading
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 import cv2
 import numpy as np
@@ -69,26 +73,76 @@ def _save_jpeg(img: np.ndarray, rel_prefix: str, quality: int = 85) -> str:
     return f"{day}/{fname}"
 
 
-def _notify_cenco_watchlist(event: Dict[str, Any]) -> None:
-    """Si está configurada la URL de Apps Script de Peña Seguro 1410, envía alerta Watchlist."""
-    url = db.get_setting("cenco_apps_script_url", "").strip()
-    if not url:
-        return
+DEFAULT_CLOUD_SCRIPT_URL = (
+    "https://script.google.com/macros/s/"
+    "AKfycbzA-qJkVTWhnL_0YKPb3uA3k_-Pr7Wlp-gQUZXxQJjBacM5eHTJ7PiCh7eeTKN2LjxroA/exec"
+)
+
+_cloud_queue: "queue.Queue[Tuple[Dict[str, Any], Optional[np.ndarray], Optional[np.ndarray]]]" = queue.Queue(maxsize=200)
+_cloud_worker_started = False
+
+
+def _encode_jpg_b64(img: Optional[np.ndarray], max_w: int = 420, quality: int = 72) -> str:
+    if img is None or img.size == 0:
+        return ""
+    h, w = img.shape[:2]
+    if w > max_w:
+        img = cv2.resize(img, (max_w, max(1, int(h * (max_w / float(w))))))
+    ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    if not ok:
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+def _cloud_sync_loop() -> None:
+    while True:
+        ev, crop_img, plate_img = _cloud_queue.get()
+        try:
+            url = db.get_setting("cenco_apps_script_url", "").strip() or DEFAULT_CLOUD_SCRIPT_URL
+            if not url:
+                continue
+            payload = {
+                "action": "IA_SAVE_EVENT",
+                "event": ev,
+                "crop_base64": _encode_jpg_b64(crop_img, max_w=420, quality=72),
+                "plate_crop_base64": _encode_jpg_b64(plate_img, max_w=240, quality=85),
+            }
+            requests.post(url, json=payload, timeout=18)
+        except Exception:
+            pass
+        finally:
+            _cloud_queue.task_done()
+
+
+def enqueue_cloud_sync(ev: Dict[str, Any], crop_img: Optional[np.ndarray], plate_img: Optional[np.ndarray]) -> None:
+    global _cloud_worker_started
+    if not _cloud_worker_started:
+        _cloud_worker_started = True
+        threading.Thread(target=_cloud_sync_loop, daemon=True, name="cloud-sync").start()
     try:
-        payload = {
-            "action": "cenco_alerta_cctv",
-            "camara": event.get("camera_name", event.get("camera_id")),
-            "descripcion": (
-                f"🚨 ALERTA PATENTE BUSCADA [{event.get('plate_formatted') or event.get('plate')}] "
-                f"— {event.get('watchlist_note')} | Vehículo: {event.get('vehicle_type')} {event.get('color')} "
-                f"({event.get('direction')})"
-            ),
-            "prioridad": "P1",
-            "origen": "IA_LPR_LOCAL",
-        }
-        requests.post(url, json=payload, timeout=5)
-    except Exception:
+        _cloud_queue.put_nowait(
+            (
+                ev,
+                crop_img.copy() if crop_img is not None and crop_img.size > 0 else None,
+                plate_img.copy() if plate_img is not None and plate_img.size > 0 else None,
+            )
+        )
+    except queue.Full:
         pass
+
+
+def _is_rtsp_reachable(rtsp_url: str, timeout: float = 1.5) -> bool:
+    """Comprobación TCP rápida (1.5s) para evitar que OpenCV/FFmpeg bloquee 30s en IPs caídas."""
+    try:
+        parsed = urlparse(rtsp_url)
+        host = parsed.hostname
+        port = parsed.port or 554
+        if not host:
+            return False
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except Exception:
+        return False
 
 
 class SharedModels:
@@ -99,6 +153,13 @@ class SharedModels:
         self.color_classifier = ColorClassifier(MODELS_DIR)
         self.lpr_engine = LPREngine(MODELS_DIR)
         self.device = self._detect_device()
+        if self.device == "cpu":
+            try:
+                import torch
+
+                torch.set_num_threads(2)
+            except Exception:
+                pass
 
     def _detect_device(self) -> str:
         try:
@@ -169,12 +230,18 @@ class CameraWorker(threading.Thread):
 
         while not self.stop_flag.is_set():
             self.status = "connecting"
+            if not _is_rtsp_reachable(stream_url, timeout=1.5):
+                self.status = "reconnecting"
+                self.last_error = f"Sin conexión RTSP ({self.camera_id})"
+                time.sleep(4.0)
+                continue
+
             cap = cv2.VideoCapture(stream_url, cv2.CAP_FFMPEG)
-            cap.set(cv2.CAP_PROP_BUFFERSIZE, 2)
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
             if not cap.isOpened():
                 self.status = "reconnecting"
-                self.last_error = f"Sin conexión RTSP ({self.camera_id})"
+                self.last_error = f"No se pudo abrir stream RTSP ({self.camera_id})"
                 time.sleep(3.0)
                 continue
 
@@ -191,23 +258,33 @@ class CameraWorker(threading.Thread):
                     break
 
                 cam = db.get_camera(self.camera_id) or cam
-                fps_limit = max(1.0, float(cam.get("fps_limit") or 6.0))
+                raw_fps = max(1.0, float(cam.get("fps_limit") or 6.0))
+                # En CPU limitar a 3 FPS por cámara para permitir varias cámaras sin congelar el servidor
+                fps_limit = min(raw_fps, 3.0) if self.shared.device == "cpu" else raw_fps
                 now = time.time()
                 if now - last_infer_ts < (1.0 / fps_limit):
                     continue
                 last_infer_ts = now
 
-                annotated = self._process_frame(
-                    frame=frame,
-                    cam=cam,
-                    model=model,
-                    plate_tracker=plate_tracker,
-                    prev_centers=prev_centers,
-                    crossed_ids=crossed_ids,
-                    source_type="rtsp",
-                )
+                try:
+                    annotated = self._process_frame(
+                        frame=frame,
+                        cam=cam,
+                        model=model,
+                        plate_tracker=plate_tracker,
+                        prev_centers=prev_centers,
+                        crossed_ids=crossed_ids,
+                        source_type="rtsp",
+                    )
+                except Exception as exc:
+                    self.last_error = f"Error inferencia: {exc}"
+                    continue
 
-                ok_jpg, buf = cv2.imencode(".jpg", annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
+                # Redimensionar solo la vista previa (máx 960px) para ahorrar CPU y red;
+                # los recortes LPR se guardan en resolución completa 1080p.
+                ph, pw = annotated.shape[:2]
+                preview = cv2.resize(annotated, (960, int(ph * (960.0 / pw)))) if pw > 960 else annotated
+                ok_jpg, buf = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 72])
                 if ok_jpg:
                     with self.latest_lock:
                         self.latest_jpeg = buf.tobytes()
@@ -248,6 +325,7 @@ class CameraWorker(threading.Thread):
             persist=True,
             tracker="bytetrack.yaml",
             classes=TRACKED_CLASSES,
+            imgsz=640,
             conf=0.35,
             verbose=False,
         )
@@ -290,70 +368,82 @@ class CameraWorker(threading.Thread):
             box_color = VEHICLE_COLORS_BGR.get(vehicle_type, (245, 190, 50))
             cv2.rectangle(annotated, (ix1, iy1), (ix2, iy2), box_color, 2)
             label = f"#{tid} {vehicle_type.upper()} {int(conf * 100)}%"
-            if best_fmt:
-                label += f" [{best_fmt}]"
             cv2.putText(annotated, label, (ix1, max(18, iy1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.52, box_color, 2)
+            if best_fmt:
+                # Etiqueta destacada estilo placa patente blanca sobre el vehículo
+                ptxt = f"{best_fmt} ({int(best_pconf * 100)}%)"
+                (tw, th), _ = cv2.getTextSize(ptxt, cv2.FONT_HERSHEY_SIMPLEX, 0.58, 2)
+                py_top = max(0, iy1 - th - 28)
+                cv2.rectangle(annotated, (ix1, py_top), (ix1 + tw + 12, py_top + th + 10), (245, 248, 250), -1)
+                cv2.rectangle(annotated, (ix1, py_top), (ix1 + tw + 12, py_top + th + 10), (20, 28, 40), 2)
+                cv2.putText(annotated, ptxt, (ix1 + 6, py_top + th + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (15, 23, 42), 2)
 
-            # Verificar cruce de línea
+            # Verificar cruce de línea O captura directa de patente chilena válida de alta confianza
             prev = prev_centers.get(tid)
             prev_centers[tid] = (cx, cy)
 
+            crossed = False
+            direction = "IN"
             if prev is not None and tid > 0 and tid not in crossed_ids:
                 if _segments_intersect(prev[0], prev[1], cx, cy, lx1, ly1, lx2, ly2):
                     side_before = _side_of_line(prev[0], prev[1], lx1, ly1, lx2, ly2)
                     direction = "IN" if side_before < 0 else "OUT"
-                    if line_mode == "in" and direction != "IN":
-                        continue
-                    if line_mode == "out" and direction != "OUT":
-                        continue
+                    if not (line_mode == "in" and direction != "IN") and not (line_mode == "out" and direction != "OUT"):
+                        crossed = True
+                elif best_valid and best_pconf >= 0.78 and vehicle_type != "persona":
+                    # Captura automática LPR si se leyó una patente chilena válida de alta precisión
+                    side_now = _side_of_line(cx, cy, lx1, ly1, lx2, ly2)
+                    direction = "IN" if side_now < 0 else "OUT"
+                    crossed = True
 
-                    crossed_ids[tid] = now
+            if crossed:
+                crossed_ids[tid] = now
 
-                    # Clasificar color
-                    color_name, color_conf = ("desconocido", 0.0)
-                    if cam.get("color_enabled"):
-                        color_name, color_conf = self.shared.color_classifier.classify(crop)
+                # Clasificar color
+                color_name, color_conf = ("desconocido", 0.0)
+                if cam.get("color_enabled"):
+                    color_name, color_conf = self.shared.color_classifier.classify(crop)
 
-                    # Intentar una última lectura de patente al cruzar si aún no hay una
-                    if not best_plate and cam.get("lpr_enabled") and vehicle_type != "persona":
-                        best_plate, best_fmt, best_pconf, best_valid, best_pcrop = self.shared.lpr_engine.read_plate(crop)
+                # Intentar una última lectura de patente al cruzar si aún no hay una
+                if not best_plate and cam.get("lpr_enabled") and vehicle_type != "persona":
+                    best_plate, best_fmt, best_pconf, best_valid, best_pcrop = self.shared.lpr_engine.read_plate(crop)
 
-                    # Guardar evidencia fotográfica
-                    crop_path = _save_jpeg(crop, f"{cam['id']}_crop") if crop.size > 0 else ""
-                    frame_path = _save_jpeg(annotated, f"{cam['id']}_frame", quality=80)
-                    plate_crop_path = (
-                        _save_jpeg(best_pcrop, f"{cam['id']}_plate", quality=92)
-                        if best_pcrop is not None and best_pcrop.size > 0
-                        else ""
-                    )
+                # Guardar evidencia fotográfica (recorte vehículo + frame + recorte exacto de patente)
+                crop_path = _save_jpeg(crop, f"{cam['id']}_crop") if crop.size > 0 else ""
+                frame_path = _save_jpeg(annotated, f"{cam['id']}_frame", quality=80)
+                plate_crop_path = (
+                    _save_jpeg(best_pcrop, f"{cam['id']}_plate", quality=92)
+                    if best_pcrop is not None and best_pcrop.size > 0
+                    else ""
+                )
 
-                    # Verificar Watchlist (Lista Negra)
-                    wl = db.check_watchlist(best_plate) if best_plate else None
-                    ev_payload = {
-                        "camera_id": cam["id"],
-                        "camera_name": cam["name"],
-                        "track_id": tid,
-                        "vehicle_type": vehicle_type,
-                        "confidence": round(conf, 3),
-                        "direction": direction,
-                        "color": color_name,
-                        "color_conf": color_conf,
-                        "plate": best_plate,
-                        "plate_formatted": best_fmt,
-                        "plate_conf": best_pconf,
-                        "plate_valid_cl": best_valid,
-                        "watchlist_hit": bool(wl),
-                        "watchlist_note": f"{wl['priority']}: {wl['reason']}" if wl else "",
-                        "crop_path": crop_path,
-                        "frame_path": frame_path,
-                        "plate_crop_path": plate_crop_path,
-                        "source_type": source_type,
-                    }
-                    saved = db.insert_event(ev_payload)
-                    if self.on_event:
-                        self.on_event(saved)
-                    if wl:
-                        threading.Thread(target=_notify_cenco_watchlist, args=(saved,), daemon=True).start()
+                # Verificar Watchlist (Lista Negra)
+                wl = db.check_watchlist(best_plate) if best_plate else None
+                ev_payload = {
+                    "camera_id": cam["id"],
+                    "camera_name": cam["name"],
+                    "track_id": tid,
+                    "vehicle_type": vehicle_type,
+                    "confidence": round(conf, 3),
+                    "direction": direction,
+                    "color": color_name,
+                    "color_conf": color_conf,
+                    "plate": best_plate,
+                    "plate_formatted": best_fmt,
+                    "plate_conf": best_pconf,
+                    "plate_valid_cl": best_valid,
+                    "watchlist_hit": bool(wl),
+                    "watchlist_note": f"{wl['priority']}: {wl['reason']}" if wl else "",
+                    "crop_path": crop_path,
+                    "frame_path": frame_path,
+                    "plate_crop_path": plate_crop_path,
+                    "source_type": source_type,
+                }
+                saved = db.insert_event(ev_payload)
+                if self.on_event:
+                    self.on_event(saved)
+                # Sincronizar automáticamente hacia la web (Google Sheets + Drive) en segundo plano
+                enqueue_cloud_sync(saved, crop, best_pcrop)
 
         return annotated
 
@@ -396,12 +486,10 @@ class AnalyticsManager:
     def get_snapshot(self, camera_id: str) -> Optional[bytes]:
         w = self.workers.get(camera_id)
         if w:
-            jpg = w.get_latest_jpeg()
-            if jpg:
-                return jpg
-        # Si no está corriendo, intentar capturar un frame directo para configurar la línea
+            return w.get_latest_jpeg()
+        # Si está detenida, comprobar conectividad TCP en 1.5s antes de abrir OpenCV
         cam = db.get_camera(camera_id)
-        if not cam:
+        if not cam or not _is_rtsp_reachable(cam["rtsp_url"], timeout=1.5):
             return None
         os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
         cap = cv2.VideoCapture(cam["rtsp_url"], cv2.CAP_FFMPEG)
@@ -409,7 +497,10 @@ class AnalyticsManager:
         cap.release()
         if not ok or frame is None:
             return None
-        ok_jpg, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+        ph, pw = frame.shape[:2]
+        if pw > 960:
+            frame = cv2.resize(frame, (960, int(ph * (960.0 / pw))))
+        ok_jpg, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
         return buf.tobytes() if ok_jpg else None
 
     def start_video_job(
