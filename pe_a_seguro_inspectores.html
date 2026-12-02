@@ -1432,7 +1432,7 @@
 
                         <!-- TAB: GESTIÓN MANUAL DE CATEGORÍAS Y SUBCATEGORÍAS (CENCO + INSPECTORES) -->
                         <div id="admin-panel-categories" class="admin-panel-section hidden space-y-4">
-                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
                                 <!-- Columna 1: Categorías CENCO 1410 -->
                                 <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
                                     <div class="border-b border-slate-100 pb-2">
@@ -1481,6 +1481,31 @@
                                         </button>
                                     </form>
                                     <div id="admin-cat-insp-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1 text-xs"></div>
+                                </div>
+
+                                <!-- Columna 3: Categorías Malloquito (v125) -->
+                                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+                                    <div class="border-b border-slate-100 pb-2">
+                                        <h3 class="text-sm font-extrabold text-[#1e3a8a] flex items-center gap-1.5">
+                                            <i class="fa-solid fa-video text-teal-600"></i> Categorías y Subcategorías Malloquito
+                                        </h3>
+                                        <p class="text-[11px] text-slate-500">Agrega categorías y subcategorías para el módulo CCTV Malloquito. Se sincronizan a todas las consolas.</p>
+                                    </div>
+                                    <form onsubmit="saveAdminCustomCategory(event, 'malloquito')" class="space-y-2.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                        <div>
+                                            <label class="block font-bold text-slate-700 mb-1">Categoría Malloquito (nueva o existente) <span class="text-red-500">*</span></label>
+                                            <input type="text" id="adm-cat-mall-name" list="adm-cat-mall-datalist" required class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold bg-white" placeholder="Ej: Incivilidades Sectorial o Nueva Categoría">
+                                            <datalist id="adm-cat-mall-datalist"></datalist>
+                                        </div>
+                                        <div>
+                                            <label class="block font-bold text-slate-700 mb-1">Subcategoría(s) (separadas por coma) <span class="text-red-500">*</span></label>
+                                            <input type="text" id="adm-cat-mall-subs" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white" placeholder="Ej: Vehículo sospechoso, Comercio ambulante">
+                                        </div>
+                                        <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs shadow">
+                                            <i class="fa-solid fa-plus mr-1"></i> Guardar Categoría / Subcategoría Malloquito
+                                        </button>
+                                    </form>
+                                    <div id="admin-cat-mall-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1 text-xs"></div>
                                 </div>
                             </div>
                         </div>
@@ -8968,6 +8993,7 @@
                 saveCustomCategoriesDB(data.customCategories);
                 if (typeof populateCencoCategorySelects === 'function') populateCencoCategorySelects();
                 if (typeof populateInspectorProcCategories === 'function') populateInspectorProcCategories();
+                if (typeof populateMalloquitoCategoriesAndCameras === 'function') populateMalloquitoCategoriesAndCameras(true);
             }
             if (Array.isArray(data.cencoCameras) && data.cencoCameras.length > 0) {
                 saveCencoCamerasDB(data.cencoCameras);
@@ -9309,19 +9335,34 @@
                 const raw = JSON.parse(localStorage.getItem('pena_seguro_custom_categories_v1') || 'null');
                 return {
                     cenco: (raw && typeof raw.cenco === 'object' && !Array.isArray(raw.cenco)) ? raw.cenco : {},
-                    inspector: (raw && typeof raw.inspector === 'object' && !Array.isArray(raw.inspector)) ? raw.inspector : {}
+                    inspector: (raw && typeof raw.inspector === 'object' && !Array.isArray(raw.inspector)) ? raw.inspector : {},
+                    malloquito: (raw && typeof raw.malloquito === 'object' && !Array.isArray(raw.malloquito)) ? raw.malloquito : {}
                 };
             } catch (e) {
-                return { cenco: {}, inspector: {} };
+                return { cenco: {}, inspector: {}, malloquito: {} };
             }
         }
 
         function saveCustomCategoriesDB(obj) {
             const clean = {
                 cenco: (obj && typeof obj.cenco === 'object' && !Array.isArray(obj.cenco)) ? obj.cenco : {},
-                inspector: (obj && typeof obj.inspector === 'object' && !Array.isArray(obj.inspector)) ? obj.inspector : {}
+                inspector: (obj && typeof obj.inspector === 'object' && !Array.isArray(obj.inspector)) ? obj.inspector : {},
+                malloquito: (obj && typeof obj.malloquito === 'object' && !Array.isArray(obj.malloquito)) ? obj.malloquito : {}
             };
             safeLocalStorageSet('pena_seguro_custom_categories_v1', JSON.stringify(clean));
+        }
+
+        function getEffectiveMalloquitoCategories() {
+            const out = {};
+            Object.keys(MALLOQUITO_CCTV_CATEGORIES || {}).forEach(k => { out[k] = (MALLOQUITO_CCTV_CATEGORIES[k] || []).slice(); });
+            const custom = getCustomCategoriesDB().malloquito || {};
+            Object.keys(custom).forEach(k => {
+                const subs = Array.isArray(custom[k]) ? custom[k] : [];
+                if (!out[k]) out[k] = [];
+                subs.forEach(s => { if (s && !out[k].includes(s)) out[k].push(s); });
+                if (out[k].length === 0) out[k].push('General');
+            });
+            return out;
         }
 
         function getEffectiveCencoCategories() {
@@ -9367,16 +9408,21 @@
 
         async function saveAdminCustomCategory(e, scope) {
             e.preventDefault();
-            const isCenco = scope === 'cenco';
-            const nameEl = document.getElementById(isCenco ? 'adm-cat-cenco-name' : 'adm-cat-insp-name');
-            const subsEl = document.getElementById(isCenco ? 'adm-cat-cenco-subs' : 'adm-cat-insp-subs');
+            const idMap = {
+                cenco: { name: 'adm-cat-cenco-name', subs: 'adm-cat-cenco-subs' },
+                inspector: { name: 'adm-cat-insp-name', subs: 'adm-cat-insp-subs' },
+                malloquito: { name: 'adm-cat-mall-name', subs: 'adm-cat-mall-subs' }
+            };
+            const ids = idMap[scope] || idMap.inspector;
+            const nameEl = document.getElementById(ids.name);
+            const subsEl = document.getElementById(ids.subs);
             let catName = (nameEl?.value || '').trim();
             if (!catName) return;
-            if (!isCenco) catName = catName.toUpperCase();
+            if (scope === 'inspector') catName = catName.toUpperCase();
             const newSubs = (subsEl?.value || '').split(',').map(s => s.trim()).filter(Boolean);
 
             const db = getCustomCategoriesDB();
-            const bucket = isCenco ? db.cenco : db.inspector;
+            const bucket = scope === 'cenco' ? db.cenco : (scope === 'malloquito' ? db.malloquito : db.inspector);
             if (!Array.isArray(bucket[catName])) bucket[catName] = [];
             newSubs.forEach(s => { if (!bucket[catName].includes(s)) bucket[catName].push(s); });
             saveCustomCategoriesDB(db);
@@ -9386,6 +9432,7 @@
             renderAdminCategoriesPanel();
             if (typeof populateCencoCategorySelects === 'function') populateCencoCategorySelects();
             populateInspectorProcCategories();
+            if (typeof populateMalloquitoCategoriesAndCameras === 'function') populateMalloquitoCategoriesAndCameras(true);
             showToast(`✓ Categoría "${catName}" guardada y sincronizando a todos los equipos...`, 'bg-emerald-600');
             try {
                 await sendPayloadToGoogleSheets({ action: 'ADMIN_SAVE_CATEGORIES', customCategories: db });
@@ -9394,11 +9441,12 @@
 
         async function deleteAdminCustomCategory(scope, catName, subName = '') {
             const db = getCustomCategoriesDB();
-            const bucket = scope === 'cenco' ? db.cenco : db.inspector;
+            const bucket = scope === 'cenco' ? db.cenco : (scope === 'malloquito' ? db.malloquito : db.inspector);
+            const baseDict = scope === 'cenco' ? CENCO_CATEGORIES : (scope === 'malloquito' ? MALLOQUITO_CCTV_CATEGORIES : DEFAULT_INSPECTOR_CATEGORIES);
             if (!bucket[catName]) return;
             if (subName) {
                 bucket[catName] = bucket[catName].filter(s => s !== subName);
-                if (bucket[catName].length === 0 && (scope === 'cenco' ? CENCO_CATEGORIES[catName] : DEFAULT_INSPECTOR_CATEGORIES[catName])) {
+                if (bucket[catName].length === 0 && baseDict[catName]) {
                     delete bucket[catName];
                 }
             } else {
@@ -9409,6 +9457,7 @@
             renderAdminCategoriesPanel();
             if (typeof populateCencoCategorySelects === 'function') populateCencoCategorySelects();
             populateInspectorProcCategories();
+            if (typeof populateMalloquitoCategoriesAndCameras === 'function') populateMalloquitoCategoriesAndCameras(true);
             showToast('✓ Categoría actualizada en la nube', 'bg-amber-600');
             try {
                 await sendPayloadToGoogleSheets({ action: 'ADMIN_SAVE_CATEGORIES', customCategories: db });
@@ -9470,6 +9519,33 @@
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-extrabold text-slate-800">${escH(cat)} ${isCustomCat ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px]">NUEVA</span>' : ''}</span>
                                 ${isCustomCat ? `<button type="button" onclick="deleteAdminCustomCategory('inspector','${escJs(cat)}')" class="text-[10px] font-bold text-red-600 hover:underline">Eliminar</button>` : ''}
+                            </div>
+                            <div class="flex flex-wrap gap-1">${subsHtml}</div>
+                        </div>`;
+                }).join('');
+            }
+
+            // 3. Malloquito
+            const mallEff = getEffectiveMalloquitoCategories();
+            const mDl = document.getElementById('adm-cat-mall-datalist');
+            if (mDl) mDl.innerHTML = Object.keys(mallEff).map(c => `<option value="${escH(c)}">`).join('');
+            const mList = document.getElementById('admin-cat-mall-list');
+            if (mList) {
+                mList.innerHTML = Object.keys(mallEff).map(cat => {
+                    const isCustomCat = !MALLOQUITO_CCTV_CATEGORIES[cat];
+                    const customSubs = custom.malloquito?.[cat] || [];
+                    const subsHtml = (mallEff[cat] || []).map(sub => {
+                        const isCustomSub = customSubs.includes(sub);
+                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isCustomSub ? 'bg-teal-100 text-teal-900 border border-teal-300' : 'bg-slate-100 text-slate-700'}">
+                            ${escH(sub)}
+                            ${isCustomSub ? `<button type="button" onclick="deleteAdminCustomCategory('malloquito','${escJs(cat)}','${escJs(sub)}')" class="text-red-600 hover:text-red-800 font-black ml-0.5">&times;</button>` : ''}
+                        </span>`;
+                    }).join('');
+                    return `
+                        <div class="p-2.5 rounded-xl border ${isCustomCat ? 'border-teal-300 bg-teal-50/50' : 'border-slate-200 bg-white'} space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-extrabold text-slate-800">${escH(cat)} ${isCustomCat ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-teal-600 text-white text-[9px]">NUEVA</span>' : ''}</span>
+                                ${isCustomCat ? `<button type="button" onclick="deleteAdminCustomCategory('malloquito','${escJs(cat)}')" class="text-[10px] font-bold text-red-600 hover:underline">Eliminar</button>` : ''}
                             </div>
                             <div class="flex flex-wrap gap-1">${subsHtml}</div>
                         </div>`;
@@ -12926,10 +13002,13 @@
             else f.classList.toggle('hidden');
         }
 
-        function populateMalloquitoCategoriesAndCameras() {
+        function populateMalloquitoCategoriesAndCameras(forceRefresh = false) {
             const catEl = document.getElementById('mall-categoria');
-            if (catEl && catEl.options.length === 0) {
-                catEl.innerHTML = Object.keys(MALLOQUITO_CCTV_CATEGORIES).map(c => `<option value="${escCcHtml(c)}">${escCcHtml(c)}</option>`).join('');
+            const mallCats = typeof getEffectiveMalloquitoCategories === 'function' ? getEffectiveMalloquitoCategories() : MALLOQUITO_CCTV_CATEGORIES;
+            if (catEl && (forceRefresh || catEl.options.length === 0)) {
+                const prevCat = catEl.value;
+                catEl.innerHTML = Object.keys(mallCats).map(c => `<option value="${escCcHtml(c)}">${escCcHtml(c)}</option>`).join('');
+                if (prevCat && Array.from(catEl.options).some(o => o.value === prevCat)) catEl.value = prevCat;
                 populateMalloquitoSubcats();
             }
             const cams = getMalloquitoJjvvCameras();
@@ -12948,11 +13027,14 @@
         }
 
         function populateMalloquitoSubcats() {
-            const cat = document.getElementById('mall-categoria')?.value || Object.keys(MALLOQUITO_CCTV_CATEGORIES)[0];
+            const mallCats = typeof getEffectiveMalloquitoCategories === 'function' ? getEffectiveMalloquitoCategories() : MALLOQUITO_CCTV_CATEGORIES;
+            const cat = document.getElementById('mall-categoria')?.value || Object.keys(mallCats)[0];
             const subEl = document.getElementById('mall-subcategoria');
             if (!subEl) return;
-            const subs = MALLOQUITO_CCTV_CATEGORIES[cat] || ['General'];
+            const prevSub = subEl.value;
+            const subs = mallCats[cat] || ['General'];
             subEl.innerHTML = subs.map(s => `<option value="${escCcHtml(s)}">${escCcHtml(s)}</option>`).join('');
+            if (prevSub && Array.from(subEl.options).some(o => o.value === prevSub)) subEl.value = prevSub;
         }
 
         function onMalloquitoCamChange(forceFill) {
@@ -17742,7 +17824,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v124';
+            const TARGET_STORAGE_VER = 'v125';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -17783,7 +17865,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v124') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v125') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);

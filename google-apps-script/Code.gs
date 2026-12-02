@@ -4380,14 +4380,15 @@ function enviarRespaldoTelegram(datos, isTest) {
 function getCloudCustomCategories() {
   try {
     const raw = PropertiesService.getScriptProperties().getProperty("CUSTOM_CATEGORIES_JSON");
-    if (!raw) return { cenco: {}, inspector: {} };
+    if (!raw) return { cenco: {}, inspector: {}, malloquito: {} };
     const parsed = JSON.parse(raw);
     return {
       cenco: (parsed && typeof parsed.cenco === "object" && !Array.isArray(parsed.cenco)) ? parsed.cenco : {},
-      inspector: (parsed && typeof parsed.inspector === "object" && !Array.isArray(parsed.inspector)) ? parsed.inspector : {}
+      inspector: (parsed && typeof parsed.inspector === "object" && !Array.isArray(parsed.inspector)) ? parsed.inspector : {},
+      malloquito: (parsed && typeof parsed.malloquito === "object" && !Array.isArray(parsed.malloquito)) ? parsed.malloquito : {}
     };
   } catch (e) {
-    return { cenco: {}, inspector: {} };
+    return { cenco: {}, inspector: {}, malloquito: {} };
   }
 }
 
@@ -4395,7 +4396,8 @@ function saveCloudCustomCategories(obj) {
   try {
     const clean = {
       cenco: (obj && typeof obj.cenco === "object" && !Array.isArray(obj.cenco)) ? obj.cenco : {},
-      inspector: (obj && typeof obj.inspector === "object" && !Array.isArray(obj.inspector)) ? obj.inspector : {}
+      inspector: (obj && typeof obj.inspector === "object" && !Array.isArray(obj.inspector)) ? obj.inspector : {},
+      malloquito: (obj && typeof obj.malloquito === "object" && !Array.isArray(obj.malloquito)) ? obj.malloquito : {}
     };
     PropertiesService.getScriptProperties().setProperty("CUSTOM_CATEGORIES_JSON", JSON.stringify(clean));
   } catch (e) {}
