@@ -1316,6 +1316,9 @@
                                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-store w-4 text-center text-red-400"></i> Comercio / Pánico</span>
                                     <span id="admin-comercio-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-500 text-white">0</span>
                                 </button>
+                                <button type="button" onclick="switchAdminTab('inventario')" id="admin-tab-btn-inventario" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-boxes-stacked w-4 text-center text-teal-300"></i> Inventario</span>
+                                </button>
                                 <button type="button" onclick="switchAdminTab('emails')" id="admin-tab-btn-emails" class="admin-tab-btn admin-v2-nav-btn">
                                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-envelope-open-text w-4 text-center text-violet-300"></i> Correos</span>
                                 </button>
@@ -1969,6 +1972,94 @@
                         </div>
 
                         <div id="admin-alerts-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+
+                <!-- SUB-PANEL: INVENTARIO OPERATIVO (BODYCAM AXON 4, RADIOS KENWOOD NX-100, PILAS) — SOLO ADMIN (v126) -->
+                <div id="admin-panel-inventario" class="admin-panel-section hidden space-y-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                            <div>
+                                <h3 class="text-sm font-black text-[#0a2463] flex items-center gap-1.5">
+                                    <i class="fa-solid fa-boxes-stacked text-teal-600"></i> Inventario Operativo — Cámaras Body Axon 4, Radios Kenwood NX-100 y Pilas
+                                </h3>
+                                <p class="text-[11px] text-slate-500">Solo Administrador: agrega, edita, borra o deshabilita ítems por falla/mantenimiento con observaciones. Los ítems deshabilitados se excluyen automáticamente de Malloquito y Conformación.</p>
+                            </div>
+                            <div id="adm-inv-kpis" class="flex flex-wrap gap-1.5 text-[11px] font-black"></div>
+                        </div>
+
+                        <form id="form-admin-inventario" onsubmit="saveAdminInventarioItem(event)" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs items-end">
+                            <input type="hidden" id="adm-inv-id">
+                            <div class="md:col-span-2">
+                                <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Tipo *</label>
+                                <select id="adm-inv-tipo" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900">
+                                    <option value="BODYCAM">📹 Cámara Body Axon 4</option>
+                                    <option value="RADIO">📻 Radio Portátil</option>
+                                    <option value="PILA">🔋 Pila de Radio</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Código / N° *</label>
+                                <input type="text" id="adm-inv-codigo" required placeholder="Ej: 001 o P01" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono font-bold text-slate-900">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Serie / Modelo</label>
+                                <input type="text" id="adm-inv-serie" placeholder="Ej: Body Axon 4 — D01B0863G" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Estado *</label>
+                                <select id="adm-inv-estado" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-black text-slate-900">
+                                    <option value="OPERATIVO">✅ OPERATIVO</option>
+                                    <option value="MANTENIMIENTO">🔧 MANTENIMIENTO</option>
+                                    <option value="MALO">🚫 MALO / DESHABILITADO</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Observaciones</label>
+                                <input type="text" id="adm-inv-obs" placeholder="Ej: Antena dañada, en servicio técnico..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900">
+                            </div>
+                            <div class="md:col-span-12 flex items-center justify-end gap-2">
+                                <button type="button" onclick="resetAdminInventarioForm()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs">Limpiar</button>
+                                <button type="submit" id="btn-adm-inv-save" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs shadow">
+                                    <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Ítem en Inventario
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                <select id="adm-inv-filter-tipo" onchange="renderAdminInventarioPanel()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+                                    <option value="ALL">Todos los Tipos</option>
+                                    <option value="BODYCAM">📹 Cámaras Body Axon 4</option>
+                                    <option value="RADIO">📻 Radios Portátiles</option>
+                                    <option value="PILA">🔋 Pilas de Radio</option>
+                                </select>
+                                <select id="adm-inv-filter-estado" onchange="renderAdminInventarioPanel()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
+                                    <option value="ALL">Todos los Estados</option>
+                                    <option value="OPERATIVO">✅ Operativos</option>
+                                    <option value="MANTENIMIENTO">🔧 En Mantenimiento</option>
+                                    <option value="MALO">🚫 Malos / Deshabilitados</option>
+                                </select>
+                                <input type="text" id="adm-inv-filter-search" oninput="renderAdminInventarioPanel()" placeholder="Buscar código o serie..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs text-slate-800">
+                            </div>
+                            <span id="adm-inv-count" class="text-[11px] font-bold text-slate-500">0 ítems</span>
+                        </div>
+
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-100 text-slate-700 uppercase text-[10px] font-black">
+                                    <tr>
+                                        <th class="py-2 px-3">Tipo</th>
+                                        <th class="py-2 px-3">Código / N°</th>
+                                        <th class="py-2 px-3">Serie / Modelo</th>
+                                        <th class="py-2 px-3">Estado</th>
+                                        <th class="py-2 px-3">Observaciones</th>
+                                        <th class="py-2 px-3 text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adm-inv-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
 
@@ -3711,6 +3802,39 @@
                                 <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black">Guardar Cámara JJ.VV.</button>
                             </div>
                         </form>
+
+                        <!-- ENTREGA DE CÁMARAS CORPORALES BODY AXON 4 — MALLOQUITO (v126: reportado en Cierre de Turno) -->
+                        <div class="cad-surface border border-teal-500/45 rounded-xl p-4 space-y-3 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b cad-border pb-2">
+                                <div>
+                                    <h3 class="text-sm font-black text-teal-300 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-video text-teal-400"></i> Entrega de Cámaras Corporales Body Axon 4 (Malloquito)
+                                    </h3>
+                                    <p class="text-[10px] cad-muted">Registra cada cámara corporal entregada a funcionarios en terreno. Este listado se incluye automáticamente en el Cierre de Turno oficial.</p>
+                                </div>
+                                <span id="mall-bodycam-active-count" class="px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/40 text-[10px] font-black">0 en terreno</span>
+                            </div>
+                            <form id="form-mall-bodycam" onsubmit="submitMalloquitoBodycamEntrega(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-end">
+                                <div class="lg:col-span-3">
+                                    <label class="block text-[10px] font-bold cad-muted uppercase mb-0.5">Cámara Body Axon 4 *</label>
+                                    <select id="mall-bc-camera" required class="cad-input w-full font-mono text-xs font-bold"></select>
+                                </div>
+                                <div class="lg:col-span-4">
+                                    <label class="block text-[10px] font-bold cad-muted uppercase mb-0.5">Funcionario que recibe *</label>
+                                    <select id="mall-bc-funcionario" required class="cad-input w-full text-xs font-semibold"></select>
+                                </div>
+                                <div class="lg:col-span-3">
+                                    <label class="block text-[10px] font-bold cad-muted uppercase mb-0.5">Observaciones (opcional)</label>
+                                    <input type="text" id="mall-bc-obs" class="cad-input w-full text-xs" placeholder="Ej: Con clip, batería 100%...">
+                                </div>
+                                <div class="lg:col-span-2">
+                                    <button type="submit" id="btn-mall-bc-submit" class="w-full py-2 px-3 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs shadow">
+                                        <i class="fa-solid fa-hand-holding mr-1"></i> Entregar
+                                    </button>
+                                </div>
+                            </form>
+                            <div id="mall-bodycam-entregas-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
+                        </div>
 
                         <!-- SUB-PESTAÑA 1: BITÁCORA Y PATRULLAJE VIRTUAL -->
                         <div id="mall-pane-bitacora" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -6827,6 +6951,7 @@
             renderAdminFleetAlertsPanel();
             renderAdminSosafePanel();
             if (typeof renderAdminComercioPanel === 'function') renderAdminComercioPanel();
+            if (typeof renderAdminInventarioPanel === 'function') renderAdminInventarioPanel();
             renderAdminMonitor();
         }
 
@@ -8913,6 +9038,15 @@
             }
             if (Array.isArray(data.comercioAlertas)) {
                 safeLocalStorageSet('pena_seguro_comercio_alertas_v1', JSON.stringify(data.comercioAlertas));
+            }
+            if (Array.isArray(data.inventarioEquipos) && data.inventarioEquipos.length > 0) {
+                safeLocalStorageSet('pena_seguro_inventario_equipos_v1', JSON.stringify(data.inventarioEquipos));
+                if (typeof renderAdminInventarioPanel === 'function') renderAdminInventarioPanel();
+                if (typeof renderMalloquitoBodycamSection === 'function') renderMalloquitoBodycamSection();
+            }
+            if (Array.isArray(data.bodycamEntregas)) {
+                safeLocalStorageSet('pena_seguro_bodycam_entregas_v1', JSON.stringify(data.bodycamEntregas));
+                if (typeof renderMalloquitoBodycamSection === 'function') renderMalloquitoBodycamSection();
             }
             if (typeof checkComercioPanicAlertsForCenco === 'function') {
                 checkComercioPanicAlertsForCenco();
@@ -13024,6 +13158,7 @@
             });
             const fEl = document.getElementById('mall-ag-fecha');
             if (fEl && !fEl.value) fEl.value = new Date().toISOString().slice(0, 10);
+            if (typeof renderMalloquitoBodycamSection === 'function') renderMalloquitoBodycamSection();
         }
 
         function populateMalloquitoSubcats() {
@@ -16852,6 +16987,28 @@
                 ])
             });
 
+            // 5. Entrega de Cámaras Corporales Body Axon 4 (Malloquito) — Solo cámaras corporales
+            const bcEntregas = Array.isArray(shiftObj.bodycamEntregasTurno)
+                ? shiftObj.bodycamEntregasTurno
+                : (typeof getBodycamEntregasForShift === 'function' ? getBodycamEntregasForShift(shiftObj) : []);
+            if (bcEntregas.length > 0) {
+                let yBc = doc.lastAutoTable.finalY + 8;
+                if (yBc > 240) { doc.addPage(); yBc = 18; }
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(10.5);
+                doc.text(`5. ENTREGA DE CÁMARAS CORPORALES BODY AXON 4 — MALLOQUITO (${bcEntregas.length})`, 14, yBc);
+                doc.autoTable({
+                    startY: yBc + 3, theme: 'striped', styles: { fontSize: 7.5, cellPadding: 1.8 },
+                    headStyles: { fillColor: [13, 148, 136], textColor: 255 },
+                    head: [['Cámara Body', 'Serie', 'Funcionario', 'Hora Entrega', 'Estado', 'Devolución', 'Obs.']],
+                    body: bcEntregas.map(b => [
+                        'Body ' + (b.codigo || '-'), b.serie || '-', b.funcionario || '-',
+                        b.fechaEntrega || '-', String(b.estado || 'EN_TERRENO').replace(/_/g, ' '),
+                        b.fechaDevolucion || '-', b.observaciones || '-'
+                    ])
+                });
+            }
+
             let ySig = doc.lastAutoTable.finalY + 18;
             if (ySig > 250) { doc.addPage(); ySig = 30; }
             doc.setDrawColor(100, 116, 139);
@@ -17755,12 +17912,14 @@
                     saveGeofenceAuthsDB(updatedAuths);
 
                     const shiftIncidents = getCurrentShiftIncidents(activeShift, incidents);
+                    const bodycamEntregasTurno = typeof getBodycamEntregasForShift === 'function' ? getBodycamEntregasForShift(activeShift) : [];
                     const closedShift = Object.assign({}, activeShift, {
                         estado: 'FINALIZADO',
                         fechaCierre: fechaCierreStr,
                         recibeTurno: document.getElementById('cenco-close-recibe').value.trim(),
                         resumenCierre: document.getElementById('cenco-close-resumen').value.trim(),
                         vehiculosCierre: vehiculosCierre,
+                        bodycamEntregasTurno: bodycamEntregasTurno,
                         totalIngresados: shiftIncidents.filter(i => i.estado !== 'DESCARTADA').length,
                         totalDespachados: shiftIncidents.filter(i => i.movilesAsignados).length,
                         totalFinalizados: shiftIncidents.filter(i => i.estado === 'FINALIZADO').length
@@ -17777,7 +17936,8 @@
                     const res = await sendPayloadToGoogleSheets(Object.assign({
                         action: 'CENCO_CERRAR_TURNO',
                         pdfBase64: pdfDataUri,
-                        vehiculosCierre: vehiculosCierre
+                        vehiculosCierre: vehiculosCierre,
+                        bodycamEntregasTurno: bodycamEntregasTurno
                     }, closedShift));
                     if (res && res.pdfUrl) closedShift.pdfUrl = res.pdfUrl;
 
@@ -17824,7 +17984,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v125';
+            const TARGET_STORAGE_VER = 'v126';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -17865,7 +18025,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v125') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v126') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
@@ -19810,12 +19970,16 @@
                     <input type="number" value="${data?.kmInicio ?? ''}" placeholder="Km" class="conf-u-km w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-mono">
                 </div>
                 <div>
-                    <label class="block text-[9px] text-slate-400">N° Radio</label>
-                    <input type="text" value="${String(data?.radio || '').replace(/"/g, '&quot;')}" placeholder="Radio" class="conf-u-radio w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-mono">
+                    <label class="block text-[9px] text-slate-400">N° Radio (Kenwood)</label>
+                    <select onchange="onConformacionRadioChange(this)" class="conf-u-radio w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-mono">
+                        ${typeof buildInventarioSelectOptions === 'function' ? buildInventarioSelectOptions('RADIO', data?.radio || '', '-- Radio --') : `<option value="${String(data?.radio || '').replace(/"/g, '&quot;')}">${data?.radio || '-- Radio --'}</option>`}
+                    </select>
                 </div>
                 <div>
                     <label class="block text-[9px] text-slate-400">N° Pila</label>
-                    <input type="text" value="${String(data?.pila || '').replace(/"/g, '&quot;')}" placeholder="Pila" class="conf-u-pila w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-mono">
+                    <select class="conf-u-pila w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-mono">
+                        ${typeof buildInventarioSelectOptions === 'function' ? buildInventarioSelectOptions('PILA', data?.pila || '', '-- Pila --') : `<option value="${String(data?.pila || '').replace(/"/g, '&quot;')}">${data?.pila || '-- Pila --'}</option>`}
+                    </select>
                 </div>
                 <div class="flex items-end gap-1">
                     <div class="flex-1">
@@ -20484,6 +20648,334 @@
             }
             overlay.classList.remove('hidden');
             startComercioPanicSiren();
+        }
+
+        // ========================================================================
+        // MÓDULO v126: INVENTARIO OPERATIVO (ADMIN) + ENTREGA BODY AXON 4 (MALLOQUITO)
+        // ========================================================================
+        const DEFAULT_INVENTARIO_EQUIPOS = (() => {
+            const bc = [
+                ['001','D01B0863G'],['002','D01B0215F'],['003','D01B0594G'],['004','D01B0165G'],['005','D01B0242G'],
+                ['006','D01B0253G'],['007','D01B0851G'],['008','D01B0510F'],['009','D01B0586G'],['010','D01B0948G'],
+                ['011','D01B0760G'],['012','D01B0635F'],['013','D01B0621G'],['014','D01B0026G'],['015','D01B0083F'],
+                ['016','D01B11814'],['017','D01B859Q'],['018','D01B0539W'],['019','D01B0316W'],['020','D01B0827Y']
+            ];
+            const rd = ['P01','P02','P03','P04','P05','P06','P07','P08','P09','P10','P11','P12','P13','P14','P15','M01','M02','M03','M04','M05','M06'];
+            return [
+                ...bc.map(([c, s]) => ({ id: 'INV-BC-' + c, tipo: 'BODYCAM', codigo: c, serie: 'Body Axon 4 — ' + s, estado: 'OPERATIVO', observaciones: '' })),
+                ...rd.map(c => ({ id: 'INV-RD-' + c, tipo: 'RADIO', codigo: c, serie: 'Kenwood NX-100', estado: 'OPERATIVO', observaciones: '' })),
+                ...rd.map(c => ({ id: 'INV-PL-' + c, tipo: 'PILA', codigo: c, serie: 'Pila Radio Kenwood NX-100 (' + c + ')', estado: 'OPERATIVO', observaciones: '' }))
+            ];
+        })();
+
+        function getInventarioEquiposDB() {
+            try {
+                const arr = JSON.parse(localStorage.getItem('pena_seguro_inventario_equipos_v1') || 'null');
+                if (Array.isArray(arr) && arr.length > 0) return arr;
+            } catch (e) {}
+            return DEFAULT_INVENTARIO_EQUIPOS.map(x => Object.assign({}, x));
+        }
+
+        function saveInventarioEquiposDB(list) {
+            safeLocalStorageSet('pena_seguro_inventario_equipos_v1', JSON.stringify(Array.isArray(list) ? list : []));
+        }
+
+        function getBodycamEntregasDB() {
+            try {
+                const arr = JSON.parse(localStorage.getItem('pena_seguro_bodycam_entregas_v1') || '[]');
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) { return []; }
+        }
+
+        function saveBodycamEntregasDB(list) {
+            safeLocalStorageSet('pena_seguro_bodycam_entregas_v1', JSON.stringify((Array.isArray(list) ? list : []).slice(0, 150)));
+        }
+
+        function buildInventarioSelectOptions(tipo, selectedVal = '', placeholder = '-- Elegir --') {
+            const items = getInventarioEquiposDB().filter(i => String(i.tipo || '').toUpperCase() === tipo && String(i.estado || 'OPERATIVO').toUpperCase() === 'OPERATIVO');
+            const cleanSel = String(selectedVal || '').trim().toUpperCase();
+            let opts = `<option value="">${placeholder}</option>`;
+            let foundSel = !cleanSel;
+            items.forEach(it => {
+                const code = String(it.codigo || '').trim();
+                const isSel = code.toUpperCase() === cleanSel;
+                if (isSel) foundSel = true;
+                const lbl = tipo === 'RADIO' ? `${code} (Kenwood)` : (tipo === 'PILA' ? `Pila ${code}` : `Body ${code}${it.serie ? ' — ' + it.serie : ''}`);
+                opts += `<option value="${escCcHtml(code)}" ${isSel ? 'selected' : ''}>${escCcHtml(lbl)}</option>`;
+            });
+            if (!foundSel && selectedVal) {
+                opts += `<option value="${escCcHtml(selectedVal)}" selected>${escCcHtml(selectedVal)}</option>`;
+            }
+            return opts;
+        }
+
+        function onConformacionRadioChange(radioSelEl) {
+            const row = radioSelEl?.closest('.conf-unit-row');
+            if (!row) return;
+            const pilaSel = row.querySelector('.conf-u-pila');
+            const val = String(radioSelEl.value || '').trim();
+            if (pilaSel && val && !pilaSel.value) {
+                if (Array.from(pilaSel.options).some(o => o.value === val)) {
+                    pilaSel.value = val;
+                }
+            }
+        }
+
+        function resetAdminInventarioForm() {
+            document.getElementById('form-admin-inventario')?.reset();
+            const idEl = document.getElementById('adm-inv-id');
+            if (idEl) idEl.value = '';
+        }
+
+        function editAdminInventarioItem(id) {
+            const it = getInventarioEquiposDB().find(x => x.id === id);
+            if (!it) return;
+            document.getElementById('adm-inv-id').value = it.id;
+            document.getElementById('adm-inv-tipo').value = it.tipo || 'BODYCAM';
+            document.getElementById('adm-inv-codigo').value = it.codigo || '';
+            document.getElementById('adm-inv-serie').value = it.serie || '';
+            document.getElementById('adm-inv-estado').value = it.estado || 'OPERATIVO';
+            document.getElementById('adm-inv-obs').value = it.observaciones || '';
+            document.getElementById('adm-inv-codigo')?.focus();
+        }
+
+        async function saveAdminInventarioItem(e) {
+            e.preventDefault();
+            if (AppState.userRole !== 'ADMIN') { showToast('Solo Administrador puede modificar el inventario', 'bg-red-600'); return; }
+            const btn = document.getElementById('btn-adm-inv-save');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Guardando...'; }
+            try {
+                const tipo = document.getElementById('adm-inv-tipo').value;
+                const codigo = document.getElementById('adm-inv-codigo').value.trim().toUpperCase();
+                if (!codigo) return;
+                const idExisting = document.getElementById('adm-inv-id').value.trim();
+                const id = idExisting || (`INV-${tipo.slice(0, 2)}-${codigo}-${String(Date.now()).slice(-4)}`);
+                const item = {
+                    id,
+                    tipo,
+                    codigo,
+                    serie: document.getElementById('adm-inv-serie').value.trim(),
+                    estado: document.getElementById('adm-inv-estado').value,
+                    observaciones: document.getElementById('adm-inv-obs').value.trim(),
+                    actualizadoPor: AppState.userName || 'Administrador',
+                    fechaActualizacion: new Date().toLocaleString('es-CL')
+                };
+                const list = getInventarioEquiposDB();
+                const idx = list.findIndex(x => x.id === id);
+                if (idx >= 0) list[idx] = item; else list.unshift(item);
+                saveInventarioEquiposDB(list);
+                resetAdminInventarioForm();
+                renderAdminInventarioPanel();
+                renderMalloquitoBodycamSection();
+                const res = await sendPayloadToGoogleSheets(Object.assign({ action: 'ADMIN_SAVE_INVENTARIO' }, item));
+                showToast(res && res.ok ? `✓ Ítem ${codigo} guardado en Inventario` : `⚠️ Guardado localmente (en cola)`, res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Ítem en Inventario'; }
+            }
+        }
+
+        async function quickToggleAdminInventario(id, newEstado) {
+            if (AppState.userRole !== 'ADMIN') return;
+            const list = getInventarioEquiposDB();
+            const idx = list.findIndex(x => x.id === id);
+            if (idx < 0) return;
+            let obs = list[idx].observaciones || '';
+            if (newEstado !== 'OPERATIVO') {
+                const note = prompt(`Observación para marcar ${list[idx].codigo} como ${newEstado}:`, obs);
+                if (note === null) return;
+                obs = note.trim();
+            }
+            list[idx].estado = newEstado;
+            list[idx].observaciones = obs;
+            list[idx].actualizadoPor = AppState.userName || 'Administrador';
+            saveInventarioEquiposDB(list);
+            renderAdminInventarioPanel();
+            renderMalloquitoBodycamSection();
+            await sendPayloadToGoogleSheets(Object.assign({ action: 'ADMIN_SAVE_INVENTARIO' }, list[idx]));
+            showToast(`✓ ${list[idx].codigo} marcado como ${newEstado}`, newEstado === 'OPERATIVO' ? 'bg-emerald-600' : 'bg-amber-600');
+        }
+
+        async function deleteAdminInventarioItem(id) {
+            if (AppState.userRole !== 'ADMIN') return;
+            if (!confirm('¿Eliminar permanentemente este ítem del inventario?')) return;
+            saveInventarioEquiposDB(getInventarioEquiposDB().filter(x => x.id !== id));
+            renderAdminInventarioPanel();
+            renderMalloquitoBodycamSection();
+            await sendPayloadToGoogleSheets({ action: 'ADMIN_DELETE_INVENTARIO', id });
+            showToast('Ítem eliminado del inventario', 'bg-slate-700');
+        }
+
+        function renderAdminInventarioPanel() {
+            const tbody = document.getElementById('adm-inv-tbody');
+            if (!tbody) return;
+            const all = getInventarioEquiposDB();
+            const opCnt = all.filter(x => x.estado === 'OPERATIVO').length;
+            const mantCnt = all.filter(x => x.estado === 'MANTENIMIENTO').length;
+            const badCnt = all.filter(x => x.estado === 'MALO').length;
+            const kpis = document.getElementById('adm-inv-kpis');
+            if (kpis) {
+                kpis.innerHTML = `
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">✅ ${opCnt} Operativos</span>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">🔧 ${mantCnt} Mant.</span>
+                    <span class="px-2.5 py-1 rounded-full bg-red-100 text-red-800 border border-red-200">🚫 ${badCnt} Malos</span>`;
+            }
+
+            const fTipo = document.getElementById('adm-inv-filter-tipo')?.value || 'ALL';
+            const fEst = document.getElementById('adm-inv-filter-estado')?.value || 'ALL';
+            const q = (document.getElementById('adm-inv-filter-search')?.value || '').trim().toUpperCase();
+            const filtered = all.filter(x => {
+                if (fTipo !== 'ALL' && x.tipo !== fTipo) return false;
+                if (fEst !== 'ALL' && x.estado !== fEst) return false;
+                if (q && !(`${x.codigo} ${x.serie} ${x.observaciones}`).toUpperCase().includes(q)) return false;
+                return true;
+            });
+            const cnt = document.getElementById('adm-inv-count');
+            if (cnt) cnt.innerText = `${filtered.length} de ${all.length} ítems`;
+
+            const tipoBadge = (t) => t === 'BODYCAM'
+                ? '<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-black text-[10px]">📹 BODYCAM</span>'
+                : (t === 'RADIO'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[10px]">📻 RADIO</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black text-[10px]">🔋 PILA</span>');
+            const estBadge = (e) => e === 'OPERATIVO'
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">✅ OPERATIVO</span>'
+                : (e === 'MANTENIMIENTO'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black text-[10px]">🔧 MANTENIMIENTO</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-black text-[10px]">🚫 MALO</span>');
+
+            tbody.innerHTML = filtered.length === 0
+                ? '<tr><td colspan="6" class="py-6 text-center text-slate-400">Sin ítems en este filtro.</td></tr>'
+                : filtered.map(x => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2 px-3 whitespace-nowrap">${tipoBadge(x.tipo)}</td>
+                        <td class="py-2 px-3 font-mono font-black text-slate-900 whitespace-nowrap">${escCcHtml(x.codigo)}</td>
+                        <td class="py-2 px-3 font-mono text-slate-700">${escCcHtml(x.serie || '-')}</td>
+                        <td class="py-2 px-3 whitespace-nowrap">${estBadge(x.estado)}</td>
+                        <td class="py-2 px-3 text-slate-600 max-w-[240px]">${escCcHtml(x.observaciones || '-')}</td>
+                        <td class="py-2 px-3 text-right whitespace-nowrap space-x-1">
+                            <button type="button" onclick="editAdminInventarioItem('${escCcHtml(x.id)}')" class="px-2 py-1 rounded bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-[10px]">Editar</button>
+                            ${x.estado === 'OPERATIVO'
+                                ? `<button type="button" onclick="quickToggleAdminInventario('${escCcHtml(x.id)}','MANTENIMIENTO')" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[10px]">Mant.</button>
+                                   <button type="button" onclick="quickToggleAdminInventario('${escCcHtml(x.id)}','MALO')" class="px-2 py-1 rounded bg-red-100 hover:bg-red-200 text-red-800 font-bold text-[10px]">Malo</button>`
+                                : `<button type="button" onclick="quickToggleAdminInventario('${escCcHtml(x.id)}','OPERATIVO')" class="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-[10px]">Habilitar</button>`}
+                            <button type="button" onclick="deleteAdminInventarioItem('${escCcHtml(x.id)}')" class="px-2 py-1 rounded bg-slate-200 hover:bg-red-600 text-slate-700 hover:text-white font-bold text-[10px]">✕</button>
+                        </td>
+                    </tr>
+                `).join('');
+        }
+
+        function getBodycamEntregasForShift(shiftObj) {
+            const all = getBodycamEntregasDB();
+            const tid = shiftObj?.turnoCencoId || '';
+            const todayStr = new Date().toLocaleDateString('es-CL');
+            return all.filter(b => {
+                if (!b) return false;
+                if (tid && b.turnoCencoId && b.turnoCencoId === tid) return true;
+                if (String(b.estado || '').toUpperCase() === 'EN_TERRENO') return true;
+                return String(b.fechaEntrega || '').includes(todayStr.slice(0, 8));
+            });
+        }
+
+        function renderMalloquitoBodycamSection() {
+            const camSel = document.getElementById('mall-bc-camera');
+            const funcSel = document.getElementById('mall-bc-funcionario');
+            const listWrap = document.getElementById('mall-bodycam-entregas-list');
+            const cntBadge = document.getElementById('mall-bodycam-active-count');
+            if (!camSel && !listWrap) return;
+
+            const activeShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
+            const entregasTurno = getBodycamEntregasForShift(activeShift);
+            const inUseCodes = new Set(entregasTurno.filter(e => String(e.estado || '').toUpperCase() === 'EN_TERRENO').map(e => String(e.codigo || '').toUpperCase()));
+
+            if (camSel) {
+                const prev = camSel.value;
+                const cams = getInventarioEquiposDB().filter(i => i.tipo === 'BODYCAM' && i.estado === 'OPERATIVO');
+                camSel.innerHTML = `<option value="">-- Seleccionar Body Axon 4 (${cams.length} operativas) --</option>` +
+                    cams.map(c => {
+                        const busy = inUseCodes.has(String(c.codigo).toUpperCase());
+                        return `<option value="${escCcHtml(c.id)}" ${busy ? 'disabled' : ''}>Body ${escCcHtml(c.codigo)} — ${escCcHtml(c.serie)}${busy ? ' [EN TERRENO]' : ''}</option>`;
+                    }).join('');
+                if (prev && Array.from(camSel.options).some(o => o.value === prev && !o.disabled)) camSel.value = prev;
+            }
+            if (funcSel && typeof buildStaffSelectOptions === 'function') {
+                const prevF = funcSel.value;
+                funcSel.innerHTML = buildStaffSelectOptions([], prevF, '-- Seleccionar Funcionario --');
+            }
+            if (cntBadge) cntBadge.innerText = `${inUseCodes.size} en terreno • ${entregasTurno.length} en turno`;
+            if (listWrap) {
+                listWrap.innerHTML = entregasTurno.length === 0
+                    ? '<div class="col-span-full text-center py-3 cad-muted text-[11px] border border-dashed cad-border rounded-lg">Aún no se han registrado entregas de Cámaras Body Axon 4 en este turno.</div>'
+                    : entregasTurno.map(b => {
+                        const enTerr = String(b.estado || '').toUpperCase() === 'EN_TERRENO';
+                        return `
+                            <div class="cad-elevated border ${enTerr ? 'border-teal-500/45' : 'cad-border opacity-75'} rounded-lg p-2.5 flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-mono font-black text-teal-300 text-xs">📹 Body ${escCcHtml(b.codigo)}</span>
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${enTerr ? 'bg-teal-500/20 text-teal-200' : 'bg-slate-700 text-slate-300'}">${enTerr ? 'EN TERRENO' : 'DEVUELTA'}</span>
+                                    </div>
+                                    <div class="text-[11px] font-bold cad-text truncate mt-0.5">${escCcHtml(b.funcionario)}</div>
+                                    <div class="text-[10px] cad-muted font-mono truncate">${escCcHtml(b.serie || '')} • ${escCcHtml(b.fechaEntrega || '')}</div>
+                                    ${b.observaciones ? `<div class="text-[10px] text-amber-300 truncate mt-0.5">${escCcHtml(b.observaciones)}</div>` : ''}
+                                </div>
+                                ${enTerr ? `<button type="button" onclick="markBodycamDevuelta('${escCcHtml(b.id)}')" class="shrink-0 px-2 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-[10px] font-black">Devolver</button>` : `<span class="text-[9px] text-emerald-400 font-mono shrink-0">${escCcHtml(String(b.fechaDevolucion || '').slice(-8))}</span>`}
+                            </div>`;
+                    }).join('');
+            }
+        }
+
+        async function submitMalloquitoBodycamEntrega(e) {
+            e.preventDefault();
+            const camId = document.getElementById('mall-bc-camera')?.value || '';
+            const funcionario = document.getElementById('mall-bc-funcionario')?.value || '';
+            const obs = document.getElementById('mall-bc-obs')?.value.trim() || '';
+            if (!camId || !funcionario) return;
+            const cam = getInventarioEquiposDB().find(c => c.id === camId);
+            if (!cam) return;
+
+            const btn = document.getElementById('btn-mall-bc-submit');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+            try {
+                const activeShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
+                const h = new Date().getHours();
+                const turnoAuto = activeShift?.rangoHorario || ((h >= 7 && h < 15) ? 'MANANA' : ((h >= 15 && h < 23) ? 'TARDE' : 'NOCHE'));
+                const entrega = {
+                    id: `BC-ENT-${Date.now().toString().slice(-6)}`,
+                    fechaEntrega: new Date().toLocaleString('es-CL'),
+                    camId: cam.id,
+                    codigo: cam.codigo,
+                    serie: cam.serie,
+                    funcionario,
+                    turno: turnoAuto,
+                    entregadoPor: AppState.userName || AppState.userRut || 'Malloquito',
+                    estado: 'EN_TERRENO',
+                    fechaDevolucion: '',
+                    observaciones: obs,
+                    turnoCencoId: activeShift?.turnoCencoId || ''
+                };
+                const list = getBodycamEntregasDB();
+                list.unshift(entrega);
+                saveBodycamEntregasDB(list);
+                document.getElementById('mall-bc-obs').value = '';
+                renderMalloquitoBodycamSection();
+                const res = await sendPayloadToGoogleSheets(Object.assign({ action: 'MALLOQUITO_ENTREGAR_BODYCAM' }, entrega));
+                showToast(res && res.ok ? `✓ Body ${cam.codigo} entregada a ${funcionario}` : `⚠️ Entrega guardada localmente (en cola)`, res && res.ok ? 'bg-teal-600' : 'bg-amber-600');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-hand-holding mr-1"></i> Entregar'; }
+            }
+        }
+
+        async function markBodycamDevuelta(entregaId) {
+            const list = getBodycamEntregasDB();
+            const idx = list.findIndex(x => x.id === entregaId);
+            if (idx < 0) return;
+            const nowStr = new Date().toLocaleString('es-CL');
+            list[idx].estado = 'DEVUELTA';
+            list[idx].fechaDevolucion = nowStr;
+            saveBodycamEntregasDB(list);
+            renderMalloquitoBodycamSection();
+            await sendPayloadToGoogleSheets({ action: 'MALLOQUITO_DEVOLVER_BODYCAM', id: entregaId, fechaDevolucion: nowStr });
+            showToast(`✓ Body ${list[idx].codigo} marcada como DEVUELTA`, 'bg-emerald-600');
         }
     </script>
 </body>

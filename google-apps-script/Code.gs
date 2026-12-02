@@ -47,7 +47,10 @@ const SHEETS = {
   CALLCENTER_SERVICIOS: "CallCenter_Servicios_Agendados",
   // --- Portal Comercio — Botón de Pánico Virtual (v116) ---
   COMERCIO_LOCALES: "Comercio_Locales",
-  COMERCIO_ALERTAS: "Comercio_Alertas_Panico"
+  COMERCIO_ALERTAS: "Comercio_Alertas_Panico",
+  // --- Inventario Equipos (Bodycam Axon 4, Radios Kenwood NX-100, Pilas) + Entregas Malloquito (v126) ---
+  INVENTARIO_EQUIPOS: "Inventario_Equipos",
+  BODYCAM_ENTREGAS: "Malloquito_Bodycam_Entregas"
 };
 
 /**
@@ -260,6 +263,21 @@ function inicializarHojas() {
         "Nombre Dueño", "RUT", "Teléfono", "Tipo Emergencia",
         "Cuadrante", "Dirección", "Coordenadas GPS", "URL Waze", "Folio CENCO CAD"
       ]
+    },
+    {
+      name: SHEETS.INVENTARIO_EQUIPOS,
+      headers: [
+        "ID", "Tipo", "Código / N°", "Modelo / Serie", "Estado",
+        "Observaciones", "Actualizado Por", "Fecha Actualización"
+      ]
+    },
+    {
+      name: SHEETS.BODYCAM_ENTREGAS,
+      headers: [
+        "ID Entrega", "Fecha/Hora Entrega", "ID Cámara", "Código Cámara", "Serie",
+        "Funcionario", "Turno", "Entregado Por", "Estado",
+        "Fecha/Hora Devolución", "Observaciones", "ID Turno CENCO"
+      ]
     }
   ];
 
@@ -414,6 +432,35 @@ function inicializarHojas() {
     shStaff.getRange(2, 1, defaultStaff.length, 6).setValues(defaultStaff);
   }
 
+  // Sembrar Inventario Oficial (20 Body Axon 4 + 21 Radios Kenwood NX-100 + 21 Pilas) si está vacía
+  const shInv = ss.getSheetByName(SHEETS.INVENTARIO_EQUIPOS);
+  if (shInv && shInv.getLastRow() <= 1) {
+    const seedTs = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
+    const bodycamsSeed = [
+      ["001", "D01B0863G"], ["002", "D01B0215F"], ["003", "D01B0594G"], ["004", "D01B0165G"], ["005", "D01B0242G"],
+      ["006", "D01B0253G"], ["007", "D01B0851G"], ["008", "D01B0510F"], ["009", "D01B0586G"], ["010", "D01B0948G"],
+      ["011", "D01B0760G"], ["012", "D01B0635F"], ["013", "D01B0621G"], ["014", "D01B0026G"], ["015", "D01B0083F"],
+      ["016", "D01B11814"], ["017", "D01B859Q"],  ["018", "D01B0539W"], ["019", "D01B0316W"], ["020", "D01B0827Y"]
+    ];
+    const radioCodesSeed = [
+      "P01","P02","P03","P04","P05","P06","P07","P08","P09","P10","P11","P12","P13","P14","P15",
+      "M01","M02","M03","M04","M05","M06"
+    ];
+    const invRows = [];
+    bodycamsSeed.forEach(b => {
+      invRows.push(["INV-BC-" + b[0], "BODYCAM", b[0], "Body Axon 4 — " + b[1], "OPERATIVO", "", "Sistema", seedTs]);
+    });
+    radioCodesSeed.forEach(rc => {
+      invRows.push(["INV-RD-" + rc, "RADIO", rc, "Kenwood NX-100", "OPERATIVO", "", "Sistema", seedTs]);
+    });
+    radioCodesSeed.forEach(rc => {
+      invRows.push(["INV-PL-" + rc, "PILA", rc, "Pila Radio Kenwood NX-100 (" + rc + ")", "OPERATIVO", "", "Sistema", seedTs]);
+    });
+    const rngInv = shInv.getRange(2, 1, invRows.length, 8);
+    rngInv.setNumberFormat("@");
+    rngInv.setValues(invRows);
+  }
+
   obtenerCarpetaEvidencias();
   Logger.log("¡Todas las hojas de Inspectores y CENCO CAD (14 pestañas) y Drive están listas!");
 }
@@ -542,9 +589,9 @@ function doPost(e) {
 function ensureSheetsInitializedFast() {
   try {
     const cache = CacheService.getScriptCache();
-    if (cache.get("SHEETS_INIT_OK_V118") === "1") return;
+    if (cache.get("SHEETS_INIT_OK_V126") === "1") return;
     inicializarHojas();
-    cache.put("SHEETS_INIT_OK_V118", "1", 21600); // 6 horas
+    cache.put("SHEETS_INIT_OK_V126", "1", 21600); // 6 horas
   } catch (e) {
     inicializarHojas();
   }
@@ -1275,6 +1322,53 @@ function apiGetBootstrapData(forceRefresh) {
     });
   }
 
+  // Inventario de Equipos (Body Axon 4, Radios Kenwood NX-100, Pilas) + Entregas Bodycam Malloquito (v126)
+  const shInv = ss.getSheetByName(SHEETS.INVENTARIO_EQUIPOS);
+  const inventarioEquipos = [];
+  if (shInv && shInv.getLastRow() > 1) {
+    const rows = shInv.getRange(2, 1, shInv.getLastRow() - 1, 8).getDisplayValues();
+    rows.forEach(r => {
+      if (String(r[0] || "").trim()) {
+        inventarioEquipos.push({
+          id: String(r[0]).trim(),
+          tipo: String(r[1] || "BODYCAM").trim().toUpperCase(),
+          codigo: String(r[2] || "").trim(),
+          serie: String(r[3] || "").trim(),
+          estado: String(r[4] || "OPERATIVO").trim().toUpperCase(),
+          observaciones: String(r[5] || "").trim(),
+          actualizadoPor: String(r[6] || "").trim(),
+          fechaActualizacion: String(r[7] || "").trim()
+        });
+      }
+    });
+  }
+
+  const shBcEnt = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
+  const bodycamEntregas = [];
+  if (shBcEnt && shBcEnt.getLastRow() > 1) {
+    const count = Math.min(120, shBcEnt.getLastRow() - 1);
+    const startRow = shBcEnt.getLastRow() - count + 1;
+    const rows = shBcEnt.getRange(startRow, 1, count, 12).getDisplayValues();
+    rows.reverse().forEach(r => {
+      if (String(r[0] || "").trim()) {
+        bodycamEntregas.push({
+          id: String(r[0]).trim(),
+          fechaEntrega: String(r[1] || "").trim(),
+          camId: String(r[2] || "").trim(),
+          codigo: String(r[3] || "").trim(),
+          serie: String(r[4] || "").trim(),
+          funcionario: String(r[5] || "").trim(),
+          turno: String(r[6] || "MANANA").trim().toUpperCase(),
+          entregadoPor: String(r[7] || "").trim(),
+          estado: String(r[8] || "EN_TERRENO").trim().toUpperCase(),
+          fechaDevolucion: String(r[9] || "").trim(),
+          observaciones: String(r[10] || "").trim(),
+          turnoCencoId: String(r[11] || "").trim()
+        });
+      }
+    });
+  }
+
   const bootstrapPayload = {
     ok: true,
     date: todayStr,
@@ -1290,6 +1384,8 @@ function apiGetBootstrapData(forceRefresh) {
     scheduledServices: scheduledServices,
     comercioLocales: comercioLocales,
     comercioAlertas: comercioAlertas,
+    inventarioEquipos: inventarioEquipos,
+    bodycamEntregas: bodycamEntregas,
     tasksCatalog: tasksCatalog,
     fleet: fleet,
     completedTaskIds: completedTaskIds,
@@ -2035,8 +2131,100 @@ function apiHandleAction(payload) {
     }
 
     if (action === "ADMIN_SAVE_CATEGORIES") {
-      saveCloudCustomCategories(payload.customCategories || { cenco: {}, inspector: {} });
+      saveCloudCustomCategories(payload.customCategories || { cenco: {}, inspector: {}, malloquito: {} });
       return { ok: true, action: action };
+    }
+
+    if (action === "ADMIN_SAVE_INVENTARIO") {
+      let shInv = ss.getSheetByName(SHEETS.INVENTARIO_EQUIPOS);
+      if (!shInv) { inicializarHojas(); shInv = ss.getSheetByName(SHEETS.INVENTARIO_EQUIPOS); }
+      const tipo = String(payload.tipo || "BODYCAM").trim().toUpperCase();
+      const codigo = String(payload.codigo || "").trim().toUpperCase();
+      if (!codigo) return { ok: false, error: "Código / Número requerido" };
+      const id = String(payload.id || ("INV-" + tipo.slice(0, 2) + "-" + codigo + "-" + String(Date.now()).slice(-4))).trim();
+      const rowVals = [
+        id,
+        tipo,
+        codigo,
+        String(payload.serie || "").trim(),
+        String(payload.estado || "OPERATIVO").trim().toUpperCase(),
+        String(payload.observaciones || "").trim(),
+        String(payload.actualizadoPor || "Administrador").trim(),
+        nowFormatted
+      ];
+      let foundRow = -1;
+      if (shInv.getLastRow() > 1) {
+        const ids = shInv.getRange(2, 1, shInv.getLastRow() - 1, 1).getDisplayValues();
+        for (let i = 0; i < ids.length; i++) {
+          if (String(ids[i][0] || "").trim() === id) { foundRow = i + 2; break; }
+        }
+      }
+      if (foundRow > 0) {
+        const rng = shInv.getRange(foundRow, 1, 1, 8);
+        rng.setNumberFormat("@");
+        rng.setValues([rowVals]);
+      } else {
+        const nextRow = shInv.getLastRow() + 1;
+        const rng = shInv.getRange(nextRow, 1, 1, 8);
+        rng.setNumberFormat("@");
+        rng.setValues([rowVals]);
+      }
+      return { ok: true, action: action, id: id };
+    }
+
+    if (action === "ADMIN_DELETE_INVENTARIO") {
+      const shInv = ss.getSheetByName(SHEETS.INVENTARIO_EQUIPOS);
+      const id = String(payload.id || "").trim();
+      if (!id || !shInv || shInv.getLastRow() <= 1) return { ok: false, error: "Ítem no encontrado" };
+      const ids = shInv.getRange(2, 1, shInv.getLastRow() - 1, 1).getDisplayValues();
+      for (let i = ids.length - 1; i >= 0; i--) {
+        if (String(ids[i][0] || "").trim() === id) {
+          shInv.deleteRow(i + 2);
+          return { ok: true, action: action, id: id };
+        }
+      }
+      return { ok: false, error: "Ítem no encontrado" };
+    }
+
+    if (action === "MALLOQUITO_ENTREGAR_BODYCAM") {
+      let shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
+      if (!shBc) { inicializarHojas(); shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS); }
+      const id = String(payload.id || ("BC-ENT-" + Date.now().toString().slice(-6))).trim();
+      const rowVals = [
+        id,
+        payload.fechaEntrega || nowFormatted,
+        String(payload.camId || "").trim(),
+        String(payload.codigo || "").trim(),
+        String(payload.serie || "").trim(),
+        String(payload.funcionario || "").trim(),
+        String(payload.turno || "MANANA").trim().toUpperCase(),
+        String(payload.entregadoPor || "Operador Malloquito").trim(),
+        "EN_TERRENO",
+        "",
+        String(payload.observaciones || "").trim(),
+        String(payload.turnoCencoId || obtenerTurnoCencoActivoId(ss) || "").trim()
+      ];
+      const nextRow = shBc.getLastRow() + 1;
+      const rng = shBc.getRange(nextRow, 1, 1, 12);
+      rng.setNumberFormat("@");
+      rng.setValues([rowVals]);
+      return { ok: true, action: action, id: id };
+    }
+
+    if (action === "MALLOQUITO_DEVOLVER_BODYCAM") {
+      const shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
+      const id = String(payload.id || "").trim();
+      if (!id || !shBc || shBc.getLastRow() <= 1) return { ok: false, error: "Entrega no encontrada" };
+      const ids = shBc.getRange(2, 1, shBc.getLastRow() - 1, 1).getDisplayValues();
+      for (let i = ids.length - 1; i >= 0; i--) {
+        if (String(ids[i][0] || "").trim() === id) {
+          const rowIdx = i + 2;
+          shBc.getRange(rowIdx, 9, 1, 2).setValues([["DEVUELTA", payload.fechaDevolucion || nowFormatted]]);
+          if (payload.observaciones) shBc.getRange(rowIdx, 11).setValue(String(payload.observaciones).trim());
+          return { ok: true, action: action, id: id };
+        }
+      }
+      return { ok: false, error: "Entrega no encontrada" };
     }
 
     if (action === "ADMIN_DELETE_VEHICLE") {
@@ -2673,6 +2861,13 @@ function apiHandleAction(payload) {
       if (closedSummaryLines.length > 0) {
         tgLines.push("🚓 VEHÍCULOS CERRADOS (" + closedVehiclesCount + "):");
         closedSummaryLines.forEach(l => tgLines.push(l));
+      }
+      const bcTurno = Array.isArray(payload.bodycamEntregasTurno) ? payload.bodycamEntregasTurno : [];
+      if (bcTurno.length > 0) {
+        tgLines.push("📹 ENTREGA CÁMARAS BODY AXON 4 (" + bcTurno.length + "):");
+        bcTurno.forEach(b => {
+          tgLines.push("• Body " + (b.codigo || "-") + (b.serie ? (" (" + b.serie + ")") : "") + " → " + (b.funcionario || "-") + " [" + (b.estado || "EN_TERRENO") + "]");
+        });
       }
       enviarRespaldoTelegram({
         titulo: "CIERRE DE TURNO CENCO " + (payload.rangoHorario || ""),
