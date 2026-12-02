@@ -80,12 +80,15 @@ def normalize_chilean_plate(raw_text: str) -> Tuple[str, str, bool]:
 class PlateConsensusTracker:
     """
     Acumula múltiples lecturas de patente para un mismo track_id de ByteTrack
-    y selecciona la lectura más confiable (priorizando patentes con formato chileno válido).
+    y selecciona la lectura más estable y confiable (consenso por votos + confianza,
+    priorizando patentes con formato chileno válido).
     """
 
     def __init__(self, max_tracks: int = 500):
         self.max_tracks = max_tracks
         self._scores: Dict[Tuple[str, int], Dict[str, float]] = defaultdict(lambda: defaultdict(float))
+        self._counts: Dict[Tuple[str, int], Dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        self._best_conf: Dict[Tuple[str, int], Dict[str, float]] = defaultdict(lambda: defaultdict(float))
         self._meta: Dict[Tuple[str, int], Dict[str, Tuple[str, bool, Optional[np.ndarray]]]] = defaultdict(dict)
 
     def add_reading(
@@ -101,15 +104,33 @@ class PlateConsensusTracker:
         if not plate:
             return
         key = (camera_id, track_id)
-        weight = conf * (1.8 if valid_cl else 0.7)
+        weight = conf * (2.0 if valid_cl else 0.65)
         self._scores[key][plate] += weight
-        if plate not in self._meta[key] or plate_crop is not None:
+        self._counts[key][plate] += 1
+        if conf >= self._best_conf[key][plate]:
+            self._best_conf[key][plate] = conf
+            self._meta[key][plate] = (formatted, valid_cl, plate_crop)
+        elif plate not in self._meta[key]:
             self._meta[key][plate] = (formatted, valid_cl, plate_crop)
 
         if len(self._scores) > self.max_tracks:
             oldest = next(iter(self._scores))
             self._scores.pop(oldest, None)
+            self._counts.pop(oldest, None)
+            self._best_conf.pop(oldest, None)
             self._meta.pop(oldest, None)
+
+    def is_locked(self, camera_id: str, track_id: int) -> bool:
+        """True cuando la patente ya está confirmada (2+ lecturas iguales o >=92% válida CL)."""
+        key = (camera_id, track_id)
+        scores = self._scores.get(key)
+        if not scores:
+            return False
+        best_plate = max(scores, key=lambda p: scores[p])
+        _, valid_cl, _ = self._meta[key][best_plate]
+        if not valid_cl:
+            return False
+        return self._counts[key][best_plate] >= 2 or self._best_conf[key][best_plate] >= 0.92
 
     def get_best(self, camera_id: str, track_id: int) -> Tuple[str, str, float, bool, Optional[np.ndarray]]:
         key = (camera_id, track_id)
@@ -117,14 +138,17 @@ class PlateConsensusTracker:
         if not scores:
             return "", "", 0.0, False, None
         best_plate = max(scores, key=lambda p: scores[p])
-        total_w = sum(scores.values()) or 1.0
-        conf = min(0.99, scores[best_plate] / max(total_w, 1.0))
         formatted, valid_cl, crop = self._meta[key][best_plate]
+        conf = self._best_conf[key][best_plate]
+        if self._counts[key][best_plate] >= 2:
+            conf = min(0.99, conf + 0.04)
         return best_plate, formatted, round(conf, 3), valid_cl, crop
 
     def clear_track(self, camera_id: str, track_id: int) -> None:
         key = (camera_id, track_id)
         self._scores.pop(key, None)
+        self._counts.pop(key, None)
+        self._best_conf.pop(key, None)
         self._meta.pop(key, None)
 
 
@@ -265,14 +289,27 @@ class LPREngine:
 
         return candidates
 
+    def _enhance_plate_crop(self, plate_crop: np.ndarray) -> np.ndarray:
+        """Mejora contraste local (CLAHE) y nitidez suave para patentes en sombra o movimiento."""
+        proc = plate_crop
+        if proc.shape[1] < 130:
+            scale = 150.0 / max(proc.shape[1], 1)
+            proc = cv2.resize(proc, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        try:
+            lab = cv2.cvtColor(proc, cv2.COLOR_BGR2LAB)
+            l_ch, a_ch, b_ch = cv2.split(lab)
+            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
+            l_ch = clahe.apply(l_ch)
+            enhanced = cv2.cvtColor(cv2.merge((l_ch, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
+            blur = cv2.GaussianBlur(enhanced, (0, 0), 1.0)
+            return cv2.addWeighted(enhanced, 1.35, blur, -0.35, 0)
+        except Exception:
+            return proc
+
     def _run_ocr(self, plate_crop: np.ndarray) -> Tuple[str, float]:
         if self._fast_ocr is not None:
             try:
-                # Mejorar nitidez/contraste suavemente si el recorte es pequeño
-                proc = plate_crop
-                if proc.shape[1] < 120:
-                    scale = 140.0 / max(proc.shape[1], 1)
-                    proc = cv2.resize(proc, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+                proc = self._enhance_plate_crop(plate_crop)
                 res = self._fast_ocr.run(proc, return_confidence=True)
                 if isinstance(res, list) and res:
                     pred = res[0]

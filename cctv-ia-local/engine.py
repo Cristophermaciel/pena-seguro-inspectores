@@ -179,6 +179,54 @@ class SharedModels:
         return YOLO(model_ref)
 
 
+class RTSPFrameGrabber(threading.Thread):
+    """
+    Hilo lector liviano que drena continuamente cap.read() para mantener SIEMPRE
+    el último frame decodificado sin lag, sin buffers acumulados ni cortes H.264.
+    """
+
+    def __init__(self, stream_url: str, stop_flag: threading.Event):
+        super().__init__(daemon=True)
+        self.stream_url = stream_url
+        self.stop_flag = stop_flag
+        self._lock = threading.Lock()
+        self._frame: Optional[np.ndarray] = None
+        self._frame_id = 0
+        self.connected = False
+        self.last_frame_ts = 0.0
+
+    def get_latest(self, last_seen_id: int) -> Tuple[Optional[np.ndarray], int]:
+        with self._lock:
+            if self._frame is None or self._frame_id == last_seen_id:
+                return None, last_seen_id
+            return self._frame.copy(), self._frame_id
+
+    def run(self) -> None:
+        os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp|stimeout;5000000"
+        cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        if not cap.isOpened():
+            self.connected = False
+            return
+        self.connected = True
+        fail_streak = 0
+        while not self.stop_flag.is_set():
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                fail_streak += 1
+                if fail_streak >= 15:
+                    break
+                time.sleep(0.05)
+                continue
+            fail_streak = 0
+            with self._lock:
+                self._frame = frame
+                self._frame_id += 1
+                self.last_frame_ts = time.time()
+        cap.release()
+        self.connected = False
+
+
 class CameraWorker(threading.Thread):
     """Hilo dedicado de analítica para una cámara RTSP."""
 
@@ -198,6 +246,7 @@ class CameraWorker(threading.Thread):
         self.status = "starting"
         self.last_error = ""
         self.fps_measured = 0.0
+        self._recent_plates: Dict[str, float] = {}
 
     def get_latest_jpeg(self) -> Optional[bytes]:
         with self.latest_lock:
@@ -215,7 +264,6 @@ class CameraWorker(threading.Thread):
 
         # Usar HD stream si LPR está habilitado y existe URL HD; si no, stream normal
         stream_url = (cam.get("hd_rtsp_url") or cam["rtsp_url"]) if cam.get("lpr_enabled") else cam["rtsp_url"]
-        os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
 
         try:
             model = self.shared.create_yolo()
@@ -236,12 +284,26 @@ class CameraWorker(threading.Thread):
                 time.sleep(4.0)
                 continue
 
-            cap = cv2.VideoCapture(stream_url, cv2.CAP_FFMPEG)
-            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            grab_stop = threading.Event()
+            grabber = RTSPFrameGrabber(stream_url, grab_stop)
+            grabber.start()
 
-            if not cap.isOpened():
+            # Esperar hasta 6s el primer frame limpio
+            wait_t0 = time.time()
+            last_fid = 0
+            first_frame = None
+            while not self.stop_flag.is_set() and (time.time() - wait_t0) < 6.0:
+                first_frame, last_fid = grabber.get_latest(last_fid)
+                if first_frame is not None:
+                    break
+                if not grabber.is_alive():
+                    break
+                time.sleep(0.1)
+
+            if first_frame is None:
+                grab_stop.set()
                 self.status = "reconnecting"
-                self.last_error = f"No se pudo abrir stream RTSP ({self.camera_id})"
+                self.last_error = f"Sin frames RTSP ({self.camera_id})"
                 time.sleep(3.0)
                 continue
 
@@ -251,15 +313,18 @@ class CameraWorker(threading.Thread):
             frame_count = 0
             fps_t0 = time.time()
 
-            while not self.stop_flag.is_set():
-                ok, frame = cap.read()
-                if not ok or frame is None:
-                    self.status = "reconnecting"
-                    break
+            while not self.stop_flag.is_set() and grabber.is_alive():
+                frame, last_fid = grabber.get_latest(last_fid)
+                if frame is None:
+                    # Si pasaron >8s sin frames nuevos, reconectar limpio
+                    if grabber.last_frame_ts and (time.time() - grabber.last_frame_ts) > 8.0:
+                        self.status = "reconnecting"
+                        break
+                    time.sleep(0.03)
+                    continue
 
                 cam = db.get_camera(self.camera_id) or cam
                 raw_fps = max(1.0, float(cam.get("fps_limit") or 6.0))
-                # En CPU limitar a 3 FPS por cámara para permitir varias cámaras sin congelar el servidor
                 fps_limit = min(raw_fps, 3.0) if self.shared.device == "cpu" else raw_fps
                 now = time.time()
                 if now - last_infer_ts < (1.0 / fps_limit):
@@ -280,8 +345,6 @@ class CameraWorker(threading.Thread):
                     self.last_error = f"Error inferencia: {exc}"
                     continue
 
-                # Redimensionar solo la vista previa (máx 960px) para ahorrar CPU y red;
-                # los recortes LPR se guardan en resolución completa 1080p.
                 ph, pw = annotated.shape[:2]
                 preview = cv2.resize(annotated, (960, int(ph * (960.0 / pw)))) if pw > 960 else annotated
                 ok_jpg, buf = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 72])
@@ -295,7 +358,8 @@ class CameraWorker(threading.Thread):
                     frame_count = 0
                     fps_t0 = now
 
-            cap.release()
+            grab_stop.set()
+            grabber.join(timeout=2.0)
             if not self.stop_flag.is_set():
                 time.sleep(2.0)
 
@@ -353,8 +417,13 @@ class CameraWorker(threading.Thread):
 
             crop = frame[iy1:iy2, ix1:ix2]
 
-            # Lectura continua de patente mientras el vehículo se acerca a la línea (consenso multi-frame)
-            if cam.get("lpr_enabled") and vehicle_type in ("auto", "camion", "bus", "moto") and tid > 0:
+            # Lectura continua de patente mientras el vehículo se acerca (saltar si ya está confirmada)
+            if (
+                cam.get("lpr_enabled")
+                and vehicle_type in ("auto", "camion", "bus", "moto")
+                and tid > 0
+                and not plate_tracker.is_locked(cam["id"], tid)
+            ):
                 if (ix2 - ix1) >= 75 and (iy2 - iy1) >= 55:
                     p_clean, p_fmt, p_conf, p_valid, p_crop = self.shared.lpr_engine.read_plate(crop)
                     if p_clean:
@@ -397,6 +466,17 @@ class CameraWorker(threading.Thread):
                     crossed = True
 
             if crossed:
+                # Evitar duplicados de la misma patente en los últimos 30s (ej. si ByteTrack reinicia el ID)
+                if best_plate:
+                    last_seen = self._recent_plates.get(best_plate, 0.0)
+                    if (now - last_seen) < 30.0:
+                        crossed_ids[tid] = now
+                        continue
+                    self._recent_plates[best_plate] = now
+                    for old_p in list(self._recent_plates.keys()):
+                        if (now - self._recent_plates[old_p]) > 120.0:
+                            self._recent_plates.pop(old_p, None)
+
                 crossed_ids[tid] = now
 
                 # Clasificar color
