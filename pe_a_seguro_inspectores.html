@@ -6801,7 +6801,7 @@
         // ADMINISTRATOR PANEL FUNCTIONS (USUARIOS, TAREAS, FLOTA, MONITOR)
         // ========================================================================
         function switchAdminTab(tabName) {
-            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'categories', 'fleet', 'maintenance', 'alerts', 'sosafe', 'comercio', 'monitor'];
+            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'categories', 'fleet', 'maintenance', 'alerts', 'sosafe', 'comercio', 'inventario', 'monitor'];
             const target = tabs.includes(tabName) ? tabName : 'dashboard';
             tabs.forEach(t => {
                 const panel = document.getElementById(`admin-panel-${t}`);
@@ -17984,7 +17984,7 @@
 
         // Auto-limpieza inteligente de cuota localStorage al actualizar versión (evita tener que borrar cookies/datos del navegador)
         function runStorageMaintenanceMigration() {
-            const TARGET_STORAGE_VER = 'v126';
+            const TARGET_STORAGE_VER = 'v127';
             try {
                 if (localStorage.getItem('pena_seguro_storage_ver') === TARGET_STORAGE_VER) return;
                 // 1. Limpiar cachés prescindibles
@@ -18025,7 +18025,7 @@
                 // 3. Limpiar cachés antiguos del Service Worker si existen
                 if ('caches' in window) {
                     caches.keys().then(keys => {
-                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v126') caches.delete(k).catch(() => {}); });
+                        keys.forEach(k => { if (k !== 'pena-seguro-1410-cache-v127') caches.delete(k).catch(() => {}); });
                     }).catch(() => {});
                 }
                 safeLocalStorageSet('pena_seguro_storage_ver', TARGET_STORAGE_VER);
