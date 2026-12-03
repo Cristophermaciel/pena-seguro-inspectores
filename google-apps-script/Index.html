@@ -9273,8 +9273,28 @@
                 renderMenuVehicleMaintenanceBanner();
                 renderInspectorQuadrantPatrols();
             }
-            if (AppState.turnoActivo && AppState.movil && typeof syncEndShiftMileageFromFleet === 'function') {
-                syncEndShiftMileageFromFleet();
+            if (AppState.turnoActivo && AppState.movil) {
+                // Si el Despachador CENCO cerró este turno en la nube, cerrar automáticamente el turno en el celular del Inspector
+                const normMov = typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(AppState.movil) : String(AppState.movil).trim().toUpperCase();
+                const closedByCenco = (AppState.cloudRecentShifts || []).find(s =>
+                    s && String(s.estadoTurno || '').toUpperCase() === 'FINALIZADO' &&
+                    ((AppState.turnoId && String(s.turnoId || '') === String(AppState.turnoId)) ||
+                     (typeof normalizeVehicleKey === 'function' && normalizeVehicleKey(s.movil) === normMov &&
+                      String(s.rangoHorario || '').toUpperCase() === String(AppState.rangoHorario || '').toUpperCase() &&
+                      s.fechaTermino))
+                );
+                if (closedByCenco && String(AppState.userRole || '').toUpperCase() === 'INSPECTOR') {
+                    const kmFinCenco = Number(closedByCenco.kmTermino || 0);
+                    AppState.turnoActivo = false;
+                    AppState.turnoId = null;
+                    if (typeof saveActiveSessionState === 'function') saveActiveSessionState('view-setup');
+                    showToast(`✓ Tu turno de ${AppState.movil} fue cerrado por Central CENCO${kmFinCenco > 0 ? ' (Km Término: ' + formatKm(kmFinCenco) + ' km)' : ''}.`, 'bg-blue-700');
+                    if (document.getElementById('view-menu')?.classList.contains('active') || document.getElementById('view-end-shift')?.classList.contains('active') || document.getElementById('view-tasks')?.classList.contains('active')) {
+                        navigateTo('view-setup');
+                    }
+                } else if (typeof syncEndShiftMileageFromFleet === 'function') {
+                    syncEndShiftMileageFromFleet();
+                }
             }
             if (document.getElementById('view-end-shift')?.classList.contains('active')) {
                 onEndShiftKmChange();
@@ -12518,6 +12538,11 @@
         window._cadDismissedDailyTaskIds = window._cadDismissedDailyTaskIds || new Set();
 
         function getCurrentShiftRangoForDailyTasks() {
+            const activeShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
+            if (activeShift && activeShift.rangoHorario) {
+                const r = String(activeShift.rangoHorario).trim().toUpperCase();
+                if (r === 'MANANA' || r === 'TARDE' || r === 'NOCHE') return r;
+            }
             const h = new Date().getHours();
             if (h >= 7 && h < 15) return 'MANANA';
             if (h >= 15 && h < 23) return 'TARDE';
@@ -15856,8 +15881,21 @@
                 if (closedShifts.length > 0) startMs = closedShifts[0];
             }
 
+            const shiftRango = String(shift.rangoHorario || '').trim().toUpperCase();
             return all.filter(inc => {
                 if (!inc) return false;
+                // Nunca mezclar tareas diarias de otro rango horario (ej. MAÑANA apareciendo en TARDE)
+                const isDailyTaskInc = String(inc.folioId || '').startsWith('CAD-TAR-') ||
+                    String(inc.origen || '').toUpperCase().includes('TAREA') ||
+                    String(inc.categoria || '').toUpperCase().includes('TAREA DIARIA');
+                if (isDailyTaskInc && shiftRango) {
+                    const incRango = String(inc.rangoHorario || '').trim().toUpperCase();
+                    if (incRango && incRango !== shiftRango) return false;
+                    const txtUp = `${inc.detalle || ''} ${inc.subcategoria || ''}`.toUpperCase();
+                    if (shiftRango === 'TARDE' && (txtUp.includes('TURNO MANANA') || txtUp.includes('TURNO MAÑANA') || txtUp.includes('[MANANA]'))) return false;
+                    if (shiftRango === 'MANANA' && (txtUp.includes('TURNO TARDE') || txtUp.includes('[TARDE]'))) return false;
+                    if (shiftRango === 'NOCHE' && (txtUp.includes('TURNO MANANA') || txtUp.includes('TURNO MAÑANA') || txtUp.includes('TURNO TARDE'))) return false;
+                }
                 const incShiftId = String(inc.turnoCencoId || '').trim();
                 if (shiftId && incShiftId) return incShiftId === shiftId;
                 const incMs = parseCencoFlexibleDateMs(inc.fechaIngreso) || Number(inc._localCreatedMs || 0);
@@ -17141,8 +17179,29 @@
                 </p>
             `;
 
-            // Poblar lista de vehículos activos para ingreso de Km de Término
-            const activeVehicles = getActiveCheckedInShifts();
+            // Poblar lista de vehículos activos + unidades manuales de conformación para ingreso de Km de Término
+            const activeVehiclesBase = getActiveCheckedInShifts();
+            const seenCloseMov = new Set(activeVehiclesBase.map(v => typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(v.movil) : String(v.movil || '').toUpperCase()));
+            const activeVehicles = activeVehiclesBase.slice();
+            if (activeShift && activeShift.conformacion) {
+                const confUnits = [...(activeShift.conformacion.moviles || []), ...(activeShift.conformacion.motoristas || [])];
+                confUnits.forEach((u, idx) => {
+                    if (!u || !u.movil) return;
+                    const nk = typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(u.movil) : String(u.movil).toUpperCase();
+                    if (seenCloseMov.has(nk)) return;
+                    seenCloseMov.add(nk);
+                    activeVehicles.push({
+                        turnoId: u.turnoId || `MAN-${Date.now()}-${idx}`,
+                        movil: u.movil,
+                        rut: u.nombre || 'Inspector en turno',
+                        cuadrante: u.cuadrante || '252A',
+                        rangoHorario: activeShift.rangoHorario || 'MANANA',
+                        kmInicial: Number(u.kmInicio || 0),
+                        origen: 'MANUAL_CENCO',
+                        estadoChecklist: 'Conformado Manual CENCO'
+                    });
+                });
+            }
             const vehCountEl = document.getElementById('cenco-close-veh-count');
             const vehListEl = document.getElementById('cenco-close-vehicles-list');
             if (vehCountEl) vehCountEl.innerText = activeVehicles.length;

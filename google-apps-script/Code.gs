@@ -2857,17 +2857,38 @@ function apiHandleAction(payload) {
       }
 
       // Registrar también cualquier vehículo en vehiculosCierre que no figurara aún como ACTIVO en Turnos_y_Checklist
+      // (ej. unidades ingresadas manualmente en Conformación CENCO) en Turnos_y_Checklist, Cierres_Turno y Config_Flota
       vehiculosCierre.forEach((v, idx) => {
         const nk = normVeh(v && v.movil);
         if (!nk || closedMovKeys[nk]) return;
         const kmIni = Number(v.kmInicial || 0);
         const kmTerm = Number(v.kmTermino || 0) || kmIni;
         const kmRec = kmTerm > kmIni ? (kmTerm - kmIni) : 0;
+        const manTid = v.turnoId || ("MAN-" + Date.now() + "-" + idx);
+        if (shInspTurnos) {
+          shInspTurnos.appendRow([
+            manTid,
+            payload.fechaInicio || fechaCierre,
+            v.rut || "",
+            v.rangoHorario || payload.rangoHorario || "MANANA",
+            v.movil,
+            v.cuadrante || "",
+            kmIni,
+            "Cierre Manual CENCO",
+            0,
+            "Cerrado por Despachador CENCO con Km de Término",
+            "", "", "{}",
+            "FINALIZADO",
+            fechaCierre,
+            kmTerm || "",
+            kmRec
+          ]);
+        }
         if (shCierres) {
           shCierres.appendRow([
             "CIE-CENCO-M-" + Date.now() + "-" + idx,
             fechaCierre,
-            v.turnoId || ("MAN-" + Date.now()),
+            manTid,
             v.rut || "",
             v.rangoHorario || payload.rangoHorario || "MANANA",
             v.movil,
@@ -2882,6 +2903,44 @@ function apiHandleAction(payload) {
         closedVehiclesCount++;
         closedSummaryLines.push("• " + v.movil + " (" + (v.rut || "-") + "): Km " + kmIni + " → " + kmTerm + " (+" + kmRec + " km)");
       });
+
+      // Forzar actualización inmediata del Km Actual en Config_Flota para todos los vehículos cerrados (incluso si bajó por corrección)
+      try {
+        const shFlotaSync = ss.getSheetByName(SHEETS.CONFIG_FLOTA);
+        if (shFlotaSync && shFlotaSync.getLastRow() > 1 && vehiculosCierre.length > 0) {
+          const flData = shFlotaSync.getRange(2, 1, shFlotaSync.getLastRow() - 1, 7).getValues();
+          vehiculosCierre.forEach(v => {
+            const kmT = Number(v && v.kmTermino || 0);
+            const nk = normVeh(v && v.movil);
+            if (!nk || kmT <= 0) return;
+            for (let fi = 0; fi < flData.length; fi++) {
+              if (normVeh(flData[fi][1]) === nk) {
+                shFlotaSync.getRange(fi + 2, 7).setValue(kmT);
+                break;
+              }
+            }
+          });
+        }
+      } catch (ignoreFlotaForce) {}
+
+      // Cerrar también tareas diarias pendientes del turno saliente para que no se arrastren al turno entrante
+      try {
+        const shBitTasks = ss.getSheetByName(SHEETS.CENCO_BITACORA);
+        if (shBitTasks && shBitTasks.getLastRow() > 1) {
+          const bLast = shBitTasks.getLastRow();
+          const bScan = Math.min(120, bLast - 1);
+          const bStart = bLast - bScan + 1;
+          const bRows = shBitTasks.getRange(bStart, 1, bScan, 6).getValues();
+          for (let bi = 0; bi < bRows.length; bi++) {
+            const fid = String(bRows[bi][0] || "").trim().toUpperCase();
+            const orig = String(bRows[bi][2] || "").trim().toUpperCase();
+            const est = String(bRows[bi][3] || "").trim().toUpperCase();
+            if ((fid.indexOf("CAD-TAR-") === 0 || orig.indexOf("TAREA DIARIA") >= 0) && est !== "FINALIZADO" && est !== "DESCARTADA" && est !== "CANCELADO") {
+              shBitTasks.getRange(bStart + bi, 4).setValue("FINALIZADO");
+            }
+          }
+        }
+      } catch (ignoreCloseTasks) {}
 
       // 2. Eliminar del registro TODAS las salidas de geocerca GPS al cerrar turno (deja la bitácora limpia y alineada para el turno entrante, manteniendo los procedimientos reales abiertos)
       const shBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
