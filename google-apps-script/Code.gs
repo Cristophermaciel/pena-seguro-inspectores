@@ -773,8 +773,10 @@ function apiGetBootstrapData(forceRefresh) {
   if (shTareas && shTareas.getLastRow() > 1) {
     const rows = shTareas.getRange(2, 1, shTareas.getLastRow() - 1, 4).getValues();
     rows.forEach(r => {
-      const rowDate = String(r[2]).trim();
-      const taskId = String(r[3]).trim();
+      const rowDate = (r[2] instanceof Date)
+        ? Utilities.formatDate(r[2], Session.getScriptTimeZone(), "yyyy-MM-dd")
+        : String(r[2] || "").trim().slice(0, 10);
+      const taskId = String(r[3] || "").trim();
       if (rowDate === todayStr && taskId && completedTaskIds.indexOf(taskId) === -1) {
         completedTaskIds.push(taskId);
       }

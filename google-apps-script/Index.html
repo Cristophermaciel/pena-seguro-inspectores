@@ -5825,9 +5825,16 @@
         // Helper to get completed tasks from localStorage
         function getCompletedTaskIds() {
             try {
+                const todayKey = new Date().toISOString().slice(0, 10);
+                const savedDay = localStorage.getItem('pena_seguro_completed_tasks_day_v1') || '';
+                if (savedDay && savedDay !== todayKey) {
+                    localStorage.removeItem(STORAGE_KEYS.COMPLETED_TASKS);
+                    localStorage.removeItem('pena_seguro_completed_tasks');
+                }
+                localStorage.setItem('pena_seguro_completed_tasks_day_v1', todayKey);
                 const v4 = JSON.parse(localStorage.getItem(STORAGE_KEYS.COMPLETED_TASKS));
-                if (Array.isArray(v4)) return v4;
-                return JSON.parse(localStorage.getItem('pena_seguro_completed_tasks')) || [];
+                const raw = Array.isArray(v4) ? v4 : (JSON.parse(localStorage.getItem('pena_seguro_completed_tasks')) || []);
+                return raw.map(id => String(id || '').trim()).filter(Boolean);
             } catch(e) {
                 return [];
             }
@@ -6184,9 +6191,11 @@
         }
 
         function markTaskIdCompleted(taskId, inspectorRut) {
+            const cleanId = String(taskId || '').trim();
+            if (!cleanId) return;
             const completed = getCompletedTaskIds();
-            if (!completed.includes(taskId)) {
-                completed.push(taskId);
+            if (!completed.includes(cleanId)) {
+                completed.push(cleanId);
                 safeLocalStorageSet(STORAGE_KEYS.COMPLETED_TASKS, JSON.stringify(completed));
             }
         }
@@ -6260,7 +6269,7 @@
         function getQuadrantPendingTasks() {
             const allTasks = getQuadrantAllTasks();
             const completedIds = getCompletedTaskIds();
-            return allTasks.filter(t => !completedIds.includes(t.id));
+            return allTasks.filter(t => !completedIds.includes(String(t.id || '').trim()));
         }
 
         // --- Persistencia de Sesión y Turno en Memoria Caché (localStorage) ---
@@ -6818,8 +6827,8 @@
 
             const allTasks = getQuadrantAllTasks();
             const completedIds = getCompletedTaskIds();
-            const pending = allTasks.filter(t => !completedIds.includes(t.id));
-            const completed = allTasks.filter(t => completedIds.includes(t.id));
+            const pending = allTasks.filter(t => !completedIds.includes(String(t.id || '').trim()));
+            const completed = allTasks.filter(t => completedIds.includes(String(t.id || '').trim()));
 
             if (pending.length === 0) {
                 container.innerHTML += `
@@ -9167,8 +9176,11 @@
             }
             if (Array.isArray(data.completedTaskIds)) {
                 const localCompleted = getCompletedTaskIds();
-                const merged = Array.from(new Set([...localCompleted, ...data.completedTaskIds]));
+                const cloudNormalized = data.completedTaskIds.map(id => String(id || '').trim()).filter(Boolean);
+                const merged = Array.from(new Set([...localCompleted, ...cloudNormalized]));
                 safeLocalStorageSet(STORAGE_KEYS.COMPLETED_TASKS, JSON.stringify(merged));
+                if (typeof updateBadgeAndTasks === 'function') updateBadgeAndTasks();
+                if (document.getElementById('view-tasks')?.classList.contains('active') && typeof renderTasks === 'function') renderTasks();
             }
             if (Array.isArray(data.fleetAlerts)) {
                 const localAlerts = getFleetAlertsDB();
@@ -10557,6 +10569,7 @@
                 'bg-emerald-600'
             );
             updateBadgeAndTasks();
+            renderTasks();
             saveActiveSessionState('view-tasks');
             navigateTo('view-tasks');
         }
