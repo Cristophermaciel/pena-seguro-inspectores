@@ -892,7 +892,7 @@
                     </button>
                     <div>
                         <h2 class="text-lg font-bold text-[#1e3a8a] uppercase tracking-tight leading-none">Ingresar Procedimiento</h2>
-                        <span class="text-[10px] font-bold text-emerald-700"><i class="fa-brands fa-whatsapp"></i> Despacho directo por WhatsApp y Correo</span>
+                        <span class="text-[10px] font-bold text-blue-700"><i class="fa-solid fa-tower-broadcast"></i> Registro directo en Bitácora CAD CENCO 1410</span>
                     </div>
                 </div>
 
@@ -987,7 +987,7 @@
                                 <label class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
                                     <i class="fa-solid fa-camera text-[#0d47a1]"></i> Evidencia Fotográfica
                                 </label>
-                                <span class="text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-full">Opcional • WhatsApp / Drive</span>
+                                <span class="text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-full">Opcional • Múltiples fotos a Drive / CAD</span>
                             </div>
                             <div class="photo-upload-card space-y-3">
                                 <input type="file" id="proc-camera" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoInputChange('proc', this, 'Cámara')">
@@ -1026,30 +1026,14 @@
                             <div id="proc-email-directories" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
                         </div>
 
-                        <!-- Vista Previa en Vivo estilo WhatsApp -->
-                        <div class="rounded-2xl overflow-hidden border border-emerald-300 shadow-xs">
-                            <div class="bg-[#075E54] text-white px-3.5 py-2 flex items-center justify-between text-xs font-bold">
-                                <span><i class="fa-brands fa-whatsapp mr-1"></i> Vista Previa Mensaje WhatsApp</span>
-                                <span class="text-[10px] bg-white/15 px-2 py-0.5 rounded-full">En Vivo</span>
-                            </div>
-                            <div class="bg-[#ECE5DD] p-3">
-                                <pre id="proc-wa-preview" class="bg-[#DCF8C6] text-slate-900 p-3 rounded-xl text-[11px] font-sans whitespace-pre-wrap leading-relaxed border border-emerald-200"></pre>
-                            </div>
-                        </div>
-
-                        <!-- Botones de Registro en Planilla + Envío WhatsApp / Correo -->
+                        <!-- Botones de Registro Directo en Bitácora CAD / Correo -->
                         <div class="space-y-2 pt-1">
-                            <button type="submit" id="btn-proc-wa-submit" class="w-full bg-[#25D366] hover:bg-emerald-600 text-white font-extrabold py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98] text-xs sm:text-sm">
-                                <i class="fa-brands fa-whatsapp text-lg"></i> GUARDAR EN BITÁCORA CENCO + ENVIAR WHATSAPP
+                            <button type="submit" id="btn-proc-wa-submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98] text-xs sm:text-sm">
+                                <i class="fa-solid fa-clipboard-check text-base"></i> GUARDAR EN BITÁCORA CAD CENCO
                             </button>
-                            <div class="grid grid-cols-2 gap-2">
-                                <button type="button" onclick="submitProcedureOnlyToSheet()" id="btn-proc-only-sheet" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 rounded-xl shadow flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] text-xs">
-                                    <i class="fa-solid fa-file-excel"></i> SOLO BITÁCORA Y PLANILLA
-                                </button>
-                                <button type="button" onclick="sendProcedureByEmail()" class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-bold py-3 rounded-xl shadow flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] text-xs">
-                                    <i class="fa-solid fa-envelope"></i> PLANILLA + CORREO
-                                </button>
-                            </div>
+                            <button type="button" onclick="sendProcedureByEmail()" class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-bold py-2.5 rounded-xl shadow flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] text-xs">
+                                <i class="fa-solid fa-envelope"></i> GUARDAR EN BITÁCORA + ENVIAR POR CORREO
+                            </button>
                         </div>
                     </form>
                 </div>
@@ -1091,7 +1075,7 @@
                     </button>
                     <div>
                         <h2 class="text-lg font-bold text-[#1e3a8a] uppercase tracking-tight leading-none">Dar Visto Bueno a Tarea</h2>
-                        <span class="text-[10px] font-bold text-emerald-700"><i class="fa-solid fa-file-excel"></i> Se registra en Planilla Drive + WhatsApp</span>
+                        <span class="text-[10px] font-bold text-blue-700"><i class="fa-solid fa-clipboard-check"></i> Se registra directo en Bitácora CAD y Planilla</span>
                     </div>
                 </div>
 
@@ -1130,7 +1114,7 @@
                                 <input type="file" id="resolve-camera" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoInputChange('resolve', this, 'Cámara')">
                                 <input type="file" id="resolve-gallery" accept="image/*" multiple class="hidden" onchange="handlePhotoInputChange('resolve', this, 'Galería')">
                                 <div id="resolve-placeholder" class="text-center py-1">
-                                    <p class="text-[11px] font-semibold text-emerald-900/80">Capture evidencia en terreno o suba una foto desde su galería (se guarda en Drive y WhatsApp).</p>
+                                    <p class="text-[11px] font-semibold text-emerald-900/80">Capture evidencia en terreno o suba múltiples fotos desde su galería (se guardan en Drive y Bitácora CAD).</p>
                                 </div>
                                 <div id="resolve-preview-wrap" class="hidden relative">
                                     <img id="resolve-preview" class="max-h-40 w-full object-cover rounded-xl shadow-sm border border-emerald-300" alt="Vista previa tarea">
@@ -1160,11 +1144,8 @@
                         </div>
 
                         <div class="space-y-2 pt-1">
-                            <button type="submit" id="btn-task-wa-submit" class="w-full bg-[#25D366] hover:bg-emerald-600 text-white font-extrabold py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98] text-xs sm:text-sm">
-                                <i class="fa-brands fa-whatsapp text-lg"></i> GUARDAR EN BITÁCORA CENCO + ENVIAR WHATSAPP
-                            </button>
-                            <button type="button" onclick="submitTaskOnlyToSheet()" id="btn-task-only-sheet" class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-bold py-3 rounded-xl shadow flex items-center justify-center gap-2 transition-all active:scale-[0.98] text-xs">
-                                <i class="fa-solid fa-file-excel text-emerald-400"></i> SOLO GUARDAR EN BITÁCORA CENCO Y PLANILLA
+                            <button type="submit" id="btn-task-wa-submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98] text-xs sm:text-sm">
+                                <i class="fa-solid fa-clipboard-check text-base"></i> GUARDAR CUMPLIMIENTO EN BITÁCORA CAD
                             </button>
                         </div>
                     </form>
@@ -10452,7 +10433,7 @@
             }
         });
 
-        // 3. Form Procedure -> SE GUARDA SIEMPRE EN PLANILLA EXCEL DRIVE + SE ENVÍA POR WHATSAPP
+        // 3. Form Procedure -> REGISTRO DIRECTO EN BITÁCORA CAD CENCO Y PLANILLA DRIVE (sin WhatsApp)
         document.getElementById('form-procedure').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!validateProcedureFormInputs()) return;
@@ -10461,36 +10442,32 @@
             const origText = submitBtn ? submitBtn.innerHTML : '';
             if (submitBtn) {
                 submitBtn.disabled = true;
-                submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO EN PLANILLA Y ABRIENDO WHATSAPP...`;
+                submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO EN BITÁCORA CAD...`;
             }
 
-            const message = buildProcedureFormattedMessage(true);
-            const payload = await buildProcedureSheetPayload();
+            try {
+                const payload = await buildProcedureSheetPayload();
+                const res = await sendPayloadToGoogleSheets(payload);
+                mirrorInspectorProcedureToLocalCenco(payload, res);
 
-            // 1° Guardar en Google Sheets (Pestaña Procedimientos + Espejo Automático a CENCO_Bitacora_CAD)
-            const res = await sendPayloadToGoogleSheets(payload);
-            mirrorInspectorProcedureToLocalCenco(payload, res);
-
-            // 2° Compartir / abrir WhatsApp con texto y evidencia
-            await shareOrOpenWhatsApp(message, 'proc', `PenaSeguro1410_Procedimiento_${Date.now()}`);
-
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = origText;
+                showToast(
+                    res && res.ok
+                        ? '✓ Procedimiento registrado en Bitácora CAD CENCO'
+                        : '✓ Guardado en cola local (se subirá a Bitácora CAD al conectar)',
+                    'bg-emerald-600'
+                );
+                resetProcedureFormUI();
+                navigateTo('view-menu');
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origText;
+                }
             }
-
-            showToast(
-                res && res.ok
-                    ? '✓ Guardado en Planilla Drive y enviado a WhatsApp'
-                    : '✓ Enviado a WhatsApp y guardado en cola para Planilla',
-                'bg-emerald-600'
-            );
-            resetProcedureFormUI();
-            navigateTo('view-menu');
         });
 
-        // 4. Form Task Resolve -> SE GUARDA SIEMPRE EN PLANILLA EXCEL DRIVE (Tareas_Cuadrante) + WHATSAPP OPCIONAL
-        async function processTaskResolution(sendWhatsApp = true) {
+        // 4. Form Task Resolve -> REGISTRO DIRECTO EN BITÁCORA CAD Y PLANILLA (sin WhatsApp)
+        async function processTaskResolution(sendWhatsApp = false) {
             const taskId = document.getElementById('resolve-task-id').value;
             const taskDesc = document.getElementById('resolve-task-title')?.innerText || '';
             const direccion = document.getElementById('resolve-direccion')?.value.trim() || '';
@@ -10544,8 +10521,8 @@
             // 1° Guardar en Google Sheets (Pestaña Tareas_Cuadrante)
             const res = await sendPayloadToGoogleSheets(payload);
 
-            // 2° Si eligió WhatsApp, despachar reporte con foto
-            if (sendWhatsApp) {
+            // Registro directo en Bitácora CAD sin abrir WhatsApp
+            if (false && sendWhatsApp) {
                 const shiftLabels = { 'MANANA': 'MAÑANA (07:00 A 15:00)', 'TARDE': 'TARDE (15:00 A 23:00)', 'NOCHE': 'NOCHE (23:00 A 07:00)' };
                 const waLines = [
                     `*✅ VISTO BUENO TAREA PROGRAMADA - PEÑA SEGURO 1410 ✅*`,
