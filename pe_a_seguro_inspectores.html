@@ -17002,6 +17002,136 @@
             document.getElementById('cenco-close-shift-modal')?.classList.add('hidden');
         }
 
+        // --- Precarga de Logo Horizontal y Escudo Marca de Agua para PDFs Oficiales ---
+        window.__PDF_BRAND_ASSETS = window.__PDF_BRAND_ASSETS || { logoDataUrl: null, watermarkDataUrl: null, loading: false };
+        function preloadPdfBrandAssets() {
+            if (window.__PDF_BRAND_ASSETS.loading) return;
+            window.__PDF_BRAND_ASSETS.loading = true;
+            const loadImgToCanvas = (src, alpha, maxDim, cb) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    try {
+                        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                        const w = Math.max(1, Math.round((img.naturalWidth || 400) * scale));
+                        const h = Math.max(1, Math.round((img.naturalHeight || 400) * scale));
+                        const c = document.createElement('canvas');
+                        c.width = w;
+                        c.height = h;
+                        const ctx = c.getContext('2d');
+                        ctx.clearRect(0, 0, w, h);
+                        ctx.globalAlpha = alpha;
+                        ctx.drawImage(img, 0, 0, w, h);
+                        cb({ dataUrl: c.toDataURL('image/png'), w, h });
+                    } catch (e) { cb(null); }
+                };
+                img.onerror = () => cb(null);
+                img.src = src;
+            };
+            loadImgToCanvas('./logo-pena-seguro-horizontal.png', 1.0, 900, (res) => {
+                if (res) window.__PDF_BRAND_ASSETS.logoDataUrl = res;
+            });
+            // Escudo bien transparente (7% opacidad) para marca de agua en el fondo de cada hoja
+            loadImgToCanvas('./escudo-pena-seguro-watermark.png', 0.075, 700, (res) => {
+                if (res) window.__PDF_BRAND_ASSETS.watermarkDataUrl = res;
+            });
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', preloadPdfBrandAssets);
+        } else {
+            preloadPdfBrandAssets();
+        }
+
+        function _applyPdfWatermarkAndFooters(doc, shiftObj) {
+            const totalPages = doc.getNumberOfPages();
+            const wm = window.__PDF_BRAND_ASSETS?.watermarkDataUrl;
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            for (let p = 1; p <= totalPages; p++) {
+                doc.setPage(p);
+                // Marca de agua del escudo centrada y muy transparente
+                if (wm && wm.dataUrl) {
+                    const targetW = 115;
+                    const targetH = targetW * (wm.h / Math.max(1, wm.w));
+                    try {
+                        doc.addImage(wm.dataUrl, 'PNG', (pageW - targetW) / 2, (pageH - targetH) / 2 + 8, targetW, targetH, undefined, 'FAST');
+                    } catch (ignore) {}
+                }
+                // Pie de página oficial
+                doc.setDrawColor(203, 213, 225);
+                doc.setLineWidth(0.3);
+                doc.line(14, pageH - 12, pageW - 14, pageH - 12);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.5);
+                doc.setTextColor(100, 116, 139);
+                doc.text(`Peña Seguro 1410 • Ilustre Municipalidad de Peñaflor • Acta Oficial Turno ${shiftObj.turnoCencoId || '-'}`, 14, pageH - 7.5);
+                doc.text(`Página ${p} de ${totalPages}`, pageW - 14, pageH - 7.5, { align: 'right' });
+            }
+        }
+
+        function _drawPdfSectionTitle(doc, numTitle, yPos) {
+            if (yPos > 248) { doc.addPage(); yPos = 18; }
+            doc.setFillColor(239, 246, 255);
+            doc.setDrawColor(59, 130, 246);
+            doc.roundedRect(14, yPos - 4.5, 188, 7, 1.2, 1.2, 'F');
+            doc.setFillColor(29, 78, 216);
+            doc.rect(14, yPos - 4.5, 2.2, 7, 'F');
+            doc.setTextColor(15, 23, 42);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.5);
+            doc.text(numTitle, 18.5, yPos + 0.3);
+            return yPos + 5.5;
+        }
+
+        function _drawPdfHorizontalBarChart(doc, title, entries, startY, barRgb) {
+            if (!entries || entries.length === 0) return startY;
+            const total = entries.reduce((acc, e) => acc + Number(e[1] || 0), 0) || 1;
+            const maxVal = Math.max(1, ...entries.map(e => Number(e[1] || 0)));
+            const rowH = 6.2;
+            const boxH = 10 + entries.length * rowH + 3;
+            let y = startY;
+            if (y + boxH > 260) { doc.addPage(); y = 18; }
+
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(203, 213, 225);
+            doc.roundedRect(14, y, 188, boxH, 2, 2, 'FD');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5);
+            doc.setTextColor(15, 23, 42);
+            doc.text(title, 18, y + 6);
+
+            const palette = [
+                [29, 78, 216], [220, 38, 38], [14, 165, 233], [16, 185, 129],
+                [245, 158, 11], [139, 92, 246], [236, 72, 153], [20, 184, 166]
+            ];
+            let ry = y + 11.5;
+            entries.forEach(([label, val], idx) => {
+                const nVal = Number(val || 0);
+                const pct = Math.round((nVal / total) * 100);
+                const barMaxW = 92;
+                const barW = Math.max(2, (nVal / maxVal) * barMaxW);
+                const rgb = barRgb || palette[idx % palette.length];
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.4);
+                doc.setTextColor(30, 41, 59);
+                const shortLbl = String(label || 'Sin categoría').slice(0, 34);
+                doc.text(shortLbl, 18, ry + 2.8);
+
+                doc.setFillColor(226, 232, 240);
+                doc.roundedRect(84, ry - 0.5, barMaxW, 4.2, 1, 1, 'F');
+                doc.setFillColor(rgb[0], rgb[1], rgb[2]);
+                doc.roundedRect(84, ry - 0.5, barW, 4.2, 1, 1, 'F');
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.4);
+                doc.setTextColor(15, 23, 42);
+                doc.text(`${nVal} (${pct}%)`, 179, ry + 2.8);
+                ry += rowH;
+            });
+            return y + boxH + 5;
+        }
+
         function generateCencoShiftPDF(shiftObj, autoDownload = true) {
             if (!window.jspdf || !window.jspdf.jsPDF) {
                 showToast('Librería PDF cargando, intente nuevamente', 'bg-amber-600');
@@ -17011,39 +17141,283 @@
             const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
             const incidents = getCurrentShiftIncidents(shiftObj);
             const cctvAlerts = getCurrentShiftCctvAlerts(shiftObj);
+            const conf = shiftObj.conformacion || {};
+            const jefeTurnoResp = conf.cenco1410?.despachador || shiftObj.operador || 'Jefe de Turno CENCO';
 
-            doc.setFillColor(15, 23, 42);
-            doc.rect(0, 0, 216, 28, 'F');
-            doc.setFillColor(59, 130, 246);
-            doc.rect(0, 28, 216, 2, 'F');
+            // ===== ENCABEZADO OFICIAL CON LOGO PEÑA SEGURO 1410 =====
+            doc.setFillColor(12, 24, 52);
+            doc.rect(0, 0, 216, 30, 'F');
+            doc.setFillColor(220, 38, 38);
+            doc.rect(0, 30, 72, 1.8, 'F');
+            doc.setFillColor(37, 99, 235);
+            doc.rect(72, 30, 144, 1.8, 'F');
+
+            const logo = window.__PDF_BRAND_ASSETS?.logoDataUrl;
+            let titleX = 14;
+            if (logo && logo.dataUrl) {
+                const logoH = 17;
+                const logoW = Math.min(48, logoH * (logo.w / Math.max(1, logo.h)));
+                try {
+                    doc.setFillColor(255, 255, 255);
+                    doc.roundedRect(12, 5.5, logoW + 4, logoH + 2, 2, 2, 'F');
+                    doc.addImage(logo.dataUrl, 'PNG', 14, 6.5, logoW, logoH, undefined, 'FAST');
+                    titleX = 14 + logoW + 7;
+                } catch (ignore) {}
+            }
             doc.setTextColor(255, 255, 255);
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(14);
-            doc.text('PEÑA SEGURO 1410 — CENTRAL DE COMUNICACIONES (CENCO)', 14, 12);
-            doc.setFontSize(9.5);
+            doc.setFontSize(12.5);
+            doc.text('ACTA OFICIAL DE TÉRMINO DE TURNO — CENCO 1410', titleX, 12.5);
+            doc.setFontSize(8.5);
             doc.setFont('helvetica', 'normal');
-            doc.text('ILUSTRE MUNICIPALIDAD DE PEÑAFLOR • ACTA OFICIAL DE CIERRE DE TURNO CAD', 14, 18);
-            doc.text(`Generado: ${new Date().toLocaleString('es-CL')} | Folio Turno: ${shiftObj.turnoCencoId || '-'}`, 14, 24);
+            doc.setTextColor(203, 213, 225);
+            doc.text('ILUSTRE MUNICIPALIDAD DE PEÑAFLOR • DIRECCIÓN DE SEGURIDAD PÚBLICA', titleX, 18.5);
+            doc.text(`Generado: ${new Date().toLocaleString('es-CL')}  |  Folio Turno: ${shiftObj.turnoCencoId || '-'}`, titleX, 24.5);
 
-            doc.setTextColor(15, 23, 42);
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(10.5);
-            doc.text('1. ANTECEDENTES DEL TURNO CENCO', 14, 38);
+            // ===== 1. ANTECEDENTES GENERALES DEL TURNO =====
+            let curY = _drawPdfSectionTitle(doc, '1. ANTECEDENTES GENERALES DEL TURNO CENCO', 39);
             doc.autoTable({
-                startY: 41, theme: 'grid', styles: { fontSize: 8.5, cellPadding: 2.2 },
+                startY: curY, theme: 'grid', styles: { fontSize: 8.2, cellPadding: 2, fillColor: false },
                 body: [
-                    ['Operador Saliente', shiftObj.operador || '-', 'Rol CENCO', shiftObj.rolCenco || '-'],
-                    ['Puesto / Consola', shiftObj.puesto || '-', 'Turno', shiftObj.rangoHorario || '-'],
-                    ['Inicio de Turno', shiftObj.fechaInicio || '-', 'Cierre de Turno', shiftObj.fechaCierre || new Date().toLocaleString('es-CL')],
-                    ['Recibe Turno', shiftObj.recibeTurno || 'No especificado', 'Estado Turno', 'CERRADO']
-                ]
+                    ['Jefe de Turno / Saliente', jefeTurnoResp, 'Rol CENCO', String(shiftObj.rolCenco || '-').replace('CENCO_', '')],
+                    ['Puesto / Consola', shiftObj.puesto || 'Central Peña Seguro 1410', 'Turno / Horario', shiftObj.rangoHorario || conf.rangoHorario || '-'],
+                    ['Inicio de Turno', shiftObj.fechaInicio || conf.fechaHora || '-', 'Cierre de Turno', shiftObj.fechaCierre || new Date().toLocaleString('es-CL')],
+                    ['Recibe Turno Entrante', shiftObj.recibeTurno || 'No especificado', 'Estado del Acta', 'CERRADO OFICIAL']
+                ],
+                columnStyles: {
+                    0: { fontStyle: 'bold', cellWidth: 38 },
+                    2: { fontStyle: 'bold', cellWidth: 36 }
+                }
             });
 
-            const yKpi = doc.lastAutoTable.finalY + 7;
-            doc.setFont('helvetica', 'bold');
-            doc.text('2. RESUMEN OPERATIVO DEL TURNO', 14, yKpi);
+            // ===== 2. DOTACIÓN COMPLETA CONFIRMADA DEL TURNO (TODOS LOS PUESTOS) =====
+            curY = _drawPdfSectionTitle(doc, '2. DOTACIÓN COMPLETA CONFIRMADA DEL TURNO (TODOS LOS PUESTOS)', doc.lastAutoTable.finalY + 8);
+            const dotacionRows = [];
+            const addDotRow = (area, puesto, nombre, detalle) => {
+                const n = String(nombre || '').trim();
+                if (!n || n === '-') return;
+                dotacionRows.push([area, puesto, n, detalle || '-']);
+            };
+            addDotRow('CENTRAL 1410', 'Despachador / Jefe de Turno', conf.cenco1410?.despachador || shiftObj.operador, 'Responsable Central y Equipos');
+            addDotRow('CENTRAL 1410', 'Telefonista 1410', conf.cenco1410?.telefonista, 'Atención Emergencias 1410');
+            addDotRow('CENTRAL 1410', 'Operador CCTV Central', conf.cenco1410?.cctv, 'Monitoreo Cámaras Central');
+            addDotRow('CENTROS CCTV', 'Malloquito CCTV 1', conf.malloquito?.cctv1, 'Centro Comunitario Malloquito');
+            addDotRow('CENTROS CCTV', 'Malloquito CCTV 2', conf.malloquito?.cctv2, 'Centro Comunitario Malloquito');
+            addDotRow('CENTROS CCTV', 'Pajaritos / Las Praderas 1', conf.lasPraderas?.cctv1, 'Centro Comunitario Pajaritos');
+            addDotRow('CENTROS CCTV', 'Pajaritos / Las Praderas 2', conf.lasPraderas?.cctv2, 'Centro Comunitario Pajaritos');
+            addDotRow('PORTERÍAS', 'Portero Municipalidad', conf.porterias?.municipalidad, 'Edificio Consistorial');
+            addDotRow('PORTERÍAS', 'Portero Bodega Municipal', conf.porterias?.bodegaMunicipal, 'Bodega Municipal');
+            addDotRow('PORTERÍAS', 'Portero Parque El Trapiche', conf.porterias?.parqueTrapiche, 'Parque El Trapiche');
+            addDotRow('PORTERÍAS', 'Portero Espacio Peñaflor', conf.porterias?.espacioPenaflor, 'Espacio Peñaflor');
+
+            const confMoviles = Array.isArray(conf.moviles) ? conf.moviles : [];
+            const confMotoristas = Array.isArray(conf.motoristas) ? conf.motoristas : [];
+            confMoviles.forEach(u => {
+                addDotRow('TERRENO (MÓVIL)', `Conductor / Inspector (${u.movil || '-'})`, u.nombre || u.rut || 'Sin asignar', `Cuadrante: ${u.cuadrante || '-'}`);
+            });
+            confMotoristas.forEach(u => {
+                addDotRow('TERRENO (MOTO)', `Motorista (${u.movil || '-'})`, u.nombre || u.rut || 'Sin asignar', `Cuadrante: ${u.cuadrante || '-'}`);
+            });
+
+            // Complementar con operadores registrados en logs del mismo turno que no estuvieran en conformación
+            try {
+                const sameShiftOps = getCencoShiftsDB().filter(op =>
+                    op && op.turnoCencoId !== shiftObj.turnoCencoId &&
+                    op.fechaInicio && shiftObj.fechaInicio &&
+                    String(op.fechaInicio).slice(0, 10) === String(shiftObj.fechaInicio).slice(0, 10) &&
+                    String(op.rangoHorario || '').toUpperCase() === String(shiftObj.rangoHorario || '').toUpperCase()
+                );
+                sameShiftOps.forEach(op => {
+                    const already = dotacionRows.some(r => r[2].toLowerCase() === String(op.operador || '').trim().toLowerCase());
+                    if (!already && op.operador) {
+                        addDotRow('APOYO CENTRAL', String(op.rolCenco || op.puesto || 'Operador').replace('CENCO_', ''), op.operador, op.fechaCierre ? `Salida: ${op.fechaCierre}` : 'En turno');
+                    }
+                });
+            } catch (ignore) {}
+
             doc.autoTable({
-                startY: yKpi + 3, theme: 'grid', styles: { fontSize: 8.5, halign: 'center' },
+                startY: curY, theme: 'striped', styles: { fontSize: 7.6, cellPadding: 1.8 },
+                headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+                head: [['Área', 'Puesto / Cargo', 'Funcionario Confirmado', 'Detalle / Asignación']],
+                body: dotacionRows.length > 0 ? dotacionRows : [['CENTRAL 1410', 'Operador Turno', shiftObj.operador || '-', 'Sin conformación detallada registrada']]
+            });
+
+            // ===== 3. CONTROL DE EQUIPOS: RADIOS PORTÁTILES, PILAS Y CÁMARAS BODYCAM =====
+            curY = _drawPdfSectionTitle(doc, `3. CONTROL DE RADIOS PORTÁTILES Y PILAS (JEFE DE TURNO RESPONSABLE: ${String(jefeTurnoResp).toUpperCase()})`, doc.lastAutoTable.finalY + 8);
+            const allConfUnits = [
+                ...confMoviles.map(u => Object.assign({ tipoUnidad: 'Móvil' }, u)),
+                ...confMotoristas.map(u => Object.assign({ tipoUnidad: 'Moto' }, u))
+            ];
+            const radioRows = allConfUnits.map(u => [
+                u.movil || '-',
+                u.tipoUnidad,
+                u.nombre || u.rut || '-',
+                u.radio ? `Radio ${u.radio}` : 'Sin asignar',
+                u.pila ? `Pila ${u.pila}` : 'Sin asignar',
+                u.camaraCorporal || 'NO',
+                jefeTurnoResp
+            ]);
+            doc.autoTable({
+                startY: curY, theme: 'striped', styles: { fontSize: 7.5, cellPadding: 1.8 },
+                headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+                head: [['Unidad', 'Tipo', 'Funcionario que Ocupó', 'Radio Portátil', 'N° Pila', 'Bodycam', 'Jefe Turno Resp.']],
+                body: radioRows.length > 0 ? radioRows : [['-', '-', 'Sin asignación de radios/pilas registrada en conformación', '-', '-', '-', jefeTurnoResp]]
+            });
+
+            // 3B. Cámaras Corporales Body Axon 4 (Malloquito)
+            const bcEntregas = Array.isArray(shiftObj.bodycamEntregasTurno)
+                ? shiftObj.bodycamEntregasTurno
+                : (typeof getBodycamEntregasForShift === 'function' ? getBodycamEntregasForShift(shiftObj) : []);
+            if (bcEntregas.length > 0) {
+                curY = _drawPdfSectionTitle(doc, `3B. ENTREGA DE CÁMARAS CORPORALES BODY AXON 4 — MALLOQUITO (${bcEntregas.length})`, doc.lastAutoTable.finalY + 7);
+                doc.autoTable({
+                    startY: curY, theme: 'striped', styles: { fontSize: 7.4, cellPadding: 1.7 },
+                    headStyles: { fillColor: [13, 148, 136], textColor: 255 },
+                    head: [['Cámara Body', 'Serie', 'Funcionario', 'Hora Entrega', 'Estado', 'Devolución', 'Obs.']],
+                    body: bcEntregas.map(b => [
+                        'Body ' + (b.codigo || '-'), b.serie || '-', b.funcionario || '-',
+                        b.fechaEntrega || '-', String(b.estado || 'EN_TERRENO').replace(/_/g, ' '),
+                        b.fechaDevolucion || '-', b.observaciones || '-'
+                    ])
+                });
+            }
+
+            // ===== 4. CONTROL DE CHECKLIST Y RECORRIDO POR MÓVIL =====
+            curY = _drawPdfSectionTitle(doc, '4. CONTROL DE CHECKLIST PRE-TURNO Y RECORRIDO DE CADA MÓVIL', doc.lastAutoTable.finalY + 8);
+            const normV = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+            const vehMap = new Map();
+            const ensureVeh = (mov) => {
+                const k = normV(mov);
+                if (!k) return null;
+                if (!vehMap.has(k)) {
+                    vehMap.set(k, {
+                        movil: String(mov).trim(),
+                        conductor: '-',
+                        cuadrante: '-',
+                        hizoChecklist: false,
+                        estadoChecklist: 'Sin checklist',
+                        kmInicio: 0,
+                        kmTermino: 0,
+                        kmRecorridos: 0,
+                        procsCount: 0,
+                        sectores: new Set()
+                    });
+                }
+                return vehMap.get(k);
+            };
+
+            // A) Desde conformación
+            allConfUnits.forEach(u => {
+                const rec = ensureVeh(u.movil);
+                if (!rec) return;
+                if (u.nombre) rec.conductor = u.nombre;
+                if (u.cuadrante) rec.cuadrante = u.cuadrante;
+                if (Number(u.kmInicio || 0) > 0) rec.kmInicio = Number(u.kmInicio);
+                if (u.origen === 'AUTO_CHECKLIST') {
+                    rec.hizoChecklist = true;
+                    rec.estadoChecklist = '✓ Realizado (App)';
+                } else {
+                    rec.estadoChecklist = 'Manual CENCO';
+                }
+            });
+
+            // B) Desde cloudRecentShifts del turno (captura estado real del checklist y km)
+            const shiftStartMs = typeof parseShiftStartMs === 'function' ? parseShiftStartMs(shiftObj) : NaN;
+            const shiftEndMs = shiftObj.fechaCierre ? Date.parse(shiftObj.fechaCierre) : Date.now();
+            (AppState.cloudRecentShifts || []).forEach(sh => {
+                if (!sh || !sh.movil) return;
+                const shMs = typeof parseShiftStartMs === 'function' ? parseShiftStartMs(sh) : NaN;
+                const inWin = isNaN(shiftStartMs) || isNaN(shMs) || (shMs >= shiftStartMs - 2 * 3600000 && shMs <= (isNaN(shiftEndMs) ? Date.now() : shiftEndMs) + 3600000);
+                const sameRango = !sh.rangoHorario || !shiftObj.rangoHorario || String(sh.rangoHorario).toUpperCase() === String(shiftObj.rangoHorario).toUpperCase();
+                if (!inWin && !sameRango) return;
+                const rec = ensureVeh(sh.movil);
+                if (!rec) return;
+                if (sh.rut && rec.conductor === '-') rec.conductor = sh.rut;
+                if (sh.cuadrante && rec.cuadrante === '-') rec.cuadrante = sh.cuadrante;
+                const isMan = String(sh.turnoId || '').toUpperCase().startsWith('MAN-') || String(sh.estadoChecklist || '').toLowerCase().includes('manual');
+                if (!isMan) {
+                    rec.hizoChecklist = true;
+                    rec.estadoChecklist = sh.estadoChecklist ? `✓ ${sh.estadoChecklist}` : '✓ Realizado (App)';
+                }
+                if (Number(sh.kmInicial || 0) > 0 && !rec.kmInicio) rec.kmInicio = Number(sh.kmInicial);
+                if (Number(sh.kmTermino || 0) > 0) rec.kmTermino = Number(sh.kmTermino);
+                if (Number(sh.kmRecorridos || 0) > 0) rec.kmRecorridos = Number(sh.kmRecorridos);
+            });
+
+            // C) Desde cierre de vehículos (km término reales ingresados al cerrar turno)
+            (Array.isArray(shiftObj.vehiculosCierre) ? shiftObj.vehiculosCierre : []).forEach(v => {
+                const rec = ensureVeh(v.movil || v.unidad);
+                if (!rec) return;
+                if (v.rut && rec.conductor === '-') rec.conductor = v.rut;
+                if (v.cuadrante && rec.cuadrante === '-') rec.cuadrante = v.cuadrante;
+                if (Number(v.kmInicial || 0) > 0) rec.kmInicio = Number(v.kmInicial);
+                if (Number(v.kmTermino || 0) > 0) rec.kmTermino = Number(v.kmTermino);
+                if (Number(v.kmRecorridos || 0) > 0) rec.kmRecorridos = Number(v.kmRecorridos);
+            });
+
+            // D) Cruzar con procedimientos del turno para contar atenciones y recorrido por sectores
+            incidents.forEach(inc => {
+                const assigned = String(inc.movilesAsignados || '').split(/[,;/]+/).map(s => s.trim()).filter(Boolean);
+                assigned.forEach(mName => {
+                    const rec = ensureVeh(mName);
+                    if (!rec) return;
+                    rec.procsCount += 1;
+                    if (inc.cuadrante) rec.sectores.add(inc.cuadrante);
+                    if (inc.direccion) rec.sectores.add(String(inc.direccion).slice(0, 22));
+                });
+            });
+
+            const vehSummaryList = Array.from(vehMap.values()).map(r => {
+                if (!r.kmRecorridos && r.kmTermino > r.kmInicio && r.kmInicio > 0) {
+                    r.kmRecorridos = r.kmTermino - r.kmInicio;
+                }
+                return r;
+            });
+
+            const totalKmTurno = vehSummaryList.reduce((acc, r) => acc + Number(r.kmRecorridos || 0), 0);
+            const totalConChecklist = vehSummaryList.filter(r => r.hizoChecklist).length;
+
+            doc.autoTable({
+                startY: curY, theme: 'striped', styles: { fontSize: 7.2, cellPadding: 1.7 },
+                headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+                head: [['Móvil / Moto', 'Conductor / Inspector', 'Checklist', 'Cuad.', 'Km Ini', 'Km Fin', 'Recorrido', 'Proc. / Sectores']],
+                body: vehSummaryList.length > 0
+                    ? vehSummaryList.map(r => [
+                        r.movil,
+                        r.conductor,
+                        r.estadoChecklist,
+                        r.cuadrante,
+                        r.kmInicio ? r.kmInicio.toLocaleString('es-CL') : '-',
+                        r.kmTermino ? r.kmTermino.toLocaleString('es-CL') : '-',
+                        r.kmRecorridos ? `${r.kmRecorridos.toLocaleString('es-CL')} km` : '0 km',
+                        `${r.procsCount} proc.${r.sectores.size ? ' (' + Array.from(r.sectores).slice(0, 2).join(', ') + ')' : ''}`
+                    ])
+                    : [['-', 'Sin móviles registrados en este turno', '-', '-', '-', '-', '-', '-']]
+            });
+
+            // Nota transparencia checklist + total km
+            let yAfterVeh = doc.lastAutoTable.finalY + 4;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(15, 23, 42);
+            doc.text(`Transparencia Flota: ${totalConChecklist} de ${vehSummaryList.length} unidad(es) con Checklist App realizado  |  Recorrido Total del Turno: ${totalKmTurno.toLocaleString('es-CL')} km`, 14, yAfterVeh);
+
+            // Gráfico de recorrido por móvil si hay km > 0
+            const kmEntries = vehSummaryList
+                .filter(r => Number(r.kmRecorridos || 0) > 0)
+                .sort((a, b) => b.kmRecorridos - a.kmRecorridos)
+                .slice(0, 8)
+                .map(r => [`${r.movil} (${r.conductor.split(' ')[0]})`, r.kmRecorridos]);
+            if (kmEntries.length > 0) {
+                yAfterVeh = _drawPdfHorizontalBarChart(doc, 'Recorrido por Móvil durante el Turno (km)', kmEntries, yAfterVeh + 4, [16, 185, 129]);
+            } else {
+                yAfterVeh += 5;
+            }
+
+            // ===== 5. RESUMEN OPERATIVO Y GRÁFICOS DE BALANCE DE PROCEDIMIENTOS =====
+            curY = _drawPdfSectionTitle(doc, '5. RESUMEN OPERATIVO Y BALANCE GRÁFICO DE PROCEDIMIENTOS', yAfterVeh + 2);
+            doc.autoTable({
+                startY: curY, theme: 'grid', styles: { fontSize: 8.2, halign: 'center', cellPadding: 2 },
                 headStyles: { fillColor: [15, 23, 42], textColor: 255 },
                 head: [['Registrados', 'Descartados', 'Alertas CCTV', 'Inspectores Terreno', 'Despachados', 'Cerrados']],
                 body: [[
@@ -17056,62 +17430,70 @@
                 ]]
             });
 
-            const yNov = doc.lastAutoTable.finalY + 7;
-            doc.setFont('helvetica', 'bold');
-            doc.text('3. NOVEDADES DE ENTREGA Y CIERRE', 14, yNov);
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.5);
-            const splitNov = doc.splitTextToSize(`Inicio: ${shiftObj.novedadesInicio || 'Sin novedades'}\nCierre: ${shiftObj.resumenCierre || 'Sin observaciones.'}`, 188);
-            doc.text(splitNov, 14, yNov + 5);
-
-            const yBit = yNov + 8 + (splitNov.length * 4.5);
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(10.5);
-            doc.text(`4. BITÁCORA DE PROCEDIMIENTOS CAD (${incidents.length})`, 14, yBit);
-            doc.autoTable({
-                startY: yBit + 3, theme: 'striped', styles: { fontSize: 7.2, cellPadding: 1.8 },
-                headStyles: { fillColor: [15, 23, 42], textColor: 255 },
-                head: [['Folio', 'Hora', 'Origen', 'Categoría', 'Cuad.', 'Dirección', 'Móvil', 'Estado', 'Fotos']],
-                body: incidents.slice(0, 60).map(i => [
-                    i.folioId, String(i.fechaIngreso || '').slice(-8), i.origen, i.categoria, i.cuadrante,
-                    String(i.direccion || '').slice(0, 32), i.movilesAsignados || '-', String(i.estado || '').replace(/_/g, ' '), (i.imagenes || []).length
-                ])
+            // Gráfico 1: Balance por Tipo / Categoría de Procedimiento
+            const validIncidents = incidents.filter(i => i.estado !== 'DESCARTADA');
+            const byCat = {};
+            const byOrig = {};
+            validIncidents.forEach(i => {
+                const cat = String(i.categoria || 'Sin categoría').trim();
+                byCat[cat] = (byCat[cat] || 0) + 1;
+                const orig = String(i.origen || 'CENTRAL').trim();
+                byOrig[orig] = (byOrig[orig] || 0) + 1;
             });
+            const catEntries = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 10);
+            const origEntries = Object.entries(byOrig).sort((a, b) => b[1] - a[1]).slice(0, 6);
 
-            // 5. Entrega de Cámaras Corporales Body Axon 4 (Malloquito) — Solo cámaras corporales
-            const bcEntregas = Array.isArray(shiftObj.bodycamEntregasTurno)
-                ? shiftObj.bodycamEntregasTurno
-                : (typeof getBodycamEntregasForShift === 'function' ? getBodycamEntregasForShift(shiftObj) : []);
-            if (bcEntregas.length > 0) {
-                let yBc = doc.lastAutoTable.finalY + 8;
-                if (yBc > 240) { doc.addPage(); yBc = 18; }
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(10.5);
-                doc.text(`5. ENTREGA DE CÁMARAS CORPORALES BODY AXON 4 — MALLOQUITO (${bcEntregas.length})`, 14, yBc);
-                doc.autoTable({
-                    startY: yBc + 3, theme: 'striped', styles: { fontSize: 7.5, cellPadding: 1.8 },
-                    headStyles: { fillColor: [13, 148, 136], textColor: 255 },
-                    head: [['Cámara Body', 'Serie', 'Funcionario', 'Hora Entrega', 'Estado', 'Devolución', 'Obs.']],
-                    body: bcEntregas.map(b => [
-                        'Body ' + (b.codigo || '-'), b.serie || '-', b.funcionario || '-',
-                        b.fechaEntrega || '-', String(b.estado || 'EN_TERRENO').replace(/_/g, ' '),
-                        b.fechaDevolucion || '-', b.observaciones || '-'
-                    ])
-                });
+            let yCharts = doc.lastAutoTable.finalY + 5;
+            if (catEntries.length > 0) {
+                yCharts = _drawPdfHorizontalBarChart(doc, `Balance por Tipo de Procedimiento (${validIncidents.length} válidos)`, catEntries, yCharts, null);
+            }
+            if (origEntries.length > 0) {
+                yCharts = _drawPdfHorizontalBarChart(doc, 'Distribución por Origen de Ingreso (Call Center / Terreno / CCTV / Vecinos)', origEntries, yCharts, [37, 99, 235]);
             }
 
-            let ySig = doc.lastAutoTable.finalY + 18;
-            if (ySig > 250) { doc.addPage(); ySig = 30; }
+            // ===== 6. NOVEDADES DE ENTREGA Y CIERRE =====
+            curY = _drawPdfSectionTitle(doc, '6. NOVEDADES DE ENTREGA Y CIERRE DE TURNO', yCharts + 2);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.3);
+            doc.setTextColor(30, 41, 59);
+            const splitNov = doc.splitTextToSize(`Inicio: ${shiftObj.novedadesInicio || 'Sin novedades'}\nCierre: ${shiftObj.resumenCierre || 'Sin observaciones.'}`, 186);
+            if (curY + splitNov.length * 4.5 > 255) { doc.addPage(); curY = 18; }
+            doc.text(splitNov, 15, curY + 2);
+
+            // ===== 7. BITÁCORA DETALLADA DE PROCEDIMIENTOS CAD =====
+            const yBitStart = curY + 6 + (splitNov.length * 4.3);
+            curY = _drawPdfSectionTitle(doc, `7. BITÁCORA DE PROCEDIMIENTOS CAD (${incidents.length})`, yBitStart);
+            doc.autoTable({
+                startY: curY, theme: 'striped', styles: { fontSize: 7.0, cellPadding: 1.6 },
+                headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+                head: [['Folio', 'Hora', 'Origen', 'Categoría', 'Cuad.', 'Dirección', 'Móvil', 'Estado', 'Fotos']],
+                body: incidents.length > 0
+                    ? incidents.slice(0, 60).map(i => [
+                        i.folioId, String(i.fechaIngreso || '').slice(-8), i.origen, i.categoria, i.cuadrante,
+                        String(i.direccion || '').slice(0, 30), i.movilesAsignados || '-', String(i.estado || '').replace(/_/g, ' '), (i.imagenes || []).length
+                    ])
+                    : [['-', '-', '-', 'Sin procedimientos registrados en este turno', '-', '-', '-', '-', '0']]
+            });
+
+            // ===== FIRMAS OFICIALES =====
+            let ySig = doc.lastAutoTable.finalY + 20;
+            if (ySig > 246) { doc.addPage(); ySig = 36; }
             doc.setDrawColor(100, 116, 139);
             doc.line(22, ySig, 92, ySig);
             doc.line(124, ySig, 194, ySig);
             doc.setFontSize(8.5);
             doc.setFont('helvetica', 'bold');
-            doc.text(shiftObj.operador || 'Operador Saliente', 57, ySig + 5, { align: 'center' });
+            doc.setTextColor(15, 23, 42);
+            doc.text(jefeTurnoResp, 57, ySig + 5, { align: 'center' });
             doc.text(shiftObj.recibeTurno || 'Supervisor / Operador Entrante', 159, ySig + 5, { align: 'center' });
             doc.setFont('helvetica', 'normal');
-            doc.text('FIRMA OPERADOR SALIENTE CENCO', 57, ySig + 9, { align: 'center' });
-            doc.text('FIRMA RECEPCIÓN / SUPERVISOR', 159, ySig + 9, { align: 'center' });
+            doc.setFontSize(7.5);
+            doc.setTextColor(71, 85, 105);
+            doc.text('FIRMA JEFE DE TURNO / OPERADOR SALIENTE', 57, ySig + 9, { align: 'center' });
+            doc.text('FIRMA RECEPCIÓN / SUPERVISOR ENTRANTE', 159, ySig + 9, { align: 'center' });
+
+            // Aplicar escudo marca de agua transparente y pie de página en TODAS las hojas
+            _applyPdfWatermarkAndFooters(doc, shiftObj);
 
             if (autoDownload) doc.save(`Acta_Cierre_Turno_CENCO_${shiftObj.turnoCencoId || Date.now()}.pdf`);
             return doc.output('datauristring');
