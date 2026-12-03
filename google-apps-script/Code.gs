@@ -2065,7 +2065,31 @@ function apiHandleAction(payload) {
       } else {
         sheet.appendRow(rowValues);
       }
-      return { ok: true, action: action, id: id };
+
+      // Propagar el kilometraje oficial corregido por el Administrador a cualquier turno ACTIVO
+      // de este mismo vehículo en Turnos_y_Checklist, para que Inspectores en terreno y CENCO
+      // reciban inmediatamente el kilometraje actualizado al cerrar turno.
+      if (kmActualVal > 0 && payload.nombre) {
+        try {
+          const shTurnos = ss.getSheetByName(SHEETS.TURNOS);
+          if (shTurnos && shTurnos.getLastRow() > 1) {
+            const normTarget = String(payload.nombre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+            const tLast = shTurnos.getLastRow();
+            const tData = shTurnos.getRange(2, 1, tLast - 1, 14).getValues();
+            for (let ti = tData.length - 1; ti >= 0; ti--) {
+              const est = String(tData[ti][13] || "").trim().toUpperCase();
+              const mov = String(tData[ti][4] || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+              if (est === "ACTIVO" && mov === normTarget) {
+                shTurnos.getRange(ti + 2, 7).setValue(kmActualVal);
+              }
+            }
+          }
+        } catch (ignoreKmSync) {}
+      }
+
+      try { SpreadsheetApp.flush(); } catch (ignoreFlush) {}
+      invalidateBootstrapCache();
+      return { ok: true, action: action, id: id, kmActual: kmActualVal };
     }
 
     if (action === "ADMIN_LOG_MAINTENANCE") {

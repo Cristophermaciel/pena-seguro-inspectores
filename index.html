@@ -6624,9 +6624,9 @@
                 updateBadgeAndTasks();
                 syncEndShiftMileageFromFleet();
                 onEndShiftKmChange();
-                if (!window._lastEndShiftSyncMs || (Date.now() - window._lastEndShiftSyncMs) > 5000) {
+                if (!window._lastEndShiftSyncMs || (Date.now() - window._lastEndShiftSyncMs) > 3000) {
                     window._lastEndShiftSyncMs = Date.now();
-                    syncBootstrapFromCloud(false);
+                    syncBootstrapFromCloud(true);
                 }
             }
             if (viewId === 'view-procedure') {
@@ -8656,19 +8656,35 @@
             const fleetRow = document.getElementById('end-shift-fleet-km-row');
             const dispFleet = document.getElementById('display-fleet-last-km');
             const kmTermEl = document.getElementById('km-termino');
+            const statusKmEl = document.getElementById('status-km');
             if (!AppState.movil) return;
 
             const fleet = getFleetDB();
-            const unit = fleet.find(f => f && (f.nombre === AppState.movil || (typeof normalizeVehicleKey === 'function' && normalizeVehicleKey(f.nombre) === normalizeVehicleKey(AppState.movil))));
+            const normTarget = typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(AppState.movil) : String(AppState.movil).trim().toUpperCase();
+            const unit = fleet.find(f => f && (f.nombre === AppState.movil || (typeof normalizeVehicleKey === 'function' && normalizeVehicleKey(f.nombre) === normTarget)));
             const fleetKm = Number(unit?.kmActual || 0);
+
+            // Verificar también si el turno ACTIVO en la nube tiene kmInicial actualizado por el Administrador
+            const cloudShift = (AppState.cloudRecentShifts || []).find(s =>
+                s && String(s.estadoTurno || '').toUpperCase() === 'ACTIVO' &&
+                ((AppState.turnoId && String(s.turnoId || '') === String(AppState.turnoId)) ||
+                 (typeof normalizeVehicleKey === 'function' && normalizeVehicleKey(s.movil) === normTarget))
+            );
+            const cloudShiftKm = Number(cloudShift?.kmInicial || 0);
+
+            // Fuente oficial: si Administración actualizó Config_Flota (o el turno activo en nube), siempre reflejarlo al Inspector
+            const officialKm = fleetKm > 0 ? fleetKm : (cloudShiftKm > 0 ? cloudShiftKm : Number(AppState.kmInicial || 0));
             let kmIni = Number(AppState.kmInicial || 0);
 
-            // Si la tabla oficial de Flota tiene el kilometraje real corregido (o kmInicial quedó vacío/desfasado), sincronizar
-            if (fleetKm > 0 && (kmIni <= 0 || Math.abs(fleetKm - kmIni) > 2000)) {
-                kmIni = fleetKm;
-                AppState.kmInicial = String(fleetKm);
+            if (officialKm > 0 && officialKm !== kmIni) {
+                kmIni = officialKm;
+                AppState.kmInicial = String(officialKm);
+                if (typeof saveActiveSessionState === 'function') saveActiveSessionState();
             }
             if (dispInit) dispInit.innerText = kmIni > 0 ? formatKm(kmIni) : '0';
+            if (statusKmEl && AppState.turnoActivo) {
+                statusKmEl.innerText = `Km Inicial: ${formatKm(kmIni)} km • ${AppState.userCargo || ''}`;
+            }
             if (fleetRow && dispFleet) {
                 if (fleetKm > 0) {
                     dispFleet.innerText = `${formatKm(fleetKm)} km`;
@@ -9257,8 +9273,10 @@
                 renderMenuVehicleMaintenanceBanner();
                 renderInspectorQuadrantPatrols();
             }
+            if (AppState.turnoActivo && AppState.movil && typeof syncEndShiftMileageFromFleet === 'function') {
+                syncEndShiftMileageFromFleet();
+            }
             if (document.getElementById('view-end-shift')?.classList.contains('active')) {
-                if (typeof syncEndShiftMileageFromFleet === 'function') syncEndShiftMileageFromFleet();
                 onEndShiftKmChange();
             }
             if (AppState.isLoggedIn) {
