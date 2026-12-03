@@ -2339,9 +2339,17 @@ function apiHandleAction(payload) {
       const sheet = ss.getSheetByName(SHEETS.PROCEDIMIENTOS);
       const procId = payload.procId || `PROC-${Date.now()}`;
 
-      const urlFoto = payload.fotoBase64
-        ? guardarFotoEnDrive(payload.fotoBase64, `${procId}_${payload.tipo || "Proc"}.jpg`)
-        : "Sin foto";
+      const savedUrls = [];
+      if (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0) {
+        payload.fotosBase64.forEach((b64, idx) => {
+          if (b64 && String(b64).indexOf("data:") === 0) {
+            savedUrls.push(guardarFotoEnDrive(b64, `${procId}_${payload.tipo || "Proc"}_${idx + 1}.jpg`));
+          }
+        });
+      } else if (payload.fotoBase64) {
+        savedUrls.push(guardarFotoEnDrive(payload.fotoBase64, `${procId}_${payload.tipo || "Proc"}.jpg`));
+      }
+      const urlFoto = savedUrls.length > 0 ? savedUrls.join(" | ") : "Sin foto";
 
       sheet.appendRow([
         procId,
@@ -2427,9 +2435,17 @@ function apiHandleAction(payload) {
       const sheet = ss.getSheetByName(SHEETS.TAREAS);
       const regId = `TAR-${Date.now()}`;
 
-      const urlFoto = payload.fotoBase64
-        ? guardarFotoEnDrive(payload.fotoBase64, `${regId}_${payload.taskId}.jpg`)
-        : "Sin foto";
+      const savedTaskUrls = [];
+      if (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0) {
+        payload.fotosBase64.forEach((b64, idx) => {
+          if (b64 && String(b64).indexOf("data:") === 0) {
+            savedTaskUrls.push(guardarFotoEnDrive(b64, `${regId}_${payload.taskId}_${idx + 1}.jpg`));
+          }
+        });
+      } else if (payload.fotoBase64) {
+        savedTaskUrls.push(guardarFotoEnDrive(payload.fotoBase64, `${regId}_${payload.taskId}.jpg`));
+      }
+      const urlFoto = savedTaskUrls.length > 0 ? savedTaskUrls.join(" | ") : "Sin foto";
 
       sheet.appendRow([
         regId,
@@ -3235,8 +3251,12 @@ function apiHandleAction(payload) {
       }
 
       let historial = [];
-      try { historial = currentRow[23] ? JSON.parse(String(currentRow[23])) : []; } catch (ignore) { historial = []; }
-      if (!Array.isArray(historial)) historial = [];
+      if (Array.isArray(payload.historialCompleto)) {
+        historial = payload.historialCompleto;
+      } else {
+        try { historial = currentRow[23] ? JSON.parse(String(currentRow[23])) : []; } catch (ignore) { historial = []; }
+        if (!Array.isArray(historial)) historial = [];
+      }
       if (payload.eventoHistorial) {
         historial.push({
           fecha: nowFormatted,

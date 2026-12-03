@@ -333,7 +333,7 @@
                 </div>
                 <div>
                     <label class="block text-[10px] font-bold uppercase text-slate-300 mb-1">Foto fachada del local (opcional):</label>
-                    <input type="file" id="reg-foto" accept="image/*" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-cyan-600 file:text-white file:font-bold">
+                    <input type="file" id="reg-foto" accept="image/*" multiple class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-cyan-600 file:text-white file:font-bold">
                 </div>
                 <button type="submit" id="btn-reg-submit" class="w-full py-3 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs shadow-lg">
                     ENVIAR SOLICITUD DE AUTORIZACIÓN
@@ -894,7 +894,13 @@
                     await geocodeComercioRegAddress(true);
                 }
                 const fotoInput = document.getElementById('reg-foto');
-                const fotoB64 = (fotoInput?.files?.[0]) ? await compressFileToBase64(fotoInput.files[0]) : '';
+                const fotoFiles = fotoInput?.files ? Array.from(fotoInput.files).slice(0, 8) : [];
+                const fotosB64 = [];
+                for (let i = 0; i < fotoFiles.length; i++) {
+                    const b64 = await compressFileToBase64(fotoFiles[i]);
+                    if (b64) fotosB64.push(b64);
+                }
+                const fotoB64 = fotosB64[0] || '';
                 const res = await apiPost({
                     action: 'COMERCIO_SAVE_LOCAL',
                     selfRegister: true,

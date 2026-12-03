@@ -641,7 +641,7 @@
                             </div>
                             <div class="photo-upload-card space-y-3">
                                 <input type="file" id="chk-general-camera" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoInputChange('chk-general', this, 'Cámara')">
-                                <input type="file" id="chk-general-gallery" accept="image/*" class="hidden" onchange="handlePhotoInputChange('chk-general', this, 'Galería')">
+                                <input type="file" id="chk-general-gallery" accept="image/*" multiple class="hidden" onchange="handlePhotoInputChange('chk-general', this, 'Galería')">
                                 <div id="chk-general-placeholder" class="text-center py-1">
                                     <p class="text-[11px] font-semibold text-slate-500">Puede capturar una foto en terreno o subir una desde su galería (no obligatorio).</p>
                                 </div>
@@ -677,7 +677,7 @@
                             </div>
                             <div class="photo-upload-card !border-amber-300 space-y-3">
                                 <input type="file" id="chk-defect-camera" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoInputChange('chk-defect', this, 'Cámara')">
-                                <input type="file" id="chk-defect-gallery" accept="image/*" class="hidden" onchange="handlePhotoInputChange('chk-defect', this, 'Galería')">
+                                <input type="file" id="chk-defect-gallery" accept="image/*" multiple class="hidden" onchange="handlePhotoInputChange('chk-defect', this, 'Galería')">
                                 <div id="chk-defect-placeholder" class="text-center py-1">
                                     <p class="text-[11px] font-semibold text-amber-800/80">Adjunte foto del desperfecto desde cámara o galería si lo estima necesario (no obligatorio).</p>
                                 </div>
@@ -991,7 +991,7 @@
                             </div>
                             <div class="photo-upload-card space-y-3">
                                 <input type="file" id="proc-camera" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoInputChange('proc', this, 'Cámara')">
-                                <input type="file" id="proc-gallery" accept="image/*" class="hidden" onchange="handlePhotoInputChange('proc', this, 'Galería')">
+                                <input type="file" id="proc-gallery" accept="image/*" multiple class="hidden" onchange="handlePhotoInputChange('proc', this, 'Galería')">
                                 <div id="proc-placeholder" class="text-center py-1">
                                     <p class="text-[11px] font-semibold text-slate-500">Tome una fotografía con la cámara o seleccione una imagen de su galería.</p>
                                 </div>
@@ -1128,7 +1128,7 @@
                             </div>
                             <div class="photo-upload-card !border-emerald-300 !bg-emerald-50/30 space-y-3">
                                 <input type="file" id="resolve-camera" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoInputChange('resolve', this, 'Cámara')">
-                                <input type="file" id="resolve-gallery" accept="image/*" class="hidden" onchange="handlePhotoInputChange('resolve', this, 'Galería')">
+                                <input type="file" id="resolve-gallery" accept="image/*" multiple class="hidden" onchange="handlePhotoInputChange('resolve', this, 'Galería')">
                                 <div id="resolve-placeholder" class="text-center py-1">
                                     <p class="text-[11px] font-semibold text-emerald-900/80">Capture evidencia en terreno o suba una foto desde su galería (se guarda en Drive y WhatsApp).</p>
                                 </div>
@@ -10078,10 +10078,13 @@
                 if (subCustom) detalle = `[Subcategoría: ${subCustom}] ${detalle}`;
             }
 
-            const procFotoFile = getPhotoFile('proc');
-            const fotoBase64 = procFotoFile
-                ? await compressImageFileToBase64(procFotoFile)
-                : '';
+            const procFotoFiles = getPhotoFiles('proc');
+            const fotosBase64 = [];
+            for (let i = 0; i < procFotoFiles.length; i++) {
+                const b64 = await compressImageFileToBase64(procFotoFiles[i]);
+                if (b64) fotosBase64.push(b64);
+            }
+            const fotoBase64 = fotosBase64[0] || '';
 
             return {
                 action: 'REGISTRAR_PROCEDIMIENTO',
@@ -10095,7 +10098,8 @@
                 tipo: tipoProc,
                 direccion: direccion,
                 detalle: detalle,
-                fotoBase64: fotoBase64
+                fotoBase64: fotoBase64,
+                fotosBase64: fotosBase64
             };
         }
 
@@ -10392,7 +10396,13 @@
                 submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> REGISTRANDO CUMPLIMIENTO EN PLANILLA...`;
             }
 
-            const fotoBase64 = await compressImageFileToBase64(resolveFotoFile);
+            const resolveFotoFiles = getPhotoFiles('resolve');
+            const fotosBase64 = [];
+            for (let i = 0; i < resolveFotoFiles.length; i++) {
+                const b64 = await compressImageFileToBase64(resolveFotoFiles[i]);
+                if (b64) fotosBase64.push(b64);
+            }
+            const fotoBase64 = fotosBase64[0] || '';
 
             const payload = {
                 action: 'RESOLVER_TAREA',
@@ -10406,7 +10416,8 @@
                 taskDesc: taskDesc,
                 direccion: direccion,
                 detalle: detalle,
-                fotoBase64: fotoBase64
+                fotoBase64: fotoBase64,
+                fotosBase64: fotosBase64
             };
 
             if (taskId) {
@@ -10548,42 +10559,109 @@
             }, 600);
         });
 
-        // --- Helper Tools (Cámara + Galería Unificados) ---
+        // --- Helper Tools (Cámara + Galería Unificados Multi-Imagen hasta 8 fotos) ---
         const PhotoStore = new Map();
 
-        function getPhotoFile(slotKey) {
+        function getPhotoFiles(slotKey) {
             const entry = PhotoStore.get(slotKey);
-            return entry && entry.file ? entry.file : null;
+            if (!entry) return [];
+            if (Array.isArray(entry.items)) return entry.items.map(x => x.file).filter(Boolean);
+            return entry.file ? [entry.file] : [];
         }
 
-        function handlePhotoInputChange(slotKey, inputEl, sourceLabel = 'Imagen') {
-            const file = inputEl && inputEl.files && inputEl.files[0] ? inputEl.files[0] : null;
-            if (!file) return;
+        function getPhotoFile(slotKey) {
+            const files = getPhotoFiles(slotKey);
+            return files.length > 0 ? files[0] : null;
+        }
 
-            PhotoStore.set(slotKey, { file, source: sourceLabel });
-
-            // Limpiar el input hermano (cámara/galería) para que siempre dispare onchange
-            const otherSuffix = inputEl.id.endsWith('-camera') ? '-gallery' : '-camera';
-            const otherInput = document.getElementById(`${slotKey}${otherSuffix}`);
-            if (otherInput) otherInput.value = '';
-
+        function renderPhotoSlotPreview(slotKey) {
+            const entry = PhotoStore.get(slotKey);
+            const items = (entry && Array.isArray(entry.items)) ? entry.items : [];
             const preview = document.getElementById(`${slotKey}-preview`);
             const previewWrap = document.getElementById(`${slotKey}-preview-wrap`);
             const placeholder = document.getElementById(`${slotKey}-placeholder`);
             const badge = document.getElementById(`${slotKey}-source-badge`);
 
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                if (preview) preview.src = e.target.result;
-                if (previewWrap) previewWrap.classList.remove('hidden');
-                if (placeholder) placeholder.classList.add('hidden');
-                if (badge) {
-                    const cleanName = file.name && file.name.length > 22 ? `${file.name.slice(0, 19)}...` : (file.name || 'foto.jpg');
-                    badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${sourceLabel} • ${cleanName}`;
-                }
-            };
-            reader.readAsDataURL(file);
+            if (items.length === 0) {
+                if (preview) preview.src = '';
+                if (previewWrap) previewWrap.classList.add('hidden');
+                if (placeholder) placeholder.classList.remove('hidden');
+                const strip = document.getElementById(`${slotKey}-multi-strip`);
+                if (strip) strip.innerHTML = '';
+                return;
+            }
 
+            if (preview && items[0].dataUrl) preview.src = items[0].dataUrl;
+            if (previewWrap) previewWrap.classList.remove('hidden');
+            if (placeholder) placeholder.classList.add('hidden');
+            if (badge) {
+                const countTxt = items.length === 1
+                    ? `${items[0].source} • ${(items[0].file?.name || 'foto.jpg').slice(0, 20)}`
+                    : `${items.length} imágenes adjuntas (máx. 8)`;
+                badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${countTxt}`;
+            }
+
+            if (previewWrap) {
+                let strip = document.getElementById(`${slotKey}-multi-strip`);
+                if (!strip) {
+                    strip = document.createElement('div');
+                    strip.id = `${slotKey}-multi-strip`;
+                    strip.className = 'grid grid-cols-4 gap-1.5 mt-2';
+                    previewWrap.appendChild(strip);
+                }
+                strip.innerHTML = items.map((it, idx) => `
+                    <div class="relative rounded-lg overflow-hidden border border-slate-300 bg-slate-100 aspect-square">
+                        <img src="${it.dataUrl || ''}" class="w-full h-full object-cover" alt="Foto ${idx + 1}">
+                        <span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/70 text-white text-[9px] font-bold">#${idx + 1}</span>
+                        <button type="button" onclick="removePhotoFromSlot('${slotKey}', ${idx})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center shadow" title="Quitar foto">✕</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function removePhotoFromSlot(slotKey, idx) {
+            const entry = PhotoStore.get(slotKey);
+            if (!entry || !Array.isArray(entry.items)) return;
+            entry.items.splice(idx, 1);
+            if (entry.items.length === 0) PhotoStore.delete(slotKey);
+            renderPhotoSlotPreview(slotKey);
+            if (slotKey === 'proc' && typeof updateProcWhatsAppPreview === 'function') updateProcWhatsAppPreview();
+        }
+
+        function handlePhotoInputChange(slotKey, inputEl, sourceLabel = 'Imagen') {
+            const selected = inputEl && inputEl.files ? Array.from(inputEl.files) : [];
+            if (selected.length === 0) return;
+
+            let entry = PhotoStore.get(slotKey);
+            if (!entry || !Array.isArray(entry.items)) {
+                entry = { items: [] };
+                PhotoStore.set(slotKey, entry);
+            }
+
+            const remaining = Math.max(0, 8 - entry.items.length);
+            const toAdd = selected.slice(0, remaining);
+            if (selected.length > remaining) {
+                showToast('Máximo 8 imágenes por registro', 'bg-amber-600');
+            }
+
+            toAdd.forEach(file => {
+                const item = { file, source: sourceLabel, dataUrl: '' };
+                entry.items.push(item);
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    item.dataUrl = e.target.result;
+                    renderPhotoSlotPreview(slotKey);
+                };
+                reader.readAsDataURL(file);
+            });
+
+            // Permitir volver a seleccionar/tomar más fotos seguidas
+            inputEl.value = '';
+            const otherSuffix = inputEl.id.endsWith('-camera') ? '-gallery' : '-camera';
+            const otherInput = document.getElementById(`${slotKey}${otherSuffix}`);
+            if (otherInput) otherInput.value = '';
+
+            renderPhotoSlotPreview(slotKey);
             if (slotKey === 'proc' && typeof updateProcWhatsAppPreview === 'function') {
                 updateProcWhatsAppPreview();
             }
@@ -10602,6 +10680,8 @@
             if (preview) preview.src = '';
             if (previewWrap) previewWrap.classList.add('hidden');
             if (placeholder) placeholder.classList.remove('hidden');
+            const strip = document.getElementById(`${slotKey}-multi-strip`);
+            if (strip) strip.innerHTML = '';
 
             if (slotKey === 'proc' && typeof updateProcWhatsAppPreview === 'function') {
                 updateProcWhatsAppPreview();
@@ -16629,18 +16709,40 @@
                     }
                 </div>
 
-                <!-- Bitácora tipo Chat / Historial de Eventos -->
+                <!-- Bitácora tipo Chat / Historial de Eventos (Editable con trazabilidad) -->
                 <div class="space-y-2">
-                    <div class="text-[11px] font-bold uppercase cad-muted"><i class="fa-solid fa-timeline text-cyan-400 mr-1"></i> Eventos de Bitácora y Trazabilidad</div>
+                    <div class="text-[11px] font-bold uppercase cad-muted flex items-center justify-between">
+                        <span><i class="fa-solid fa-timeline text-cyan-400 mr-1"></i> Eventos de Bitácora y Trazabilidad (${hist.length})</span>
+                        <span class="text-[10px] font-normal text-amber-300/80"><i class="fa-solid fa-pen-to-square mr-0.5"></i> Editable</span>
+                    </div>
                     ${hist.length === 0
                         ? '<div class="text-center py-6 cad-muted">Sin eventos. Escribe abajo para registrar novedades en la bitácora.</div>'
-                        : hist.map(h => `
-                            <div class="cad-elevated border cad-border rounded-lg p-2.5 space-y-1">
-                                <div class="flex items-center justify-between text-[10px]">
-                                    <span class="font-bold text-blue-400">${h.usuario || 'Operador'} <span class="cad-muted font-normal">(${h.rol || 'CENCO'})</span></span>
-                                    <span class="font-mono cad-muted">${h.fecha || ''}</span>
+                        : hist.map((h, hIdx) => `
+                            <div id="hist-card-${hIdx}" class="cad-elevated border cad-border rounded-lg p-2.5 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 text-[10px]">
+                                    <span class="font-bold text-blue-400">${escCcHtml(h.usuario || 'Operador')} <span class="cad-muted font-normal">(${escCcHtml(h.rol || 'CENCO')})</span></span>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <span class="font-mono cad-muted">${escCcHtml(h.fecha || '')}</span>
+                                        <button type="button" onclick="toggleEditCencoTimelineEvent('${inc.folioId}', ${hIdx})" class="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-[10px] font-bold transition" title="Editar evento de bitácora">
+                                            <i class="fa-solid fa-pen"></i>
+                                        </button>
+                                        <button type="button" onclick="deleteCencoTimelineEvent('${inc.folioId}', ${hIdx})" class="px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/35 text-[10px] font-bold transition" title="Eliminar evento">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </div>
                                 </div>
-                                <p class="cad-text text-xs">${h.accion || ''}</p>
+                                <p id="hist-text-${hIdx}" class="cad-text text-xs whitespace-pre-line">${escCcHtml(h.accion || '')}</p>
+                                ${h.editadoPor ? `<div class="text-[9px] text-amber-400/90 italic"><i class="fa-solid fa-clock-rotate-left mr-0.5"></i>Editado por ${escCcHtml(h.editadoPor)} (${escCcHtml(h.fechaEdicion || '')})</div>` : ''}
+                                <form id="hist-edit-form-${hIdx}" onsubmit="saveCencoTimelineEventEdit(event, '${inc.folioId}', ${hIdx})" class="hidden pt-1.5 border-t cad-border space-y-1.5">
+                                    <textarea id="hist-edit-input-${hIdx}" rows="2" required class="w-full px-2.5 py-1.5 rounded-lg cad-surface border border-amber-500/50 cad-text text-xs outline-none">${escCcHtml(h.accion || '')}</textarea>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <input type="text" id="hist-edit-fecha-${hIdx}" value="${escCcHtml(h.fecha || '')}" placeholder="Fecha/Hora" class="w-40 px-2 py-1 rounded cad-surface border cad-border cad-text text-[10px] font-mono">
+                                        <div class="flex items-center gap-1.5">
+                                            <button type="button" onclick="toggleEditCencoTimelineEvent('${inc.folioId}', ${hIdx})" class="px-2.5 py-1 rounded cad-surface border cad-border cad-text text-[10px] font-bold">Cancelar</button>
+                                            <button type="submit" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black"><i class="fa-solid fa-check mr-1"></i>Guardar</button>
+                                        </div>
+                                    </div>
+                                </form>
                             </div>
                         `).join('')
                     }
@@ -16652,6 +16754,74 @@
 
         function closeCencoFolioModal() {
             document.getElementById('cad-bitacora-drawer-backdrop')?.classList.add('hidden');
+        }
+
+        function toggleEditCencoTimelineEvent(folioId, hIdx) {
+            const form = document.getElementById(`hist-edit-form-${hIdx}`);
+            const txt = document.getElementById(`hist-text-${hIdx}`);
+            if (!form) return;
+            const willOpen = form.classList.contains('hidden');
+            form.classList.toggle('hidden', !willOpen);
+            if (txt) txt.classList.toggle('hidden', willOpen);
+            if (willOpen) document.getElementById(`hist-edit-input-${hIdx}`)?.focus();
+        }
+
+        async function saveCencoTimelineEventEdit(e, folioId, hIdx) {
+            e.preventDefault();
+            const newText = document.getElementById(`hist-edit-input-${hIdx}`)?.value.trim() || '';
+            const newFecha = document.getElementById(`hist-edit-fecha-${hIdx}`)?.value.trim() || '';
+            if (!newText) return;
+
+            const list = getCencoIncidentsDB();
+            const idx = list.findIndex(i => i.folioId === folioId);
+            if (idx < 0) return;
+            const inc = list[idx];
+            const hist = Array.isArray(inc.historial) ? inc.historial.slice() : [];
+            if (!hist[hIdx]) return;
+
+            const editorName = AppState.userName || AppState.userRut || 'Operador';
+            const nowStr = new Date().toLocaleString('es-CL');
+            hist[hIdx] = Object.assign({}, hist[hIdx], {
+                accion: newText,
+                fecha: newFecha || hist[hIdx].fecha,
+                editadoPor: editorName,
+                fechaEdicion: nowStr
+            });
+            inc.historial = hist;
+            inc._localUpdatedMs = Date.now();
+            saveCencoIncidentsDB(list);
+
+            const res = await sendPayloadToGoogleSheets({
+                action: 'CENCO_ACTUALIZAR_INCIDENTE',
+                folioId,
+                estado: inc.estado,
+                historialCompleto: hist
+            });
+            openCencoFolioModal(folioId);
+            showToast(res && res.ok ? '✓ Evento de bitácora actualizado en Google Sheets' : '✓ Evento editado localmente (en cola)', 'bg-emerald-600');
+        }
+
+        async function deleteCencoTimelineEvent(folioId, hIdx) {
+            if (!confirm('¿Eliminar este evento de la bitácora y trazabilidad?')) return;
+            const list = getCencoIncidentsDB();
+            const idx = list.findIndex(i => i.folioId === folioId);
+            if (idx < 0) return;
+            const inc = list[idx];
+            const hist = Array.isArray(inc.historial) ? inc.historial.slice() : [];
+            if (!hist[hIdx]) return;
+            hist.splice(hIdx, 1);
+            inc.historial = hist;
+            inc._localUpdatedMs = Date.now();
+            saveCencoIncidentsDB(list);
+
+            const res = await sendPayloadToGoogleSheets({
+                action: 'CENCO_ACTUALIZAR_INCIDENTE',
+                folioId,
+                estado: inc.estado,
+                historialCompleto: hist
+            });
+            openCencoFolioModal(folioId);
+            showToast(res && res.ok ? '✓ Evento eliminado de la trazabilidad' : '✓ Eliminado localmente (en cola)', 'bg-amber-600');
         }
 
         function onEditFolioCategoryChange(catVal, preselectSub = '') {

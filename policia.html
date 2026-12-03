@@ -510,7 +510,7 @@
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-300 mb-1">Fotografía (opcional)</label>
-                                <input type="file" id="mech-foto-file" accept="image/*" onchange="handleFilePreview(this, 'mech')" class="w-full text-[10px] text-slate-300">
+                                <input type="file" id="mech-foto-file" accept="image/*" multiple onchange="handleFilePreview(this, 'mech')" class="w-full text-[10px] text-slate-300">
                             </div>
                         </div>
                         <div id="mech-foto-preview" class="text-[10px] text-emerald-300"></div>
@@ -607,7 +607,7 @@
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-slate-300 mb-1">Fotografía (opcional)</label>
-                            <input type="file" id="rob-foto-file" accept="image/*" onchange="handleFilePreview(this, 'rob')" class="w-full text-[10px] text-slate-300">
+                            <input type="file" id="rob-foto-file" accept="image/*" multiple onchange="handleFilePreview(this, 'rob')" class="w-full text-[10px] text-slate-300">
                             <div id="rob-foto-preview" class="text-[10px] text-emerald-300 mt-1"></div>
                         </div>
                         <div>
@@ -695,7 +695,7 @@
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-slate-300 mb-1">Fotografía (opcional)</label>
-                            <input type="file" id="calle-foto-file" accept="image/*" onchange="handleFilePreview(this, 'calle')" class="w-full text-[10px] text-slate-300">
+                            <input type="file" id="calle-foto-file" accept="image/*" multiple onchange="handleFilePreview(this, 'calle')" class="w-full text-[10px] text-slate-300">
                             <div id="calle-foto-preview" class="text-[10px] text-emerald-300 mt-1"></div>
                         </div>
                         <div>
@@ -778,7 +778,7 @@
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-slate-300 mb-1">Fotografía (opcional)</label>
-                            <input type="file" id="calor-foto-file" accept="image/*" onchange="handleFilePreview(this, 'calor')" class="w-full text-[10px] text-slate-300">
+                            <input type="file" id="calor-foto-file" accept="image/*" multiple onchange="handleFilePreview(this, 'calor')" class="w-full text-[10px] text-slate-300">
                             <div id="calor-foto-preview" class="text-[10px] text-emerald-300 mt-1"></div>
                         </div>
                         <div>
@@ -900,7 +900,7 @@
 
                         <div>
                             <label class="block text-[10px] font-bold text-slate-300 mb-1">Adjuntar Oficio o Imagen de Referencia (opcional)</label>
-                            <input type="file" id="vid-foto-file" accept="image/*" onchange="handleFilePreview(this, 'video')" class="w-full text-[10px] text-slate-300">
+                            <input type="file" id="vid-foto-file" accept="image/*" multiple onchange="handleFilePreview(this, 'video')" class="w-full text-[10px] text-slate-300">
                             <div id="video-foto-preview" class="text-[10px] text-emerald-300 mt-1"></div>
                         </div>
 
@@ -1646,28 +1646,42 @@
         }
 
         function handleFilePreview(input, key) {
-            const file = input.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                const img = new Image();
-                img.onload = () => {
-                    const maxDim = 1024;
-                    let w = img.width, h = img.height;
-                    if (w > maxDim || h > maxDim) {
-                        const r = Math.min(maxDim / w, maxDim / h);
-                        w = Math.round(w * r); h = Math.round(h * r);
-                    }
-                    const c = document.createElement('canvas');
-                    c.width = w; c.height = h;
-                    c.getContext('2d').drawImage(img, 0, 0, w, h);
-                    State.pendingPhotos[key] = c.toDataURL('image/jpeg', 0.78);
-                    const prev = document.getElementById(`${key}-foto-preview`);
-                    if (prev) prev.innerHTML = `<div class="flex items-center gap-2 mt-1"><img src="${State.pendingPhotos[key]}" class="w-14 h-14 rounded-lg object-cover border border-emerald-400/60"><span class="text-emerald-300 font-bold">✓ Foto lista (${Math.round(State.pendingPhotos[key].length / 1024)} KB)</span></div>`;
+            const files = input && input.files ? Array.from(input.files) : [];
+            if (!files.length) return;
+            if (!State.pendingPhotosList) State.pendingPhotosList = {};
+            if (!Array.isArray(State.pendingPhotosList[key])) State.pendingPhotosList[key] = [];
+            const toAdd = files.slice(0, Math.max(0, 8 - State.pendingPhotosList[key].length));
+            toAdd.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxDim = 1024;
+                        let w = img.width, h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const r = Math.min(maxDim / w, maxDim / h);
+                            w = Math.round(w * r); h = Math.round(h * r);
+                        }
+                        const c = document.createElement('canvas');
+                        c.width = w; c.height = h;
+                        c.getContext('2d').drawImage(img, 0, 0, w, h);
+                        const b64 = c.toDataURL('image/jpeg', 0.78);
+                        State.pendingPhotosList[key].push(b64);
+                        State.pendingPhotos[key] = State.pendingPhotosList[key][0] || '';
+                        const prev = document.getElementById(`${key}-foto-preview`);
+                        if (prev) {
+                            const arr = State.pendingPhotosList[key];
+                            prev.innerHTML = `<div class="flex flex-wrap items-center gap-1.5 mt-1">${arr.map((src, idx) => `
+                                <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-emerald-400/60">
+                                    <img src="${src}" class="w-full h-full object-cover">
+                                    <button type="button" onclick="State.pendingPhotosList['${key}'].splice(${idx},1); State.pendingPhotos['${key}']=State.pendingPhotosList['${key}'][0]||''; this.closest('.relative').remove();" class="absolute top-0 right-0 bg-red-600 text-white text-[9px] w-4 h-4 font-black">✕</button>
+                                </div>`).join('')}<span class="text-emerald-300 font-bold text-[10px]">✓ ${arr.length} foto(s)</span></div>`;
+                        }
+                    };
+                    img.src = ev.target.result;
                 };
-                img.src = ev.target.result;
-            };
-            reader.readAsDataURL(file);
+                reader.readAsDataURL(file);
+            });
         }
 
         function officerStamp() {
