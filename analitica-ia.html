@@ -359,9 +359,17 @@
       </div>
 
       <div class="lg:col-span-7 panel rounded-xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-black text-white">Patentes Activas en Monitoreo</h2>
-          <span id="watchlist-count" class="text-xs font-bold text-slate-400">0 patentes</span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black text-white">Patentes Activas en Monitoreo (Enlazadas con Inteligencia / LPR)</h2>
+            <p class="text-[11px] text-slate-400">Sincronización bidireccional automática con Vehículos Robados / Encargos de Inteligencia y Portal Policial.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="syncWatchlistWithIntel()" class="px-2.5 py-1 rounded bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-500/40 text-[11px] font-bold text-cyan-300">
+              <i class="fa-solid fa-rotate mr-1"></i>Sincronizar Inteligencia/LPR
+            </button>
+            <span id="watchlist-count" class="text-xs font-bold text-slate-400">0 patentes</span>
+          </div>
         </div>
         <div id="watchlist-table" class="space-y-2"></div>
       </div>
@@ -1213,13 +1221,46 @@
       }, 1200);
     }
 
-    // ==================== WATCHLIST ====================
+    // ==================== WATCHLIST (ENLAZADA CON INTELIGENCIA / LPR) ====================
+    async function syncWatchlistWithIntel() {
+      if (demoMode) {
+        alert('Desactiva Modo Demo para sincronizar con Inteligencia / LPR.');
+        return;
+      }
+      if (cloudMode) {
+        await loadWatchlist();
+        alert('Lista Negra sincronizada desde Inteligencia / LPR (Nube).');
+        return;
+      }
+      try {
+        const res = await fetch(`${API_URL}/api/watchlist/sync-intel`, { method: 'POST' });
+        const d = await res.json();
+        await loadWatchlist();
+        alert(d.ok ? `✓ Sincronizadas ${d.synced} patente(s) desde Inteligencia / LPR (Total en monitoreo: ${d.total_watchlist}).` : `⚠️ Error al sincronizar: ${d.error || 'Sin conexión'}`);
+      } catch (e) {
+        alert('⚠️ No se pudo sincronizar con Inteligencia / LPR.');
+      }
+    }
+
     async function loadWatchlist() {
-      let items;
+      let items = [];
       if (demoMode) {
         items = DEMO_WATCHLIST;
       } else if (cloudMode) {
-        items = [];
+        try {
+          const r = await fetch(`${CLOUD_URL}?action=bootstrap`, { signal: AbortSignal.timeout(9000) });
+          const d = await r.json();
+          const robados = Array.isArray(d?.intelRobados) ? d.intelRobados : [];
+          items = robados
+            .filter(x => x && x.patente && !String(x.estado || '').toUpperCase().includes('RECUPERADO') && !String(x.estado || '').toUpperCase().includes('INACTIVO'))
+            .map(x => ({
+              id: x.id,
+              plate: x.patente,
+              reason: `[Inteligencia/LPR] ${x.tipoEncargo || 'ENCARGO VIGENTE'}${x.marcaModelo ? ' — ' + x.marcaModelo : ''}${x.color ? ' ' + x.color : ''}`,
+              priority: String(x.tipoEncargo || '').toUpperCase().includes('ROBO') ? 'ALTA' : 'MEDIA',
+              created_at: x.fecha || '-'
+            }));
+        } catch {}
       } else {
         const res = await fetch(`${API_URL}/api/watchlist`);
         items = (await res.json()).items || [];
@@ -1239,7 +1280,7 @@
                 <p class="text-[10px] text-slate-400">Prioridad: <strong class="${w.priority==='ALTA'?'text-red-400':'text-amber-300'}">${w.priority}</strong> · ${w.created_at}</p>
               </div>
             </div>
-            <button onclick="deleteWatchlist(${w.id})" class="px-2 py-1 rounded bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white text-xs">
+            <button onclick="deleteWatchlist('${w.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white text-xs">
               <i class="fa-solid fa-trash"></i>
             </button>
           </div>
@@ -1250,12 +1291,29 @@
     async function addWatchlist(e) {
       e.preventDefault();
       const payload = {
-        plate: document.getElementById('wl-plate').value.trim().toUpperCase(),
+        plate: document.getElementById('wl-plate').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''),
         priority: document.getElementById('wl-priority').value,
         reason: document.getElementById('wl-reason').value.trim(),
       };
       if (demoMode) {
         DEMO_WATCHLIST.unshift({ id: Date.now(), ...payload, active: true, created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
+      } else if (cloudMode) {
+        await fetch(CLOUD_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'INTEL_SAVE_ROBADO',
+            id: `ROB-IA-${payload.plate}`,
+            patente: payload.plate,
+            marcaModelo: 'Registrado desde Analítica IA',
+            color: '-',
+            tipoEncargo: payload.reason,
+            cuadrante: 'COMUNA',
+            estado: payload.priority === 'ALTA' ? 'ENCARGO VIGENTE' : 'INTERÉS POLICIAL',
+            observaciones: payload.reason,
+            registradoPor: 'Analítica IA Web'
+          })
+        });
       } else {
         await fetch(`${API_URL}/api/watchlist`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       }
@@ -1265,7 +1323,13 @@
 
     async function deleteWatchlist(id) {
       if (demoMode) {
-        DEMO_WATCHLIST = DEMO_WATCHLIST.filter(x => x.id !== id);
+        DEMO_WATCHLIST = DEMO_WATCHLIST.filter(x => String(x.id) !== String(id));
+      } else if (cloudMode) {
+        await fetch(CLOUD_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'INTEL_DELETE_ROBADO', id: String(id) })
+        });
       } else {
         await fetch(`${API_URL}/api/watchlist/${id}`, { method: 'DELETE' });
       }

@@ -20,7 +20,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import database as db
-from engine import AnalyticsManager
+from engine import (
+    AnalyticsManager,
+    push_watchlist_plate_to_intel_cloud,
+    start_intel_watchlist_sync_thread,
+    sync_watchlist_from_intel_cloud,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 PORTAL_HTML = BASE_DIR.parent / "analitica-ia.html"
@@ -87,6 +92,8 @@ async def on_startup():
     # Si no hay cámaras registradas todavía, importar automáticamente desde cctv-go2rtc-local/go2rtc.yaml
     if not db.list_cameras():
         db.import_cameras_from_go2rtc()
+    # Sincronizar automáticamente la Lista Negra con Inteligencia/LPR (Intel_Vehiculos_Robados) cada 60s
+    start_intel_watchlist_sync_thread(interval_sec=60)
 
 
 # ---------------------------------------------------------------------------
@@ -351,7 +358,20 @@ def api_watchlist_list():
 
 @app.post("/api/watchlist")
 def api_watchlist_add(payload: WatchlistCreate):
-    return db.add_watchlist_item(payload.plate, payload.reason, payload.priority, payload.notes)
+    saved = db.add_watchlist_item(payload.plate, payload.reason, payload.priority, payload.notes)
+    # Reflejar también en Inteligencia/LPR (Google Sheets Intel_Vehiculos_Robados) en segundo plano
+    import threading
+    threading.Thread(
+        target=push_watchlist_plate_to_intel_cloud,
+        args=(payload.plate, payload.reason, payload.priority, payload.notes),
+        daemon=True,
+    ).start()
+    return saved
+
+
+@app.post("/api/watchlist/sync-intel")
+def api_watchlist_sync_intel():
+    return sync_watchlist_from_intel_cloud()
 
 
 @app.delete("/api/watchlist/{item_id}")

@@ -131,6 +131,92 @@ def enqueue_cloud_sync(ev: Dict[str, Any], crop_img: Optional[np.ndarray], plate
         pass
 
 
+def sync_watchlist_from_intel_cloud() -> Dict[str, Any]:
+    """
+    Sincroniza la Lista Negra local (SQLite watchlist) con la hoja oficial
+    Intel_Vehiculos_Robados (Inteligencia / LPR y Portal Policial) en Google Sheets.
+    """
+    url = db.get_setting("cenco_apps_script_url", "").strip() or DEFAULT_CLOUD_SCRIPT_URL
+    if not url:
+        return {"ok": False, "synced": 0, "error": "Sin URL nube"}
+    try:
+        r = requests.get(url, params={"action": "bootstrap", "fresh": "1"}, timeout=15)
+        data = r.json()
+        robados = data.get("intelRobados") if isinstance(data, dict) else None
+        if not isinstance(robados, list):
+            return {"ok": False, "synced": 0, "error": "Sin intelRobados en respuesta"}
+
+        synced = 0
+        for item in robados:
+            if not isinstance(item, dict):
+                continue
+            plate = "".join(ch for ch in str(item.get("patente") or "").upper() if ch.isalnum())
+            if len(plate) < 4:
+                continue
+            estado = str(item.get("estado") or "ENCARGO VIGENTE").upper()
+            if "RECUPERADO" in estado or "INACTIVO" in estado or "SIN EFECTO" in estado:
+                continue
+            tipo = str(item.get("tipoEncargo") or "ENCARGO VIGENTE").strip()
+            veh = " ".join(x for x in [str(item.get("marcaModelo") or "").strip(), str(item.get("color") or "").strip()] if x)
+            reason = f"[Inteligencia/LPR] {tipo}" + (f" — {veh}" if veh else "")
+            notes = str(item.get("observaciones") or "").strip()
+            prio = "ALTA" if ("ROBO" in tipo.upper() or "ENCARGO" in estado or "ALTA" in estado) else "MEDIA"
+            db.add_watchlist_item(plate=plate, reason=reason, priority=prio, notes=notes)
+            synced += 1
+        return {"ok": True, "synced": synced, "total_watchlist": len(db.list_watchlist())}
+    except Exception as exc:
+        return {"ok": False, "synced": 0, "error": str(exc)}
+
+
+def push_watchlist_plate_to_intel_cloud(plate: str, reason: str, priority: str = "ALTA", notes: str = "") -> None:
+    """
+    Envía una patente agregada manualmente en Analítica IA hacia la hoja oficial
+    Intel_Vehiculos_Robados para que también aparezca en Inteligencia/LPR y Portal Policial.
+    """
+    url = db.get_setting("cenco_apps_script_url", "").strip() or DEFAULT_CLOUD_SCRIPT_URL
+    if not url:
+        return
+    clean = "".join(ch for ch in (plate or "").upper() if ch.isalnum())
+    if len(clean) < 4:
+        return
+    try:
+        payload = {
+            "action": "INTEL_SAVE_ROBADO",
+            "id": f"ROB-IA-{clean}",
+            "patente": clean,
+            "marcaModelo": "Registrado desde Analítica IA",
+            "color": "-",
+            "tipoEncargo": reason or "VEHÍCULO DE INTERÉS LPR",
+            "cuadrante": "COMUNA",
+            "estado": "ENCARGO VIGENTE" if priority.upper() == "ALTA" else "INTERÉS POLICIAL",
+            "observaciones": notes or reason,
+            "registradoPor": "Analítica IA CCTV / LPR",
+        }
+        requests.post(url, json=payload, timeout=12)
+    except Exception:
+        pass
+
+
+_intel_sync_thread_started = False
+
+
+def start_intel_watchlist_sync_thread(interval_sec: int = 60) -> None:
+    global _intel_sync_thread_started
+    if _intel_sync_thread_started:
+        return
+    _intel_sync_thread_started = True
+
+    def _loop():
+        while True:
+            try:
+                sync_watchlist_from_intel_cloud()
+            except Exception:
+                pass
+            time.sleep(max(20, interval_sec))
+
+    threading.Thread(target=_loop, daemon=True, name="intel-watchlist-sync").start()
+
+
 def _is_rtsp_reachable(rtsp_url: str, timeout: float = 1.5) -> bool:
     """Comprobación TCP rápida (1.5s) para evitar que OpenCV/FFmpeg bloquee 30s en IPs caídas."""
     try:
