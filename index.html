@@ -6309,12 +6309,24 @@
                 const jsonStr = JSON.stringify(sessionPayload);
                 safeLocalStorageSet(STORAGE_KEYS.ACTIVE_SESSION, jsonStr);
                 try { sessionStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, jsonStr); } catch (e) {}
+                try {
+                    // Respaldo liviano en cookie (16 horas) por si el navegador móvil evicta localStorage
+                    document.cookie = `pena_sess_v1=${encodeURIComponent(jsonStr)}; max-age=57600; path=/; SameSite=Lax`;
+                } catch (e) {}
             } catch (e) {}
         }
 
         function clearActiveSessionStorage() {
             try { localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION); } catch (e) {}
             try { sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION); } catch (e) {}
+            try { document.cookie = 'pena_sess_v1=; max-age=0; path=/; SameSite=Lax'; } catch (e) {}
+        }
+
+        function _readSessionCookieFallback() {
+            try {
+                const m = document.cookie.match(/(?:^|;\s*)pena_sess_v1=([^;]+)/);
+                return m ? decodeURIComponent(m[1]) : null;
+            } catch (e) { return null; }
         }
 
         function restoreActiveSessionState() {
@@ -6323,6 +6335,7 @@
                 if (!raw) {
                     try { raw = sessionStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION); } catch (e) {}
                 }
+                if (!raw) raw = _readSessionCookieFallback();
                 if (!raw) return false;
                 const saved = JSON.parse(raw);
                 if (!saved || !saved.isLoggedIn) return false;
@@ -9274,15 +9287,15 @@
                 renderInspectorQuadrantPatrols();
             }
             if (AppState.turnoActivo && AppState.movil) {
-                // Si el Despachador CENCO cerró este turno en la nube, cerrar automáticamente el turno en el celular del Inspector
-                const normMov = typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(AppState.movil) : String(AppState.movil).trim().toUpperCase();
-                const closedByCenco = (AppState.cloudRecentShifts || []).find(s =>
-                    s && String(s.estadoTurno || '').toUpperCase() === 'FINALIZADO' &&
-                    ((AppState.turnoId && String(s.turnoId || '') === String(AppState.turnoId)) ||
-                     (typeof normalizeVehicleKey === 'function' && normalizeVehicleKey(s.movil) === normMov &&
-                      String(s.rangoHorario || '').toUpperCase() === String(AppState.rangoHorario || '').toUpperCase() &&
-                      s.fechaTermino))
-                );
+                // Solo cerrar automáticamente si el MISMO turnoId exacto fue marcado FINALIZADO por Central CENCO
+                // (nunca comparar solo por nombre de móvil, para evitar coincidencias con turnos de días anteriores)
+                const closedByCenco = (AppState.turnoId && Array.isArray(AppState.cloudRecentShifts))
+                    ? AppState.cloudRecentShifts.find(s =>
+                        s &&
+                        String(s.turnoId || '').trim() === String(AppState.turnoId).trim() &&
+                        String(s.estadoTurno || '').toUpperCase() === 'FINALIZADO'
+                    )
+                    : null;
                 if (closedByCenco && String(AppState.userRole || '').toUpperCase() === 'INSPECTOR') {
                     const kmFinCenco = Number(closedByCenco.kmTermino || 0);
                     AppState.turnoActivo = false;
@@ -9294,6 +9307,11 @@
                     }
                 } else if (typeof syncEndShiftMileageFromFleet === 'function') {
                     syncEndShiftMileageFromFleet();
+                }
+            } else if (AppState.isLoggedIn && !AppState.turnoActivo && String(AppState.userRole || '').toUpperCase() === 'INSPECTOR') {
+                // Si el Inspector está en view-setup pero ya tiene un turno ACTIVO en la nube (checklist ya realizado), recuperarlo automáticamente
+                if (document.getElementById('view-setup')?.classList.contains('active') && typeof tryResumeInspectorActiveShiftFromCloud === 'function') {
+                    tryResumeInspectorActiveShiftFromCloud(true);
                 }
             }
             if (document.getElementById('view-end-shift')?.classList.contains('active')) {
@@ -9453,12 +9471,73 @@
                     navigateTo('view-cenco');
                 }
             } else {
-                saveActiveSessionState('view-setup');
-                showToast(`Sesión Iniciada: ${AppState.userName}`, 'bg-blue-700');
-                navigateTo('view-setup');
-                maybeShowLoginMaintenanceAlert('INSPECTOR');
+                // Primero intentar recuperar si el Inspector ya tiene turno ACTIVO con checklist hecho en la nube
+                const resumedNow = typeof tryResumeInspectorActiveShiftFromCloud === 'function' && tryResumeInspectorActiveShiftFromCloud(true);
+                if (!resumedNow) {
+                    saveActiveSessionState('view-setup');
+                    showToast(`Sesión Iniciada: ${AppState.userName}`, 'bg-blue-700');
+                    navigateTo('view-setup');
+                    maybeShowLoginMaintenanceAlert('INSPECTOR');
+                }
             }
         });
+
+        function tryResumeInspectorActiveShiftFromCloud(navigateIfFound = true) {
+            if (!AppState.isLoggedIn || String(AppState.userRole || '').toUpperCase() !== 'INSPECTOR') return false;
+            const list = Array.isArray(AppState.cloudRecentShifts) ? AppState.cloudRecentShifts : [];
+            if (list.length === 0) return false;
+
+            const normId = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.\-\s]+/g, ' ').trim().toUpperCase();
+            const myRut = normId(AppState.userRut);
+            const myName = normId(AppState.userName);
+            const nowMs = Date.now();
+
+            const match = list.find(s => {
+                if (!s) return false;
+                const est = String(s.estadoTurno || '').trim().toUpperCase();
+                if (est !== 'ACTIVO' || String(s.fechaTermino || '').trim()) return false;
+                // Verificar que sea un turno reciente (últimas 14 horas)
+                const stMs = typeof parseShiftStartMs === 'function' ? parseShiftStartMs(s) : NaN;
+                if (!isNaN(stMs) && (nowMs - stMs) > 14 * 3600 * 1000) return false;
+                const sRut = normId(s.rut);
+                if (!sRut) return false;
+                return (myRut && (sRut === myRut || sRut.includes(myRut) || myRut.includes(sRut))) ||
+                       (myName && (sRut === myName || sRut.includes(myName) || myName.includes(sRut)));
+            });
+
+            if (!match || !match.movil) return false;
+
+            AppState.turnoActivo = true;
+            AppState.turnoId = match.turnoId || `T-${Date.now()}`;
+            AppState.fechaInicioTurno = match.fechaInicio || new Date().toLocaleString('es-CL');
+            AppState.movil = match.movil;
+            AppState.cuadrante = match.cuadrante || '252A';
+            AppState.kmInicial = String(match.kmInicial || 0);
+            AppState.rangoHorario = String(match.rangoHorario || 'MANANA').toUpperCase();
+
+            const shiftLabels = { 'MANANA': 'Mañana', 'TARDE': 'Tarde', 'NOCHE': 'Noche' };
+            const elShift = document.getElementById('header-shift-display');
+            const elSlot = document.getElementById('display-time-slot');
+            const elInfo = document.getElementById('status-info');
+            const elKm = document.getElementById('status-km');
+            const elDispKm = document.getElementById('display-km-inicial');
+            const elKmTerm = document.getElementById('km-termino');
+            if (elShift) elShift.innerText = `${AppState.movil} • ${AppState.cuadrante}`;
+            if (elSlot) elSlot.innerText = `TURNO ${shiftLabels[AppState.rangoHorario] || AppState.rangoHorario}`;
+            if (elInfo) elInfo.innerHTML = `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
+            if (elKm) elKm.innerText = `Km Inicial: ${formatKm(AppState.kmInicial)} km • ${AppState.userCargo}`;
+            if (elDispKm) elDispKm.innerText = formatKm(AppState.kmInicial);
+            if (elKmTerm) elKmTerm.min = String(AppState.kmInicial || 0);
+
+            if (typeof syncEndShiftMileageFromFleet === 'function') syncEndShiftMileageFromFleet();
+            updateBadgeAndTasks();
+            saveActiveSessionState('view-menu');
+            if (navigateIfFound) {
+                navigateTo('view-menu');
+                showToast(`✓ Turno activo recuperado (${AppState.movil} • ${AppState.cuadrante}) — Checklist ya realizado`, 'bg-emerald-600');
+            }
+            return true;
+        }
 
         // 1.5 Admin Forms Submit Handlers
         document.getElementById('form-admin-user').addEventListener('submit', async (e) => {
