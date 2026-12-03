@@ -18016,39 +18016,208 @@
             }
         }
 
-        function exportSingleCencoFolioPDF() {
+        function _loadImageAsJpegDataUrlForPdf(urlOrData) {
+            return new Promise((resolve) => {
+                const raw = String(urlOrData || '').trim();
+                if (!raw) { resolve(null); return; }
+                if (raw.startsWith('data:image/')) {
+                    const img = new Image();
+                    img.onload = () => resolve({ dataUrl: raw, w: img.naturalWidth || 800, h: img.naturalHeight || 600 });
+                    img.onerror = () => resolve({ dataUrl: raw, w: 800, h: 600 });
+                    img.src = raw;
+                    return;
+                }
+                // Convertir enlace Google Drive /file/d/<ID>/view a enlace directo de imagen lh3
+                let src = raw;
+                const m = raw.match(/\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+                if (m && m[1] && raw.includes('drive.google.com')) {
+                    src = `https://lh3.googleusercontent.com/d/${m[1]}=w1000`;
+                }
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                const timer = setTimeout(() => resolve(null), 7000);
+                img.onload = () => {
+                    clearTimeout(timer);
+                    try {
+                        const maxDim = 900;
+                        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                        const w = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
+                        const h = Math.max(1, Math.round((img.naturalHeight || 600) * scale));
+                        const c = document.createElement('canvas');
+                        c.width = w; c.height = h;
+                        c.getContext('2d').drawImage(img, 0, 0, w, h);
+                        resolve({ dataUrl: c.toDataURL('image/jpeg', 0.85), w, h });
+                    } catch (e) {
+                        resolve(null);
+                    }
+                };
+                img.onerror = () => { clearTimeout(timer); resolve(null); };
+                img.src = src;
+            });
+        }
+
+        async function exportSingleCencoFolioPDF() {
             const inc = getCencoIncidentsDB().find(i => i.folioId === CencoState.currentModalFolioId);
-            if (!inc || !window.jspdf) return;
+            if (!inc || !window.jspdf || !window.jspdf.jsPDF) return;
+            showToast(`Generando Ficha PDF completa ${inc.folioId} (con evidencias)...`, 'bg-blue-700');
+
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
-            doc.setFillColor(15, 23, 42);
-            doc.rect(0, 0, 216, 24, 'F');
+            const imgs = Array.isArray(inc.imagenes) ? inc.imagenes.filter(Boolean) : [];
+            const hist = Array.isArray(inc.historial) ? inc.historial : [];
+
+            // ===== ENCABEZADO OFICIAL CON LOGO PEÑA SEGURO 1410 =====
+            doc.setFillColor(12, 24, 52);
+            doc.rect(0, 0, 216, 30, 'F');
+            doc.setFillColor(220, 38, 38);
+            doc.rect(0, 30, 72, 1.8, 'F');
+            doc.setFillColor(37, 99, 235);
+            doc.rect(72, 30, 144, 1.8, 'F');
+
+            const logo = window.__PDF_BRAND_ASSETS?.logoDataUrl;
+            let titleX = 14;
+            if (logo && logo.dataUrl) {
+                const logoH = 17;
+                const logoW = Math.min(48, logoH * (logo.w / Math.max(1, logo.h)));
+                try {
+                    doc.setFillColor(255, 255, 255);
+                    doc.roundedRect(12, 5.5, logoW + 4, logoH + 2, 2, 2, 'F');
+                    doc.addImage(logo.dataUrl, 'PNG', 14, 6.5, logoW, logoH, undefined, 'FAST');
+                    titleX = 14 + logoW + 7;
+                } catch (ignore) {}
+            }
             doc.setTextColor(255, 255, 255);
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(13);
-            doc.text(`FICHA DE PROCEDIMIENTO — ${inc.folioId}`, 14, 12);
-            doc.setFontSize(9);
+            doc.setFontSize(12.5);
+            doc.text(`INFORME OFICIAL DE PROCEDIMIENTO — ${inc.folioId}`, titleX, 12.5);
+            doc.setFontSize(8.5);
             doc.setFont('helvetica', 'normal');
-            doc.text(`PEÑA SEGURO 1410 • CENTRAL CENCO CAD • ${inc.fechaIngreso}`, 14, 19);
+            doc.setTextColor(203, 213, 225);
+            doc.text('ILUSTRE MUNICIPALIDAD DE PEÑAFLOR • CENTRAL CENCO CAD 1410', titleX, 18.5);
+            doc.text(`Emitido: ${new Date().toLocaleString('es-CL')}  |  Ingreso: ${inc.fechaIngreso || '-'}`, titleX, 24.5);
+
+            // ===== 1. ANTECEDENTES COMPLETOS DEL PROCEDIMIENTO =====
+            let curY = _drawPdfSectionTitle(doc, '1. ANTECEDENTES GENERALES DEL PROCEDIMIENTO', 39);
             doc.autoTable({
-                startY: 30, theme: 'grid', styles: { fontSize: 9, cellPadding: 2.5 },
+                startY: curY, theme: 'grid', styles: { fontSize: 8.2, cellPadding: 2.1, fillColor: false },
                 body: [
-                    ['Folio CAD', inc.folioId, 'Origen', inc.origen],
-                    ['Estado', inc.estado, 'Prioridad', inc.prioridad],
-                    ['Categoría', inc.categoria, 'Tipo', inc.subcategoria || '-'],
-                    ['Cuadrante', inc.cuadrante, 'Dirección', inc.direccion],
-                    ['Móvil(es)', inc.movilesAsignados || 'Sin asignar', 'Operador', inc.ingresadoPor || '-'],
-                    ['Imágenes', (inc.imagenes || []).length + ' archivo(s)', 'Denunciante', inc.denunciante || 'Anónimo']
-                ]
+                    ['Folio CAD', inc.folioId || '-', 'Origen', inc.origen || '-'],
+                    ['Estado Actual', String(inc.estado || '-').replace(/_/g, ' '), 'Prioridad', inc.prioridad || 'MEDIA'],
+                    ['Categoría', inc.categoria || '-', 'Subcategoría / Tipo', inc.subcategoria || '-'],
+                    ['Cuadrante', inc.cuadrante || '-', 'Dirección / Sector', inc.direccion || '-'],
+                    ['Móvil(es) Asignados', inc.movilesAsignados || 'Sin asignar', 'Operador Ingreso', inc.ingresadoPor || '-'],
+                    ['Despachador', inc.despachador || inc.ingresadoPor || '-', 'Denunciante / Tel.', `${inc.denunciante || 'Anónimo'}${inc.telefono ? ' (' + inc.telefono + ')' : ''}`],
+                    ['Fecha/Hora Ingreso', inc.fechaIngreso || '-', 'Hora Despacho', inc.horaDespacho || '-'],
+                    ['Hora Arribo / Lugar', inc.horaArribo || '-', 'Hora Cierre', inc.horaCierre || '-']
+                ],
+                columnStyles: {
+                    0: { fontStyle: 'bold', cellWidth: 36 },
+                    2: { fontStyle: 'bold', cellWidth: 36 }
+                }
             });
-            const yDet = doc.lastAutoTable.finalY + 8;
-            doc.setTextColor(15, 23, 42);
-            doc.setFont('helvetica', 'bold');
-            doc.text('DESCRIPCIÓN:', 14, yDet);
-            doc.setFont('helvetica', 'normal');
-            doc.text(doc.splitTextToSize(inc.detalle || '-', 188), 14, yDet + 6);
-            doc.save(`Ficha_${inc.folioId}.pdf`);
-            showToast(`✓ Ficha PDF ${inc.folioId} descargada`, 'bg-emerald-600');
+
+            // ===== 2. DESCRIPCIÓN INICIAL Y RESOLUCIÓN DE CIERRE =====
+            curY = _drawPdfSectionTitle(doc, '2. DESCRIPCIÓN DEL HECHO Y RESOLUCIÓN DE CIERRE', doc.lastAutoTable.finalY + 7);
+            doc.autoTable({
+                startY: curY, theme: 'grid', styles: { fontSize: 8.3, cellPadding: 2.5, overflow: 'linebreak', fillColor: false },
+                body: [
+                    ['Descripción Inicial', inc.detalle || 'Sin descripción registrada.'],
+                    ['Resolución de Cierre', inc.resolucion || 'Procedimiento aún en curso o sin resolución de cierre registrada.']
+                ],
+                columnStyles: { 0: { fontStyle: 'bold', cellWidth: 38 } }
+            });
+
+            // ===== 3. EVENTOS DE BITÁCORA Y TRAZABILIDAD COMPLETA =====
+            curY = _drawPdfSectionTitle(doc, `3. EVENTOS DE BITÁCORA Y TRAZABILIDAD (${hist.length})`, doc.lastAutoTable.finalY + 7);
+            doc.autoTable({
+                startY: curY, theme: 'striped', styles: { fontSize: 7.6, cellPadding: 1.9, overflow: 'linebreak' },
+                headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+                head: [['Fecha / Hora', 'Usuario', 'Rol', 'Detalle del Evento / Trazabilidad']],
+                body: hist.length > 0
+                    ? hist.map(h => [
+                        h.fecha || '-',
+                        h.usuario || 'Operador',
+                        String(h.rol || 'CENCO').replace('CENCO_', ''),
+                        `${h.accion || '-'}${h.editadoPor ? `\n[Editado por ${h.editadoPor} el ${h.fechaEdicion || ''}]` : ''}`
+                    ])
+                    : [['-', '-', '-', 'Sin eventos registrados en la bitácora de trazabilidad.']],
+                columnStyles: { 0: { cellWidth: 33 }, 1: { cellWidth: 34 }, 2: { cellWidth: 26 } }
+            });
+
+            // ===== 4. EVIDENCIAS FOTOGRÁFICAS DEL REPORTE =====
+            curY = _drawPdfSectionTitle(doc, `4. EVIDENCIAS FOTOGRÁFICAS DEL REPORTE (${imgs.length})`, doc.lastAutoTable.finalY + 8);
+            if (imgs.length === 0) {
+                doc.setFont('helvetica', 'italic');
+                doc.setFontSize(8.5);
+                doc.setTextColor(100, 116, 139);
+                doc.text('No se adjuntaron fotografías en este procedimiento.', 15, curY + 3);
+            } else {
+                // Cargar todas las imágenes en paralelo
+                const loadedImgs = await Promise.all(imgs.map(u => _loadImageAsJpegDataUrlForPdf(u)));
+                const colW = 90;
+                const boxH = 66;
+                const gapX = 8;
+                const gapY = 8;
+                let x = 14;
+                let y = curY + 2;
+
+                for (let idx = 0; idx < imgs.length; idx++) {
+                    if (y + boxH + 8 > 258) {
+                        doc.addPage();
+                        y = 20;
+                        x = 14;
+                    }
+                    const item = loadedImgs[idx];
+                    doc.setFillColor(248, 250, 252);
+                    doc.setDrawColor(203, 213, 225);
+                    doc.roundedRect(x, y, colW, boxH, 2, 2, 'FD');
+
+                    if (item && item.dataUrl) {
+                        const maxImgW = colW - 4;
+                        const maxImgH = boxH - 12;
+                        const ratio = Math.min(maxImgW / Math.max(1, item.w), maxImgH / Math.max(1, item.h));
+                        const dw = item.w * ratio;
+                        const dh = item.h * ratio;
+                        const dx = x + (colW - dw) / 2;
+                        const dy = y + 2 + (maxImgH - dh) / 2;
+                        try {
+                            doc.addImage(item.dataUrl, 'JPEG', dx, dy, dw, dh, undefined, 'FAST');
+                        } catch (ignore) {}
+                    } else {
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(8.5);
+                        doc.setTextColor(37, 99, 235);
+                        doc.text(`Evidencia Fotográfica #${idx + 1}`, x + colW / 2, y + 26, { align: 'center' });
+                        doc.setFont('helvetica', 'normal');
+                        doc.setFontSize(7.2);
+                        doc.setTextColor(71, 85, 105);
+                        doc.text('(Clic en el enlace inferior para ver en Drive)', x + colW / 2, y + 33, { align: 'center' });
+                    }
+
+                    // Pie de foto con enlace clickable si es URL Drive
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(7.4);
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(`Foto #${idx + 1}`, x + 3, y + boxH - 3.2);
+                    if (String(imgs[idx]).startsWith('http')) {
+                        doc.setTextColor(29, 78, 216);
+                        doc.textWithLink('Abrir original en Drive ↗', x + colW - 3, y + boxH - 3.2, { url: imgs[idx], align: 'right' });
+                    }
+
+                    if (idx % 2 === 0) {
+                        x = 14 + colW + gapX;
+                    } else {
+                        x = 14;
+                        y += boxH + gapY;
+                    }
+                }
+            }
+
+            // Aplicar marca de agua transparente del escudo y pie de página en todas las hojas
+            _applyPdfWatermarkAndFooters(doc, { turnoCencoId: inc.folioId || '-' });
+
+            doc.save(`Informe_Procedimiento_${inc.folioId}.pdf`);
+            showToast(`✓ Informe PDF completo ${inc.folioId} descargado (${imgs.length} foto(s))`, 'bg-emerald-600');
         }
 
         function exportCencoBitacoraCSV() {
