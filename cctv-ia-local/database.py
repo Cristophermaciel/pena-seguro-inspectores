@@ -79,6 +79,7 @@ def init_db() -> None:
                 frame_path TEXT DEFAULT '',
                 plate_crop_path TEXT DEFAULT '',
                 source_type TEXT DEFAULT 'rtsp',
+                speed_kmh REAL DEFAULT 0.0,
                 created_at TEXT NOT NULL
             );
 
@@ -105,6 +106,10 @@ def init_db() -> None:
             );
             """
         )
+        # Migración automática segura para bases de datos existentes
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(events)").fetchall()}
+        if "speed_kmh" not in cols:
+            conn.execute("ALTER TABLE events ADD COLUMN speed_kmh REAL DEFAULT 0.0")
 
 
 # ---------------------------------------------------------------------------
@@ -324,9 +329,9 @@ def insert_event(event: Dict[str, Any]) -> Dict[str, Any]:
                 camera_id, camera_name, track_id, vehicle_type, confidence, direction,
                 color, color_conf, plate, plate_formatted, plate_conf, plate_valid_cl,
                 watchlist_hit, watchlist_note, crop_path, frame_path, plate_crop_path,
-                source_type, created_at
+                source_type, speed_kmh, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 event.get("camera_id", ""),
@@ -347,6 +352,7 @@ def insert_event(event: Dict[str, Any]) -> Dict[str, Any]:
                 event.get("frame_path", ""),
                 event.get("plate_crop_path", ""),
                 event.get("source_type", "rtsp"),
+                round(float(event.get("speed_kmh", 0.0) or 0.0), 1),
                 created_at,
             ),
         )
@@ -358,6 +364,7 @@ def _row_to_event(row: sqlite3.Row) -> Dict[str, Any]:
     d = dict(row)
     d["plate_valid_cl"] = bool(d.get("plate_valid_cl", 0))
     d["watchlist_hit"] = bool(d.get("watchlist_hit", 0))
+    d["speed_kmh"] = round(float(d.get("speed_kmh") or 0.0), 1)
     return d
 
 
@@ -369,6 +376,7 @@ def query_events(
     plate: Optional[str] = None,
     watchlist_only: bool = False,
     with_plate_only: bool = False,
+    min_speed: float = 0.0,
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     limit: int = 120,
@@ -397,6 +405,9 @@ def query_events(
         where.append("watchlist_hit = 1")
     if with_plate_only:
         where.append("plate != ''")
+    if min_speed and float(min_speed) > 0:
+        where.append("COALESCE(speed_kmh, 0) >= ?")
+        params.append(float(min_speed))
     if date_from:
         where.append("created_at >= ?")
         params.append(date_from)
@@ -466,10 +477,21 @@ def get_stats_summary(camera_id: Optional[str] = None, date_from: Optional[str] 
             if hh in hourly:
                 hourly[hh] = cnt
 
+        spd_row = conn.execute(
+            f"SELECT AVG(speed_kmh), MAX(speed_kmh), SUM(CASE WHEN speed_kmh >= 60 THEN 1 ELSE 0 END) FROM events {clause} {'AND' if clause else 'WHERE'} COALESCE(speed_kmh, 0) > 0",
+            params,
+        ).fetchone()
+        avg_speed = round(float(spd_row[0] or 0.0), 1) if spd_row else 0.0
+        max_speed = round(float(spd_row[1] or 0.0), 1) if spd_row else 0.0
+        speeding_count = int(spd_row[2] or 0) if spd_row else 0
+
     return {
         "total": total,
         "total_plates": total_plates,
         "total_watchlist": total_watchlist,
+        "avg_speed_kmh": avg_speed,
+        "max_speed_kmh": max_speed,
+        "speeding_count": speeding_count,
         "by_vehicle": by_vehicle,
         "by_color": by_color,
         "by_direction": by_direction,
@@ -490,6 +512,7 @@ def export_events_csv(**filters) -> str:
             "Tipo_Vehiculo",
             "Confianza_Vehiculo",
             "Direccion",
+            "Velocidad_kmh",
             "Color",
             "Confianza_Color",
             "Patente",
@@ -511,6 +534,7 @@ def export_events_csv(**filters) -> str:
                 ev["vehicle_type"],
                 f"{ev['confidence']:.2f}",
                 ev["direction"],
+                f"{float(ev.get('speed_kmh') or 0.0):.1f}",
                 ev["color"],
                 f"{ev['color_conf']:.2f}",
                 ev["plate"],

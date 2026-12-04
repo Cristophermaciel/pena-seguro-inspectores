@@ -313,6 +313,88 @@ class RTSPFrameGrabber(threading.Thread):
         self.connected = False
 
 
+class TrackSpeedEstimator:
+    """
+    Estimador de velocidad vehicular en km/h compensado por perspectiva.
+    Usa el desplazamiento del track en el tiempo y la escala local del vehículo
+    ajustada por la calibración de distancia visible de la cámara (cal_meters).
+    """
+
+    REF_DIAG_METERS = {
+        "auto": 3.8,
+        "moto": 2.0,
+        "camion": 6.8,
+        "bus": 8.5,
+        "persona": 1.6,
+    }
+
+    def __init__(self):
+        self._history: Dict[int, List[Tuple[float, float, float, float]]] = {}
+        self._smoothed: Dict[int, float] = {}
+
+    def update(
+        self,
+        tid: int,
+        ts: float,
+        cx: float,
+        cy: float,
+        box_w: float,
+        box_h: float,
+        vehicle_type: str,
+        cal_meters: float = 25.0,
+    ) -> float:
+        if tid <= 0:
+            return 0.0
+        diag_px = float(np.hypot(max(1.0, box_w), max(1.0, box_h)))
+        hist = self._history.setdefault(tid, [])
+        hist.append((ts, cx, cy, diag_px))
+        # Conservar últimas 10 muestras (~1.5 a 3 segundos)
+        if len(hist) > 10:
+            del hist[:-10]
+
+        # Buscar muestra previa separada al menos 0.28s (máx 2.0s)
+        ref_pt = None
+        for pt in hist[:-1]:
+            dt_cand = ts - pt[0]
+            if 0.28 <= dt_cand <= 2.0:
+                ref_pt = pt
+                break
+        if ref_pt is None:
+            return self._smoothed.get(tid, 0.0)
+
+        dt = ts - ref_pt[0]
+        if dt <= 0.05:
+            return self._smoothed.get(tid, 0.0)
+
+        dist_px = float(np.hypot(cx - ref_pt[1], cy - ref_pt[2]))
+        avg_diag = (diag_px + ref_pt[3]) * 0.5
+        ref_m = self.REF_DIAG_METERS.get(vehicle_type, 3.8)
+        cal_factor = max(0.25, min(4.0, float(cal_meters or 25.0) / 25.0))
+        meters_per_px = (ref_m / max(24.0, avg_diag)) * cal_factor
+        raw_kmh = (dist_px * meters_per_px / dt) * 3.6
+
+        if raw_kmh < 3.5:
+            raw_kmh = 0.0
+        elif raw_kmh > 210.0:
+            raw_kmh = 210.0
+
+        prev_sm = self._smoothed.get(tid)
+        sm = raw_kmh if prev_sm is None else (0.45 * raw_kmh + 0.55 * prev_sm)
+        sm = round(sm, 1)
+        self._smoothed[tid] = sm
+        return sm
+
+    def get(self, tid: int) -> float:
+        return self._smoothed.get(tid, 0.0)
+
+    def prune(self, now_ts: float, max_age: float = 20.0) -> None:
+        for tid in list(self._history.keys()):
+            pts = self._history[tid]
+            if not pts or (now_ts - pts[-1][0]) > max_age:
+                self._history.pop(tid, None)
+                self._smoothed.pop(tid, None)
+
+
 class CameraWorker(threading.Thread):
     """Hilo dedicado de analítica para una cámara RTSP."""
 
@@ -333,6 +415,7 @@ class CameraWorker(threading.Thread):
         self.last_error = ""
         self.fps_measured = 0.0
         self._recent_plates: Dict[str, float] = {}
+        self.speed_estimator = TrackSpeedEstimator()
 
     def get_latest_jpeg(self) -> Optional[bytes]:
         with self.latest_lock:
@@ -460,15 +543,22 @@ class CameraWorker(threading.Thread):
         prev_centers: Dict[int, Tuple[float, float]],
         crossed_ids: Dict[int, float],
         source_type: str = "rtsp",
+        frame_ts: Optional[float] = None,
     ) -> np.ndarray:
         h, w = frame.shape[:2]
         line = cam.get("line") or {"x1": 0.15, "y1": 0.62, "x2": 0.85, "y2": 0.62, "mode": "both"}
         lx1, ly1 = float(line.get("x1", 0.15)) * w, float(line.get("y1", 0.62)) * h
         lx2, ly2 = float(line.get("x2", 0.85)) * w, float(line.get("y2", 0.62)) * h
         line_mode = str(line.get("mode", "both"))
+        cal_meters = float(line.get("cal_meters") or 25.0)
+        speed_limit = float(line.get("speed_limit") or 50.0)
 
         annotated = frame.copy()
         cv2.line(annotated, (int(lx1), int(ly1)), (int(lx2), int(ly2)), (0, 230, 255), 2)
+        # HUD superior izquierdo con límite de velocidad calibrado
+        hud_txt = f"{cam.get('id', 'CAM')} | LIM: {int(speed_limit)} km/h"
+        cv2.rectangle(annotated, (8, 8), (8 + len(hud_txt) * 9 + 14, 32), (15, 23, 42), -1)
+        cv2.putText(annotated, hud_txt, (14, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (56, 189, 248), 1, cv2.LINE_AA)
 
         results = model.track(
             frame,
@@ -489,7 +579,8 @@ class CameraWorker(threading.Thread):
         confs = boxes.conf.float().cpu().tolist()
         xyxys = boxes.xyxy.cpu().tolist()
 
-        now = time.time()
+        now = float(frame_ts) if frame_ts is not None else time.time()
+        self.speed_estimator.prune(now, max_age=20.0)
         # Limpiar cruces antiguos (> 45s) para permitir re-detección
         for tid in list(crossed_ids.keys()):
             if now - crossed_ids[tid] > 45.0:
@@ -500,6 +591,17 @@ class CameraWorker(threading.Thread):
             vehicle_type = COCO_TO_VEHICLE.get(cls_id, "auto")
             ix1, iy1, ix2, iy2 = max(0, int(x1)), max(0, int(y1)), min(w, int(x2)), min(h, int(y2))
             cx, cy = (ix1 + ix2) / 2.0, iy2 - (iy2 - iy1) * 0.15  # Punto inferior-central
+            speed_kmh = self.speed_estimator.update(
+                tid=tid,
+                ts=now,
+                cx=cx,
+                cy=cy,
+                box_w=float(ix2 - ix1),
+                box_h=float(iy2 - iy1),
+                vehicle_type=vehicle_type,
+                cal_meters=cal_meters,
+            )
+            is_speeding = speed_kmh > speed_limit and vehicle_type != "persona"
 
             crop = frame[iy1:iy2, ix1:ix2]
 
@@ -519,11 +621,21 @@ class CameraWorker(threading.Thread):
                 plate_tracker.get_best(cam["id"], tid) if tid > 0 else ("", "", 0.0, False, None)
             )
 
-            # Dibujar caja en el preview en vivo
-            box_color = VEHICLE_COLORS_BGR.get(vehicle_type, (245, 190, 50))
-            cv2.rectangle(annotated, (ix1, iy1), (ix2, iy2), box_color, 2)
-            label = f"#{tid} {vehicle_type.upper()} {int(conf * 100)}%"
+            # Dibujar caja en el preview en vivo (rojo si excede límite de velocidad)
+            box_color = (40, 40, 240) if is_speeding else VEHICLE_COLORS_BGR.get(vehicle_type, (245, 190, 50))
+            cv2.rectangle(annotated, (ix1, iy1), (ix2, iy2), box_color, 2 if not is_speeding else 3)
+            spd_tag = f" | {int(round(speed_kmh))} km/h" if speed_kmh >= 4.0 else ""
+            label = f"#{tid} {vehicle_type.upper()}{spd_tag}"
             cv2.putText(annotated, label, (ix1, max(18, iy1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.52, box_color, 2)
+            if speed_kmh >= 4.0 and vehicle_type != "persona":
+                stxt = f"{int(round(speed_kmh))} km/h" + (" !" if is_speeding else "")
+                (stw, sth), _ = cv2.getTextSize(stxt, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 2)
+                sy_bot = min(h - 4, iy2 - 4)
+                sy_top = max(0, sy_bot - sth - 8)
+                bg_col = (20, 20, 210) if is_speeding else (15, 23, 42)
+                fg_col = (255, 255, 255) if is_speeding else (52, 211, 153)
+                cv2.rectangle(annotated, (ix1 + 2, sy_top), (min(w - 2, ix1 + stw + 12), sy_bot), bg_col, -1)
+                cv2.putText(annotated, stxt, (ix1 + 6, sy_bot - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, fg_col, 2)
             if best_fmt:
                 # Etiqueta destacada estilo placa patente blanca sobre el vehículo
                 ptxt = f"{best_fmt} ({int(best_pconf * 100)}%)"
@@ -604,6 +716,7 @@ class CameraWorker(threading.Thread):
                     "frame_path": frame_path,
                     "plate_crop_path": plate_crop_path,
                     "source_type": source_type,
+                    "speed_kmh": round(float(speed_kmh or 0.0), 1),
                 }
                 saved = db.insert_event(ev_payload)
                 if self.on_event:
@@ -642,6 +755,24 @@ class AnalyticsManager:
                 worker.stop()
             db.set_camera_active(camera_id, False)
             return {"camera_id": camera_id, "status": "stopped"}
+
+    def start_cameras_batch(self, camera_ids: List[str], max_concurrent: int = 9) -> Dict[str, Any]:
+        started = []
+        skipped = []
+        for cid in camera_ids[:max_concurrent]:
+            if db.get_camera(cid):
+                res = self.start_camera(cid)
+                started.append(res)
+            else:
+                skipped.append(cid)
+        return {"started": started, "skipped": skipped, "active_total": sum(1 for w in self.workers.values() if w.is_alive())}
+
+    def stop_all_cameras(self) -> Dict[str, Any]:
+        with self._lock:
+            ids = list(self.workers.keys())
+        for cid in ids:
+            self.stop_camera(cid)
+        return {"stopped": ids, "count": len(ids)}
 
     def get_worker_status(self, camera_id: str) -> Dict[str, Any]:
         w = self.workers.get(camera_id)
@@ -710,6 +841,9 @@ class AnalyticsManager:
             model = self.shared.create_yolo()
             cap = cv2.VideoCapture(str(video_path))
             total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+            vid_fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
+            if vid_fps <= 1.0 or vid_fps > 120.0:
+                vid_fps = 25.0
 
             pseudo_cam = {
                 "id": f"VIDEO-{job_id[:4].upper()}",
@@ -740,6 +874,7 @@ class AnalyticsManager:
                     prev_centers=prev_centers,
                     crossed_ids=crossed_ids,
                     source_type="video",
+                    frame_ts=(idx / vid_fps),
                 )
                 job["progress"] = min(99, int((idx / total_frames) * 100))
 

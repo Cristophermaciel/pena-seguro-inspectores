@@ -116,6 +116,12 @@ class LineUpdate(BaseModel):
     x2: float
     y2: float
     mode: str = "both"  # both | in | out
+    cal_meters: float = 25.0
+    speed_limit: float = 50.0
+
+
+class BatchCamerasRequest(BaseModel):
+    camera_ids: List[str]
 
 
 class WatchlistCreate(BaseModel):
@@ -209,6 +215,16 @@ def api_stop_camera(camera_id: str):
     return manager.stop_camera(camera_id)
 
 
+@app.post("/api/cameras/start-batch")
+def api_start_cameras_batch(payload: BatchCamerasRequest):
+    return manager.start_cameras_batch(payload.camera_ids)
+
+
+@app.post("/api/cameras/stop-all")
+def api_stop_all_cameras():
+    return manager.stop_all_cameras()
+
+
 @app.delete("/api/cameras/{camera_id}")
 def api_delete_camera(camera_id: str):
     manager.stop_camera(camera_id)
@@ -294,6 +310,7 @@ def api_events(
     plate: Optional[str] = Query(None),
     watchlist_only: bool = Query(False),
     with_plate_only: bool = Query(False),
+    min_speed: float = Query(0.0, ge=0.0),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
     limit: int = Query(120, ge=1, le=500),
@@ -307,6 +324,7 @@ def api_events(
         plate=plate,
         watchlist_only=watchlist_only,
         with_plate_only=with_plate_only,
+        min_speed=min_speed,
         date_from=date_from,
         date_to=date_to,
         limit=limit,
@@ -322,6 +340,7 @@ def api_export_csv(
     direction: Optional[str] = Query(None),
     plate: Optional[str] = Query(None),
     watchlist_only: bool = Query(False),
+    min_speed: float = Query(0.0, ge=0.0),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
 ):
@@ -332,6 +351,7 @@ def api_export_csv(
         direction=direction,
         plate=plate,
         watchlist_only=watchlist_only,
+        min_speed=min_speed,
         date_from=date_from,
         date_to=date_to,
     )

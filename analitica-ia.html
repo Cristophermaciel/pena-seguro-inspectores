@@ -94,6 +94,10 @@
       <button data-tab="gallery" onclick="switchTab('gallery')" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-cyan-500 text-slate-950">
         <i class="fa-solid fa-table-cells-large mr-1.5"></i>Galería Forense
       </button>
+      <button data-tab="mosaic" onclick="switchTab('mosaic')" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-slate-900 text-slate-300 hover:bg-slate-800">
+        <i class="fa-solid fa-grip mr-1.5"></i>Mosaico Multi-Cámara
+        <span id="mosaic-active-badge" class="hidden ml-1 px-1.5 py-0.2 bg-emerald-600 text-white rounded-full text-[10px]">0</span>
+      </button>
       <button data-tab="cameras" onclick="switchTab('cameras')" class="tab-btn px-3.5 py-1.5 rounded-md text-xs font-bold bg-slate-900 text-slate-300 hover:bg-slate-800">
         <i class="fa-solid fa-video mr-1.5"></i>Cámaras RTSP &amp; Líneas
       </button>
@@ -212,6 +216,20 @@
             <div id="color-swatches" class="flex flex-wrap gap-2"></div>
           </div>
 
+          <!-- Filtro de Velocidad (km/h) -->
+          <div class="pt-1 border-t border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-bold text-slate-300"><i class="fa-solid fa-gauge-high text-amber-400 mr-1"></i>Velocidad mín. (km/h)</label>
+              <span id="f-speed-label" class="text-[11px] font-mono font-bold text-amber-300">Todas</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1">
+              <button type="button" onclick="setMinSpeedFilter(0)" data-spd="0" class="spd-btn px-1.5 py-1 rounded text-[11px] font-bold bg-cyan-500 text-slate-950">Todas</button>
+              <button type="button" onclick="setMinSpeedFilter(50)" data-spd="50" class="spd-btn px-1.5 py-1 rounded text-[11px] font-bold bg-slate-900 text-slate-300 border border-slate-700">50+</button>
+              <button type="button" onclick="setMinSpeedFilter(60)" data-spd="60" class="spd-btn px-1.5 py-1 rounded text-[11px] font-bold bg-slate-900 text-slate-300 border border-slate-700">60+</button>
+              <button type="button" onclick="setMinSpeedFilter(80)" data-spd="80" class="spd-btn px-1.5 py-1 rounded text-[11px] font-bold bg-slate-900 text-slate-300 border border-slate-700">80+</button>
+            </div>
+          </div>
+
           <!-- Toggles Rápidos -->
           <div class="space-y-2 pt-1 border-t border-slate-800">
             <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -225,6 +243,45 @@
           </div>
         </div>
       </aside>
+    </section>
+
+    <!-- ==================== TAB 1B: MOSAICO MULTI-CÁMARA EN VIVO ==================== -->
+    <section id="tab-mosaic" class="tab-section hidden space-y-4">
+      <div class="panel rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <h2 class="text-sm font-black text-white flex items-center gap-2">
+              <i class="fa-solid fa-grip text-cyan-400"></i>
+              <span>Mosaico Multi-Cámara IA + Radar de Velocidad en Vivo</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">Monitorea varias cámaras simultáneamente con detección YOLO, patentes LPR y velocidad vehicular (km/h) en tiempo real.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-lg overflow-hidden border border-slate-700 bg-slate-950">
+              <button type="button" onclick="setMosaicLayout(1)" data-mlay="1" class="mlay-btn px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:bg-slate-800">1×1</button>
+              <button type="button" onclick="setMosaicLayout(2)" data-mlay="2" class="mlay-btn px-2.5 py-1 text-[11px] font-bold bg-cyan-500 text-slate-950">2×2</button>
+              <button type="button" onclick="setMosaicLayout(3)" data-mlay="3" class="mlay-btn px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:bg-slate-800">3×3</button>
+            </div>
+            <button type="button" onclick="startSelectedMosaicCameras()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">
+              <i class="fa-solid fa-play mr-1"></i>Iniciar Seleccionadas
+            </button>
+            <button type="button" onclick="stopAllMosaicCameras()" class="px-3 py-1.5 rounded-lg bg-red-600/25 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/40 text-xs font-bold">
+              <i class="fa-solid fa-stop mr-1"></i>Detener Todas
+            </button>
+          </div>
+        </div>
+
+        <!-- Selector rápido de cámaras para el mosaico -->
+        <div id="mosaic-cam-selector" class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800"></div>
+      </div>
+
+      <!-- Grilla Multi-Cámara -->
+      <div id="mosaic-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      <div id="mosaic-empty" class="hidden panel rounded-xl p-10 text-center text-slate-400">
+        <i class="fa-solid fa-video-slash text-3xl text-slate-600 mb-2"></i>
+        <p class="text-sm font-bold text-slate-300">Selecciona una o más cámaras arriba para visualizarlas en el mosaico</p>
+        <p class="text-xs text-slate-500 mt-1">Requiere el Motor IA Local (<code>INICIAR_IA_CCTV.bat</code>) corriendo en el PC de la Central.</p>
+      </div>
     </section>
 
     <!-- ==================== TAB 2: CÁMARAS RTSP & LÍNEAS ==================== -->
@@ -270,12 +327,22 @@
               <h2 class="text-sm font-black text-white"><i class="fa-solid fa-draw-polygon text-amber-400 mr-1.5"></i>Editor de Línea de Cruce (IN / OUT)</h2>
               <p id="editor-cam-subtitle" class="text-[11px] text-slate-400">Selecciona una cámara a la izquierda y arrastra sobre la imagen para definir la línea virtual.</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <select id="line-mode-select" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white">
                 <option value="both">Bidireccional (IN + OUT)</option>
                 <option value="in">Solo Entrada (IN)</option>
                 <option value="out">Solo Salida (OUT)</option>
               </select>
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 bg-slate-950 border border-slate-700 rounded px-2 py-1" title="Distancia real visible en metros para calibrar velocidad">
+                <i class="fa-solid fa-ruler-horizontal text-cyan-400"></i>
+                <input id="line-cal-meters" type="number" min="5" max="120" step="1" value="25" class="w-11 bg-transparent text-white font-mono text-xs text-center outline-none" />
+                <span class="text-slate-400">m</span>
+              </label>
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 bg-slate-950 border border-slate-700 rounded px-2 py-1" title="Límite de velocidad en km/h para alerta visual en rojo">
+                <i class="fa-solid fa-gauge-high text-amber-400"></i>
+                <input id="line-speed-limit" type="number" min="20" max="150" step="5" value="50" class="w-11 bg-transparent text-white font-mono text-xs text-center outline-none" />
+                <span class="text-slate-400">km/h</span>
+              </label>
               <button onclick="saveCurrentLine()" class="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">
                 <i class="fa-solid fa-floppy-disk mr-1"></i>Guardar Línea
               </button>
@@ -476,9 +543,11 @@
     let ws = null;
     let camerasCache = [];
     let selectedCameraId = null;
-    let currentLine = { x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both' };
+    let currentLine = { x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both', cal_meters: 25, speed_limit: 50 };
     let isDrawingLine = false;
     let currentModalEvent = null;
+    let mosaicLayout = 2; // 1 = 1x1, 2 = 2x2, 3 = 3x3
+    let mosaicSelectedIds = [];
 
     const filters = {
       camera_id: 'ALL',
@@ -486,6 +555,7 @@
       color: 'ALL',
       direction: 'ALL',
       plate: '',
+      min_speed: 0,
       with_plate_only: false,
       watchlist_only: false,
     };
@@ -693,6 +763,11 @@
       });
       if (tab === 'dashboard') loadStats();
       if (tab === 'cameras') drawLineOverlay();
+      if (tab === 'mosaic') {
+        renderMosaicView();
+      } else {
+        clearMosaicStreams();
+      }
     }
 
     // ==================== FILTROS Y GALERÍA FORENSE ====================
@@ -732,12 +807,26 @@
       loadEvents();
     }
 
+    function setMinSpeedFilter(spd) {
+      filters.min_speed = Number(spd || 0);
+      const lbl = document.getElementById('f-speed-label');
+      if (lbl) lbl.textContent = filters.min_speed > 0 ? `≥ ${filters.min_speed} km/h` : 'Todas';
+      document.querySelectorAll('.spd-btn').forEach(b => {
+        const active = Number(b.dataset.spd) === filters.min_speed;
+        b.className = active
+          ? 'spd-btn px-1.5 py-1 rounded text-[11px] font-bold bg-amber-500 text-slate-950'
+          : 'spd-btn px-1.5 py-1 rounded text-[11px] font-bold bg-slate-900 text-slate-300 border border-slate-700';
+      });
+      loadEvents();
+    }
+
     function resetFilters() {
       document.getElementById('f-plate').value = '';
       document.getElementById('f-camera').value = 'ALL';
       document.getElementById('f-with-plate').checked = false;
       document.getElementById('f-watchlist-only').checked = false;
       filters.camera_id = 'ALL';
+      setMinSpeedFilter(0);
       setDirFilter('ALL');
       setVehicleFilter('ALL');
       setColorFilter('ALL');
@@ -752,6 +841,7 @@
       if (filters.color !== 'ALL') p.set('color', filters.color);
       if (filters.direction !== 'ALL') p.set('direction', filters.direction);
       if (plate) p.set('plate', plate);
+      if (filters.min_speed > 0) p.set('min_speed', String(filters.min_speed));
       if (document.getElementById('f-with-plate').checked) p.set('with_plate_only', 'true');
       if (document.getElementById('f-watchlist-only').checked) p.set('watchlist_only', 'true');
       return p;
@@ -774,6 +864,7 @@
           if (filters.color !== 'ALL' && ev.color !== filters.color) return false;
           if (filters.direction !== 'ALL' && ev.direction !== filters.direction) return false;
           if (plate && !(ev.plate || '').toUpperCase().includes(plate)) return false;
+          if (filters.min_speed > 0 && Number(ev.speed_kmh || 0) < filters.min_speed) return false;
           if (withPlate && !ev.plate) return false;
           if (wlOnly && !ev.watchlist_hit) return false;
           return true;
@@ -803,6 +894,11 @@
           : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-black">OUT</span>';
         const wlBorder = ev.watchlist_hit ? 'border-red-500 ring-2 ring-red-500/40' : 'border-slate-800 hover:border-cyan-500/60';
 
+        const spd = Number(ev.speed_kmh || 0);
+        const speedBadge = spd >= 4
+          ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded font-mono text-[10px] font-black ${spd >= 60 ? 'bg-red-600 text-white' : 'bg-slate-950/85 text-emerald-300 border border-emerald-500/40'}"><i class="fa-solid fa-gauge-high mr-0.5"></i>${Math.round(spd)} km/h</span>`
+          : '';
+
         return `
           <article onclick='openEvidenceModal(${JSON.stringify(ev).replace(/'/g, "&#39;")})'
             class="bg-slate-900 border ${wlBorder} rounded-xl overflow-hidden cursor-pointer transition group flex flex-col">
@@ -811,6 +907,7 @@
               <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-bold text-cyan-300">${Math.round((ev.confidence || 0) * 100)}%</span>
               ${ev.watchlist_hit ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black watchlist-pulse">ALERTA</span>' : ''}
               ${ev.plate_formatted ? `<span class="plate-badge absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[11px] font-black">${ev.plate_formatted}</span>` : ''}
+              ${speedBadge}
             </div>
             <div class="p-2.5 space-y-1 text-[11px]">
               <div class="flex items-center justify-between gap-1">
@@ -853,8 +950,10 @@
         pBox.classList.add('hidden');
       }
 
+      const evSpd = Number(ev.speed_kmh || 0);
       document.getElementById('ev-modal-meta').innerHTML = `
         <div class="flex justify-between"><span class="text-slate-400">Vehículo:</span><strong class="text-white">${VEHICLE_LABEL[ev.vehicle_type] || ev.vehicle_type} (${Math.round(ev.confidence*100)}%)</strong></div>
+        <div class="flex justify-between"><span class="text-slate-400">Velocidad IA:</span><strong class="font-mono ${evSpd >= 60 ? 'text-red-400' : 'text-emerald-300'}">${evSpd >= 4 ? Math.round(evSpd) + ' km/h' : 'Sin medición'}</strong></div>
         <div class="flex justify-between"><span class="text-slate-400">Color IA:</span><strong class="text-white uppercase">${ev.color} (${Math.round((ev.color_conf||0)*100)}%)</strong></div>
         <div class="flex justify-between"><span class="text-slate-400">Dirección:</span><strong class="${ev.direction==='IN'?'text-emerald-400':'text-amber-400'}">${ev.direction}</strong></div>
         <div class="flex justify-between"><span class="text-slate-400">Formato Chile:</span><strong class="text-cyan-300">${ev.plate ? (ev.plate_valid_cl ? 'Válido ✓' : 'Parcial') : 'Sin lectura'}</strong></div>
@@ -875,6 +974,7 @@
         `📍 Cámara: ${e.camera_name || e.camera_id}`,
         `🕒 Fecha/Hora: ${e.created_at}`,
         `🚗 Vehículo: ${(VEHICLE_LABEL[e.vehicle_type] || e.vehicle_type).toUpperCase()} | Color: ${(e.color || '').toUpperCase()} | Sentido: ${e.direction}`,
+        Number(e.speed_kmh || 0) >= 4 ? `🏎️ Velocidad estimada: ${Math.round(Number(e.speed_kmh))} km/h` : '',
         `🪪 Patente: ${e.plate_formatted || e.plate || 'No legible'}`,
         e.watchlist_hit ? `🚨 ALERTA LISTA NEGRA: ${e.watchlist_note}` : ''
       ].filter(Boolean).join('\n');
@@ -885,9 +985,9 @@
     function exportCsv() {
       if (demoMode || cloudMode) {
         const rows = demoMode ? DEMO_EVENTS : cloudEventsCache;
-        const header = 'ID,Fecha_Hora,Camara,Vehiculo,Direccion,Color,Patente,Alerta_Lista_Negra\n';
+        const header = 'ID,Fecha_Hora,Camara,Vehiculo,Direccion,Velocidad_kmh,Color,Patente,Alerta_Lista_Negra\n';
         const body = rows.map(e =>
-          [e.id, e.created_at, `"${(e.camera_name || e.camera_id || '').replace(/"/g, '""')}"`, e.vehicle_type, e.direction, e.color, e.plate_formatted || e.plate || '', e.watchlist_hit ? 'SI' : 'NO'].join(',')
+          [e.id, e.created_at, `"${(e.camera_name || e.camera_id || '').replace(/"/g, '""')}"`, e.vehicle_type, e.direction, Number(e.speed_kmh || 0).toFixed(1), e.color, e.plate_formatted || e.plate || '', e.watchlist_hit ? 'SI' : 'NO'].join(',')
         ).join('\n');
         const blob = new Blob(['\ufeff' + header + body], { type: 'text/csv;charset=utf-8;' });
         const a = document.createElement('a');
@@ -962,6 +1062,194 @@
       if (!selectedCameraId && camerasCache.length) {
         selectCameraForEditor(camerasCache[0].id);
       }
+
+      // Actualizar badge de cámaras activas en pestaña Mosaico Multi-Cámara
+      const runningCount = camerasCache.filter(c => c.runtime && c.runtime.running).length;
+      const mBadge = document.getElementById('mosaic-active-badge');
+      if (mBadge) {
+        mBadge.textContent = runningCount;
+        mBadge.classList.toggle('hidden', runningCount === 0);
+      }
+      if (!mosaicSelectedIds.length && camerasCache.length) {
+        const runningIds = camerasCache.filter(c => c.runtime && c.runtime.running).map(c => c.id);
+        mosaicSelectedIds = runningIds.length ? runningIds.slice(0, 9) : camerasCache.slice(0, 4).map(c => c.id);
+      }
+      if (!document.getElementById('tab-mosaic').classList.contains('hidden')) {
+        renderMosaicSelector();
+        updateMosaicStatusLabels();
+      }
+    }
+
+    // ==================== MOSAICO MULTI-CÁMARA EN VIVO ====================
+    function setMosaicLayout(cols) {
+      mosaicLayout = Number(cols) || 2;
+      document.querySelectorAll('.mlay-btn').forEach(b => {
+        const active = Number(b.dataset.mlay) === mosaicLayout;
+        b.className = active
+          ? 'mlay-btn px-2.5 py-1 text-[11px] font-bold bg-cyan-500 text-slate-950'
+          : 'mlay-btn px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:bg-slate-800';
+      });
+      const grid = document.getElementById('mosaic-grid');
+      if (grid) {
+        if (mosaicLayout === 1) grid.className = 'grid grid-cols-1 gap-3';
+        else if (mosaicLayout === 3) grid.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3';
+        else grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3';
+      }
+    }
+
+    function toggleMosaicCamera(camId) {
+      if (mosaicSelectedIds.includes(camId)) {
+        mosaicSelectedIds = mosaicSelectedIds.filter(id => id !== camId);
+      } else {
+        if (mosaicSelectedIds.length >= 9) {
+          alert('Máximo 9 cámaras simultáneas en el mosaico.');
+          return;
+        }
+        mosaicSelectedIds.push(camId);
+      }
+      renderMosaicView();
+    }
+
+    function renderMosaicSelector() {
+      const wrap = document.getElementById('mosaic-cam-selector');
+      if (!wrap) return;
+      if (!camerasCache.length) {
+        wrap.innerHTML = '<span class="text-xs text-slate-500">Sin cámaras registradas. Importa go2rtc.yaml en la pestaña Cámaras RTSP.</span>';
+        return;
+      }
+      wrap.innerHTML = camerasCache.map(c => {
+        const sel = mosaicSelectedIds.includes(c.id);
+        const run = !!(c.runtime && c.runtime.running);
+        return `
+          <button type="button" onclick="toggleMosaicCamera('${c.id}')"
+            class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition flex items-center gap-1.5 ${sel ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400' : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-600'}">
+            <span class="w-2 h-2 rounded-full ${run ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+            <span>${c.id}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function clearMosaicStreams() {
+      document.querySelectorAll('#mosaic-grid img[data-mjpeg-cam]').forEach(img => {
+        img.src = '';
+      });
+    }
+
+    function updateMosaicStatusLabels() {
+      camerasCache.forEach(c => {
+        const el = document.getElementById('mosaic-fps-' + c.id);
+        if (!el) return;
+        const rt = c.runtime || {};
+        el.textContent = rt.running ? `● ${rt.fps || 0} FPS` : '○ Detenida';
+        el.className = rt.running ? 'text-[10px] font-mono font-bold text-emerald-400' : 'text-[10px] font-mono text-slate-500';
+      });
+    }
+
+    function renderMosaicView() {
+      renderMosaicSelector();
+      setMosaicLayout(mosaicLayout);
+      const grid = document.getElementById('mosaic-grid');
+      const empty = document.getElementById('mosaic-empty');
+      if (!grid) return;
+
+      const selectedCams = mosaicSelectedIds
+        .map(id => camerasCache.find(c => c.id === id))
+        .filter(Boolean);
+
+      if (!selectedCams.length) {
+        grid.innerHTML = '';
+        empty?.classList.remove('hidden');
+        return;
+      }
+      empty?.classList.add('hidden');
+
+      grid.innerHTML = selectedCams.map(c => {
+        const rt = c.runtime || {};
+        const running = !!rt.running;
+        const lim = Number((c.line && c.line.speed_limit) || 50);
+        const streamSrc = (!demoMode && !cloudMode && running)
+          ? `${API_URL}/api/cameras/${encodeURIComponent(c.id)}/mjpeg?t=${Date.now()}`
+          : '';
+        return `
+          <div id="mosaic-tile-${c.id}" class="panel rounded-xl overflow-hidden flex flex-col border ${running ? 'border-emerald-500/40' : 'border-slate-800'}">
+            <div class="px-3 py-2 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-black text-white truncate">${c.name}</p>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span id="mosaic-fps-${c.id}" class="${running ? 'text-[10px] font-mono font-bold text-emerald-400' : 'text-[10px] font-mono text-slate-500'}">${running ? `● ${rt.fps || 0} FPS` : '○ Detenida'}</span>
+                  <span class="text-[10px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-1.5 rounded">Lím ${lim} km/h</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openCamInEditorFromMosaic('${c.id}')" title="Calibrar línea y velocidad" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-bold">
+                  <i class="fa-solid fa-sliders"></i>
+                </button>
+                <button type="button" onclick="toggleMosaicTileFullscreen('${c.id}')" title="Pantalla completa" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold">
+                  <i class="fa-solid fa-expand"></i>
+                </button>
+                ${running
+                  ? `<button type="button" onclick="toggleMosaicSingle('${c.id}', false)" class="px-2 py-1 rounded bg-red-600/25 hover:bg-red-600 text-red-300 hover:text-white text-[10px] font-bold"><i class="fa-solid fa-stop"></i></button>`
+                  : `<button type="button" onclick="toggleMosaicSingle('${c.id}', true)" class="px-2 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white text-[10px] font-bold"><i class="fa-solid fa-play"></i></button>`
+                }
+              </div>
+            </div>
+            <div class="relative aspect-video bg-slate-950 flex items-center justify-center overflow-hidden">
+              ${streamSrc
+                ? `<img data-mjpeg-cam="${c.id}" src="${streamSrc}" class="w-full h-full object-contain" alt="${c.name}" />`
+                : `<div class="text-center p-4 text-slate-500 text-xs">
+                     <i class="fa-solid fa-video-slash text-2xl mb-1.5 text-slate-700"></i>
+                     <p class="font-bold text-slate-400">${cloudMode ? 'Stream en vivo disponible en Motor IA Local (PC)' : 'Cámara detenida'}</p>
+                     ${(!cloudMode && !demoMode) ? `<button type="button" onclick="toggleMosaicSingle('${c.id}', true)" class="mt-2 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black"><i class="fa-solid fa-play mr-1"></i>Iniciar Analítica IA</button>` : ''}
+                   </div>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function toggleMosaicSingle(camId, start) {
+      await toggleCameraWorker(camId, start);
+      renderMosaicView();
+    }
+
+    async function startSelectedMosaicCameras() {
+      if (demoMode || cloudMode) {
+        alert('Conecta el Motor IA Local (INICIAR_IA_CCTV.bat) para iniciar múltiples cámaras RTSP en vivo.');
+        return;
+      }
+      if (!mosaicSelectedIds.length) { alert('Selecciona al menos una cámara arriba.'); return; }
+      await fetch(`${API_URL}/api/cameras/start-batch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ camera_ids: mosaicSelectedIds }),
+      });
+      await loadCameras();
+      renderMosaicView();
+    }
+
+    async function stopAllMosaicCameras() {
+      if (demoMode || cloudMode) return;
+      clearMosaicStreams();
+      await fetch(`${API_URL}/api/cameras/stop-all`, { method: 'POST' });
+      await loadCameras();
+      renderMosaicView();
+    }
+
+    function openCamInEditorFromMosaic(camId) {
+      switchTab('cameras');
+      selectCameraForEditor(camId);
+    }
+
+    function toggleMosaicTileFullscreen(camId) {
+      const tile = document.getElementById('mosaic-tile-' + camId);
+      if (!tile) return;
+      if (document.fullscreenElement === tile) {
+        document.exitFullscreen?.();
+      } else {
+        tile.requestFullscreen?.();
+      }
     }
 
     let livePreviewTimer = null;
@@ -1015,8 +1303,12 @@
       selectedCameraId = camId;
       const cam = camerasCache.find(c => c.id === camId);
       if (!cam) return;
-      currentLine = Object.assign({ x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both' }, cam.line || {});
+      currentLine = Object.assign({ x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both', cal_meters: 25, speed_limit: 50 }, cam.line || {});
       document.getElementById('line-mode-select').value = currentLine.mode || 'both';
+      const calEl = document.getElementById('line-cal-meters');
+      const limEl = document.getElementById('line-speed-limit');
+      if (calEl) calEl.value = currentLine.cal_meters || 25;
+      if (limEl) limEl.value = currentLine.speed_limit || 50;
       document.getElementById('editor-cam-subtitle').textContent = `Editando: ${cam.name}`;
 
       const img = document.getElementById('editor-stream-img');
@@ -1061,9 +1353,9 @@
       }
     }
 
-    // Refrescar estado y FPS de cámaras en vivo cada 4 segundos
+    // Refrescar estado y FPS de cámaras en vivo cada 4 segundos (pestañas Cámaras y Mosaico)
     setInterval(() => {
-      if (!demoMode && !document.getElementById('tab-cameras').classList.contains('hidden')) {
+      if (!demoMode && (!document.getElementById('tab-cameras').classList.contains('hidden') || !document.getElementById('tab-mosaic').classList.contains('hidden'))) {
         loadCameras();
       }
     }, 4000);
@@ -1167,10 +1459,12 @@
     async function saveCurrentLine() {
       if (!selectedCameraId) return;
       currentLine.mode = document.getElementById('line-mode-select').value;
+      currentLine.cal_meters = Math.max(5, Math.min(120, Number(document.getElementById('line-cal-meters')?.value || 25)));
+      currentLine.speed_limit = Math.max(20, Math.min(150, Number(document.getElementById('line-speed-limit')?.value || 50)));
       if (demoMode) {
         const c = DEMO_CAMERAS.find(x => x.id === selectedCameraId);
         if (c) c.line = { ...currentLine };
-        alert('Línea guardada (Modo Demo).');
+        alert('Línea y calibración de velocidad guardadas (Modo Demo).');
         return;
       }
       await fetch(`${API_URL}/api/cameras/${selectedCameraId}/line`, {
@@ -1178,7 +1472,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(currentLine),
       });
-      alert('Línea de conteo guardada en la cámara ' + selectedCameraId);
+      await loadCameras();
+      alert(`Línea y calibración (${currentLine.cal_meters}m / Lím ${currentLine.speed_limit} km/h) guardadas en ${selectedCameraId}`);
     }
 
     // ==================== ANÁLISIS VIDEO MP4 ====================

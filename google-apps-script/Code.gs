@@ -5177,7 +5177,8 @@ function apiSaveIaEvent(ss, payload) {
     ev.watchlist_hit ? "SI" : "NO",
     String(ev.watchlist_note || ""),
     cropUrl,
-    plateCropUrl
+    plateCropUrl,
+    Number(ev.speed_kmh || 0)
   ]);
 
   // Si coincide con Lista Negra, registrar también alerta P1 en CENCO_Alertas_CCTV
@@ -5217,7 +5218,8 @@ function apiGetIaEventos(params) {
   const lastRow = sheet.getLastRow();
   const maxRows = Math.min(lastRow - 1, 300);
   const startRow = Math.max(2, lastRow - maxRows + 1);
-  const rows = sheet.getRange(startRow, 1, lastRow - startRow + 1, 17).getValues();
+  const maxCols = Math.min(Math.max(sheet.getLastColumn(), 17), 18);
+  const rows = sheet.getRange(startRow, 1, lastRow - startRow + 1, maxCols).getValues();
 
   const items = [];
   const by_vehicle = {};
@@ -5262,6 +5264,7 @@ function apiGetIaEventos(params) {
       crop_url: String(r[15] || ""),
       frame_url: String(r[15] || ""),
       plate_crop_url: String(r[16] || ""),
+      speed_kmh: Number(r.length > 17 ? (r[17] || 0) : 0),
       source_type: "cloud"
     };
     items.push(ev);
