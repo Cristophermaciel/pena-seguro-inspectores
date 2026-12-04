@@ -5138,7 +5138,8 @@ function apiSaveIaEvent(ss, payload) {
     sheet = ss.getSheetByName(SHEETS.IA_ANALITICA);
   }
   const ev = payload.event || payload;
-  const nowStr = ev.created_at || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+  const nowStrRaw = ev.created_at || Utilities.formatDate(new Date(), "America/Santiago", "yyyy-MM-dd HH:mm:ss");
+  const nowStr = String(nowStrRaw || "").replace(/^'+/, "").trim();
   const evId = String(ev.id || ("IA-" + Date.now()));
 
   let cropUrl = "";
@@ -5157,9 +5158,11 @@ function apiSaveIaEvent(ss, payload) {
     }
   }
 
+  // Guardar fecha/hora con apóstrofe inicial para que Google Sheets la conserve como texto literal
+  // y NO la desfase por diferencia de zona horaria entre la planilla y Apps Script
   sheet.appendRow([
     evId,
-    nowStr,
+    "'" + nowStr,
     String(ev.camera_id || ""),
     String(ev.camera_name || ev.camera_id || ""),
     String(ev.vehicle_type || "auto"),
@@ -5225,12 +5228,15 @@ function apiGetIaEventos(params) {
   let total_plates = 0;
   let total_watchlist = 0;
 
+  const sheetTz = ss.getSpreadsheetTimeZone() || "UTC";
   for (let i = rows.length - 1; i >= 0; i--) {
     const r = rows[i];
     if (!r[0] && !r[2]) continue;
+    // Usar la zona horaria de la planilla (sheetTz) al formatear celdas Date existentes
+    // para respetar la hora exacta de Chile con que fue escrita cada fila (evita desfase de -3h)
     const createdStr = r[1] instanceof Date
-      ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss")
-      : String(r[1] || "");
+      ? Utilities.formatDate(r[1], sheetTz, "yyyy-MM-dd HH:mm:ss")
+      : String(r[1] || "").replace(/^'+/, "").trim();
     const veh = String(r[4] || "auto");
     const dir = String(r[6] || "IN");
     const col = String(r[7] || "desconocido");
