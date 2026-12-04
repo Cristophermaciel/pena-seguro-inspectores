@@ -16554,11 +16554,12 @@
                     }).join('')}</div>`
                     : `<div class="cad-muted text-[11px]">${escCcHtml(s.puesto || 'Central Peña Seguro — Despacho Radial')}</div>`;
 
+                const safeShiftId = String(s.turnoCencoId || '').replace(/'/g, "\\'");
                 const pdfCell = isOpen
                     ? `<span class="text-[10px] cad-muted italic">En curso</span>`
                     : ((s.pdfUrl && s.pdfUrl.startsWith('http'))
-                        ? `<a href="${s.pdfUrl}" target="_blank" rel="noopener" title="Abrir PDF oficial en Drive" class="inline-flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> PDF Drive</a>`
-                        : `<button type="button" onclick="generateCencoShiftPDF(${JSON.stringify(s).replace(/"/g, '&quot;')}, true)" title="Descargar PDF del turno" class="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/40 text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> PDF</button>`
+                        ? `<div class="inline-flex items-center gap-1"><a href="${s.pdfUrl}" target="_blank" rel="noopener" title="Abrir PDF oficial en Drive" class="inline-flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> Drive</a><button type="button" onclick="downloadCencoShiftPdfById('${safeShiftId}')" title="Generar y descargar Informe Completo PDF actualizado (con bitácora e imágenes)" class="inline-flex items-center gap-1 bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-[11px] font-bold px-2 py-1.5 rounded-md"><i class="fa-solid fa-download"></i></button></div>`
+                        : `<button type="button" onclick="downloadCencoShiftPdfById('${safeShiftId}')" title="Descargar Informe Completo PDF del turno (con bitácora e imágenes)" class="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/40 text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> PDF</button>`
                     );
 
                 return `
@@ -17448,10 +17449,13 @@
             return y + boxH + 5;
         }
 
-        function generateCencoShiftPDF(shiftObj, autoDownload = true) {
+        async function generateCencoShiftPDF(shiftObj, autoDownload = true) {
             if (!window.jspdf || !window.jspdf.jsPDF) {
                 showToast('Librería PDF cargando, intente nuevamente', 'bg-amber-600');
                 return null;
+            }
+            if (autoDownload) {
+                showToast('Generando Informe Final de Turno PDF (con bitácora completa e imágenes)...', 'bg-blue-700');
             }
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
@@ -17631,7 +17635,7 @@
                 if (Number(u.kmInicio || 0) > 0) rec.kmInicio = Number(u.kmInicio);
                 if (u.origen === 'AUTO_CHECKLIST') {
                     rec.hizoChecklist = true;
-                    rec.estadoChecklist = '✓ Realizado (App)';
+                    rec.estadoChecklist = 'Realizado (App)';
                 } else {
                     rec.estadoChecklist = 'Manual CENCO';
                 }
@@ -17653,7 +17657,7 @@
                 const isMan = String(sh.turnoId || '').toUpperCase().startsWith('MAN-') || String(sh.estadoChecklist || '').toLowerCase().includes('manual');
                 if (!isMan) {
                     rec.hizoChecklist = true;
-                    rec.estadoChecklist = sh.estadoChecklist ? `✓ ${sh.estadoChecklist}` : '✓ Realizado (App)';
+                    rec.estadoChecklist = sh.estadoChecklist ? String(sh.estadoChecklist).replace(/[✓✔✅]/g, '').trim() : 'Realizado (App)';
                 }
                 if (Number(sh.kmInicial || 0) > 0 && !rec.kmInicio) rec.kmInicio = Number(sh.kmInicial);
                 if (Number(sh.kmTermino || 0) > 0) rec.kmTermino = Number(sh.kmTermino);
@@ -17776,23 +17780,358 @@
             if (curY + splitNov.length * 4.5 > 255) { doc.addPage(); curY = 18; }
             doc.text(splitNov, 15, curY + 2);
 
-            // ===== 7. BITÁCORA DETALLADA DE PROCEDIMIENTOS CAD =====
-            const yBitStart = curY + 6 + (splitNov.length * 4.3);
-            curY = _drawPdfSectionTitle(doc, `7. BITÁCORA DE PROCEDIMIENTOS CAD (${incidents.length})`, yBitStart);
-            doc.autoTable({
-                startY: curY, theme: 'striped', styles: { fontSize: 7.0, cellPadding: 1.6 },
-                headStyles: { fillColor: [15, 23, 42], textColor: 255 },
-                head: [['Folio', 'Hora', 'Origen', 'Categoría', 'Cuad.', 'Dirección', 'Móvil', 'Estado', 'Fotos']],
-                body: incidents.length > 0
-                    ? incidents.slice(0, 60).map(i => [
-                        i.folioId, String(i.fechaIngreso || '').slice(-8), i.origen, i.categoria, i.cuadrante,
-                        String(i.direccion || '').slice(0, 30), i.movilesAsignados || '-', String(i.estado || '').replace(/_/g, ' '), (i.imagenes || []).length
-                    ])
-                    : [['-', '-', '-', 'Sin procedimientos registrados en este turno', '-', '-', '-', '-', '0']]
+            // Helpers para normalizar texto PDF (WinAnsi/Helvetica estricto — evita desbordes por emojis/UTF-16)
+            const _cleanPdfText = (val) => {
+                return String(val ?? '')
+                    .replace(/\r\n?/g, '\n')
+                    .replace(/→/g, '->')
+                    .replace(/←/g, '<-')
+                    .replace(/[—–]/g, '-')
+                    .replace(/[“”]/g, '"')
+                    .replace(/[‘’]/g, "'")
+                    .replace(/…/g, '...')
+                    .replace(/•/g, '-')
+                    .replace(/[✓✔✅]/g, 'OK ')
+                    .replace(/[❌✖]/g, 'X ')
+                    .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '')
+                    .split('\n')
+                    .map(line => line.replace(/[ \t]{2,}/g, ' ').trim())
+                    .join('\n')
+                    .replace(/\n{3,}/g, '\n\n')
+                    .trim();
+            };
+            const _formatPdfDateTime = (fechaStr) => {
+                const raw = String(fechaStr || '').trim();
+                if (!raw) return { dateStr: '-', timeStr: '-', fullStr: '-' };
+                // Si viene en formato JS Date.toString() ej. "Thu Dec 03 2026 21:36:51 GMT-0300 (...)"
+                if (/^[A-Za-z]{3}\s+[A-Za-z]{3}\s+\d{1,2}\s+\d{4}/.test(raw) || /^\d{4}-\d{2}-\d{2}T/.test(raw)) {
+                    const d = new Date(raw);
+                    if (!isNaN(d.getTime())) {
+                        const dd = String(d.getDate()).padStart(2, '0');
+                        const mm = String(d.getMonth() + 1).padStart(2, '0');
+                        const yyyy = d.getFullYear();
+                        const hh = String(d.getHours()).padStart(2, '0');
+                        const mi = String(d.getMinutes()).padStart(2, '0');
+                        return { dateStr: `${dd}-${mm}-${yyyy}`, timeStr: `${hh}:${mi}`, fullStr: `${dd}-${mm}-${yyyy} ${hh}:${mi}` };
+                    }
+                }
+                const dateMatch = raw.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/) || raw.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+                let dateStr = raw;
+                if (dateMatch) {
+                    if (dateMatch[1].length === 4) {
+                        dateStr = `${dateMatch[3].padStart(2, '0')}-${dateMatch[2].padStart(2, '0')}-${dateMatch[1]}`;
+                    } else {
+                        dateStr = `${dateMatch[1].padStart(2, '0')}-${dateMatch[2].padStart(2, '0')}-${dateMatch[3]}`;
+                    }
+                }
+                const timeMatch = raw.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(a\.?\s*m\.?|p\.?\s*m\.?))?/i);
+                let timeStr = '-';
+                if (timeMatch) {
+                    let h = parseInt(timeMatch[1], 10);
+                    const m = timeMatch[2];
+                    const ampm = (timeMatch[4] || '').toLowerCase().replace(/[\s\.]/g, '');
+                    if (ampm === 'pm' && h < 12) h += 12;
+                    if (ampm === 'am' && h === 12) h = 0;
+                    timeStr = `${String(h).padStart(2, '0')}:${m}`;
+                }
+                const fullStr = (dateStr !== raw && timeStr !== '-') ? `${dateStr} ${timeStr}` : _cleanPdfText(raw);
+                return { dateStr, timeStr, fullStr };
+            };
+            const _parseIncHistorial = (inc) => {
+                if (!inc) return [];
+                if (Array.isArray(inc.historial)) return inc.historial.filter(Boolean);
+                if (typeof inc.historial === 'string' && inc.historial.trim()) {
+                    try {
+                        const parsed = JSON.parse(inc.historial);
+                        return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+                    } catch (ignore) { return []; }
+                }
+                return [];
+            };
+            const _parseIncImagenes = (inc) => {
+                if (!inc) return [];
+                const raw = inc.imagenes;
+                if (Array.isArray(raw)) {
+                    return raw.map(x => (typeof x === 'string' ? x.trim() : String(x?.url || x?.dataUrl || '').trim())).filter(Boolean);
+                }
+                if (typeof raw === 'string' && raw.trim()) {
+                    const s = raw.trim();
+                    if (s.startsWith('[')) {
+                        try {
+                            const parsed = JSON.parse(s);
+                            if (Array.isArray(parsed)) return parsed.map(x => String(x || '').trim()).filter(Boolean);
+                        } catch (ignore) {}
+                    }
+                    if (s.startsWith('data:image/')) return [s];
+                    return s.split(/[\|\n;]+/).map(x => x.trim()).filter(Boolean);
+                }
+                return [];
+            };
+            const _splitPdfDateTime = _formatPdfDateTime;
+
+            // Ordenar cronológicamente ascendente los procedimientos del turno
+            const orderedIncidents = incidents.slice().sort((a, b) => {
+                const ta = (typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(a?.fechaIngreso) : 0) || Number(a?._localCreatedMs || 0);
+                const tb = (typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(b?.fechaIngreso) : 0) || Number(b?._localCreatedMs || 0);
+                return ta - tb;
             });
 
+            // ===== 7. RESUMEN GENERAL DE PROCEDIMIENTOS CAD =====
+            const yBitStart = curY + 6 + (splitNov.length * 4.3);
+            curY = _drawPdfSectionTitle(doc, `7. RESUMEN DE PROCEDIMIENTOS CAD DEL TURNO (${orderedIncidents.length})`, yBitStart);
+            doc.autoTable({
+                startY: curY, theme: 'striped', styles: { fontSize: 6.9, cellPadding: 1.5, overflow: 'linebreak' },
+                headStyles: { fillColor: [15, 23, 42], textColor: 255 },
+                head: [['Folio', 'Fecha / Hora', 'Origen', 'Categoría', 'Cuad.', 'Dirección', 'Móvil', 'Estado', 'Bit.', 'Fotos']],
+                body: orderedIncidents.length > 0
+                    ? orderedIncidents.map(i => {
+                        const dt = _splitPdfDateTime(i.fechaIngreso);
+                        const histCount = _parseIncHistorial(i).length;
+                        const imgCount = _parseIncImagenes(i).length;
+                        return [
+                            _cleanPdfText(i.folioId || '-'),
+                            dt.fullStr,
+                            _cleanPdfText(i.origen || '-'),
+                            _cleanPdfText(i.categoria || '-'),
+                            _cleanPdfText(i.cuadrante || '-'),
+                            _cleanPdfText(i.direccion || '-').slice(0, 34),
+                            _cleanPdfText(i.movilesAsignados || '-'),
+                            _cleanPdfText(String(i.estado || '-').replace(/_/g, ' ')),
+                            String(histCount),
+                            String(imgCount)
+                        ];
+                    })
+                    : [['-', '-', '-', 'Sin procedimientos registrados en este turno', '-', '-', '-', '-', '0', '0']],
+                columnStyles: {
+                    0: { cellWidth: 20 },
+                    1: { cellWidth: 24 },
+                    4: { cellWidth: 12 },
+                    8: { cellWidth: 9, halign: 'center' },
+                    9: { cellWidth: 10, halign: 'center' }
+                }
+            });
+
+            // ===== 8. INFORME DETALLADO DE PROCEDIMIENTOS, BITÁCORA Y EVIDENCIAS FOTOGRÁFICAS =====
+            let curDetailY = doc.lastAutoTable.finalY + 9;
+            curDetailY = _drawPdfSectionTitle(doc, `8. INFORME DETALLADO DE PROCEDIMIENTOS, BITÁCORA E IMÁGENES (${orderedIncidents.length})`, curDetailY);
+
+            let totalShiftPhotos = 0;
+            if (orderedIncidents.length === 0) {
+                doc.setFont('helvetica', 'italic');
+                doc.setFontSize(8.5);
+                doc.setTextColor(100, 116, 139);
+                doc.text('No se registraron procedimientos durante este turno.', 15, curDetailY + 3);
+                curDetailY += 10;
+            } else {
+                // Precargar todas las imágenes de los procedimientos del turno en paralelo (con caché por URL)
+                const imgCache = new Map();
+                const allUniqueUrls = [];
+                orderedIncidents.forEach(inc => {
+                    _parseIncImagenes(inc).forEach(u => {
+                        if (u && !imgCache.has(u)) {
+                            imgCache.set(u, null);
+                            allUniqueUrls.push(u);
+                        }
+                    });
+                });
+                if (allUniqueUrls.length > 0) {
+                    const loadedList = await Promise.all(
+                        allUniqueUrls.map(u => _loadImageAsJpegDataUrlForPdf(u, 640, 0.76))
+                    );
+                    allUniqueUrls.forEach((u, idx) => imgCache.set(u, loadedList[idx]));
+                }
+
+                let needTableHeader = true;
+                for (let pIdx = 0; pIdx < orderedIncidents.length; pIdx++) {
+                    const inc = orderedIncidents[pIdx];
+                    const dt = _splitPdfDateTime(inc.fechaIngreso);
+                    const hist = _parseIncHistorial(inc);
+                    const imgs = _parseIncImagenes(inc);
+                    totalShiftPhotos += imgs.length;
+
+                    const estadoClean = _cleanPdfText(String(inc.estado || '-').replace(/_/g, ' '));
+                    const contactoParts = [];
+                    if (inc.denunciante) contactoParts.push(_cleanPdfText(inc.denunciante));
+                    if (inc.telefono) contactoParts.push(`Tel: ${_cleanPdfText(inc.telefono)}`);
+                    const contactoStr = contactoParts.length > 0 ? contactoParts.join(' - ') : 'No registrado';
+
+                    const detailLines = [];
+                    detailLines.push(`Procedimiento: ${_cleanPdfText(inc.folioId || '-')}   |   Estado: ${estadoClean}${inc.prioridad ? `   |   Prioridad: ${_cleanPdfText(inc.prioridad)}` : ''}`);
+                    detailLines.push(`Fecha y Hora Ingreso: ${dt.fullStr}`);
+                    detailLines.push(`Dirección: ${_cleanPdfText(inc.direccion || '-')}${inc.cuadrante ? `   |   Cuadrante: ${_cleanPdfText(inc.cuadrante)}` : ''}`);
+                    detailLines.push(`Contacto: ${contactoStr}`);
+                    detailLines.push(`Origen: ${_cleanPdfText(inc.origen || '-')}   |   Móvil(es): ${_cleanPdfText(inc.movilesAsignados || 'Sin asignar')}`);
+                    const opLineParts = [];
+                    if (inc.ingresadoPor) opLineParts.push(`Operador: ${_cleanPdfText(inc.ingresadoPor)}`);
+                    if (inc.despachador && inc.despachador !== inc.ingresadoPor) opLineParts.push(`Despachador: ${_cleanPdfText(inc.despachador)}`);
+                    if (opLineParts.length > 0) detailLines.push(opLineParts.join('   |   '));
+                    detailLines.push(`Descripción: ${_cleanPdfText(inc.detalle || 'Sin descripción registrada.')}`);
+
+                    if (hist.length > 0) {
+                        detailLines.push(`Bitácora (${hist.length} registro${hist.length === 1 ? '' : 's'}):`);
+                        hist.forEach(h => {
+                            const hFecha = _formatPdfDateTime(h.fecha).fullStr;
+                            const hUser = _cleanPdfText(h.usuario || 'Operador');
+                            const hRol = h.rol ? ` (${_cleanPdfText(String(h.rol).replace('CENCO_', ''))})` : '';
+                            const hAcc = _cleanPdfText(h.accion || '-');
+                            const hEdit = h.editadoPor ? ` [Editado por ${_cleanPdfText(h.editadoPor)}${h.fechaEdicion ? ' el ' + _formatPdfDateTime(h.fechaEdicion).fullStr : ''}]` : '';
+                            detailLines.push(`  - ${hFecha} | ${hUser}${hRol}: ${hAcc}${hEdit}`);
+                        });
+                    } else {
+                        detailLines.push('Bitácora: Sin eventos adicionales registrados.');
+                    }
+
+                    if (inc.resolucion) {
+                        detailLines.push(`Resolución de Cierre: ${_cleanPdfText(inc.resolucion)}`);
+                    }
+
+                    const tiemposParts = [];
+                    if (inc.horaDespacho) tiemposParts.push(`Despacho: ${_formatPdfDateTime(inc.horaDespacho).fullStr}`);
+                    if (inc.horaArribo) tiemposParts.push(`Arribo: ${_formatPdfDateTime(inc.horaArribo).fullStr}`);
+                    if (inc.horaCierre) tiemposParts.push(`Término: ${_formatPdfDateTime(inc.horaCierre).fullStr}`);
+                    if (tiemposParts.length > 0) {
+                        detailLines.push(tiemposParts.join('   |   '));
+                    }
+                    if (imgs.length > 0) {
+                        detailLines.push(`Evidencias Fotográficas: ${imgs.length} imagen(es) adjunta(s) a continuación.`);
+                    }
+
+                    const catCellText = [
+                        _cleanPdfText(inc.categoria || 'Sin categoría'),
+                        inc.subcategoria ? `(${_cleanPdfText(inc.subcategoria)})` : ''
+                    ].filter(Boolean).join('\n');
+
+                    const horaFechaCellText = `${dt.dateStr}\n${dt.timeStr !== '-' ? dt.timeStr + ' hrs' : '-'}\n[${estadoClean}]`;
+
+                    if (curDetailY > 246) {
+                        doc.addPage();
+                        curDetailY = 18;
+                        needTableHeader = true;
+                    }
+
+                    const tableOpts = {
+                        startY: curDetailY,
+                        theme: 'grid',
+                        tableWidth: 187,
+                        margin: { left: 14, right: 14 },
+                        styles: {
+                            fontSize: 7.5,
+                            cellPadding: 2.2,
+                            overflow: 'linebreak',
+                            textColor: [15, 23, 42],
+                            lineColor: [100, 116, 139],
+                            lineWidth: 0.25,
+                            valign: 'top'
+                        },
+                        headStyles: {
+                            fillColor: [147, 197, 253],
+                            textColor: [15, 23, 42],
+                            fontStyle: 'bold',
+                            halign: 'center',
+                            valign: 'middle',
+                            lineColor: [30, 41, 59],
+                            lineWidth: 0.3
+                        },
+                        columnStyles: {
+                            0: { cellWidth: 27, halign: 'center', valign: 'middle', fontStyle: 'bold', fontSize: 7.2 },
+                            1: { cellWidth: 35, halign: 'center', valign: 'middle', fontSize: 7.3 },
+                            2: { cellWidth: 125, halign: 'left', fontSize: 7.4 }
+                        },
+                        body: [[horaFechaCellText, catCellText, detailLines.join('\n')]]
+                    };
+                    if (needTableHeader) {
+                        tableOpts.head = [['Fecha / Hora', 'Categoría', 'Detalle del Procedimiento y Bitácora']];
+                    }
+                    doc.autoTable(tableOpts);
+                    curDetailY = doc.lastAutoTable.finalY;
+                    needTableHeader = false;
+
+                    // Renderizar evidencias fotográficas inmediatamente debajo del procedimiento
+                    if (imgs.length > 0) {
+                        let yImg = curDetailY + 3.5;
+                        const colW = 90;
+                        const boxH = 58;
+                        const gapX = 8;
+                        const gapY = 6;
+
+                        if (yImg + 10 + boxH > 258) {
+                            doc.addPage();
+                            yImg = 18;
+                        }
+
+                        // Subtítulo compacto de evidencias del procedimiento
+                        doc.setFillColor(241, 245, 249);
+                        doc.setDrawColor(148, 163, 184);
+                        doc.roundedRect(14, yImg, 188, 6.2, 1, 1, 'FD');
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(7.6);
+                        doc.setTextColor(30, 58, 138);
+                        doc.text(`Evidencias Fotográficas — Procedimiento ${inc.folioId || '-'} (${imgs.length} foto${imgs.length === 1 ? '' : 's'})`, 17, yImg + 4.2);
+                        yImg += 8.2;
+
+                        let xImg = 14;
+                        for (let iIdx = 0; iIdx < imgs.length; iIdx++) {
+                            if (iIdx % 2 === 0 && yImg + boxH + 4 > 258) {
+                                doc.addPage();
+                                yImg = 18;
+                                xImg = 14;
+                            }
+                            const url = imgs[iIdx];
+                            const item = imgCache.get(url);
+
+                            doc.setFillColor(248, 250, 252);
+                            doc.setDrawColor(203, 213, 225);
+                            doc.roundedRect(xImg, yImg, colW, boxH, 1.8, 1.8, 'FD');
+
+                            if (item && item.dataUrl) {
+                                const maxImgW = colW - 4;
+                                const maxImgH = boxH - 11;
+                                const ratio = Math.min(maxImgW / Math.max(1, item.w), maxImgH / Math.max(1, item.h));
+                                const dw = item.w * ratio;
+                                const dh = item.h * ratio;
+                                const dx = xImg + (colW - dw) / 2;
+                                const dy = yImg + 2 + (maxImgH - dh) / 2;
+                                try {
+                                    doc.addImage(item.dataUrl, 'JPEG', dx, dy, dw, dh, undefined, 'FAST');
+                                } catch (ignoreImg) {}
+                            } else {
+                                doc.setFont('helvetica', 'bold');
+                                doc.setFontSize(8);
+                                doc.setTextColor(37, 99, 235);
+                                doc.text(`Evidencia Fotográfica #${iIdx + 1}`, xImg + colW / 2, yImg + 23, { align: 'center' });
+                                doc.setFont('helvetica', 'normal');
+                                doc.setFontSize(7);
+                                doc.setTextColor(71, 85, 105);
+                                doc.text('(Clic en el enlace inferior para abrir en Drive)', xImg + colW / 2, yImg + 29, { align: 'center' });
+                            }
+
+                            doc.setFont('helvetica', 'bold');
+                            doc.setFontSize(7.1);
+                            doc.setTextColor(15, 23, 42);
+                            doc.text(`Foto #${iIdx + 1} (${inc.folioId || '-'})`, xImg + 3, yImg + boxH - 2.8);
+                            if (String(url).startsWith('http')) {
+                                doc.setTextColor(29, 78, 216);
+                                doc.textWithLink('Abrir en Drive >>', xImg + colW - 3, yImg + boxH - 2.8, { url, align: 'right' });
+                            }
+
+                            if (iIdx % 2 === 0) {
+                                xImg = 14 + colW + gapX;
+                            } else {
+                                xImg = 14;
+                                yImg += boxH + gapY;
+                            }
+                        }
+                        if (imgs.length % 2 === 1) {
+                            yImg += boxH + gapY;
+                        }
+                        curDetailY = yImg + 1;
+                        needTableHeader = true;
+                    }
+                }
+            }
+
             // ===== FIRMAS OFICIALES =====
-            let ySig = doc.lastAutoTable.finalY + 20;
+            let ySig = curDetailY + 18;
             if (ySig > 246) { doc.addPage(); ySig = 36; }
             doc.setDrawColor(100, 116, 139);
             doc.line(22, ySig, 92, ySig);
@@ -17811,8 +18150,21 @@
             // Aplicar escudo marca de agua transparente y pie de página en TODAS las hojas
             _applyPdfWatermarkAndFooters(doc, shiftObj);
 
-            if (autoDownload) doc.save(`Acta_Cierre_Turno_CENCO_${shiftObj.turnoCencoId || Date.now()}.pdf`);
+            if (autoDownload) {
+                doc.save(`Acta_Cierre_Turno_CENCO_${shiftObj.turnoCencoId || Date.now()}.pdf`);
+                showToast(`✓ Informe Final PDF descargado (${orderedIncidents.length} proc., ${totalShiftPhotos} foto(s))`, 'bg-emerald-600');
+            }
             return doc.output('datauristring');
+        }
+
+        async function downloadCencoShiftPdfById(turnoCencoId) {
+            const shifts = getCencoShiftsDB();
+            const shift = shifts.find(s => s && String(s.turnoCencoId || '') === String(turnoCencoId || ''));
+            if (!shift) {
+                showToast('No se encontró el turno seleccionado para generar el PDF', 'bg-amber-600');
+                return;
+            }
+            await generateCencoShiftPDF(shift, true);
         }
 
         function parseIncidentDateToISO(fechaStr) {
@@ -18144,43 +18496,71 @@
             }
         }
 
-        function _loadImageAsJpegDataUrlForPdf(urlOrData) {
+        function _loadImageAsJpegDataUrlForPdf(urlOrData, maxDim = 900, quality = 0.85) {
             return new Promise((resolve) => {
                 const raw = String(urlOrData || '').trim();
                 if (!raw) { resolve(null); return; }
+
+                const encodeToJpeg = (img) => {
+                    try {
+                        const nw = img.naturalWidth || 800;
+                        const nh = img.naturalHeight || 600;
+                        const scale = Math.min(1, maxDim / Math.max(1, nw, nh));
+                        const w = Math.max(1, Math.round(nw * scale));
+                        const h = Math.max(1, Math.round(nh * scale));
+                        const c = document.createElement('canvas');
+                        c.width = w; c.height = h;
+                        const ctx = c.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        return { dataUrl: c.toDataURL('image/jpeg', quality), w, h };
+                    } catch (e) {
+                        return null;
+                    }
+                };
+
                 if (raw.startsWith('data:image/')) {
                     const img = new Image();
-                    img.onload = () => resolve({ dataUrl: raw, w: img.naturalWidth || 800, h: img.naturalHeight || 600 });
-                    img.onerror = () => resolve({ dataUrl: raw, w: 800, h: 600 });
+                    const timer = setTimeout(() => resolve({ dataUrl: raw, w: 800, h: 600 }), 5000);
+                    img.onload = () => {
+                        clearTimeout(timer);
+                        const encoded = encodeToJpeg(img);
+                        resolve(encoded || { dataUrl: raw, w: img.naturalWidth || 800, h: img.naturalHeight || 600 });
+                    };
+                    img.onerror = () => { clearTimeout(timer); resolve({ dataUrl: raw, w: 800, h: 600 }); };
                     img.src = raw;
                     return;
                 }
-                // Convertir enlace Google Drive /file/d/<ID>/view a enlace directo de imagen lh3
-                let src = raw;
+
+                // Convertir enlace Google Drive /file/d/<ID>/view a enlaces directos de imagen
+                const candidates = [];
                 const m = raw.match(/\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
                 if (m && m[1] && raw.includes('drive.google.com')) {
-                    src = `https://lh3.googleusercontent.com/d/${m[1]}=w1000`;
+                    candidates.push(`https://lh3.googleusercontent.com/d/${m[1]}=w${maxDim}`);
+                    candidates.push(`https://drive.google.com/thumbnail?id=${m[1]}&sz=w${maxDim}`);
+                } else {
+                    candidates.push(raw);
                 }
-                const img = new Image();
-                img.crossOrigin = 'anonymous';
-                const timer = setTimeout(() => resolve(null), 7000);
-                img.onload = () => {
-                    clearTimeout(timer);
-                    try {
-                        const maxDim = 900;
-                        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-                        const w = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
-                        const h = Math.max(1, Math.round((img.naturalHeight || 600) * scale));
-                        const c = document.createElement('canvas');
-                        c.width = w; c.height = h;
-                        c.getContext('2d').drawImage(img, 0, 0, w, h);
-                        resolve({ dataUrl: c.toDataURL('image/jpeg', 0.85), w, h });
-                    } catch (e) {
-                        resolve(null);
-                    }
+
+                const tryLoad = (idx) => {
+                    if (idx >= candidates.length) { resolve(null); return; }
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    const timer = setTimeout(() => tryLoad(idx + 1), 6500);
+                    img.onload = () => {
+                        clearTimeout(timer);
+                        const encoded = encodeToJpeg(img);
+                        if (encoded) resolve(encoded);
+                        else tryLoad(idx + 1);
+                    };
+                    img.onerror = () => {
+                        clearTimeout(timer);
+                        tryLoad(idx + 1);
+                    };
+                    img.src = candidates[idx];
                 };
-                img.onerror = () => { clearTimeout(timer); resolve(null); };
-                img.src = src;
+                tryLoad(0);
             });
         }
 
@@ -18883,10 +19263,11 @@
                         totalFinalizados: shiftIncidents.filter(i => i.estado === 'FINALIZADO').length
                     });
 
-                    // Generar PDF en memoria SIN abrir ni descargar ventana, para subir a Drive y notificar por Telegram
+                    // Generar PDF completo en memoria (con bitácora e imágenes) SIN abrir ventana, para subir a Drive y notificar por Telegram
                     let pdfDataUri = '';
                     try {
-                        pdfDataUri = generateCencoShiftPDF(closedShift, false) || '';
+                        if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> GENERANDO INFORME COMPLETO E IMÁGENES...';
+                        pdfDataUri = (await generateCencoShiftPDF(closedShift, false)) || '';
                     } catch (pdfErr) {
                         console.warn('Error generando PDF de cierre:', pdfErr);
                         pdfDataUri = '';
