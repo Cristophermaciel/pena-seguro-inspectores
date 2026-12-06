@@ -4786,7 +4786,7 @@ function saveCloudCalendarioDotacion(ss, stateObj, updatedBy, nowFormatted) {
   }
   const cleanState = {
     config: (stateObj && stateObj.config && typeof stateObj.config === "object") ? stateObj.config : {
-      anchorDate: "2026-12-07",
+      anchorDate: "2026-12-06",
       inst3Name: "3ª Instalación (Reserva)",
       inst3Shifts: 3,
       inst3Min: 0

@@ -22663,7 +22663,7 @@
         let _cal6x2State = {
             currentFacility: 'ALL',
             config: {
-                anchorDate: '2026-12-07',
+                anchorDate: '2026-12-06',
                 inst3Name: '3ª Instalación (Reserva)',
                 inst3Shifts: 3,
                 inst3Min: 0
@@ -22688,12 +22688,12 @@
                 { id: 'ML_T1_1', name: 'Carla Jones', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Primer Turno', cycleOffset: 6 },
 
                 { id: 'PS_T2_1', name: 'Jessica Zuñiga', facility: 'PS1410', role: 'Despachador', groupLabel: 'Segundo Turno', cycleOffset: 2 },
-                { id: 'PS_T2_2', name: 'Valeria Galaz', facility: 'PS1410', role: 'CCTV', groupLabel: 'Segundo Turno', cycleOffset: 2 },
+                { id: 'PS_T2_2', name: 'Baldra Galaz', facility: 'PS1410', role: 'CCTV', groupLabel: 'Segundo Turno', cycleOffset: 2 },
                 { id: 'PS_T2_3', name: 'Claudia González', facility: 'PS1410', role: 'Callcenter', groupLabel: 'Segundo Turno', cycleOffset: 2 },
                 { id: 'ML_T2_1', name: 'Jorge Soto', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Segundo Turno', cycleOffset: 2 },
                 { id: 'ML_T2_2', name: 'Paul Berenguela', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Segundo Turno', cycleOffset: 2 },
 
-                { id: 'PS_T3_1', name: 'Nancy Cárcamo', facility: 'PS1410', role: 'Despachador', groupLabel: 'Tercer Turno', cycleOffset: 0 },
+                { id: 'PS_T3_1', name: 'Milva Cárcamo', facility: 'PS1410', role: 'Despachador', groupLabel: 'Tercer Turno', cycleOffset: 0 },
                 { id: 'PS_T3_2', name: 'Felipe Millán', facility: 'PS1410', role: 'CCTV', groupLabel: 'Tercer Turno', cycleOffset: 0 },
                 { id: 'PS_T3_3', name: 'Rosa Madrid', facility: 'PS1410', role: 'Callcenter', groupLabel: 'Tercer Turno', cycleOffset: 0 },
                 { id: 'ML_T3_1', name: 'Leticia Cabrera', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Tercer Turno', cycleOffset: 0 },
@@ -22812,7 +22812,7 @@
             setTxt('cal6x2-tabInst3Label', _cal6x2State.config.inst3Name || '3ª Instalación');
             setTxt('cal6x2-optModalInst3', _cal6x2State.config.inst3Name || '3ª Instalación');
             setTxt('cal6x2-optStaffInst3', _cal6x2State.config.inst3Name || '3ª Instalación');
-            setVal('cal6x2-cfgAnchorDate', _cal6x2State.config.anchorDate || '2026-12-07');
+            setVal('cal6x2-cfgAnchorDate', _cal6x2State.config.anchorDate || '2026-12-06');
             setVal('cal6x2-cfgInst3Name', _cal6x2State.config.inst3Name || '3ª Instalación (Reserva)');
             setVal('cal6x2-cfgInst3Shifts', String(_cal6x2State.config.inst3Shifts || 3));
             setVal('cal6x2-cfgInst3Min', String(_cal6x2State.config.inst3Min || 0));
@@ -22827,7 +22827,7 @@
         }
 
         function cal6x2GetBaseDayAssignment(person, year, month, day) {
-            const anchorParts = (_cal6x2State.config.anchorDate || '2026-12-07').split('-').map(Number);
+            const anchorParts = (_cal6x2State.config.anchorDate || '2026-12-06').split('-').map(Number);
             const utcDate = Date.UTC(year, month, day);
             const utcEpoch = Date.UTC(anchorParts[0], anchorParts[1] - 1, anchorParts[2]);
             const daysSinceEpoch = Math.floor((utcDate - utcEpoch) / (1000 * 60 * 60 * 24));
@@ -23389,7 +23389,7 @@
 
         function cal6x2SaveConfig() {
             if (!cal6x2CanEdit()) return;
-            _cal6x2State.config.anchorDate = document.getElementById('cal6x2-cfgAnchorDate').value || '2026-12-07';
+            _cal6x2State.config.anchorDate = document.getElementById('cal6x2-cfgAnchorDate').value || '2026-12-06';
             _cal6x2State.config.inst3Name = document.getElementById('cal6x2-cfgInst3Name').value.trim() || '3ª Instalación';
             _cal6x2State.config.inst3Shifts = parseInt(document.getElementById('cal6x2-cfgInst3Shifts').value, 10);
             _cal6x2State.config.inst3Min = parseInt(document.getElementById('cal6x2-cfgInst3Min').value, 10);
@@ -23718,8 +23718,8 @@
             <h3>Calibración de Ciclo 6x2 y 3ª Instalación</h3>
             <div class="space-y-3">
                 <div>
-                    <label class="block mb-1">Fecha Ancla de Sincronización (07-Dic-2026):</label>
-                    <input type="date" id="cal6x2-cfgAnchorDate" value="2026-12-07">
+                    <label class="block mb-1">Fecha Ancla de Sincronización (06-Dic-2026):</label>
+                    <input type="date" id="cal6x2-cfgAnchorDate" value="2026-12-06">
                 </div>
                 <hr style="border-color: #334155;">
                 <div>
