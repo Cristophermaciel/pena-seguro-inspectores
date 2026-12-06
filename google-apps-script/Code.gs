@@ -4793,6 +4793,7 @@ function saveCloudCalendarioDotacion(ss, stateObj, updatedBy, nowFormatted) {
     },
     staff: (stateObj && Array.isArray(stateObj.staff)) ? stateObj.staff : [],
     overrides: (stateObj && stateObj.overrides && typeof stateObj.overrides === "object") ? stateObj.overrides : {},
+    auditLog: (stateObj && Array.isArray(stateObj.auditLog)) ? stateObj.auditLog.slice(0, 150) : [],
     updatedAt: nowFormatted || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss"),
     updatedBy: updatedBy || "Administrador",
     updatedMs: Date.now()

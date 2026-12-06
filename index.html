@@ -657,6 +657,139 @@
             margin-bottom: 0.75rem;
             line-height: 1.4;
         }
+        /* ===== MEJORAS PRO CALENDARIO 6x2 (v146) ===== */
+        .cal6x2-scope .cal-today-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 0.65rem;
+            padding: 0.75rem 1.2rem;
+            background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
+            border-bottom: 1px solid var(--cal-border);
+        }
+        .cal6x2-scope .cal-today-card {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 0.55rem 0.75rem;
+            font-size: 0.74rem;
+        }
+        .cal6x2-scope .cal-today-card-title {
+            font-weight: 800;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin-bottom: 0.35rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .cal6x2-scope .cal-personal-banner {
+            margin: 0.75rem 1.2rem 0;
+            padding: 0.65rem 0.95rem;
+            border-radius: 8px;
+            background: linear-gradient(90deg, rgba(6, 182, 212, 0.16), rgba(37, 99, 235, 0.18));
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            font-size: 0.78rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .cal6x2-scope .cal-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 0.75rem;
+            padding: 0.6rem 0.75rem;
+            background: #0f172a;
+            border: 1px solid var(--cal-border);
+            border-radius: 8px;
+        }
+        .cal6x2-scope .cal-filter-bar input[type="text"] { min-width: 175px; flex: 1; max-width: 260px; }
+        .cal6x2-scope th.cal-today-col {
+            background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%) !important;
+            color: #fff !important;
+            box-shadow: inset 0 -3px 0 #fbbf24;
+        }
+        .cal6x2-scope td.cal-today-col {
+            background: rgba(59, 130, 246, 0.16) !important;
+            border-left: 2px solid #fbbf24 !important;
+            border-right: 2px solid #fbbf24 !important;
+        }
+        .cal6x2-scope th.cal-holiday-th {
+            background: linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%) !important;
+            color: #fecaca !important;
+        }
+        .cal6x2-scope tr.cal-group-row td {
+            background: linear-gradient(90deg, #172554 0%, #0f172a 100%) !important;
+            color: #93c5fd;
+            font-weight: 800;
+            font-size: 0.73rem;
+            text-align: left !important;
+            padding: 0.42rem 0.7rem !important;
+            cursor: pointer;
+            user-select: none;
+            letter-spacing: 0.3px;
+        }
+        .cal6x2-scope tr.cal-group-row:hover td { background: #1e3a8a !important; color: #fff; }
+        .cal6x2-scope tr.cal-my-row td.sticky-col {
+            background: linear-gradient(90deg, #164e63 0%, #162033 100%) !important;
+            border-left: 4px solid #22d3ee !important;
+        }
+        .cal6x2-scope .cal-cell-btn { position: relative; }
+        .cal6x2-scope .cal-cell-note-dot {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            width: 5px;
+            height: 5px;
+            border-radius: 999px;
+            background: #fde047;
+            box-shadow: 0 0 4px rgba(0,0,0,0.8);
+        }
+        .cal6x2-scope .cal-balance-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 4px;
+        }
+        .cal6x2-scope .cal-bal-pill {
+            font-size: 0.63rem;
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 4px;
+            border: 1px solid transparent;
+        }
+        .cal6x2-scope .cal-bal-da { background: rgba(139,92,246,0.2); color: #ddd6fe; border-color: rgba(139,92,246,0.45); }
+        .cal6x2-scope .cal-bal-da.over { background: rgba(239,68,68,0.25); color: #fecaca; border-color: #ef4444; }
+        .cal6x2-scope .cal-bal-vac { background: rgba(6,182,212,0.2); color: #a5f3fc; border-color: rgba(6,182,212,0.45); }
+        .cal6x2-scope .cal-bal-lm { background: rgba(244,63,94,0.2); color: #fecdd3; border-color: rgba(244,63,94,0.45); }
+        .cal6x2-scope .cal-agenda-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 0.65rem;
+        }
+        .cal6x2-scope .cal-agenda-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 0.7rem;
+            font-size: 0.75rem;
+        }
+        .cal6x2-scope .cal-agenda-card.is-today { border-color: #fbbf24; box-shadow: 0 0 0 1px #fbbf24; }
+        .cal6x2-scope .cal-quick-btn {
+            padding: 2px 7px;
+            font-size: 0.68rem;
+            border-radius: 4px;
+            background: #059669;
+            border: 1px solid #34d399;
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .cal6x2-scope .cal-quick-btn:hover { background: #10b981; }
     </style>
 </head>
 <body class="text-slate-800 antialiased">
@@ -22658,8 +22791,69 @@
             MOV: 'Movido a cubrir otro puesto (MOV)'
         };
 
+        const CAL6X2_MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+        const CAL6X2_CHILE_HOLIDAYS = {
+            // 2026
+            '2026-01-01': 'Año Nuevo',
+            '2026-04-03': 'Viernes Santo',
+            '2026-04-04': 'Sábado Santo',
+            '2026-05-01': 'Día Nacional del Trabajo',
+            '2026-05-21': 'Día de las Glorias Navales',
+            '2026-06-21': 'Día Nacional de los Pueblos Indígenas',
+            '2026-06-29': 'San Pedro y San Pablo',
+            '2026-07-16': 'Día de la Virgen del Carmen',
+            '2026-08-15': 'Asunción de la Virgen',
+            '2026-09-18': 'Independencia Nacional',
+            '2026-09-19': 'Día de las Glorias del Ejército',
+            '2026-10-12': 'Encuentro de Dos Mundos',
+            '2026-10-31': 'Día de las Iglesias Evangélicas',
+            '2026-11-01': 'Día de Todos los Santos',
+            '2026-12-08': 'Inmaculada Concepción',
+            '2026-12-25': 'Navidad',
+            // 2027
+            '2027-01-01': 'Año Nuevo',
+            '2027-03-26': 'Viernes Santo',
+            '2027-03-27': 'Sábado Santo',
+            '2027-05-01': 'Día Nacional del Trabajo',
+            '2027-05-21': 'Día de las Glorias Navales',
+            '2027-06-21': 'Día Nacional de los Pueblos Indígenas',
+            '2027-06-28': 'San Pedro y San Pablo',
+            '2027-07-16': 'Día de la Virgen del Carmen',
+            '2027-08-15': 'Asunción de la Virgen',
+            '2027-09-17': 'Feriado Adicional Fiestas Patrias',
+            '2027-09-18': 'Independencia Nacional',
+            '2027-09-19': 'Día de las Glorias del Ejército',
+            '2027-10-11': 'Encuentro de Dos Mundos',
+            '2027-10-31': 'Día de las Iglesias Evangélicas',
+            '2027-11-01': 'Día de Todos los Santos',
+            '2027-12-08': 'Inmaculada Concepción',
+            '2027-12-25': 'Navidad',
+            // 2028
+            '2028-01-01': 'Año Nuevo',
+            '2028-04-14': 'Viernes Santo',
+            '2028-04-15': 'Sábado Santo',
+            '2028-05-01': 'Día Nacional del Trabajo',
+            '2028-05-21': 'Día de las Glorias Navales',
+            '2028-06-20': 'Día Nacional de los Pueblos Indígenas',
+            '2028-06-26': 'San Pedro y San Pablo',
+            '2028-07-16': 'Día de la Virgen del Carmen',
+            '2028-08-15': 'Asunción de la Virgen',
+            '2028-09-18': 'Independencia Nacional',
+            '2028-09-19': 'Día de las Glorias del Ejército',
+            '2028-10-09': 'Encuentro de Dos Mundos',
+            '2028-10-27': 'Día de las Iglesias Evangélicas',
+            '2028-11-01': 'Día de Todos los Santos',
+            '2028-12-08': 'Inmaculada Concepción',
+            '2028-12-25': 'Navidad'
+        };
+
         let _cal6x2ReturnView = 'view-menu';
         let _cal6x2Initialized = false;
+        let _cal6x2Ui = {
+            onlyAbsences: false,
+            viewMode: 'GRID', // 'GRID' | 'AGENDA'
+            collapsedGroups: {}
+        };
         let _cal6x2State = {
             currentFacility: 'ALL',
             config: {
@@ -22670,10 +22864,46 @@
             },
             staff: [],
             overrides: {},
+            auditLog: [],
             updatedAt: '',
             updatedBy: '',
             updatedMs: 0
         };
+
+        function cal6x2Esc(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function cal6x2Norm(s) {
+            return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+
+        function cal6x2LogAudit(action, detail) {
+            if (!Array.isArray(_cal6x2State.auditLog)) _cal6x2State.auditLog = [];
+            _cal6x2State.auditLog.unshift({
+                ts: new Date().toLocaleString('es-CL'),
+                user: AppState.userName || AppState.userRut || 'Administrador',
+                action: String(action || 'CAMBIO'),
+                detail: String(detail || '')
+            });
+            if (_cal6x2State.auditLog.length > 150) _cal6x2State.auditLog.length = 150;
+        }
+
+        function cal6x2ComputeAnnualBalances(year) {
+            const map = {};
+            _cal6x2State.staff.forEach(p => { map[p.id] = { DA: 0, VAC: 0, LM: 0, MOV: 0 }; });
+            const prefix = `${year}-`;
+            Object.keys(_cal6x2State.overrides || {}).forEach(k => {
+                const idx = k.lastIndexOf('_');
+                if (idx <= 0) return;
+                const staffId = k.slice(0, idx);
+                const dateKey = k.slice(idx + 1);
+                if (!dateKey.startsWith(prefix) || !map[staffId]) return;
+                const st = _cal6x2State.overrides[k]?.status;
+                if (st && map[staffId][st] !== undefined) map[staffId][st]++;
+            });
+            return map;
+        }
 
         function cal6x2CanEdit() {
             const role = String(AppState.userRole || '').trim().toUpperCase();
@@ -22749,7 +22979,8 @@
                     state: {
                         config: _cal6x2State.config,
                         staff: _cal6x2State.staff,
-                        overrides: _cal6x2State.overrides
+                        overrides: _cal6x2State.overrides,
+                        auditLog: Array.isArray(_cal6x2State.auditLog) ? _cal6x2State.auditLog.slice(0, 150) : []
                     },
                     updatedBy: _cal6x2State.updatedBy
                 }).catch(() => {});
@@ -22772,6 +23003,9 @@
             }
             if (cloudState.overrides && typeof cloudState.overrides === 'object') {
                 _cal6x2State.overrides = cloudState.overrides;
+            }
+            if (Array.isArray(cloudState.auditLog)) {
+                _cal6x2State.auditLog = cloudState.auditLog.slice(0, 150);
             }
             _cal6x2State.updatedAt = cloudState.updatedAt || _cal6x2State.updatedAt;
             _cal6x2State.updatedBy = cloudState.updatedBy || _cal6x2State.updatedBy;
@@ -22842,15 +23076,16 @@
         function cal6x2GetEffectiveAssignment(person, dateKey, year, month, day) {
             const ov = _cal6x2State.overrides[`${person.id}_${dateKey}`];
             if (ov) {
+                const note = ov.note || '';
                 if (['DA', 'VAC', 'LM', 'SN', 'L'].includes(ov.status)) {
-                    return { status: ov.status, facility: person.facility, shift: null, role: person.role, isOverride: true };
+                    return { status: ov.status, facility: person.facility, shift: null, role: person.role, note, isOverride: true };
                 }
                 if (ov.status === 'MOV') {
-                    return { status: 'MOV', facility: ov.targetFac, shift: ov.targetShift, role: ov.targetRole, isOverride: true };
+                    return { status: 'MOV', facility: ov.targetFac, shift: ov.targetShift, role: ov.targetRole, note, isOverride: true };
                 }
-                return { status: ov.status, facility: person.facility, shift: ov.status, role: person.role, isOverride: true };
+                return { status: ov.status, facility: person.facility, shift: ov.status, role: person.role, note, isOverride: true };
             }
-            return cal6x2GetBaseDayAssignment(person, year, month, day);
+            return Object.assign({ note: '' }, cal6x2GetBaseDayAssignment(person, year, month, day));
         }
 
         function cal6x2EvaluateDayCoverage(year, month, day) {
@@ -22947,7 +23182,91 @@
             cal6x2RenderAll();
         }
 
-        function cal6x2RenderStaffSidebar(canEdit) {
+        function cal6x2RenderTodayStrip() {
+            const strip = document.getElementById('cal6x2-today-strip');
+            if (!strip) return;
+            const now = new Date();
+            const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+            const todayKey = cal6x2FormatDateKey(y, m, d);
+            const buckets = { M: [], T: [], N: [], ABS: [] };
+            _cal6x2State.staff.forEach(p => {
+                const eff = cal6x2GetEffectiveAssignment(p, todayKey, y, m, d);
+                const facTag = eff.facility === 'PS1410' ? '1410' : (eff.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
+                if (['M', 'T', 'N'].includes(eff.shift)) {
+                    buckets[eff.shift].push(`<span style="display:inline-block;background:#0f172a;border:1px solid #334155;padding:1px 6px;border-radius:4px;margin:2px 2px 0 0;font-size:0.7rem;"><strong>${cal6x2Esc(p.name)}</strong> <span style="color:#94a3b8;">(${facTag} ${cal6x2Esc(eff.role)})</span></span>`);
+                } else if (['VAC', 'LM', 'DA'].includes(eff.status)) {
+                    const col = eff.status === 'VAC' ? '#06b6d4' : (eff.status === 'LM' ? '#f43f5e' : '#8b5cf6');
+                    buckets.ABS.push(`<span style="display:inline-block;background:rgba(15,23,42,0.9);border:1px solid ${col};padding:1px 6px;border-radius:4px;margin:2px 2px 0 0;font-size:0.7rem;"><strong>${cal6x2Esc(p.name)}</strong> <span style="color:${col};font-weight:800;">${eff.status}</span></span>`);
+                }
+            });
+            const todayLabel = `${String(d).padStart(2,'0')}-${CAL6X2_MONTH_NAMES[m].slice(0,3)}`;
+            const holiday = CAL6X2_CHILE_HOLIDAYS[todayKey];
+            strip.innerHTML = `
+                <div class="cal-today-card" style="border-top:3px solid #0284c7;">
+                    <div class="cal-today-card-title" style="color:#38bdf8;"><span>☀️ Mañana (07-15) • Hoy ${todayLabel}</span><span>${buckets.M.length}</span></div>
+                    <div>${buckets.M.join('') || '<span style="color:#94a3b8;">Sin personal</span>'}</div>
+                </div>
+                <div class="cal-today-card" style="border-top:3px solid #1d4ed8;">
+                    <div class="cal-today-card-title" style="color:#60a5fa;"><span>🌤️ Tarde (15-23) • Hoy ${todayLabel}</span><span>${buckets.T.length}</span></div>
+                    <div>${buckets.T.join('') || '<span style="color:#94a3b8;">Sin personal</span>'}</div>
+                </div>
+                <div class="cal-today-card" style="border-top:3px solid #6366f1;">
+                    <div class="cal-today-card-title" style="color:#a5b4fc;"><span>🌙 Noche (23-07) • Hoy ${todayLabel}</span><span>${buckets.N.length}</span></div>
+                    <div>${buckets.N.join('') || '<span style="color:#94a3b8;">Sin personal</span>'}</div>
+                </div>
+                <div class="cal-today-card" style="border-top:3px solid #f59e0b;">
+                    <div class="cal-today-card-title" style="color:#fbbf24;"><span>🏖️ Ausentes Hoy ${holiday ? '• 🇨🇱 ' + cal6x2Esc(holiday) : ''}</span><span>${buckets.ABS.length}</span></div>
+                    <div>${buckets.ABS.join('') || '<span style="color:#10b981;">✅ Sin ausencias registradas hoy</span>'}</div>
+                </div>
+            `;
+        }
+
+        function cal6x2FindMyStaffRecord() {
+            const uName = cal6x2Norm(AppState.userName || '');
+            if (!uName || uName.length < 3) return null;
+            return _cal6x2State.staff.find(p => {
+                const pn = cal6x2Norm(p.name);
+                return pn === uName || pn.includes(uName) || uName.includes(pn);
+            }) || null;
+        }
+
+        function cal6x2RenderPersonalBanner(myPerson, balances) {
+            const banner = document.getElementById('cal6x2-personal-banner');
+            if (!banner) return;
+            if (!myPerson) {
+                banner.classList.add('hidden');
+                return;
+            }
+            const now = new Date();
+            const todayKey = cal6x2FormatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayEff = cal6x2GetEffectiveAssignment(myPerson, todayKey, now.getFullYear(), now.getMonth(), now.getDate());
+            let nextWork = null, nextFree = null;
+            for (let offset = 1; offset <= 15; offset++) {
+                const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+                const dk = cal6x2FormatDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
+                const e = cal6x2GetEffectiveAssignment(myPerson, dk, dt.getFullYear(), dt.getMonth(), dt.getDate());
+                if (!nextWork && e.shift) nextWork = `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')} (${CAL6X2_SHIFT_LABELS[e.shift]})`;
+                if (!nextFree && ['SN', 'L'].includes(e.status)) nextFree = `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')} (${e.status})`;
+                if (nextWork && nextFree) break;
+            }
+            const bal = balances[myPerson.id] || { DA: 0, VAC: 0, LM: 0 };
+            banner.classList.remove('hidden');
+            banner.innerHTML = `
+                <div>
+                    <strong style="color:#67e8f9;">⭐ Mi Calendario — ${cal6x2Esc(myPerson.name)}</strong>
+                    <span style="color:#e2e8f0;"> • Hoy: <strong>${CAL6X2_SHIFT_LABELS[todayEff.status] || todayEff.status}</strong></span>
+                    ${nextWork ? `<span style="color:#cbd5e1;"> • Próximo turno: <strong>${nextWork}</strong></span>` : ''}
+                    ${nextFree ? `<span style="color:#94a3b8;"> • Próximo libre: <strong>${nextFree}</strong></span>` : ''}
+                </div>
+                <div class="cal-balance-row" style="margin:0;">
+                    <span class="cal-bal-pill cal-bal-da ${bal.DA > 6 ? 'over' : ''}">DA: ${bal.DA}/6</span>
+                    <span class="cal-bal-pill cal-bal-vac">VAC: ${bal.VAC}/15</span>
+                    <span class="cal-bal-pill cal-bal-lm">LM: ${bal.LM}d</span>
+                </div>
+            `;
+        }
+
+        function cal6x2RenderStaffSidebar(canEdit, balances) {
             const container = document.getElementById('cal6x2-staffListContainer');
             if (!container) return;
             container.innerHTML = '';
@@ -22960,20 +23279,99 @@
                 let facName = 'Peña Seguro 1410';
                 if (p.facility === 'MALLOQUITO') { cls += ' malloquito'; facName = 'C.C. Malloquito'; }
                 if (p.facility === 'INST3') { cls += ' inst3'; facName = _cal6x2State.config.inst3Name; }
+                const bal = (balances && balances[p.id]) ? balances[p.id] : { DA: 0, VAC: 0, LM: 0 };
                 div.className = cls;
                 div.innerHTML = `
-                    <div>
-                        <div><strong>${p.name}</strong></div>
-                        <div class="cal-staff-meta">${facName} • ${p.role} (${p.groupLabel})</div>
+                    <div style="min-width:0;">
+                        <div><strong>${cal6x2Esc(p.name)}</strong></div>
+                        <div class="cal-staff-meta">${cal6x2Esc(facName)} • ${cal6x2Esc(p.role)} (${cal6x2Esc(p.groupLabel)})</div>
+                        <div class="cal-balance-row">
+                            <span class="cal-bal-pill cal-bal-da ${bal.DA > 6 ? 'over' : ''}" title="Días Administrativos usados en el año (tope referencial 6)">DA ${bal.DA}/6${bal.DA > 6 ? ' ⚠️' : ''}</span>
+                            <span class="cal-bal-pill cal-bal-vac" title="Días de Vacaciones usados en el año">VAC ${bal.VAC}/15</span>
+                            ${bal.LM > 0 ? `<span class="cal-bal-pill cal-bal-lm" title="Días de Licencia Médica en el año">LM ${bal.LM}d</span>` : ''}
+                        </div>
                     </div>
                     ${canEdit ? `
-                    <div style="display:flex; gap:3px;">
+                    <div style="display:flex; gap:3px; shrink:0;">
                         <button type="button" class="cal-btn-outline" style="padding:2px 6px; font-size:0.68rem;" title="Editar datos/nombre" onclick="cal6x2OpenEditStaffModal('${p.id}')">✏️</button>
                         <button type="button" class="cal-btn-outline" style="padding:2px 6px; font-size:0.68rem;" title="Registrar DA/VAC/LM/MOV" onclick="cal6x2OpenAbsenceModal('${p.id}', null)">Turno</button>
                     </div>` : ''}
                 `;
                 container.appendChild(div);
             });
+        }
+
+        function cal6x2ToggleGroupCollapse(groupKey) {
+            _cal6x2Ui.collapsedGroups[groupKey] = !_cal6x2Ui.collapsedGroups[groupKey];
+            cal6x2RenderAll();
+        }
+
+        function cal6x2ToggleOnlyAbsences() {
+            _cal6x2Ui.onlyAbsences = !_cal6x2Ui.onlyAbsences;
+            const btn = document.getElementById('cal6x2-onlyAbsBtn');
+            if (btn) btn.className = _cal6x2Ui.onlyAbsences ? 'cal-btn-primary' : 'cal-btn-outline';
+            cal6x2RenderAll();
+        }
+
+        function cal6x2ToggleViewMode() {
+            _cal6x2Ui.viewMode = _cal6x2Ui.viewMode === 'GRID' ? 'AGENDA' : 'GRID';
+            const btn = document.getElementById('cal6x2-viewModeBtn');
+            if (btn) btn.textContent = _cal6x2Ui.viewMode === 'GRID' ? '📱 Vista Agenda' : '📋 Vista Grilla';
+            cal6x2RenderAll();
+        }
+
+        function cal6x2GoToToday() {
+            const now = new Date();
+            const ySel = document.getElementById('cal6x2-yearSelect');
+            const mSel = document.getElementById('cal6x2-monthSelect');
+            if (ySel && Array.from(ySel.options).some(o => o.value === String(now.getFullYear()))) {
+                ySel.value = String(now.getFullYear());
+            }
+            if (mSel) mSel.value = String(now.getMonth());
+            cal6x2RenderAll();
+            setTimeout(() => {
+                const todayCell = document.querySelector('#cal6x2-calendarContainer th.cal-today-col, #cal6x2-calendarContainer .cal-agenda-card.is-today');
+                if (todayCell) todayCell.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }, 60);
+        }
+
+        function cal6x2GetAvailableCandidates(dateKey, excludeId = null) {
+            const parts = dateKey.split('-').map(Number);
+            const y = parts[0], m = parts[1] - 1, d = parts[2];
+            const freePeople = _cal6x2State.staff.filter(p => {
+                if (p.id === excludeId) return false;
+                const eff = cal6x2GetEffectiveAssignment(p, dateKey, y, m, d);
+                return eff.status === 'L' || eff.status === 'SN';
+            }).map(p => {
+                const eff = cal6x2GetEffectiveAssignment(p, dateKey, y, m, d);
+                return { person: p, reason: eff.status === 'SN' ? 'SN' : 'L' };
+            });
+            const mallWorking = _cal6x2State.staff.filter(p => {
+                if (p.id === excludeId || p.facility !== 'MALLOQUITO') return false;
+                const eff = cal6x2GetEffectiveAssignment(p, dateKey, y, m, d);
+                return ['M', 'T', 'N'].includes(eff.status);
+            });
+            const surplus = mallWorking.length > 1
+                ? mallWorking.map(p => ({ person: p, reason: 'Exced. MALL' }))
+                : [];
+            return [...freePeople, ...surplus];
+        }
+
+        function cal6x2QuickCover(staffId, dateKey, targetFac, targetShift, targetRole) {
+            if (!cal6x2CanEdit()) return;
+            const person = _cal6x2State.staff.find(p => p.id === staffId);
+            if (!person) return;
+            _cal6x2State.overrides[`${staffId}_${dateKey}`] = {
+                status: 'MOV',
+                targetFac,
+                targetShift,
+                targetRole,
+                note: `Cobertura rápida (${targetFac} ${targetRole} ${targetShift})`
+            };
+            cal6x2LogAudit('COBERTURA 1-CLIC', `${person.name} → MOV a ${targetFac} (${targetRole} ${targetShift}) el ${dateKey}`);
+            cal6x2SaveState(true);
+            cal6x2RenderAll();
+            showToast(`⚡ ${person.name} asignado a cubrir ${targetRole} (${targetShift}) el ${dateKey}.`, 'bg-emerald-600');
         }
 
         function cal6x2RenderAll() {
@@ -22997,8 +23395,12 @@
             const year = parseInt(ySel.value, 10);
             const month = parseInt(mSel.value, 10);
             const daysInMonth = cal6x2GetDaysInMonth(year, month);
+            const annualBalances = cal6x2ComputeAnnualBalances(year);
+            const myPerson = cal6x2FindMyStaffRecord();
 
-            cal6x2RenderStaffSidebar(canEdit);
+            cal6x2RenderTodayStrip();
+            cal6x2RenderPersonalBanner(myPerson, annualBalances);
+            cal6x2RenderStaffSidebar(canEdit, annualBalances);
 
             let allMonthIssues = [];
             let okDaysCount = 0;
@@ -23015,82 +23417,179 @@
                 allMonthIssues = allMonthIssues.concat(evalRes.issues);
             }
 
-            const visibleStaff = _cal6x2State.staff.filter(p => {
+            // Contabilizar ausencias y movimientos del mes para toda la dotación visible por instalación
+            const facFilteredStaff = _cal6x2State.staff.filter(p => {
                 if (_cal6x2State.currentFacility === 'ALL') return true;
                 return p.facility === _cal6x2State.currentFacility;
             });
 
-            const todayIso = new Date().toISOString().slice(0, 10);
-            let html = `<table class="cal-table"><thead><tr><th class="sticky-col">Funcionario / Puesto Titular</th>`;
-            const dayNames = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
-            for (let d = 1; d <= daysInMonth; d++) {
-                const dow = new Date(year, month, d).getDay();
-                const isWknd = (dow === 0 || dow === 6);
-                const dKey = cal6x2FormatDateKey(year, month, d);
-                const isToday = dKey === todayIso;
-                const thStyle = isToday
-                    ? 'background:#1d4ed8; color:#fff; box-shadow:inset 0 -2px 0 #fbbf24;'
-                    : (isWknd ? 'background:#1e293b; color:#fbbf24;' : '');
-                html += `<th style="${thStyle}">${d}<br><span style="font-size:0.62rem;">${dayNames[dow]}</span></th>`;
-            }
-            html += `</tr></thead><tbody>`;
-
-            visibleStaff.forEach(p => {
+            const staffHasAbsenceInMonth = {};
+            facFilteredStaff.forEach(p => {
                 const facTag = p.facility === 'PS1410' ? '1410' : (p.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
-                html += `<tr><td class="sticky-col">
-                    <div>${p.name}</div>
-                    <div style="font-size:0.66rem; color:#94a3b8;">[${facTag}] ${p.role} • ${p.groupLabel}</div>
-                </td>`;
-
                 for (let d = 1; d <= daysInMonth; d++) {
                     const dateKey = cal6x2FormatDateKey(year, month, d);
                     const eff = cal6x2GetEffectiveAssignment(p, dateKey, year, month, d);
-
                     if (['DA', 'VAC', 'LM'].includes(eff.status)) {
                         absenceCount++;
+                        staffHasAbsenceInMonth[p.id] = true;
                         const k = `${p.id}_${eff.status}`;
                         if (!absenceSummaryMap.has(k)) {
-                            absenceSummaryMap.set(k, { name: p.name, facTag, role: p.role, status: eff.status, days: [] });
+                            absenceSummaryMap.set(k, { name: p.name, facTag, role: p.role, status: eff.status, days: [], notes: [] });
                         }
-                        absenceSummaryMap.get(k).days.push(d);
+                        const rec = absenceSummaryMap.get(k);
+                        rec.days.push(d);
+                        if (eff.note && !rec.notes.includes(eff.note)) rec.notes.push(eff.note);
                     }
                     if (eff.status === 'MOV') moveCount++;
-
-                    let label = eff.status;
-                    let tooltip = `${p.name} (${dateKey}): ${CAL6X2_SHIFT_LABELS[eff.status] || eff.status}`;
-                    if (eff.status === 'MOV') {
-                        label = `M→${eff.shift}`;
-                        tooltip = `${p.name} (${dateKey}): MOVIDO a ${eff.facility} (${CAL6X2_SHIFT_LABELS[eff.shift]} - ${eff.role})`;
-                    } else if (eff.shift) {
-                        tooltip += ` | Puesto: ${eff.role}`;
-                    }
-
-                    html += `<td>
-                        <button type="button" class="cal-cell-btn st-${eff.status}" title="${tooltip}" onclick="cal6x2HandleCellClick('${p.id}', '${dateKey}')">${label}</button>
-                    </td>`;
                 }
-                html += `</tr>`;
             });
 
-            html += `<tr class="coverage-row"><td class="sticky-col" style="color:#93c5fd;">VALIDACIÓN COBERTURA (M / T / N)</td>`;
-            for (let d = 1; d <= daysInMonth; d++) {
-                const errs = dayEvaluations[d].issues.filter(i => i.level === 'error');
-                const dateKey = cal6x2FormatDateKey(year, month, d);
-                if (errs.length === 0) {
-                    html += `<td class="cov-ok" title="Todos los puestos cubiertos en M (07-15), T (15-23) y N (23-07)">✔</td>`;
+            // Aplicar filtros rápidos (búsqueda, puesto, turno, solo ausencias)
+            const qSearch = cal6x2Norm(document.getElementById('cal6x2-searchInput')?.value || '');
+            const qRole = document.getElementById('cal6x2-roleFilter')?.value || 'ALL';
+            const qGroup = document.getElementById('cal6x2-groupFilter')?.value || 'ALL';
+            const groupBy = document.getElementById('cal6x2-groupBy')?.value || 'GROUP';
+
+            const visibleStaff = facFilteredStaff.filter(p => {
+                if (qSearch && !cal6x2Norm(p.name).includes(qSearch) && !cal6x2Norm(p.role).includes(qSearch)) return false;
+                if (qRole !== 'ALL' && p.role !== qRole) return false;
+                if (qGroup !== 'ALL' && p.groupLabel !== qGroup) return false;
+                if (_cal6x2Ui.onlyAbsences && !staffHasAbsenceInMonth[p.id]) return false;
+                return true;
+            });
+
+            const todayIso = new Date().toISOString().slice(0, 10);
+            const dayNames = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+            const calCont = document.getElementById('cal6x2-calendarContainer');
+
+            if (calCont) {
+                if (_cal6x2Ui.viewMode === 'AGENDA') {
+                    // Vista Agenda / Tarjetas por Día (ideal para móvil o lectura rápida)
+                    let agHtml = `<div class="cal-agenda-grid">`;
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        const dateKey = cal6x2FormatDateKey(year, month, d);
+                        const dow = new Date(year, month, d).getDay();
+                        const isToday = dateKey === todayIso;
+                        const holiday = CAL6X2_CHILE_HOLIDAYS[dateKey];
+                        const errs = dayEvaluations[d].issues.filter(i => i.level === 'error');
+                        const items = { M: [], T: [], N: [], ABS: [] };
+                        visibleStaff.forEach(p => {
+                            const eff = cal6x2GetEffectiveAssignment(p, dateKey, year, month, d);
+                            const clickJs = `cal6x2HandleCellClick('${p.id}','${dateKey}')`;
+                            if (['M','T','N'].includes(eff.shift)) {
+                                items[eff.shift].push(`<span onclick="${clickJs}" style="cursor:pointer;text-decoration:underline dotted;">${cal6x2Esc(p.name)}</span>`);
+                            } else if (['VAC','LM','DA'].includes(eff.status)) {
+                                items.ABS.push(`<span onclick="${clickJs}" style="cursor:pointer;color:#fbbf24;font-weight:700;">${cal6x2Esc(p.name)} (${eff.status}${eff.note ? ': ' + cal6x2Esc(eff.note) : ''})</span>`);
+                            }
+                        });
+                        agHtml += `
+                            <div class="cal-agenda-card ${isToday ? 'is-today' : ''}">
+                                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:4px;margin-bottom:5px;">
+                                    <strong style="color:${isToday ? '#fbbf24' : '#93c5fd'};">${dayNames[dow]} ${d} ${CAL6X2_MONTH_NAMES[month].slice(0,3)} ${isToday ? '(HOY)' : ''}</strong>
+                                    <span style="font-size:0.68rem;font-weight:700;color:${errs.length ? '#f87171' : '#34d399'};">${errs.length ? '⚠️ ' + errs.length + ' déficit' : '✔ OK'}</span>
+                                </div>
+                                ${holiday ? `<div style="font-size:0.69rem;color:#fca5a5;margin-bottom:4px;">🇨🇱 ${cal6x2Esc(holiday)}</div>` : ''}
+                                <div style="font-size:0.71rem;line-height:1.45;">
+                                    <div><strong style="color:#38bdf8;">M:</strong> ${items.M.join(', ') || '—'}</div>
+                                    <div><strong style="color:#60a5fa;">T:</strong> ${items.T.join(', ') || '—'}</div>
+                                    <div><strong style="color:#a5b4fc;">N:</strong> ${items.N.join(', ') || '—'}</div>
+                                    ${items.ABS.length ? `<div style="margin-top:3px;"><strong style="color:#f43f5e;">Ausencias:</strong> ${items.ABS.join(' • ')}</div>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    agHtml += `</div>`;
+                    calCont.innerHTML = agHtml;
                 } else {
-                    const msg = errs.map(e => e.msg).join(' | ');
-                    const firstErr = errs[0];
-                    const clickAttr = canEdit
-                        ? `onclick="cal6x2OpenCoverDeficitModal('${dateKey}', '${firstErr.targetFac}', '${firstErr.targetShift}', '${firstErr.targetRole}')"`
-                        : `onclick="showToast('${msg.replace(/'/g, '')}', 'bg-amber-600')"`;
-                    html += `<td class="cov-err" title="${msg}" ${clickAttr}>⚠️${errs.length}</td>`;
+                    // Vista Grilla Mensual con Agrupación Colapsable, Feriados Chile y Columna HOY
+                    let html = `<table class="cal-table"><thead><tr><th class="sticky-col">Funcionario / Puesto Titular</th>`;
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        const dow = new Date(year, month, d).getDay();
+                        const isWknd = (dow === 0 || dow === 6);
+                        const dKey = cal6x2FormatDateKey(year, month, d);
+                        const isToday = dKey === todayIso;
+                        const holiday = CAL6X2_CHILE_HOLIDAYS[dKey];
+                        const cls = isToday ? 'cal-today-col' : (holiday ? 'cal-holiday-th' : '');
+                        const style = (!isToday && !holiday && isWknd) ? 'background:#1e293b; color:#fbbf24;' : '';
+                        const titleAttr = holiday ? `title="🇨🇱 Feriado: ${cal6x2Esc(holiday)}"` : (isToday ? 'title="Día Actual (HOY)"' : '');
+                        html += `<th class="${cls}" style="${style}" ${titleAttr}>${d}${holiday ? '<span style="font-size:0.55rem;">🇨🇱</span>' : ''}<br><span style="font-size:0.62rem;">${dayNames[dow]}</span></th>`;
+                    }
+                    html += `</tr></thead><tbody>`;
+
+                    const buildStaffRow = (p) => {
+                        const facTag = p.facility === 'PS1410' ? '1410' : (p.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
+                        const isMe = myPerson && myPerson.id === p.id;
+                        const bal = annualBalances[p.id] || { DA: 0, VAC: 0, LM: 0 };
+                        let rHtml = `<tr class="${isMe ? 'cal-my-row' : ''}"><td class="sticky-col">
+                            <div>${cal6x2Esc(p.name)} ${isMe ? '<span style="background:#06b6d4;color:#0f172a;padding:0 4px;border-radius:3px;font-size:0.6rem;font-weight:800;">TÚ</span>' : ''}</div>
+                            <div style="font-size:0.65rem; color:#94a3b8;">[${facTag}] ${cal6x2Esc(p.role)} • ${cal6x2Esc(p.groupLabel)} <span style="color:#64748b;">(DA:${bal.DA}/6 VAC:${bal.VAC})</span></div>
+                        </td>`;
+                        for (let d = 1; d <= daysInMonth; d++) {
+                            const dateKey = cal6x2FormatDateKey(year, month, d);
+                            const isToday = dateKey === todayIso;
+                            const eff = cal6x2GetEffectiveAssignment(p, dateKey, year, month, d);
+                            let label = eff.status;
+                            let tooltip = `${p.name} (${dateKey}): ${CAL6X2_SHIFT_LABELS[eff.status] || eff.status}`;
+                            if (eff.status === 'MOV') {
+                                label = `M→${eff.shift}`;
+                                tooltip = `${p.name} (${dateKey}): MOVIDO a ${eff.facility} (${CAL6X2_SHIFT_LABELS[eff.shift]} - ${eff.role})`;
+                            } else if (eff.shift) {
+                                tooltip += ` | Puesto: ${eff.role}`;
+                            }
+                            if (eff.note) tooltip += ` | Nota: ${eff.note}`;
+                            const dot = eff.note ? `<span class="cal-cell-note-dot"></span>` : '';
+                            rHtml += `<td class="${isToday ? 'cal-today-col' : ''}">
+                                <button type="button" class="cal-cell-btn st-${eff.status}" title="${cal6x2Esc(tooltip)}" onclick="cal6x2HandleCellClick('${p.id}', '${dateKey}')">${label}${dot}</button>
+                            </td>`;
+                        }
+                        rHtml += `</tr>`;
+                        return rHtml;
+                    };
+
+                    if (visibleStaff.length === 0) {
+                        html += `<tr><td colspan="${daysInMonth + 1}" style="padding:1.2rem; color:#94a3b8;">No se encontraron funcionarios con los filtros seleccionados.</td></tr>`;
+                    } else if (groupBy === 'NONE') {
+                        visibleStaff.forEach(p => { html += buildStaffRow(p); });
+                    } else {
+                        const groups = new Map();
+                        visibleStaff.forEach(p => {
+                            const gKey = groupBy === 'FACILITY'
+                                ? (p.facility === 'PS1410' ? 'Peña Seguro 1410' : (p.facility === 'MALLOQUITO' ? 'C.C. Malloquito' : (_cal6x2State.config.inst3Name || '3ª Instalación')))
+                                : (p.groupLabel || 'Otros');
+                            if (!groups.has(gKey)) groups.set(gKey, []);
+                            groups.get(gKey).push(p);
+                        });
+                        groups.forEach((members, gKey) => {
+                            const isCollapsed = Boolean(_cal6x2Ui.collapsedGroups[gKey]);
+                            html += `<tr class="cal-group-row" onclick="cal6x2ToggleGroupCollapse('${cal6x2Esc(gKey)}')">
+                                <td colspan="${daysInMonth + 1}">${isCollapsed ? '▶' : '▼'} ${cal6x2Esc(gKey)} <span style="color:#64748b; font-weight:600;">(${members.length} funcionarios)</span></td>
+                            </tr>`;
+                            if (!isCollapsed) {
+                                members.forEach(p => { html += buildStaffRow(p); });
+                            }
+                        });
+                    }
+
+                    html += `<tr class="coverage-row"><td class="sticky-col" style="color:#93c5fd;">VALIDACIÓN COBERTURA (M / T / N)</td>`;
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        const errs = dayEvaluations[d].issues.filter(i => i.level === 'error');
+                        const dateKey = cal6x2FormatDateKey(year, month, d);
+                        const isToday = dateKey === todayIso;
+                        if (errs.length === 0) {
+                            html += `<td class="cov-ok ${isToday ? 'cal-today-col' : ''}" title="Todos los puestos cubiertos en M (07-15), T (15-23) y N (23-07)">✔</td>`;
+                        } else {
+                            const msg = errs.map(e => e.msg).join(' | ');
+                            const firstErr = errs[0];
+                            const clickAttr = canEdit
+                                ? `onclick="cal6x2OpenCoverDeficitModal('${dateKey}', '${firstErr.targetFac}', '${firstErr.targetShift}', '${firstErr.targetRole}')"`
+                                : `onclick="showToast('${cal6x2Esc(msg).replace(/'/g, '')}', 'bg-amber-600')"`;
+                            html += `<td class="cov-err ${isToday ? 'cal-today-col' : ''}" title="${cal6x2Esc(msg)}" ${clickAttr}>⚠️${errs.length}</td>`;
+                        }
+                    }
+                    html += `</tr></tbody></table>`;
+                    calCont.innerHTML = html;
                 }
             }
-            html += `</tr></tbody></table>`;
-
-            const calCont = document.getElementById('cal6x2-calendarContainer');
-            if (calCont) calCont.innerHTML = html;
 
             const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
             setTxt('cal6x2-kpiOkDays', `${okDaysCount} / ${daysInMonth}`);
@@ -23100,7 +23599,7 @@
             setTxt('cal6x2-kpiMoves', moveCount);
             setTxt('cal6x2-alertCount', allMonthIssues.length);
 
-            // Resumen de Ausencias del Mes (VAC / LM / DA) visible para todos los funcionarios
+            // Resumen de Ausencias del Mes (VAC / LM / DA) con Observaciones
             const absArr = Array.from(absenceSummaryMap.values());
             setTxt('cal6x2-absSummaryCount', absArr.length);
             const absBox = document.getElementById('cal6x2-absSummaryContainer');
@@ -23117,27 +23616,41 @@
                     absBox.innerHTML = absArr.map(item => `
                         <div class="cal-alert-item" style="background:rgba(30,41,59,0.85); border-color:#334155;">
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                                <strong>${item.name}</strong>
+                                <strong>${cal6x2Esc(item.name)}</strong>
                                 <span style="${badgeStyle[item.status]} padding:1px 6px; border-radius:4px; font-size:0.68rem; font-weight:800;">${item.status}</span>
                             </div>
-                            <div style="color:#94a3b8; font-size:0.71rem;">${typeLabel[item.status]} • [${item.facTag}] ${item.role}</div>
+                            <div style="color:#94a3b8; font-size:0.71rem;">${typeLabel[item.status]} • [${item.facTag}] ${cal6x2Esc(item.role)}</div>
                             <div style="color:#e2e8f0; font-size:0.71rem;">Días: <strong>${item.days.join(', ')}</strong> (${item.days.length} día${item.days.length > 1 ? 's' : ''})</div>
+                            ${item.notes.length ? `<div style="color:#fde047; font-size:0.69rem;">📝 ${cal6x2Esc(item.notes.join(' | '))}</div>` : ''}
                         </div>
                     `).join('');
                 }
             }
 
+            // Alertas con botones de Reemplazo en 1 Clic
             const alertsBox = document.getElementById('cal6x2-alertsContainer');
             if (alertsBox) {
                 if (allMonthIssues.length === 0) {
                     alertsBox.innerHTML = `<div class="cal-alert-item ok">✅ <strong>Sin déficits:</strong> Cobertura 100% operativa en Peña Seguro 1410 (Despachador, Callcenter, CCTV) y C.C. Malloquito en las 3 franjas horarias.</div>`;
                 } else {
-                    alertsBox.innerHTML = allMonthIssues.slice(0, 45).map(a => `
-                        <div class="cal-alert-item ${a.level === 'warn' ? 'warn' : ''}">
-                            <div><strong>${a.facility}</strong> — ${a.msg}</div>
-                            ${(a.level === 'error' && canEdit) ? `<button type="button" class="cal-btn-primary" style="padding:3px 8px; font-size:0.72rem; align-self:flex-start;" onclick="cal6x2OpenCoverDeficitModal('${a.dateKey}', '${a.targetFac}', '${a.targetShift}', '${a.targetRole}')">⚡ Solucionar / Cubrir Puesto</button>` : ''}
-                        </div>
-                    `).join('');
+                    alertsBox.innerHTML = allMonthIssues.slice(0, 40).map(a => {
+                        let quickBtns = '';
+                        if (a.level === 'error' && canEdit) {
+                            const cands = cal6x2GetAvailableCandidates(a.dateKey).slice(0, 3);
+                            quickBtns = `
+                                <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:2px;">
+                                    ${cands.map(c => `<button type="button" class="cal-quick-btn" onclick="cal6x2QuickCover('${c.person.id}','${a.dateKey}','${a.targetFac}','${a.targetShift}','${a.targetRole}')" title="Asignar en 1 clic (${c.reason})">⚡ ${cal6x2Esc(c.person.name.split(' ')[0])} (${c.reason})</button>`).join('')}
+                                    <button type="button" class="cal-btn-primary" style="padding:2px 7px; font-size:0.68rem;" onclick="cal6x2OpenCoverDeficitModal('${a.dateKey}', '${a.targetFac}', '${a.targetShift}', '${a.targetRole}')">Manual...</button>
+                                </div>
+                            `;
+                        }
+                        return `
+                            <div class="cal-alert-item ${a.level === 'warn' ? 'warn' : ''}">
+                                <div><strong>${cal6x2Esc(a.facility)}</strong> — ${cal6x2Esc(a.msg)}</div>
+                                ${quickBtns}
+                            </div>
+                        `;
+                    }).join('');
                 }
             }
             cal6x2UpdateBadges();
@@ -23152,9 +23665,10 @@
             if (!person) return;
             const parts = dateKey.split('-').map(Number);
             const eff = cal6x2GetEffectiveAssignment(person, dateKey, parts[0], parts[1] - 1, parts[2]);
-            const detail = eff.status === 'MOV'
+            let detail = eff.status === 'MOV'
                 ? `${person.name} (${dateKey}): Movido a ${eff.facility} — ${CAL6X2_SHIFT_LABELS[eff.shift]} (${eff.role})`
                 : `${person.name} (${dateKey}): ${CAL6X2_SHIFT_LABELS[eff.status] || eff.status}`;
+            if (eff.note) detail += ` | Nota: ${eff.note}`;
             showToast(detail, 'bg-blue-700');
         }
 
@@ -23173,6 +23687,8 @@
             document.getElementById('cal6x2-mStartDate').value = defDate;
             document.getElementById('cal6x2-mEndDate').value = defDate;
             document.getElementById('cal6x2-mStatus').value = 'DA';
+            const noteEl = document.getElementById('cal6x2-mNote');
+            if (noteEl) noteEl.value = '';
             cal6x2ToggleMoveFields();
             cal6x2UpdateReplacementSuggestions();
             document.getElementById('cal6x2-absenceModal').classList.add('active');
@@ -23209,6 +23725,8 @@
             const ov = _cal6x2State.overrides[`${staffId}_${dateKey}`];
             if (ov) {
                 document.getElementById('cal6x2-mStatus').value = ov.status;
+                const noteEl = document.getElementById('cal6x2-mNote');
+                if (noteEl) noteEl.value = ov.note || '';
                 cal6x2ToggleMoveFields();
                 if (ov.status === 'MOV') {
                     document.getElementById('cal6x2-mTargetFac').value = ov.targetFac;
@@ -23217,12 +23735,58 @@
                     document.getElementById('cal6x2-mTargetRole').value = ov.targetRole;
                 }
             }
+            cal6x2UpdateConflictPreview();
         }
 
         function cal6x2ToggleMoveFields() {
             const st = document.getElementById('cal6x2-mStatus').value;
             document.getElementById('cal6x2-moveTargetFields').style.display = (st === 'MOV') ? 'block' : 'none';
             cal6x2UpdateTargetRoleOptions();
+            cal6x2UpdateConflictPreview();
+        }
+
+        function cal6x2DetectConflicts(staffId, startStr, endStr, status, targetShift) {
+            const warnings = [];
+            const person = _cal6x2State.staff.find(p => p.id === staffId);
+            if (!person || !startStr || !endStr || endStr < startStr) return warnings;
+            const assignedShift = status === 'MOV' ? targetShift : (['M','T','N'].includes(status) ? status : null);
+            let cur = new Date(startStr + 'T00:00:00');
+            const end = new Date(endStr + 'T00:00:00');
+            while (cur <= end) {
+                const dKey = cal6x2FormatDateKey(cur.getFullYear(), cur.getMonth(), cur.getDate());
+                const existing = cal6x2GetEffectiveAssignment(person, dKey, cur.getFullYear(), cur.getMonth(), cur.getDate());
+                if (assignedShift && ['VAC', 'LM'].includes(existing.status)) {
+                    warnings.push(`El ${dKey}, ${person.name} figura con ${existing.status}.`);
+                }
+                if (assignedShift === 'M') {
+                    const prev = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() - 1);
+                    const prevKey = cal6x2FormatDateKey(prev.getFullYear(), prev.getMonth(), prev.getDate());
+                    const prevEff = cal6x2GetEffectiveAssignment(person, prevKey, prev.getFullYear(), prev.getMonth(), prev.getDate());
+                    if (prevEff.shift === 'N') {
+                        warnings.push(`Doble turno sin descanso el ${dKey}: ${person.name} viene de Noche (N) el ${prevKey}.`);
+                    }
+                }
+                cur.setDate(cur.getDate() + 1);
+            }
+            return warnings;
+        }
+
+        function cal6x2UpdateConflictPreview() {
+            const box = document.getElementById('cal6x2-conflictWarn');
+            if (!box) return;
+            const staffId = document.getElementById('cal6x2-mStaffId')?.value;
+            const startStr = document.getElementById('cal6x2-mStartDate')?.value;
+            const endStr = document.getElementById('cal6x2-mEndDate')?.value;
+            const status = document.getElementById('cal6x2-mStatus')?.value;
+            const targetShift = document.getElementById('cal6x2-mTargetShift')?.value;
+            const warns = cal6x2DetectConflicts(staffId, startStr, endStr, status, targetShift);
+            if (warns.length > 0) {
+                box.style.display = 'block';
+                box.innerHTML = `<strong>⚠️ Alerta de Conflicto Operativo:</strong><br>${warns.map(w => '• ' + cal6x2Esc(w)).join('<br>')}`;
+            } else {
+                box.style.display = 'none';
+                box.innerHTML = '';
+            }
         }
 
         function cal6x2UpdateTargetRoleOptions() {
@@ -23270,6 +23834,7 @@
                 html += `<br><span style="color:#67e8f9;">• <strong>Excedente C.C. Malloquito (${mallWorking.length} activos):</strong> ${mallWorking.map(x => x.name).join(' y ')} (puede mover 1 sin descubrir Malloquito).</span>`;
             }
             box.innerHTML = html;
+            cal6x2UpdateConflictPreview();
         }
 
         function cal6x2SaveScheduleEntry() {
@@ -23278,6 +23843,7 @@
             const startStr = document.getElementById('cal6x2-mStartDate').value;
             const endStr = document.getElementById('cal6x2-mEndDate').value;
             const status = document.getElementById('cal6x2-mStatus').value;
+            const note = (document.getElementById('cal6x2-mNote')?.value || '').trim();
 
             if (!startStr || !endStr || endStr < startStr) {
                 showToast('Verifique que la fecha de término sea igual o posterior al inicio.', 'bg-red-600');
@@ -23286,6 +23852,11 @@
             const targetFac = document.getElementById('cal6x2-mTargetFac').value;
             const targetShift = document.getElementById('cal6x2-mTargetShift').value;
             const targetRole = document.getElementById('cal6x2-mTargetRole').value;
+
+            const conflicts = cal6x2DetectConflicts(staffId, startStr, endStr, status, targetShift);
+            if (conflicts.length > 0 && !confirm(`⚠️ Conflicto detectado:\n${conflicts.join('\n')}\n\n¿Desea aplicar el cambio igualmente?`)) {
+                return;
+            }
 
             let cur = new Date(startStr + 'T00:00:00');
             const end = new Date(endStr + 'T00:00:00');
@@ -23298,11 +23869,15 @@
                         status,
                         targetFac: status === 'MOV' ? targetFac : null,
                         targetShift: status === 'MOV' ? targetShift : null,
-                        targetRole: status === 'MOV' ? targetRole : null
+                        targetRole: status === 'MOV' ? targetRole : null,
+                        note
                     };
                 }
                 cur.setDate(cur.getDate() + 1);
             }
+            const person = _cal6x2State.staff.find(p => p.id === staffId);
+            const rangoTxt = startStr === endStr ? startStr : `${startStr} al ${endStr}`;
+            cal6x2LogAudit(status, `${person ? person.name : staffId} (${rangoTxt})${status === 'MOV' ? ` → ${targetFac} ${targetRole} ${targetShift}` : ''}${note ? ' | ' + note : ''}`);
             cal6x2SaveState(true);
             cal6x2CloseModal('cal6x2-absenceModal');
             cal6x2RenderAll();
@@ -23375,6 +23950,7 @@
                     cycleOffset
                 });
             }
+            cal6x2LogAudit(editId ? 'EDITAR FUNCIONARIO' : 'AGREGAR FUNCIONARIO', `${name} (${facility} - ${role} - ${groupMap[cycleOffset] || '6x2'})`);
             cal6x2SaveState(true);
             cal6x2CloseModal('cal6x2-staffModal');
             cal6x2RenderAll();
@@ -23394,6 +23970,7 @@
             _cal6x2State.config.inst3Shifts = parseInt(document.getElementById('cal6x2-cfgInst3Shifts').value, 10);
             _cal6x2State.config.inst3Min = parseInt(document.getElementById('cal6x2-cfgInst3Min').value, 10);
             cal6x2SyncConfigUI();
+            cal6x2LogAudit('CONFIG CICLO', `Fecha ancla: ${_cal6x2State.config.anchorDate} | 3ª Inst.: ${_cal6x2State.config.inst3Name}`);
             cal6x2SaveState(true);
             cal6x2CloseModal('cal6x2-configModal');
             cal6x2RenderAll();
@@ -23405,9 +23982,149 @@
             if (!confirm('¿Restablecer la dotación oficial y limpiar ausencias/movimientos registrados?')) return;
             _cal6x2State.overrides = {};
             _cal6x2State.staff = cal6x2InitDefaultStaff();
+            cal6x2LogAudit('RESTABLECER', 'Dotación oficial y ciclo 6x2 restablecidos');
             cal6x2SaveState(true);
             cal6x2RenderAll();
             showToast('✓ Dotación oficial y ciclo 6x2 restablecidos.', 'bg-emerald-600');
+        }
+
+        function cal6x2OpenAuditModal() {
+            cal6x2LoadState();
+            const inp = document.getElementById('cal6x2-auditSearch');
+            if (inp) inp.value = '';
+            cal6x2RenderAuditList();
+            document.getElementById('cal6x2-auditModal').classList.add('active');
+        }
+
+        function cal6x2RenderAuditList() {
+            const list = document.getElementById('cal6x2-auditList');
+            if (!list) return;
+            const q = cal6x2Norm(document.getElementById('cal6x2-auditSearch')?.value || '');
+            const logs = (Array.isArray(_cal6x2State.auditLog) ? _cal6x2State.auditLog : []).filter(l => {
+                if (!q) return true;
+                return cal6x2Norm(`${l.ts} ${l.user} ${l.action} ${l.detail}`).includes(q);
+            });
+            if (logs.length === 0) {
+                list.innerHTML = `<div style="padding:1rem;text-align:center;color:#94a3b8;">No hay movimientos registrados en el historial todavía.</div>`;
+                return;
+            }
+            list.innerHTML = logs.map(l => `
+                <div style="background:#1e293b;border:1px solid #334155;border-radius:6px;padding:0.5rem 0.7rem;">
+                    <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:2px;">
+                        <span style="font-weight:800;color:#93c5fd;">${cal6x2Esc(l.action)}</span>
+                        <span style="color:#94a3b8;font-size:0.7rem;">${cal6x2Esc(l.ts)} • ${cal6x2Esc(l.user)}</span>
+                    </div>
+                    <div style="color:#e2e8f0;">${cal6x2Esc(l.detail)}</div>
+                </div>
+            `).join('');
+        }
+
+        function cal6x2ExportPDF() {
+            cal6x2LoadState();
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showToast('Librería PDF no disponible en este momento.', 'bg-red-600');
+                return;
+            }
+            const year = parseInt(document.getElementById('cal6x2-yearSelect').value, 10);
+            const month = parseInt(document.getElementById('cal6x2-monthSelect').value, 10);
+            const daysInMonth = cal6x2GetDaysInMonth(year, month);
+            const monthName = CAL6X2_MONTH_NAMES[month];
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+            // Encabezado Institucional
+            doc.setFillColor(10, 36, 99);
+            doc.rect(0, 0, 297, 22, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(13);
+            doc.setFont(undefined, 'bold');
+            doc.text(`CONTROL MENSUAL DOTACIÓN 6x2 — ${monthName.toUpperCase()} ${year}`, 12, 10);
+            doc.setFontSize(8.5);
+            doc.setFont(undefined, 'normal');
+            doc.text(`Dirección de Seguridad Pública Peñaflor • Peña Seguro 1410 & C.C. Malloquito • Generado: ${new Date().toLocaleString('es-CL')}`, 12, 16.5);
+
+            const headRow = ['Funcionario / Puesto'];
+            for (let d = 1; d <= daysInMonth; d++) headRow.push(String(d));
+
+            const colorMap = {
+                M: [2, 132, 199], T: [29, 78, 216], N: [49, 46, 129],
+                SN: [71, 85, 105], L: [51, 65, 85], DA: [139, 92, 246],
+                VAC: [6, 182, 212], LM: [244, 63, 94], MOV: [249, 115, 22]
+            };
+
+            const absRows = [];
+            const bodyRows = _cal6x2State.staff.map(p => {
+                const facTag = p.facility === 'PS1410' ? '1410' : (p.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
+                const row = [`${p.name}\n[${facTag}] ${p.role}`];
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const dk = cal6x2FormatDateKey(year, month, d);
+                    const eff = cal6x2GetEffectiveAssignment(p, dk, year, month, d);
+                    row.push(eff.status === 'MOV' ? `M>${eff.shift}` : eff.status);
+                    if (['VAC', 'LM', 'DA'].includes(eff.status)) {
+                        absRows.push([p.name, facTag, p.role, dk, eff.status, eff.note || '—']);
+                    }
+                }
+                return row;
+            });
+
+            doc.autoTable({
+                startY: 26,
+                head: [headRow],
+                body: bodyRows,
+                theme: 'grid',
+                margin: { left: 8, right: 8 },
+                styles: { fontSize: 6.2, cellPadding: 1.1, halign: 'center', valign: 'middle' },
+                headStyles: { fillColor: [15, 23, 42], textColor: [147, 197, 253], fontSize: 6.5 },
+                columnStyles: { 0: { halign: 'left', cellWidth: 38, fontStyle: 'bold' } },
+                didParseCell: function(data) {
+                    if (data.section === 'body' && data.column.index > 0) {
+                        const txt = String(data.cell.raw || '');
+                        const key = txt.startsWith('M>') ? 'MOV' : txt;
+                        if (colorMap[key]) {
+                            data.cell.styles.fillColor = colorMap[key];
+                            data.cell.styles.textColor = (key === 'VAC' || key === 'MOV') ? [15, 23, 42] : [255, 255, 255];
+                            data.cell.styles.fontStyle = 'bold';
+                        }
+                    }
+                }
+            });
+
+            let yPos = (doc.lastAutoTable?.finalY || 140) + 7;
+            if (yPos > 165) { doc.addPage(); yPos = 15; }
+            doc.setTextColor(15, 23, 42);
+            doc.setFontSize(9.5);
+            doc.setFont(undefined, 'bold');
+            doc.text(`Resumen de Ausencias del Mes (VAC / LM / DA) — Total registros: ${absRows.length}`, 10, yPos);
+
+            if (absRows.length > 0) {
+                doc.autoTable({
+                    startY: yPos + 3,
+                    head: [['Funcionario', 'Inst.', 'Puesto', 'Fecha', 'Tipo', 'Observación / Decreto']],
+                    body: absRows,
+                    theme: 'striped',
+                    margin: { left: 10, right: 10 },
+                    styles: { fontSize: 7.5, cellPadding: 1.8 },
+                    headStyles: { fillColor: [30, 58, 138], textColor: 255 }
+                });
+                yPos = (doc.lastAutoTable?.finalY || yPos + 20) + 14;
+            } else {
+                doc.setFontSize(8);
+                doc.setFont(undefined, 'normal');
+                doc.text('Sin vacaciones, licencias médicas ni días administrativos registrados en este mes.', 10, yPos + 6);
+                yPos += 18;
+            }
+
+            if (yPos > 185) { doc.addPage(); yPos = 25; }
+            doc.setDrawColor(100, 116, 139);
+            doc.line(30, yPos, 110, yPos);
+            doc.line(180, yPos, 260, yPos);
+            doc.setFontSize(8);
+            doc.setTextColor(51, 65, 85);
+            doc.text('V°B° Jefatura Operativa / CENCO 1410', 70, yPos + 4.5, { align: 'center' });
+            doc.text('V°B° Dirección de Seguridad Pública Peñaflor', 220, yPos + 4.5, { align: 'center' });
+
+            doc.save(`Calendario_Oficial_6x2_${monthName}_${year}.pdf`);
+            showToast('✓ PDF Oficial del Calendario 6x2 descargado.', 'bg-emerald-600');
         }
 
         function cal6x2CloseModal(id) {
@@ -23464,12 +24181,21 @@
                     <div id="cal6x2-sync-meta" style="font-size:0.7rem; color:#93c5fd; margin-top:3px;">Sincronizado con Seguridad Pública Peñaflor</div>
                 </div>
                 <div class="cal-control-group">
+                    <button type="button" class="cal-btn-outline" onclick="cal6x2GoToToday()" title="Ir al mes y día actual">📅 Ir a Hoy</button>
+                    <button type="button" class="cal-btn-outline" onclick="cal6x2OpenAuditModal()" title="Ver historial de cambios y auditoría">🕘 Historial</button>
                     <button type="button" class="cal-btn-outline" onclick="syncBootstrapFromCloud(true)">☁️ Sincronizar</button>
-                    <button type="button" class="cal-btn-outline cal6x2-admin-only" onclick="cal6x2OpenConfigModal()">⚙️ Calibrar Inicio Ciclo / 3ª Inst.</button>
-                    <button type="button" class="cal-btn-success" onclick="cal6x2ExportCSV()">📥 Exportar CSV</button>
-                    <button type="button" class="cal-btn-danger cal6x2-admin-only" onclick="cal6x2ResetDemoData()">🔄 Restablecer Dotación</button>
+                    <button type="button" class="cal-btn-outline cal6x2-admin-only" onclick="cal6x2OpenConfigModal()">⚙️ Calibrar Ciclo / 3ª Inst.</button>
+                    <button type="button" class="cal-btn-primary" onclick="cal6x2ExportPDF()">📄 Exportar PDF</button>
+                    <button type="button" class="cal-btn-success" onclick="cal6x2ExportCSV()">📥 CSV</button>
+                    <button type="button" class="cal-btn-danger cal6x2-admin-only" onclick="cal6x2ResetDemoData()">🔄 Restablecer</button>
                 </div>
             </div>
+
+            <!-- Banner Personal "Mi Calendario" (aparece automáticamente si el usuario logueado está en la dotación) -->
+            <div id="cal6x2-personal-banner" class="cal-personal-banner hidden"></div>
+
+            <!-- Panel Rápido Superior: Quién está de turno HOY -->
+            <div id="cal6x2-today-strip" class="cal-today-strip"></div>
 
             <div class="cal-controls-bar">
                 <div class="cal-control-group">
@@ -23584,6 +24310,32 @@
                         <div class="cal-legend-item"><span class="cal-dot st-VAC"></span> VAC (Vacaciones)</div>
                         <div class="cal-legend-item"><span class="cal-dot st-LM"></span> LM (Licencia Médica)</div>
                         <div class="cal-legend-item"><span class="cal-dot st-MOV"></span> MOV (Movido)</div>
+                        <div class="cal-legend-item"><span class="cal-dot" style="background:#7f1d1d;border:1px solid #f87171;"></span> 🇨🇱 Feriado Chile</div>
+                    </div>
+
+                    <!-- Barra de Filtros, Búsqueda, Agrupación y Modo Vista -->
+                    <div class="cal-filter-bar">
+                        <input type="text" id="cal6x2-searchInput" oninput="cal6x2RenderAll()" placeholder="🔍 Buscar funcionario...">
+                        <select id="cal6x2-roleFilter" onchange="cal6x2RenderAll()">
+                            <option value="ALL">Puesto: Todos</option>
+                            <option value="Despachador">Despachador</option>
+                            <option value="Callcenter">Callcenter</option>
+                            <option value="CCTV">CCTV</option>
+                        </select>
+                        <select id="cal6x2-groupFilter" onchange="cal6x2RenderAll()">
+                            <option value="ALL">Turno: Todos</option>
+                            <option value="Primer Turno">Primer Turno</option>
+                            <option value="Segundo Turno">Segundo Turno</option>
+                            <option value="Tercer Turno">Tercer Turno</option>
+                            <option value="Cuarto Turno">Cuarto Turno</option>
+                        </select>
+                        <select id="cal6x2-groupBy" onchange="cal6x2RenderAll()">
+                            <option value="GROUP" selected>Agrupar: Por Turno</option>
+                            <option value="FACILITY">Agrupar: Por Instalación</option>
+                            <option value="NONE">Sin agrupar</option>
+                        </select>
+                        <button type="button" id="cal6x2-onlyAbsBtn" class="cal-btn-outline" onclick="cal6x2ToggleOnlyAbsences()">🏖️ Solo Ausencias</button>
+                        <button type="button" id="cal6x2-viewModeBtn" class="cal-btn-outline" onclick="cal6x2ToggleViewMode()">📱 Vista Agenda</button>
                     </div>
 
                     <div id="cal6x2-calendarContainer"></div>
@@ -23656,6 +24408,13 @@
                         </select>
                     </div>
                 </div>
+
+                <div>
+                    <label class="block mb-1">Observación / N° Decreto / Folio (opcional):</label>
+                    <input type="text" id="cal6x2-mNote" placeholder="Ej. Licencia N° 482910 / Permiso autorizado por Dirección / Intercambio">
+                </div>
+
+                <div id="cal6x2-conflictWarn" style="display:none; background:rgba(239,68,68,0.18); border:1px solid #ef4444; color:#fecaca; padding:0.6rem 0.75rem; border-radius:6px; font-size:0.77rem;"></div>
 
                 <div style="background:rgba(249,115,22,0.12); border:1px solid #f97316; padding:0.65rem; border-radius:6px; font-size:0.78rem;">
                     <strong>💡 Personal disponible (Libre o excedente) para cubrir este puesto:</strong>
@@ -23741,6 +24500,20 @@
             <div class="flex justify-end gap-2 mt-4">
                 <button type="button" class="px-3.5 py-2 rounded-lg border border-blue-400 text-blue-300 text-xs font-bold" onclick="cal6x2CloseModal('cal6x2-configModal')">Cerrar</button>
                 <button type="button" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold" onclick="cal6x2SaveConfig()">Guardar Parámetros</button>
+            </div>
+        </div>
+    </div>
+    <!-- Modal Historial de Cambios y Auditoría -->
+    <div class="cal6x2-modal-backdrop" id="cal6x2-auditModal" onclick="if(event.target===this) cal6x2CloseModal('cal6x2-auditModal')">
+        <div class="cal6x2-modal" style="max-width:680px;">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 style="margin:0;">🕘 Historial de Cambios y Auditoría — Calendario 6x2</h3>
+                <button type="button" class="px-2.5 py-1 rounded bg-slate-800 text-slate-300 text-xs font-bold" onclick="cal6x2CloseModal('cal6x2-auditModal')">✕</button>
+            </div>
+            <input type="text" id="cal6x2-auditSearch" oninput="cal6x2RenderAuditList()" placeholder="Filtrar por funcionario, usuario o tipo (VAC, LM, DA, MOV)..." style="margin-bottom:0.75rem;">
+            <div id="cal6x2-auditList" style="max-height:380px; overflow-y:auto; display:flex; flex-direction:column; gap:0.45rem; font-size:0.77rem;"></div>
+            <div class="flex justify-end mt-4">
+                <button type="button" class="px-4 py-2 rounded-lg border border-blue-400 text-blue-300 text-xs font-bold" onclick="cal6x2CloseModal('cal6x2-auditModal')">Cerrar</button>
             </div>
         </div>
     </div>
