@@ -586,12 +586,16 @@
         .cal6x2-scope .st-M  { background-color: #0284c7; }
         .cal6x2-scope .st-T  { background-color: #1d4ed8; }
         .cal6x2-scope .st-N  { background-color: #312e81; border: 1px solid #6366f1; }
+        .cal6x2-scope .st-FS { background-color: #0d9488; color: #f0fdfa; border: 1px solid #2dd4bf; }
         .cal6x2-scope .st-SN { background-color: #475569; color: #e2e8f0; border: 1px dashed #94a3b8; }
         .cal6x2-scope .st-L  { background-color: #334155; color: #94a3b8; }
         .cal6x2-scope .st-DA { background-color: var(--cal-da); }
         .cal6x2-scope .st-VAC { background-color: var(--cal-vac); color: #0f172a; }
         .cal6x2-scope .st-LM { background-color: var(--cal-lm); }
         .cal6x2-scope .st-MOV { background-color: var(--cal-mov); color: #0f172a; }
+        .cal6x2-scope .cal-staff-item.inspectores { border-left-color: #38bdf8; }
+        .cal6x2-scope .cal-staff-item.motoristas { border-left-color: #14b8a6; }
+        .cal6x2-scope .cal-staff-item.porteros { border-left-color: #f59e0b; }
         .cal6x2-scope .coverage-row td { background-color: #0f172a; font-weight: 700; font-size: 0.7rem; }
         .cal6x2-scope .cov-ok { color: var(--cal-ok); }
         .cal6x2-scope .cov-err { color: var(--cal-err); background-color: rgba(239, 68, 68, 0.22) !important; cursor: pointer; }
@@ -22783,13 +22787,23 @@
             M: 'Mañana (07:00 - 15:00)',
             T: 'Tarde (15:00 - 23:00)',
             N: 'Noche (23:00 - 07:00)',
+            FS: 'Fin de Semana Moto (10:00 - 18:00)',
             SN: 'Saliente de Noche (Libre 1)',
-            L: 'Libre (Libre 2)',
+            L: 'Libre',
             DA: 'Día Administrativo (DA)',
             VAC: 'Vacaciones / Feriado Legal (VAC)',
             LM: 'Licencia Médica (LM)',
             MOV: 'Movido a cubrir otro puesto (MOV)'
         };
+
+        function cal6x2GetFacilityMeta(fac) {
+            if (fac === 'PS1410') return { name: 'Peña Seguro 1410', tag: '1410', css: '' };
+            if (fac === 'MALLOQUITO') return { name: 'C.C. Malloquito', tag: 'MALL', css: 'malloquito' };
+            if (fac === 'INSPECTORES') return { name: 'Conductores / Inspectores', tag: 'INSP', css: 'inspectores' };
+            if (fac === 'MOTORISTAS') return { name: 'Motoristas', tag: 'MOTO', css: 'motoristas' };
+            if (fac === 'PORTEROS') return { name: 'Porteros', tag: 'PORT', css: 'porteros' };
+            return { name: (_cal6x2State.config.inst3Name || '3ª Instalación'), tag: 'I3', css: 'inst3' };
+        }
 
         const CAL6X2_MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
         const CAL6X2_CHILE_HOLIDAYS = {
@@ -23064,6 +23078,29 @@
             const anchorParts = (_cal6x2State.config.anchorDate || '2026-12-06').split('-').map(Number);
             const utcDate = Date.UTC(year, month, day);
             const utcEpoch = Date.UTC(anchorParts[0], anchorParts[1] - 1, anchorParts[2]);
+
+            // Modalidad especial Motoristas: Lun-Vie M (07-15) / T (15-23); Sáb-Dom quien estuvo de Tarde hace FS (10-18) y el otro queda Libre
+            if (person.rotationType === 'MOTO_WEEKLY' || person.facility === 'MOTORISTAS') {
+                const anchorDow = new Date(anchorParts[0], anchorParts[1] - 1, anchorParts[2]).getDay();
+                const offsetToMonday = anchorDow === 0 ? -6 : (1 - anchorDow);
+                const mondayEpoch = utcEpoch + (offsetToMonday * 86400000);
+                const daysSinceMon = Math.floor((utcDate - mondayEpoch) / 86400000);
+                const weekNum = Math.floor(daysSinceMon / 7);
+                const dow = new Date(year, month, day).getDay();
+                const grp = ((Number(person.cycleOffset || 0) % 2) + 2) % 2;
+                const isAfternoonWeek = (((weekNum + grp) % 2) + 2) % 2 === 1;
+
+                if (dow === 0 || dow === 6) {
+                    if (isAfternoonWeek) {
+                        return { status: 'FS', facility: person.facility, shift: 'FS', role: person.role };
+                    }
+                    return { status: 'L', facility: person.facility, shift: null, role: person.role };
+                }
+                const code = isAfternoonWeek ? 'T' : 'M';
+                return { status: code, facility: person.facility, shift: code, role: person.role };
+            }
+
+            // Ciclo 6x2 estándar (Central 1410, C.C. Malloquito, Conductores/Inspectores, Porteros)
             const daysSinceEpoch = Math.floor((utcDate - utcEpoch) / (1000 * 60 * 60 * 24));
             const cycleIdx = (((daysSinceEpoch + Number(person.cycleOffset || 0)) % 8) + 8) % 8;
             const code = CAL6X2_CYCLE[cycleIdx];
@@ -23188,32 +23225,39 @@
             const now = new Date();
             const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
             const todayKey = cal6x2FormatDateKey(y, m, d);
-            const buckets = { M: [], T: [], N: [], ABS: [] };
-            _cal6x2State.staff.forEach(p => {
+            const buckets = { M: [], T: [], N: [], FS: [], ABS: [] };
+            const scopedStaff = _cal6x2State.staff.filter(p => _cal6x2State.currentFacility === 'ALL' || p.facility === _cal6x2State.currentFacility);
+            scopedStaff.forEach(p => {
                 const eff = cal6x2GetEffectiveAssignment(p, todayKey, y, m, d);
-                const facTag = eff.facility === 'PS1410' ? '1410' : (eff.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
-                if (['M', 'T', 'N'].includes(eff.shift)) {
-                    buckets[eff.shift].push(`<span style="display:inline-block;background:#0f172a;border:1px solid #334155;padding:1px 6px;border-radius:4px;margin:2px 2px 0 0;font-size:0.7rem;"><strong>${cal6x2Esc(p.name)}</strong> <span style="color:#94a3b8;">(${facTag} ${cal6x2Esc(eff.role)})</span></span>`);
+                const meta = cal6x2GetFacilityMeta(eff.facility);
+                if (['M', 'T', 'N', 'FS'].includes(eff.shift)) {
+                    buckets[eff.shift].push(`<span style="display:inline-block;background:#0f172a;border:1px solid #334155;padding:1px 6px;border-radius:4px;margin:2px 2px 0 0;font-size:0.69rem;"><strong>${cal6x2Esc(p.name)}</strong> <span style="color:#94a3b8;">(${meta.tag})</span></span>`);
                 } else if (['VAC', 'LM', 'DA'].includes(eff.status)) {
                     const col = eff.status === 'VAC' ? '#06b6d4' : (eff.status === 'LM' ? '#f43f5e' : '#8b5cf6');
-                    buckets.ABS.push(`<span style="display:inline-block;background:rgba(15,23,42,0.9);border:1px solid ${col};padding:1px 6px;border-radius:4px;margin:2px 2px 0 0;font-size:0.7rem;"><strong>${cal6x2Esc(p.name)}</strong> <span style="color:${col};font-weight:800;">${eff.status}</span></span>`);
+                    buckets.ABS.push(`<span style="display:inline-block;background:rgba(15,23,42,0.9);border:1px solid ${col};padding:1px 6px;border-radius:4px;margin:2px 2px 0 0;font-size:0.69rem;"><strong>${cal6x2Esc(p.name)}</strong> <span style="color:${col};font-weight:800;">${eff.status}</span></span>`);
                 }
             });
+            const cap = (arr) => arr.length > 10 ? arr.slice(0, 10).join('') + `<span style="color:#94a3b8;font-size:0.68rem;"> +${arr.length - 10} más</span>` : (arr.join('') || '<span style="color:#94a3b8;">Sin personal</span>');
             const todayLabel = `${String(d).padStart(2,'0')}-${CAL6X2_MONTH_NAMES[m].slice(0,3)}`;
             const holiday = CAL6X2_CHILE_HOLIDAYS[todayKey];
             strip.innerHTML = `
                 <div class="cal-today-card" style="border-top:3px solid #0284c7;">
-                    <div class="cal-today-card-title" style="color:#38bdf8;"><span>☀️ Mañana (07-15) • Hoy ${todayLabel}</span><span>${buckets.M.length}</span></div>
-                    <div>${buckets.M.join('') || '<span style="color:#94a3b8;">Sin personal</span>'}</div>
+                    <div class="cal-today-card-title" style="color:#38bdf8;"><span>☀️ Mañana (07-15) • ${todayLabel}</span><span>${buckets.M.length}</span></div>
+                    <div>${cap(buckets.M)}</div>
                 </div>
                 <div class="cal-today-card" style="border-top:3px solid #1d4ed8;">
-                    <div class="cal-today-card-title" style="color:#60a5fa;"><span>🌤️ Tarde (15-23) • Hoy ${todayLabel}</span><span>${buckets.T.length}</span></div>
-                    <div>${buckets.T.join('') || '<span style="color:#94a3b8;">Sin personal</span>'}</div>
+                    <div class="cal-today-card-title" style="color:#60a5fa;"><span>🌤️ Tarde (15-23) • ${todayLabel}</span><span>${buckets.T.length}</span></div>
+                    <div>${cap(buckets.T)}</div>
                 </div>
                 <div class="cal-today-card" style="border-top:3px solid #6366f1;">
-                    <div class="cal-today-card-title" style="color:#a5b4fc;"><span>🌙 Noche (23-07) • Hoy ${todayLabel}</span><span>${buckets.N.length}</span></div>
-                    <div>${buckets.N.join('') || '<span style="color:#94a3b8;">Sin personal</span>'}</div>
+                    <div class="cal-today-card-title" style="color:#a5b4fc;"><span>🌙 Noche (23-07) • ${todayLabel}</span><span>${buckets.N.length}</span></div>
+                    <div>${cap(buckets.N)}</div>
                 </div>
+                ${buckets.FS.length > 0 ? `
+                <div class="cal-today-card" style="border-top:3px solid #14b8a6;">
+                    <div class="cal-today-card-title" style="color:#2dd4bf;"><span>🏍️ Fin Sem. Moto (10-18)</span><span>${buckets.FS.length}</span></div>
+                    <div>${cap(buckets.FS)}</div>
+                </div>` : ''}
                 <div class="cal-today-card" style="border-top:3px solid #f59e0b;">
                     <div class="cal-today-card-title" style="color:#fbbf24;"><span>🏖️ Ausentes Hoy ${holiday ? '• 🇨🇱 ' + cal6x2Esc(holiday) : ''}</span><span>${buckets.ABS.length}</span></div>
                     <div>${buckets.ABS.join('') || '<span style="color:#10b981;">✅ Sin ausencias registradas hoy</span>'}</div>
@@ -23266,36 +23310,89 @@
             `;
         }
 
+        function cal6x2QuickAssignShift(staffId, val) {
+            if (!cal6x2CanEdit()) return;
+            const p = _cal6x2State.staff.find(x => x.id === staffId);
+            if (!p) return;
+            if (val === 'MOTO_A' || val === 'MOTO_B') {
+                p.facility = 'MOTORISTAS';
+                p.role = 'Motorista';
+                p.rotationType = 'MOTO_WEEKLY';
+                p.cycleOffset = val === 'MOTO_A' ? 0 : 1;
+                p.groupLabel = val === 'MOTO_A' ? 'Moto Grupo A' : 'Moto Grupo B';
+            } else {
+                const offset = parseInt(val, 10);
+                const groupMap = { 6: 'Primer Turno', 2: 'Segundo Turno', 0: 'Tercer Turno', 4: 'Cuarto Turno' };
+                p.rotationType = '6X2';
+                p.cycleOffset = offset;
+                p.groupLabel = groupMap[offset] || 'Primer Turno';
+                if (p.facility === 'MOTORISTAS') {
+                    p.facility = 'INSPECTORES';
+                    p.role = 'Conductor / Inspector';
+                }
+            }
+            cal6x2LogAudit('ASIGNAR TURNO', `${p.name} → ${p.groupLabel} (${cal6x2GetFacilityMeta(p.facility).name})`);
+            cal6x2SaveState(true);
+            cal6x2RenderAll();
+            showToast(`✓ ${p.name} asignado a ${p.groupLabel}`, 'bg-emerald-600');
+        }
+
+        function cal6x2UpdateFacilityTabCounts() {
+            const counts = { ALL: _cal6x2State.staff.length, PS1410: 0, MALLOQUITO: 0, INSPECTORES: 0, MOTORISTAS: 0, PORTEROS: 0, INST3: 0 };
+            _cal6x2State.staff.forEach(p => { if (counts[p.facility] !== undefined) counts[p.facility]++; });
+            const labels = {
+                ALL: `Todas (${counts.ALL})`,
+                PS1410: `Central 1410 (${counts.PS1410})`,
+                MALLOQUITO: `C.C. Malloquito (${counts.MALLOQUITO})`,
+                INSPECTORES: `🚓 Conductores / Inspectores (${counts.INSPECTORES})`,
+                MOTORISTAS: `🏍️ Motoristas (${counts.MOTORISTAS})`,
+                PORTEROS: `🛡️ Porteros (${counts.PORTEROS})`,
+                INST3: `${_cal6x2State.config.inst3Name || '3ª Instalación'} (${counts.INST3})`
+            };
+            document.querySelectorAll('#cal6x2-facilityTabs .cal-tab-btn').forEach(btn => {
+                const fac = btn.getAttribute('data-fac');
+                if (fac && labels[fac]) btn.textContent = labels[fac];
+            });
+        }
+
         function cal6x2RenderStaffSidebar(canEdit, balances) {
             const container = document.getElementById('cal6x2-staffListContainer');
             if (!container) return;
             container.innerHTML = '';
+            const list = _cal6x2State.staff.filter(p => _cal6x2State.currentFacility === 'ALL' || p.facility === _cal6x2State.currentFacility);
             const countEl = document.getElementById('cal6x2-staffTotalCount');
-            if (countEl) countEl.textContent = _cal6x2State.staff.length;
+            if (countEl) countEl.textContent = list.length;
 
-            _cal6x2State.staff.forEach(p => {
+            list.forEach(p => {
                 const div = document.createElement('div');
-                let cls = 'cal-staff-item';
-                let facName = 'Peña Seguro 1410';
-                if (p.facility === 'MALLOQUITO') { cls += ' malloquito'; facName = 'C.C. Malloquito'; }
-                if (p.facility === 'INST3') { cls += ' inst3'; facName = _cal6x2State.config.inst3Name; }
+                const meta = cal6x2GetFacilityMeta(p.facility);
                 const bal = (balances && balances[p.id]) ? balances[p.id] : { DA: 0, VAC: 0, LM: 0 };
-                div.className = cls;
+                const isMoto = p.rotationType === 'MOTO_WEEKLY' || p.facility === 'MOTORISTAS';
+                const curVal = isMoto ? (Number(p.cycleOffset) % 2 === 1 ? 'MOTO_B' : 'MOTO_A') : String(p.cycleOffset);
+                div.className = 'cal-staff-item ' + meta.css;
                 div.innerHTML = `
-                    <div style="min-width:0;">
+                    <div style="min-width:0; flex:1;">
                         <div><strong>${cal6x2Esc(p.name)}</strong></div>
-                        <div class="cal-staff-meta">${cal6x2Esc(facName)} • ${cal6x2Esc(p.role)} (${cal6x2Esc(p.groupLabel)})</div>
+                        <div class="cal-staff-meta">${cal6x2Esc(meta.name)} • ${cal6x2Esc(p.role)} (${cal6x2Esc(p.groupLabel)})</div>
                         <div class="cal-balance-row">
                             <span class="cal-bal-pill cal-bal-da ${bal.DA > 6 ? 'over' : ''}" title="Días Administrativos usados en el año (tope referencial 6)">DA ${bal.DA}/6${bal.DA > 6 ? ' ⚠️' : ''}</span>
                             <span class="cal-bal-pill cal-bal-vac" title="Días de Vacaciones usados en el año">VAC ${bal.VAC}/15</span>
                             ${bal.LM > 0 ? `<span class="cal-bal-pill cal-bal-lm" title="Días de Licencia Médica en el año">LM ${bal.LM}d</span>` : ''}
                         </div>
+                        ${canEdit ? `
+                        <div style="margin-top:4px; display:flex; gap:4px; align-items:center;">
+                            <select onchange="cal6x2QuickAssignShift('${p.id}', this.value)" style="padding:1px 4px; font-size:0.66rem; max-width:165px;" title="Cambiar turno rápido">
+                                <option value="6" ${curVal==='6'?'selected':''}>1° Turno (6x2)</option>
+                                <option value="2" ${curVal==='2'?'selected':''}>2° Turno (6x2)</option>
+                                <option value="0" ${curVal==='0'?'selected':''}>3° Turno (6x2)</option>
+                                <option value="4" ${curVal==='4'?'selected':''}>4° Turno (6x2)</option>
+                                <option value="MOTO_A" ${curVal==='MOTO_A'?'selected':''}>🏍️ Moto Grupo A</option>
+                                <option value="MOTO_B" ${curVal==='MOTO_B'?'selected':''}>🏍️ Moto Grupo B</option>
+                            </select>
+                            <button type="button" class="cal-btn-outline" style="padding:1px 5px; font-size:0.66rem;" title="Editar datos/unidad" onclick="cal6x2OpenEditStaffModal('${p.id}')">✏️</button>
+                            <button type="button" class="cal-btn-outline" style="padding:1px 5px; font-size:0.66rem;" title="Registrar DA/VAC/LM/MOV" onclick="cal6x2OpenAbsenceModal('${p.id}', null)">Aus.</button>
+                        </div>` : ''}
                     </div>
-                    ${canEdit ? `
-                    <div style="display:flex; gap:3px; shrink:0;">
-                        <button type="button" class="cal-btn-outline" style="padding:2px 6px; font-size:0.68rem;" title="Editar datos/nombre" onclick="cal6x2OpenEditStaffModal('${p.id}')">✏️</button>
-                        <button type="button" class="cal-btn-outline" style="padding:2px 6px; font-size:0.68rem;" title="Registrar DA/VAC/LM/MOV" onclick="cal6x2OpenAbsenceModal('${p.id}', null)">Turno</button>
-                    </div>` : ''}
                 `;
                 container.appendChild(div);
             });
@@ -23398,6 +23495,7 @@
             const annualBalances = cal6x2ComputeAnnualBalances(year);
             const myPerson = cal6x2FindMyStaffRecord();
 
+            cal6x2UpdateFacilityTabCounts();
             cal6x2RenderTodayStrip();
             cal6x2RenderPersonalBanner(myPerson, annualBalances);
             cal6x2RenderStaffSidebar(canEdit, annualBalances);
@@ -23425,7 +23523,7 @@
 
             const staffHasAbsenceInMonth = {};
             facFilteredStaff.forEach(p => {
-                const facTag = p.facility === 'PS1410' ? '1410' : (p.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
+                const facTag = cal6x2GetFacilityMeta(p.facility).tag;
                 for (let d = 1; d <= daysInMonth; d++) {
                     const dateKey = cal6x2FormatDateKey(year, month, d);
                     const eff = cal6x2GetEffectiveAssignment(p, dateKey, year, month, d);
@@ -23517,7 +23615,7 @@
                     html += `</tr></thead><tbody>`;
 
                     const buildStaffRow = (p) => {
-                        const facTag = p.facility === 'PS1410' ? '1410' : (p.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
+                        const facTag = cal6x2GetFacilityMeta(p.facility).tag;
                         const isMe = myPerson && myPerson.id === p.id;
                         const bal = annualBalances[p.id] || { DA: 0, VAC: 0, LM: 0 };
                         let rHtml = `<tr class="${isMe ? 'cal-my-row' : ''}"><td class="sticky-col">
@@ -23554,7 +23652,7 @@
                         const groups = new Map();
                         visibleStaff.forEach(p => {
                             const gKey = groupBy === 'FACILITY'
-                                ? (p.facility === 'PS1410' ? 'Peña Seguro 1410' : (p.facility === 'MALLOQUITO' ? 'C.C. Malloquito' : (_cal6x2State.config.inst3Name || '3ª Instalación')))
+                                ? cal6x2GetFacilityMeta(p.facility).name
                                 : (p.groupLabel || 'Otros');
                             if (!groups.has(gKey)) groups.set(gKey, []);
                             groups.get(gKey).push(p);
@@ -23794,6 +23892,12 @@
             const roleSel = document.getElementById('cal6x2-mTargetRole');
             if (fac === 'PS1410') {
                 roleSel.innerHTML = `<option value="Despachador">Despachador</option><option value="Callcenter">Callcenter</option><option value="CCTV">CCTV</option>`;
+            } else if (fac === 'INSPECTORES') {
+                roleSel.innerHTML = `<option value="Conductor / Inspector">Conductor / Inspector</option>`;
+            } else if (fac === 'MOTORISTAS') {
+                roleSel.innerHTML = `<option value="Motorista">Motorista</option>`;
+            } else if (fac === 'PORTEROS') {
+                roleSel.innerHTML = `<option value="Portero">Portero</option>`;
             } else {
                 roleSel.innerHTML = `<option value="CCTV">CCTV</option>`;
             }
@@ -23886,10 +23990,11 @@
 
         function cal6x2OpenStaffModal() {
             if (!cal6x2CanEdit()) return;
-            document.getElementById('cal6x2-staffModalTitle').textContent = 'Agregar Funcionario a Dotación Base (Ciclo 6x2)';
+            document.getElementById('cal6x2-staffModalTitle').textContent = 'Agregar Funcionario a Dotación Base';
             document.getElementById('cal6x2-editStaffId').value = '';
             document.getElementById('cal6x2-sName').value = '';
-            document.getElementById('cal6x2-sFac').value = 'PS1410';
+            const curFac = (_cal6x2State.currentFacility && _cal6x2State.currentFacility !== 'ALL') ? _cal6x2State.currentFacility : 'PS1410';
+            document.getElementById('cal6x2-sFac').value = curFac;
             cal6x2UpdateNewStaffRoles();
             document.getElementById('cal6x2-staffModal').classList.add('active');
         }
@@ -23903,19 +24008,54 @@
             document.getElementById('cal6x2-sName').value = person.name;
             document.getElementById('cal6x2-sFac').value = person.facility;
             cal6x2UpdateNewStaffRoles();
+            const rotSel = document.getElementById('cal6x2-sRotation');
+            if (rotSel) rotSel.value = (person.rotationType === 'MOTO_WEEKLY' || person.facility === 'MOTORISTAS') ? 'MOTO_WEEKLY' : '6X2';
+            cal6x2UpdateCycleOffsetOptions();
             document.getElementById('cal6x2-sRole').value = person.role;
             document.getElementById('cal6x2-sCycleOffset').value = String(person.cycleOffset);
             document.getElementById('cal6x2-staffModal').classList.add('active');
         }
 
+        function cal6x2UpdateCycleOffsetOptions() {
+            const rot = document.getElementById('cal6x2-sRotation')?.value || '6X2';
+            const offSel = document.getElementById('cal6x2-sCycleOffset');
+            if (!offSel) return;
+            if (rot === 'MOTO_WEEKLY') {
+                offSel.innerHTML = `
+                    <option value="0">Moto Grupo A (Semana M → Libre FS / Semana T → Trabaja FS 10-18)</option>
+                    <option value="1">Moto Grupo B (Semana T → Trabaja FS 10-18 / Semana M → Libre FS)</option>
+                `;
+            } else {
+                offSel.innerHTML = `
+                    <option value="6">Primer Turno</option>
+                    <option value="2">Segundo Turno</option>
+                    <option value="0">Tercer Turno</option>
+                    <option value="4">Cuarto Turno</option>
+                `;
+            }
+        }
+
         function cal6x2UpdateNewStaffRoles() {
             const fac = document.getElementById('cal6x2-sFac').value;
             const roleSel = document.getElementById('cal6x2-sRole');
+            const rotSel = document.getElementById('cal6x2-sRotation');
             if (fac === 'PS1410') {
                 roleSel.innerHTML = `<option value="Despachador">Despachador</option><option value="Callcenter">Callcenter</option><option value="CCTV">CCTV</option>`;
+                if (rotSel) rotSel.value = '6X2';
+            } else if (fac === 'INSPECTORES') {
+                roleSel.innerHTML = `<option value="Conductor / Inspector">Conductor / Inspector</option>`;
+                if (rotSel) rotSel.value = '6X2';
+            } else if (fac === 'MOTORISTAS') {
+                roleSel.innerHTML = `<option value="Motorista">Motorista</option>`;
+                if (rotSel) rotSel.value = 'MOTO_WEEKLY';
+            } else if (fac === 'PORTEROS') {
+                roleSel.innerHTML = `<option value="Portero">Portero</option>`;
+                if (rotSel) rotSel.value = '6X2';
             } else {
                 roleSel.innerHTML = `<option value="CCTV">CCTV</option>`;
+                if (rotSel) rotSel.value = '6X2';
             }
+            cal6x2UpdateCycleOffsetOptions();
         }
 
         function cal6x2SaveStaffMember() {
@@ -23928,8 +24068,12 @@
             }
             const facility = document.getElementById('cal6x2-sFac').value;
             const role = document.getElementById('cal6x2-sRole').value;
+            const rotationType = document.getElementById('cal6x2-sRotation')?.value || (facility === 'MOTORISTAS' ? 'MOTO_WEEKLY' : '6X2');
             const cycleOffset = parseInt(document.getElementById('cal6x2-sCycleOffset').value, 10);
-            const groupMap = { 6: 'Primer Turno', 2: 'Segundo Turno', 0: 'Tercer Turno', 4: 'Cuarto Turno' };
+            const groupMap6x2 = { 6: 'Primer Turno', 2: 'Segundo Turno', 0: 'Tercer Turno', 4: 'Cuarto Turno' };
+            const groupLabel = rotationType === 'MOTO_WEEKLY'
+                ? (cycleOffset % 2 === 1 ? 'Moto Grupo B' : 'Moto Grupo A')
+                : (groupMap6x2[cycleOffset] || 'Primer Turno');
 
             if (editId) {
                 const idx = _cal6x2State.staff.findIndex(p => p.id === editId);
@@ -23937,8 +24081,9 @@
                     _cal6x2State.staff[idx].name = name;
                     _cal6x2State.staff[idx].facility = facility;
                     _cal6x2State.staff[idx].role = role;
+                    _cal6x2State.staff[idx].rotationType = rotationType;
                     _cal6x2State.staff[idx].cycleOffset = cycleOffset;
-                    _cal6x2State.staff[idx].groupLabel = groupMap[cycleOffset] || '6x2';
+                    _cal6x2State.staff[idx].groupLabel = groupLabel;
                 }
             } else {
                 _cal6x2State.staff.push({
@@ -23946,11 +24091,12 @@
                     name,
                     facility,
                     role,
-                    groupLabel: groupMap[cycleOffset] || '6x2',
+                    rotationType,
+                    groupLabel,
                     cycleOffset
                 });
             }
-            cal6x2LogAudit(editId ? 'EDITAR FUNCIONARIO' : 'AGREGAR FUNCIONARIO', `${name} (${facility} - ${role} - ${groupMap[cycleOffset] || '6x2'})`);
+            cal6x2LogAudit(editId ? 'EDITAR FUNCIONARIO' : 'AGREGAR FUNCIONARIO', `${name} (${cal6x2GetFacilityMeta(facility).name} - ${role} - ${groupLabel})`);
             cal6x2SaveState(true);
             cal6x2CloseModal('cal6x2-staffModal');
             cal6x2RenderAll();
@@ -24047,14 +24193,15 @@
             for (let d = 1; d <= daysInMonth; d++) headRow.push(String(d));
 
             const colorMap = {
-                M: [2, 132, 199], T: [29, 78, 216], N: [49, 46, 129],
+                M: [2, 132, 199], T: [29, 78, 216], N: [49, 46, 129], FS: [13, 148, 136],
                 SN: [71, 85, 105], L: [51, 65, 85], DA: [139, 92, 246],
                 VAC: [6, 182, 212], LM: [244, 63, 94], MOV: [249, 115, 22]
             };
 
             const absRows = [];
-            const bodyRows = _cal6x2State.staff.map(p => {
-                const facTag = p.facility === 'PS1410' ? '1410' : (p.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
+            const pdfStaff = _cal6x2State.staff.filter(p => _cal6x2State.currentFacility === 'ALL' || p.facility === _cal6x2State.currentFacility);
+            const bodyRows = pdfStaff.map(p => {
+                const facTag = cal6x2GetFacilityMeta(p.facility).tag;
                 const row = [`${p.name}\n[${facTag}] ${p.role}`];
                 for (let d = 1; d <= daysInMonth; d++) {
                     const dk = cal6x2FormatDateKey(year, month, d);
@@ -24223,9 +24370,12 @@
                     </select>
 
                     <div class="cal-tabs" id="cal6x2-facilityTabs">
-                        <button type="button" class="cal-tab-btn active" data-fac="ALL" onclick="cal6x2SelectFacility('ALL', this)">Todas las Instalaciones</button>
-                        <button type="button" class="cal-tab-btn" data-fac="PS1410" onclick="cal6x2SelectFacility('PS1410', this)">Peña Seguro 1410 (12)</button>
-                        <button type="button" class="cal-tab-btn" data-fac="MALLOQUITO" onclick="cal6x2SelectFacility('MALLOQUITO', this)">C.C. Malloquito (5)</button>
+                        <button type="button" class="cal-tab-btn active" data-fac="ALL" onclick="cal6x2SelectFacility('ALL', this)">Todas</button>
+                        <button type="button" class="cal-tab-btn" data-fac="PS1410" onclick="cal6x2SelectFacility('PS1410', this)">Central 1410</button>
+                        <button type="button" class="cal-tab-btn" data-fac="MALLOQUITO" onclick="cal6x2SelectFacility('MALLOQUITO', this)">C.C. Malloquito</button>
+                        <button type="button" class="cal-tab-btn" data-fac="INSPECTORES" onclick="cal6x2SelectFacility('INSPECTORES', this)">🚓 Conductores / Inspectores</button>
+                        <button type="button" class="cal-tab-btn" data-fac="MOTORISTAS" onclick="cal6x2SelectFacility('MOTORISTAS', this)">🏍️ Motoristas</button>
+                        <button type="button" class="cal-tab-btn" data-fac="PORTEROS" onclick="cal6x2SelectFacility('PORTEROS', this)">🛡️ Porteros</button>
                         <button type="button" class="cal-tab-btn" data-fac="INST3" id="cal6x2-tabInst3Label" onclick="cal6x2SelectFacility('INST3', this)">3ª Instalación</button>
                     </div>
                 </div>
@@ -24257,8 +24407,8 @@
                                 <li><strong>M (Mañana):</strong> 07:00 a 15:00 hrs</li>
                                 <li><strong>T (Tarde):</strong> 15:00 a 23:00 hrs</li>
                                 <li><strong>N (Noche):</strong> 23:00 a 07:00 hrs</li>
-                                <li><strong>SN (Saliente Noche):</strong> Sale 07:00 am (1er libre)</li>
-                                <li><strong>L (Libre):</strong> 2do día libre completo</li>
+                                <li><strong>SN / L:</strong> Saliente Noche (Libre 1) y Libre 2</li>
+                                <li><strong style="color:#2dd4bf;">🏍️ Motoristas:</strong> Lun–Vie M (07-15) / T (15-23); Fin Sem. turno Tarde hace <strong>FS (10-18)</strong> y turno Mañana queda <strong>Libre</strong>.</li>
                             </ul>
                         </div>
                     </div>
@@ -24304,8 +24454,9 @@
                         <div class="cal-legend-item"><span class="cal-dot st-M"></span> M (07-15)</div>
                         <div class="cal-legend-item"><span class="cal-dot st-T"></span> T (15-23)</div>
                         <div class="cal-legend-item"><span class="cal-dot st-N"></span> N (23-07)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-FS"></span> FS (10-18 Moto)</div>
                         <div class="cal-legend-item"><span class="cal-dot st-SN"></span> SN (Saliente)</div>
-                        <div class="cal-legend-item"><span class="cal-dot st-L"></span> L (Libre 2)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-L"></span> L (Libre)</div>
                         <div class="cal-legend-item"><span class="cal-dot st-DA"></span> DA (Día Admin.)</div>
                         <div class="cal-legend-item"><span class="cal-dot st-VAC"></span> VAC (Vacaciones)</div>
                         <div class="cal-legend-item"><span class="cal-dot st-LM"></span> LM (Licencia Médica)</div>
@@ -24321,6 +24472,9 @@
                             <option value="Despachador">Despachador</option>
                             <option value="Callcenter">Callcenter</option>
                             <option value="CCTV">CCTV</option>
+                            <option value="Conductor / Inspector">Conductor / Inspector</option>
+                            <option value="Motorista">Motorista</option>
+                            <option value="Portero">Portero</option>
                         </select>
                         <select id="cal6x2-groupFilter" onchange="cal6x2RenderAll()">
                             <option value="ALL">Turno: Todos</option>
@@ -24328,6 +24482,8 @@
                             <option value="Segundo Turno">Segundo Turno</option>
                             <option value="Tercer Turno">Tercer Turno</option>
                             <option value="Cuarto Turno">Cuarto Turno</option>
+                            <option value="Moto Grupo A">Moto Grupo A</option>
+                            <option value="Moto Grupo B">Moto Grupo B</option>
                         </select>
                         <select id="cal6x2-groupBy" onchange="cal6x2RenderAll()">
                             <option value="GROUP" selected>Agrupar: Por Turno</option>
@@ -24376,9 +24532,10 @@
                         <option value="M">M - Asignar Mañana (07:00 - 15:00)</option>
                         <option value="T">T - Asignar Tarde (15:00 - 23:00)</option>
                         <option value="N">N - Asignar Noche (23:00 - 07:00)</option>
+                        <option value="FS">FS - Fin de Semana Moto (10:00 - 18:00)</option>
                         <option value="SN">SN - Saliente de Noche (Libre 1)</option>
                         <option value="L">L - Día Libre (Libre 2)</option>
-                        <option value="RESET">Restaurar ciclo automático 6x2</option>
+                        <option value="RESET">Restaurar ciclo automático</option>
                     </select>
                 </div>
 
@@ -24388,6 +24545,9 @@
                         <select id="cal6x2-mTargetFac" onchange="cal6x2UpdateTargetRoleOptions()">
                             <option value="PS1410">Peña Seguro 1410</option>
                             <option value="MALLOQUITO">Centro Comunitario Malloquito</option>
+                            <option value="INSPECTORES">Conductores / Inspectores</option>
+                            <option value="MOTORISTAS">Motoristas</option>
+                            <option value="PORTEROS">Porteros</option>
                             <option value="INST3" id="cal6x2-optModalInst3">3ª Instalación</option>
                         </select>
                     </div>
@@ -24397,6 +24557,7 @@
                             <option value="M">Mañana (07:00 - 15:00)</option>
                             <option value="T">Tarde (15:00 - 23:00)</option>
                             <option value="N">Noche (23:00 - 07:00)</option>
+                            <option value="FS">Fin de Semana Moto (10:00 - 18:00)</option>
                         </select>
                     </div>
                     <div>
@@ -24439,10 +24600,13 @@
                     <input type="text" id="cal6x2-sName" placeholder="Ej. Juan Pérez Soto">
                 </div>
                 <div>
-                    <label class="block mb-1">Instalación Base:</label>
+                    <label class="block mb-1">Unidad / Instalación Base:</label>
                     <select id="cal6x2-sFac" onchange="cal6x2UpdateNewStaffRoles()">
-                        <option value="PS1410">Peña Seguro 1410</option>
+                        <option value="PS1410">Peña Seguro 1410 (Central)</option>
                         <option value="MALLOQUITO">Centro Comunitario Malloquito</option>
+                        <option value="INSPECTORES">Conductores / Inspectores (Móviles 6x2)</option>
+                        <option value="MOTORISTAS">Motoristas (Lun-Vie M/T + FS 10-18)</option>
+                        <option value="PORTEROS">Porteros (6x2)</option>
                         <option value="INST3" id="cal6x2-optStaffInst3">3ª Instalación</option>
                     </select>
                 </div>
@@ -24455,7 +24619,14 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block mb-1">Turno / Grupo Ciclo 6x2:</label>
+                    <label class="block mb-1">Modalidad de Rotación:</label>
+                    <select id="cal6x2-sRotation" onchange="cal6x2UpdateCycleOffsetOptions()">
+                        <option value="6X2">Ciclo 6x2 (Central / Conductores / Porteros)</option>
+                        <option value="MOTO_WEEKLY">Rotación Motoristas (Lun-Vie M/T + Fin Sem. 10-18)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block mb-1">Turno / Grupo:</label>
                     <select id="cal6x2-sCycleOffset">
                         <option value="6">Primer Turno</option>
                         <option value="2">Segundo Turno</option>
