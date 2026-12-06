@@ -23391,6 +23391,7 @@
                             </select>
                             <button type="button" class="cal-btn-outline" style="padding:1px 5px; font-size:0.66rem;" title="Editar datos/unidad" onclick="cal6x2OpenEditStaffModal('${p.id}')">✏️</button>
                             <button type="button" class="cal-btn-outline" style="padding:1px 5px; font-size:0.66rem;" title="Registrar DA/VAC/LM/MOV" onclick="cal6x2OpenAbsenceModal('${p.id}', null)">Aus.</button>
+                            <button type="button" class="cal-btn-danger" style="padding:1px 5px; font-size:0.66rem;" title="Eliminar funcionario" onclick="cal6x2DeleteStaffMember('${p.id}')">🗑️</button>
                         </div>` : ''}
                     </div>
                 `;
@@ -23618,9 +23619,25 @@
                         const facTag = cal6x2GetFacilityMeta(p.facility).tag;
                         const isMe = myPerson && myPerson.id === p.id;
                         const bal = annualBalances[p.id] || { DA: 0, VAC: 0, LM: 0 };
+                        const isMoto = p.rotationType === 'MOTO_WEEKLY' || p.facility === 'MOTORISTAS';
+                        const curVal = isMoto ? (Number(p.cycleOffset) % 2 === 1 ? 'MOTO_B' : 'MOTO_A') : String(p.cycleOffset);
+                        const inlineControls = canEdit ? `
+                            <div style="display:flex; gap:3px; align-items:center; margin-top:3px;">
+                                <select onchange="cal6x2QuickAssignShift('${p.id}', this.value)" style="padding:1px 3px; font-size:0.62rem; max-width:128px;" title="Asignar turno y rotación">
+                                    <option value="6" ${curVal==='6'?'selected':''}>1° Turno (6x2)</option>
+                                    <option value="2" ${curVal==='2'?'selected':''}>2° Turno (6x2)</option>
+                                    <option value="0" ${curVal==='0'?'selected':''}>3° Turno (6x2)</option>
+                                    <option value="4" ${curVal==='4'?'selected':''}>4° Turno (6x2)</option>
+                                    <option value="MOTO_A" ${curVal==='MOTO_A'?'selected':''}>🏍️ Moto A</option>
+                                    <option value="MOTO_B" ${curVal==='MOTO_B'?'selected':''}>🏍️ Moto B</option>
+                                </select>
+                                <button type="button" class="cal-btn-outline" style="padding:1px 4px; font-size:0.6rem;" title="Editar funcionario" onclick="cal6x2OpenEditStaffModal('${p.id}')">✏️</button>
+                                <button type="button" class="cal-btn-danger" style="padding:1px 4px; font-size:0.6rem;" title="Eliminar funcionario" onclick="cal6x2DeleteStaffMember('${p.id}')">🗑️</button>
+                            </div>` : '';
                         let rHtml = `<tr class="${isMe ? 'cal-my-row' : ''}"><td class="sticky-col">
                             <div>${cal6x2Esc(p.name)} ${isMe ? '<span style="background:#06b6d4;color:#0f172a;padding:0 4px;border-radius:3px;font-size:0.6rem;font-weight:800;">TÚ</span>' : ''}</div>
                             <div style="font-size:0.65rem; color:#94a3b8;">[${facTag}] ${cal6x2Esc(p.role)} • ${cal6x2Esc(p.groupLabel)} <span style="color:#64748b;">(DA:${bal.DA}/6 VAC:${bal.VAC})</span></div>
+                            ${inlineControls}
                         </td>`;
                         for (let d = 1; d <= daysInMonth; d++) {
                             const dateKey = cal6x2FormatDateKey(year, month, d);
@@ -23993,6 +24010,7 @@
             document.getElementById('cal6x2-staffModalTitle').textContent = 'Agregar Funcionario a Dotación Base';
             document.getElementById('cal6x2-editStaffId').value = '';
             document.getElementById('cal6x2-sName').value = '';
+            document.getElementById('cal6x2-btnDeleteStaff')?.classList.add('hidden');
             const curFac = (_cal6x2State.currentFacility && _cal6x2State.currentFacility !== 'ALL') ? _cal6x2State.currentFacility : 'PS1410';
             document.getElementById('cal6x2-sFac').value = curFac;
             cal6x2UpdateNewStaffRoles();
@@ -24006,6 +24024,7 @@
             document.getElementById('cal6x2-staffModalTitle').textContent = 'Editar Datos del Funcionario';
             document.getElementById('cal6x2-editStaffId').value = person.id;
             document.getElementById('cal6x2-sName').value = person.name;
+            document.getElementById('cal6x2-btnDeleteStaff')?.classList.remove('hidden');
             document.getElementById('cal6x2-sFac').value = person.facility;
             cal6x2UpdateNewStaffRoles();
             const rotSel = document.getElementById('cal6x2-sRotation');
@@ -24014,6 +24033,31 @@
             document.getElementById('cal6x2-sRole').value = person.role;
             document.getElementById('cal6x2-sCycleOffset').value = String(person.cycleOffset);
             document.getElementById('cal6x2-staffModal').classList.add('active');
+        }
+
+        function cal6x2DeleteStaffMember(staffId) {
+            if (!cal6x2CanEdit()) return;
+            const idx = _cal6x2State.staff.findIndex(p => p.id === staffId);
+            if (idx === -1) return;
+            const person = _cal6x2State.staff[idx];
+            if (!confirm(`¿Eliminar a "${person.name}" (${cal6x2GetFacilityMeta(person.facility).name}) del Calendario?\nTambién se limpiarán sus ausencias/movimientos registrados.`)) {
+                return;
+            }
+            _cal6x2State.staff.splice(idx, 1);
+            const prefix = `${staffId}_`;
+            Object.keys(_cal6x2State.overrides || {}).forEach(k => {
+                if (k.startsWith(prefix)) delete _cal6x2State.overrides[k];
+            });
+            cal6x2LogAudit('ELIMINAR FUNCIONARIO', `${person.name} (${cal6x2GetFacilityMeta(person.facility).name} - ${person.role})`);
+            cal6x2SaveState(true);
+            cal6x2CloseModal('cal6x2-staffModal');
+            cal6x2RenderAll();
+            showToast(`🗑️ ${person.name} eliminado del calendario y sincronizado.`, 'bg-amber-600');
+        }
+
+        function cal6x2DeleteCurrentModalStaff() {
+            const editId = document.getElementById('cal6x2-editStaffId')?.value;
+            if (editId) cal6x2DeleteStaffMember(editId);
         }
 
         function cal6x2UpdateCycleOffsetOptions() {
@@ -24381,6 +24425,7 @@
                 </div>
 
                 <div class="cal-control-group cal6x2-admin-only">
+                    <button type="button" class="cal-btn-success" onclick="cal6x2OpenStaffModal()">+ Agregar Funcionario</button>
                     <button type="button" class="cal-btn-primary" onclick="cal6x2OpenAbsenceModal()">+ Registrar DA / Vacaciones / Licencia / Movimiento</button>
                 </div>
             </div>
@@ -24635,9 +24680,12 @@
                     </select>
                 </div>
             </div>
-            <div class="flex justify-end gap-2 mt-4">
-                <button type="button" class="px-3.5 py-2 rounded-lg border border-blue-400 text-blue-300 text-xs font-bold" onclick="cal6x2CloseModal('cal6x2-staffModal')">Cancelar</button>
-                <button type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold" onclick="cal6x2SaveStaffMember()">Guardar Funcionario</button>
+            <div class="flex justify-between items-center gap-2 mt-4">
+                <button type="button" id="cal6x2-btnDeleteStaff" class="hidden px-3.5 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-white text-xs font-bold" onclick="cal6x2DeleteCurrentModalStaff()">🗑️ Eliminar Funcionario</button>
+                <div class="flex justify-end gap-2 ml-auto">
+                    <button type="button" class="px-3.5 py-2 rounded-lg border border-blue-400 text-blue-300 text-xs font-bold" onclick="cal6x2CloseModal('cal6x2-staffModal')">Cancelar</button>
+                    <button type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold" onclick="cal6x2SaveStaffMember()">Guardar Funcionario</button>
+                </div>
             </div>
         </div>
     </div>
