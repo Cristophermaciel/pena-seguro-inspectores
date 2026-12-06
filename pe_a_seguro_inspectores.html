@@ -346,6 +346,317 @@
             from { bottom: 30px; opacity: 1; }
             to { bottom: 6px; opacity: 0; }
         }
+
+        /* ===== CALENDARIO ANUAL DOTACIÓN 6x2 (SINCRONIZADO v132) ===== */
+        .cal6x2-scope {
+            --cal-bg-dark: #0b1120;
+            --cal-bg-panel: #111827;
+            --cal-bg-card: #1e293b;
+            --cal-royal: #1d4ed8;
+            --cal-royal-hover: #2563eb;
+            --cal-royal-light: #3b82f6;
+            --cal-text-main: #f8fafc;
+            --cal-text-muted: #94a3b8;
+            --cal-border: #334155;
+            --cal-ok: #10b981;
+            --cal-warn: #f59e0b;
+            --cal-err: #ef4444;
+            --cal-da: #8b5cf6;
+            --cal-vac: #06b6d4;
+            --cal-lm: #f43f5e;
+            --cal-mov: #f97316;
+            background-color: var(--cal-bg-dark);
+            color: var(--cal-text-main);
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--cal-border);
+            font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        .cal6x2-scope .cal-header {
+            background: linear-gradient(90deg, #0f172a 0%, #1e3a8a 100%);
+            border-bottom: 2px solid var(--cal-royal-light);
+            padding: 0.9rem 1.2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+        .cal6x2-scope .cal-header h2 {
+            font-size: 1.1rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            flex-wrap: wrap;
+            color: #fff;
+        }
+        .cal6x2-scope .cal-badge-inst {
+            background-color: var(--cal-royal);
+            padding: 0.2rem 0.55rem;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            border: 1px solid #60a5fa;
+            color: #fff;
+        }
+        .cal6x2-scope .cal-badge-readonly {
+            background-color: rgba(16, 185, 129, 0.2);
+            padding: 0.2rem 0.55rem;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            border: 1px solid #34d399;
+            color: #a7f3d0;
+        }
+        .cal6x2-scope .cal-controls-bar {
+            background-color: var(--cal-bg-panel);
+            padding: 0.8rem 1.2rem;
+            border-bottom: 1px solid var(--cal-border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .cal6x2-scope .cal-control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+        }
+        .cal6x2-scope label {
+            font-size: 0.78rem;
+            color: var(--cal-text-muted);
+            font-weight: 600;
+        }
+        .cal6x2-scope select,
+        .cal6x2-scope input,
+        .cal6x2-scope button {
+            background-color: var(--cal-bg-card);
+            color: var(--cal-text-main);
+            border: 1px solid var(--cal-border);
+            padding: 0.4rem 0.68rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            outline: none;
+        }
+        .cal6x2-scope select:focus,
+        .cal6x2-scope input:focus { border-color: var(--cal-royal-light); }
+        .cal6x2-scope button { cursor: pointer; font-weight: 600; transition: all 0.2s ease; }
+        .cal6x2-scope .cal-btn-primary { background-color: var(--cal-royal); border-color: var(--cal-royal-light); color: #fff; }
+        .cal6x2-scope .cal-btn-primary:hover { background-color: var(--cal-royal-hover); }
+        .cal6x2-scope .cal-btn-success { background-color: #059669; border-color: #10b981; color: #fff; }
+        .cal6x2-scope .cal-btn-success:hover { background-color: #10b981; }
+        .cal6x2-scope .cal-btn-danger { background-color: #b91c1c; border-color: #ef4444; color: #fff; }
+        .cal6x2-scope .cal-btn-danger:hover { background-color: #dc2626; }
+        .cal6x2-scope .cal-btn-outline { background-color: transparent; border-color: var(--cal-royal-light); color: #93c5fd; }
+        .cal6x2-scope .cal-btn-outline:hover { background-color: rgba(59, 130, 246, 0.15); }
+        .cal6x2-scope .cal-main-container {
+            display: grid;
+            grid-template-columns: 330px 1fr;
+            gap: 0.9rem;
+            padding: 0.9rem 1.2rem;
+        }
+        @media (max-width: 1120px) {
+            .cal6x2-scope .cal-main-container { grid-template-columns: 1fr; }
+        }
+        .cal6x2-scope .cal-sidebar { display: flex; flex-direction: column; gap: 0.85rem; }
+        .cal6x2-scope .cal-card {
+            background-color: var(--cal-bg-panel);
+            border: 1px solid var(--cal-border);
+            border-radius: 8px;
+            padding: 0.85rem;
+        }
+        .cal6x2-scope .cal-card-title {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: #93c5fd;
+            margin-bottom: 0.6rem;
+            padding-bottom: 0.35rem;
+            border-bottom: 1px solid var(--cal-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .cal6x2-scope .cal-staff-list {
+            max-height: 310px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .cal6x2-scope .cal-staff-item {
+            background-color: var(--cal-bg-card);
+            padding: 0.45rem 0.6rem;
+            border-radius: 6px;
+            border-left: 4px solid var(--cal-royal-light);
+            font-size: 0.78rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .cal6x2-scope .cal-staff-item.malloquito { border-left-color: var(--cal-vac); }
+        .cal6x2-scope .cal-staff-item.inst3 { border-left-color: var(--cal-da); }
+        .cal6x2-scope .cal-staff-meta { font-size: 0.69rem; color: var(--cal-text-muted); margin-top: 2px; }
+        .cal6x2-scope .cal-alert-box {
+            max-height: 240px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+        .cal6x2-scope .cal-alert-item {
+            background-color: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            border-radius: 6px;
+            padding: 0.5rem;
+            font-size: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+        .cal6x2-scope .cal-alert-item.warn { background-color: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.45); }
+        .cal6x2-scope .cal-alert-item.ok { background-color: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.45); }
+        .cal6x2-scope .cal-calendar-wrapper {
+            background-color: var(--cal-bg-panel);
+            border: 1px solid var(--cal-border);
+            border-radius: 8px;
+            padding: 0.9rem;
+            overflow-x: auto;
+            min-width: 0;
+        }
+        .cal6x2-scope .cal-kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 0.85rem;
+        }
+        .cal6x2-scope .cal-kpi-box {
+            background-color: var(--cal-bg-card);
+            border: 1px solid var(--cal-border);
+            border-radius: 6px;
+            padding: 0.6rem 0.7rem;
+        }
+        .cal6x2-scope .cal-kpi-label { font-size: 0.71rem; color: var(--cal-text-muted); }
+        .cal6x2-scope .cal-kpi-val { font-size: 1.2rem; font-weight: 800; margin-top: 0.15rem; }
+        .cal6x2-scope table.cal-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+        .cal6x2-scope table.cal-table th,
+        .cal6x2-scope table.cal-table td {
+            border: 1px solid var(--cal-border);
+            padding: 0.28rem 0.3rem;
+            text-align: center;
+            min-width: 32px;
+        }
+        .cal6x2-scope table.cal-table th {
+            background-color: #0f172a;
+            color: #93c5fd;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+        .cal6x2-scope table.cal-table th.sticky-col,
+        .cal6x2-scope table.cal-table td.sticky-col {
+            position: sticky;
+            left: 0;
+            background-color: #162033;
+            z-index: 3;
+            text-align: left;
+            min-width: 215px;
+            font-weight: 600;
+        }
+        .cal6x2-scope .cal-cell-btn {
+            width: 100%;
+            height: 25px;
+            border-radius: 4px;
+            font-size: 0.67rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: none;
+            padding: 0;
+            color: #fff;
+        }
+        .cal6x2-scope .st-M  { background-color: #0284c7; }
+        .cal6x2-scope .st-T  { background-color: #1d4ed8; }
+        .cal6x2-scope .st-N  { background-color: #312e81; border: 1px solid #6366f1; }
+        .cal6x2-scope .st-SN { background-color: #475569; color: #e2e8f0; border: 1px dashed #94a3b8; }
+        .cal6x2-scope .st-L  { background-color: #334155; color: #94a3b8; }
+        .cal6x2-scope .st-DA { background-color: var(--cal-da); }
+        .cal6x2-scope .st-VAC { background-color: var(--cal-vac); color: #0f172a; }
+        .cal6x2-scope .st-LM { background-color: var(--cal-lm); }
+        .cal6x2-scope .st-MOV { background-color: var(--cal-mov); color: #0f172a; }
+        .cal6x2-scope .coverage-row td { background-color: #0f172a; font-weight: 700; font-size: 0.7rem; }
+        .cal6x2-scope .cov-ok { color: var(--cal-ok); }
+        .cal6x2-scope .cov-err { color: var(--cal-err); background-color: rgba(239, 68, 68, 0.22) !important; cursor: pointer; }
+        .cal6x2-scope .cal-legend { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 0.75rem; font-size: 0.73rem; }
+        .cal6x2-scope .cal-legend-item { display: flex; align-items: center; gap: 0.3rem; }
+        .cal6x2-scope .cal-dot { width: 13px; height: 13px; border-radius: 3px; display: inline-block; }
+        .cal6x2-scope .cal-tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+        .cal6x2-scope .cal-tab-btn { background-color: var(--cal-bg-card); border: 1px solid var(--cal-border); color: var(--cal-text-main); }
+        .cal6x2-scope .cal-tab-btn.active { background-color: var(--cal-royal); border-color: var(--cal-royal-light); color: #fff; }
+        .cal6x2-scope .cal-cycle-pill {
+            display: inline-block;
+            background: #0f172a;
+            border: 1px solid #3b82f6;
+            color: #93c5fd;
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            margin-top: 3px;
+        }
+        .cal6x2-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            z-index: 1200;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .cal6x2-modal-backdrop.active { display: flex; }
+        .cal6x2-modal {
+            background-color: #111827;
+            color: #f8fafc;
+            border: 1px solid #3b82f6;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 550px;
+            max-height: 92vh;
+            overflow-y: auto;
+            padding: 1.2rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+        }
+        .cal6x2-modal h3 { margin-bottom: 0.75rem; color: #93c5fd; font-size: 1rem; font-weight: 800; }
+        .cal6x2-modal label { font-size: 0.78rem; color: #94a3b8; font-weight: 600; }
+        .cal6x2-modal select, .cal6x2-modal input {
+            background-color: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            padding: 0.45rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            outline: none;
+            width: 100%;
+        }
+        .cal6x2-modal select:focus, .cal6x2-modal input:focus { border-color: #3b82f6; }
+        .cal6x2-modal .cal-validation-banner {
+            background-color: rgba(30, 58, 138, 0.45);
+            border: 1px solid #3b82f6;
+            padding: 0.6rem 0.85rem;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            margin-bottom: 0.75rem;
+            line-height: 1.4;
+        }
     </style>
 </head>
 <body class="text-slate-800 antialiased">
@@ -524,6 +835,20 @@
 
                     <!-- Banner Resumen de Mantenciones de Flota para Inspectores -->
                     <div id="setup-fleet-maintenance-summary" class="hidden mb-4 rounded-xl border p-3 text-xs"></div>
+
+                    <!-- Acceso directo al Calendario Dotación 6x2 (VAC / LM / DA) -->
+                    <button type="button" onclick="openFuncionarioCalendario('view-setup')" class="w-full mb-4 bg-gradient-to-r from-[#0f172a] via-[#1e3a8a] to-[#0284c7] hover:brightness-110 text-white font-bold py-3 px-4 rounded-xl shadow flex items-center justify-between transition border border-sky-400/40">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-cyan-400/20 border border-cyan-300/40 flex items-center justify-center text-cyan-200 text-base shrink-0">
+                                <i class="fa-solid fa-calendar-days"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-xs font-extrabold leading-tight">Calendario Dotación 6x2</p>
+                                <p class="text-[10px] text-sky-200 font-normal mt-0.5">Ver turnos, vacaciones, licencias médicas y días admin.</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-cyan-200 text-xs"></i>
+                    </button>
                     
                     <form id="form-setup" class="space-y-4">
                         
@@ -832,6 +1157,20 @@
                             <span id="menu-maint-badge" class="hidden bg-red-600 text-white text-xs font-black px-2.5 py-1 rounded-full shadow border border-white/30">0</span>
                             <i class="fa-solid fa-chevron-right text-amber-100 text-sm"></i>
                         </div>
+                    </button>
+
+                    <!-- 2.6 CALENDARIO DOTACIÓN 6x2 (VACACIONES, LICENCIAS MÉDICAS Y PERMISOS ADMIN.) -->
+                    <button type="button" onclick="openFuncionarioCalendario('view-menu')" class="w-full bg-gradient-to-r from-[#0f172a] via-[#1e3a8a] to-[#0284c7] text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-cyan-400/35">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-cyan-400/20 flex items-center justify-center text-cyan-200 text-xl border border-cyan-300/35 shadow-inner">
+                                <i class="fa-solid fa-calendar-days"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-base font-extrabold leading-tight">Calendario Dotación 6x2</p>
+                                <p class="text-xs text-sky-100 font-normal mt-0.5">Turnos, Vacaciones (VAC), Licencias (LM) y Días Admin. (DA)</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-cyan-200 text-sm"></i>
                     </button>
 
                     <!-- 3. CERRAR TURNO -->
@@ -1241,6 +1580,27 @@
                 <div id="mobile-intel-content" class="space-y-3 pb-24"></div>
             </section>
 
+            <!-- 7.5 CALENDARIO ANUAL DOTACIÓN 6x2 — CONSULTA FUNCIONARIOS -->
+            <section id="view-calendario-dotacion" class="view-section" hidden>
+                <div class="p-3 sm:p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-3 text-white shadow">
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" onclick="closeFuncionarioCalendario()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-arrow-left text-cyan-300"></i> Volver
+                            </button>
+                            <div>
+                                <div class="text-sm font-black">Calendario Dotación 6x2 — Funcionarios</div>
+                                <div class="text-[11px] text-slate-300">Consulta en línea de turnos, vacaciones (VAC), licencias médicas (LM) y permisos administrativos (DA)</div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="syncBootstrapFromCloud(true)" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate"></i> Sincronizar
+                        </button>
+                    </div>
+                    <div id="inspector-calendario-mount"></div>
+                </div>
+            </section>
+
             <!-- 8. ADMINISTRATOR PANEL VIEW (Admin Dashboard V2 — Glassmorphism Ocean UI) -->
             <section id="view-admin" class="view-section" hidden>
                 <div class="admin-v2-shell flex flex-col lg:flex-row">
@@ -1289,9 +1649,9 @@
                                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-bell w-4 text-center text-rose-300"></i> Alertas Flota</span>
                                     <span id="admin-alerts-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">0</span>
                                 </button>
-                                <button type="button" onclick="switchAdminTab('sosafe')" id="admin-tab-btn-sosafe" class="admin-tab-btn admin-v2-nav-btn">
-                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-people-roof w-4 text-center text-amber-300"></i> SOSAFE</span>
-                                    <span id="admin-sosafe-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">0</span>
+                                <button type="button" onclick="switchAdminTab('calendario')" id="admin-tab-btn-calendario" class="admin-tab-btn admin-v2-nav-btn">
+                                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-calendar-days w-4 text-center text-cyan-300"></i> Calendario 6x2</span>
+                                    <span id="admin-calendario-tab-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">0</span>
                                 </button>
                                 <button type="button" onclick="switchAdminTab('comercio')" id="admin-tab-btn-comercio" class="admin-tab-btn admin-v2-nav-btn">
                                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-store w-4 text-center text-red-400"></i> Comercio / Pánico</span>
@@ -1403,10 +1763,10 @@
                                         <div class="font-black mt-1.5">Usuarios y Roles</div>
                                         <div class="text-[10px] text-sky-200/75">Claves y perfiles</div>
                                     </button>
-                                    <button type="button" onclick="switchAdminTab('sosafe')" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition">
-                                        <i class="fa-solid fa-people-roof text-amber-300 text-base"></i>
-                                        <div class="font-black mt-1.5">SOSAFE Vecinos</div>
-                                        <div class="text-[10px] text-sky-200/75">Reportes ciudadanos</div>
+                                    <button type="button" onclick="switchAdminTab('calendario')" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition">
+                                        <i class="fa-solid fa-calendar-days text-cyan-300 text-base"></i>
+                                        <div class="font-black mt-1.5">Calendario 6x2</div>
+                                        <div class="text-[10px] text-sky-200/75">Turnos, VAC, LM y DA</div>
                                     </button>
                                     <button type="button" onclick="switchAdminTab('monitor')" class="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition">
                                         <i class="fa-solid fa-chart-line text-emerald-300 text-base"></i>
@@ -2252,79 +2612,9 @@
                     </div>
                 </div>
 
-                <!-- TAB 5: AUDITORÍA SOSAFE PEÑAFLOR (ACCESOS CIUDADANOS Y REPORTES) -->
-                <div id="admin-panel-sosafe" class="admin-panel-section hidden space-y-4">
-                    <div class="bg-gradient-to-r from-[#0a2463] to-blue-900 text-white rounded-2xl p-4 shadow flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h3 class="text-sm font-black flex items-center gap-2">
-                                <i class="fa-solid fa-people-roof text-amber-400"></i> Auditoría SOSAFE Peñaflor — Accesos Vecinales e Ingresos
-                            </h3>
-                            <p class="text-[11px] text-blue-100 mt-0.5">Control exclusivo de Administración: visualiza quién se conectó al portal ciudadano, su validación de Carnet y todos los reportes ingresados.</p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="copySosafePortalLink()" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-100 hover:text-white border border-emerald-400/40 text-xs font-bold">
-                                <i class="fa-solid fa-link mr-1"></i> Copiar Link Vecinos
-                            </button>
-                            <button type="button" onclick="openCencoFromAdminSosafe()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black">
-                                <i class="fa-solid fa-map-location-dot mr-1"></i> Abrir Mapa & Gestión CENCO
-                            </button>
-                            <button type="button" onclick="syncBootstrapFromCloud(true)" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold">
-                                <i class="fa-solid fa-rotate mr-1"></i> Actualizar
-                            </button>
-                        </div>
-                    </div>
-
-                    <div id="admin-sosafe-kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                        <!-- Columna Izquierda: Vecinos Conectados (Accesos) -->
-                        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                                <div>
-                                    <h4 class="text-sm font-extrabold text-[#1e3a8a] flex items-center gap-1.5">
-                                        <i class="fa-solid fa-user-shield text-emerald-600"></i> Vecinos Conectados (Registro de Accesos)
-                                    </h4>
-                                    <p class="text-[11px] text-slate-500">Cada inicio de sesión verificado con Carnet queda auditado aquí.</p>
-                                </div>
-                                <input type="text" id="admin-sosafe-access-search" oninput="renderAdminSosafePanel()" placeholder="Buscar RUT, nombre o teléfono..." class="text-xs px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 outline-none focus:border-blue-600 w-full sm:w-52">
-                            </div>
-                            <div id="admin-sosafe-access-list" class="space-y-2 max-h-[440px] overflow-y-auto pr-1"></div>
-                        </div>
-
-                        <!-- Columna Derecha: Reportes Ciudadanos Ingresados -->
-                        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                                <div>
-                                    <h4 class="text-sm font-extrabold text-[#1e3a8a] flex items-center gap-1.5">
-                                        <i class="fa-solid fa-bullhorn text-amber-500"></i> Ingresos / Reportes SOSAFE Peñaflor
-                                    </h4>
-                                    <p class="text-[11px] text-slate-500">Reportes recibidos con evidencia y estado de resolución.</p>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <select id="admin-sosafe-quadrant-filter" onchange="renderAdminSosafePanel()" class="text-xs px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 font-bold text-slate-700">
-                                        <option value="ALL">Cuadrante: Todos</option>
-                                        <option value="252A">252A</option>
-                                        <option value="252B">252B</option>
-                                        <option value="252C">252C</option>
-                                        <option value="253A">253A</option>
-                                        <option value="253B">253B</option>
-                                        <option value="SRA">SRA</option>
-                                        <option value="SRB">SRB</option>
-                                        <option value="SRA1">SRA1</option>
-                                    </select>
-                                    <select id="admin-sosafe-report-filter" onchange="renderAdminSosafePanel()" class="text-xs px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 font-bold text-slate-700">
-                                        <option value="ALL">Estado: Todos</option>
-                                        <option value="RECIBIDO">🟡 Recibidos</option>
-                                        <option value="EN_PROCESO">🔵 En Proceso</option>
-                                        <option value="RESUELTO">🟢 Resueltos</option>
-                                        <option value="RECHAZADO">🔴 Rechazados</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div id="admin-sosafe-quadrant-stats" class="flex flex-wrap gap-1.5"></div>
-                            <div id="admin-sosafe-reports-list" class="space-y-2 max-h-[400px] overflow-y-auto pr-1"></div>
-                        </div>
-                    </div>
+                <!-- TAB 5: CALENDARIO ANUAL DOTACIÓN 6x2 (VACACIONES, LICENCIAS MÉDICAS Y DÍAS ADMIN.) -->
+                <div id="admin-panel-calendario" class="admin-panel-section hidden space-y-4">
+                    <div id="admin-calendario-mount"></div>
                 </div>
                     </div> <!-- /contenido principal glass -->
                 </div> <!-- /admin-v2-shell -->
@@ -2405,9 +2695,10 @@
                                     <span id="cad-badge-robados" class="hidden px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-black">0</span>
                                 </button>
                                 <button type="button" onclick="switchCencoModule('seguridad')" id="cad-nav-seguridad" class="cad-nav-link">Sensación Inseguridad</button>
-                                <button type="button" onclick="switchCencoModule('sosafe')" id="cad-nav-sosafe" class="cad-nav-link flex items-center gap-1">
-                                    <span>SOSAFE Peñaflor</span>
-                                    <span id="cad-badge-sosafe" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">0</span>
+                                <button type="button" onclick="switchCencoModule('calendario')" id="cad-nav-calendario" class="cad-nav-link flex items-center gap-1.5">
+                                    <i class="fa-solid fa-calendar-days text-cyan-400 text-[11px]"></i>
+                                    <span>Calendario 6x2</span>
+                                    <span id="cad-badge-calendario" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">0</span>
                                 </button>
                                 <button type="button" onclick="switchCencoModule('reportes')" id="cad-nav-reportes" class="cad-nav-link">Reportes</button>
                             </nav>
@@ -4425,117 +4716,10 @@
                     </div>
 
                     <!-- ================================================================ -->
-                    <!-- MÓDULO 10: SOSAFE PEÑAFLOR — REPORTES CIUDADANOS VERIFICADOS     -->
+                    <!-- MÓDULO 10: CALENDARIO ANUAL DOTACIÓN 6x2 (VAC / LM / DA / MOV)   -->
                     <!-- ================================================================ -->
-                    <div id="cad-mod-sosafe" class="cad-module hidden flex-1 p-5 space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                                <h2 class="text-lg font-bold cad-text flex items-center gap-2"><i class="fa-solid fa-people-roof text-amber-400"></i> SOSAFE Peñaflor — Reportes Vecinales Verificados</h2>
-                                <p class="text-xs cad-muted">Mapa y bandeja exclusiva de incivilidades reportadas por vecinos con verificación fotográfica de Carnet de Identidad.</p>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" onclick="copySosafePortalLink()" class="px-3 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5">
-                                    <i class="fa-solid fa-link"></i> Copiar Link Vecinos
-                                </button>
-                                <a href="./vecinos.html" target="_blank" class="px-3 py-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5">
-                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir Portal
-                                </a>
-                                <button type="button" onclick="syncBootstrapFromCloud(true)" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
-                                    <i class="fa-solid fa-rotate"></i> Actualizar
-                                </button>
-                            </div>
-                        </div>
-
-                        <div id="cenco-sosafe-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
-
-                        <div id="cenco-sosafe-quadrant-bars" class="cad-surface border cad-border rounded-xl p-3 space-y-2"></div>
-
-                        <div id="cenco-sosafe-admin-access-box" class="hidden cad-surface border border-emerald-500/35 rounded-xl p-3.5 space-y-2">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="text-xs font-black text-emerald-300 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-user-shield"></i> Últimos Vecinos Conectados al Portal (Solo Administrador)
-                                </div>
-                                <button type="button" onclick="openAdminSosafeFromCenco()" class="text-[11px] font-bold text-cyan-300 hover:underline">
-                                    Ver auditoría completa en Admin &rarr;
-                                </button>
-                            </div>
-                            <div id="cenco-sosafe-admin-access-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
-                        </div>
-
-                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                            <div class="lg:col-span-6 cad-surface border cad-border rounded-xl overflow-hidden flex flex-col min-h-[460px]">
-                                <div class="px-3.5 py-2 border-b cad-border flex flex-wrap items-center justify-between gap-2 text-xs">
-                                    <span class="font-bold cad-text"><i class="fa-solid fa-map-location-dot text-amber-400 mr-1"></i> Mapa Exclusivo SOSAFE Peñaflor (por Cuadrantes)</span>
-                                    <div class="flex items-center gap-1.5">
-                                        <select id="cenco-sosafe-filter-cuadrante" onchange="renderCencoSosafeModule()" class="cad-input text-[11px] py-1">
-                                            <option value="ALL">Cuadrante: Todos</option>
-                                            <option value="252A">252A</option>
-                                            <option value="252B">252B</option>
-                                            <option value="252C">252C</option>
-                                            <option value="253A">253A</option>
-                                            <option value="253B">253B</option>
-                                            <option value="SRA">SRA (Pelvín)</option>
-                                            <option value="SRB">SRB (Peñaflor Alto)</option>
-                                            <option value="SRA1">SRA1 (Mallarauco)</option>
-                                        </select>
-                                        <select id="cenco-sosafe-filter-estado" onchange="renderCencoSosafeModule()" class="cad-input text-[11px] py-1">
-                                            <option value="ALL">Estado: Todos</option>
-                                            <option value="RECIBIDO">🟡 Recibidos (Pendientes)</option>
-                                            <option value="EN_PROCESO">🔵 En Proceso</option>
-                                            <option value="RESUELTO">🟢 Resueltos</option>
-                                            <option value="RECHAZADO">🔴 Rechazados</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div id="cenco-sosafe-map" class="flex-1 min-h-[420px] z-10"></div>
-                            </div>
-                            <div class="lg:col-span-6 space-y-2.5 max-h-[480px] overflow-y-auto pr-1" id="cenco-sosafe-list"></div>
-                        </div>
-                    </div>
-
-                    <!-- Modal Gestión / Resolución de Reporte Vecinal SOSAFE Peñaflor -->
-                    <div id="cenco-sosafe-manage-modal" class="hidden fixed inset-0 z-[965] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3">
-                        <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl text-slate-100 overflow-hidden">
-                            <div class="px-5 py-3.5 bg-gradient-to-r from-[#0a2463] via-slate-900 to-slate-900 border-b border-slate-700 flex items-center justify-between">
-                                <div>
-                                    <h3 class="text-sm font-black uppercase text-amber-300"><i class="fa-solid fa-clipboard-check mr-1"></i> Gestionar Reporte SOSAFE Peñaflor</h3>
-                                    <p class="text-[11px] text-slate-300" id="sosafe-mng-subtitle">Actualiza el estado visible para el vecino y adjunta respaldo de solución</p>
-                                </div>
-                                <button type="button" onclick="closeSosafeManageModal()" class="text-slate-300 hover:text-white text-xl px-2">&times;</button>
-                            </div>
-                            <form id="form-sosafe-manage" onsubmit="submitSosafeManage(event)" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
-                                <input type="hidden" id="sosafe-mng-id">
-                                <div id="sosafe-mng-info" class="rounded-xl bg-slate-800/80 border border-slate-700 p-3 text-[11px] space-y-1"></div>
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-cyan-300 mb-1">Estado del Reporte <span class="text-red-400">*</span></label>
-                                    <select id="sosafe-mng-estado" required class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold">
-                                        <option value="RECIBIDO">🟡 RECIBIDO</option>
-                                        <option value="EN_PROCESO">🔵 EN PROCESO (En atención)</option>
-                                        <option value="RESUELTO">🟢 RESUELTO (Problema solucionado)</option>
-                                        <option value="RECHAZADO">🔴 RECHAZADO / NO CORRESPONDE</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-cyan-300 mb-1">Respuesta Oficial para el Vecino</label>
-                                    <textarea id="sosafe-mng-respuesta" rows="3" placeholder="Ej: Se concurrió con móvil municipal y se retiró el microbasural / se reparó luminaria..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"></textarea>
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold uppercase text-emerald-300 mb-1">Fotografía de Respaldo de la Solución (visible para el vecino)</label>
-                                    <input type="file" id="sosafe-mng-foto-input" accept="image/*" onchange="handleSosafeSolFotoSelect(event)" class="w-full text-[11px] text-slate-300">
-                                    <div id="sosafe-mng-foto-preview" class="mt-2"></div>
-                                </div>
-                                <label class="flex items-center gap-2 p-2.5 rounded-lg bg-blue-950/60 border border-blue-500/40 cursor-pointer">
-                                    <input type="checkbox" id="sosafe-mng-derivar-cad" class="accent-blue-500 w-4 h-4">
-                                    <span class="font-bold text-blue-200 text-[11px]">🚓 Derivar a Móvil en Terreno (crea Folio CAD en cola de Despacho)</span>
-                                </label>
-                                <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
-                                    <button type="button" onclick="closeSosafeManageModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-bold">Cancelar</button>
-                                    <button type="submit" id="btn-sosafe-mng-save" class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black shadow flex items-center gap-1.5">
-                                        <i class="fa-solid fa-check"></i> Guardar y Notificar al Vecino
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
+                    <div id="cad-mod-calendario" class="cad-module hidden flex-1 p-4 space-y-3">
+                        <div id="cenco-calendario-mount"></div>
                     </div>
 
                     <!-- ================================================================ -->
@@ -6562,7 +6746,7 @@
 
             const appContainer = document.getElementById('app-container');
             if (appContainer) {
-                appContainer.classList.toggle('admin-wide', viewId === 'view-admin');
+                appContainer.classList.toggle('admin-wide', viewId === 'view-admin' || viewId === 'view-calendario-dotacion');
                 appContainer.classList.toggle('cenco-wide', viewId === 'view-cenco');
             }
 
@@ -6593,6 +6777,12 @@
 
             if (viewId === 'view-admin') {
                 try { renderAllAdminPanels(); } catch (err) { console.error('[Admin] render error:', err); }
+            }
+            if (viewId === 'view-calendario-dotacion') {
+                try {
+                    if (typeof cal6x2MountInto === 'function') cal6x2MountInto('inspector-calendario-mount');
+                    syncBootstrapFromCloud(false);
+                } catch (err) { console.error('[Calendario] render error:', err); }
             }
             if (viewId === 'view-cenco') {
                 try { initCencoView(); } catch (err) { console.error('[CENCO] init error:', err); }
@@ -6884,7 +7074,7 @@
         // ADMINISTRATOR PANEL FUNCTIONS (USUARIOS, TAREAS, FLOTA, MONITOR)
         // ========================================================================
         function switchAdminTab(tabName) {
-            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'categories', 'fleet', 'maintenance', 'alerts', 'sosafe', 'comercio', 'inventario', 'monitor'];
+            const tabs = ['dashboard', 'users', 'staff', 'emails', 'tasks', 'categories', 'fleet', 'maintenance', 'alerts', 'calendario', 'comercio', 'inventario', 'monitor'];
             const target = tabs.includes(tabName) ? tabName : 'dashboard';
             tabs.forEach(t => {
                 const panel = document.getElementById(`admin-panel-${t}`);
@@ -6893,6 +7083,9 @@
                 if (btn) btn.classList.toggle('is-active', t === target);
             });
             renderAllAdminPanels();
+            if (target === 'calendario' && typeof cal6x2MountInto === 'function') {
+                cal6x2MountInto('admin-calendario-mount');
+            }
             if (target === 'comercio' && typeof renderAdminComercioMap === 'function') {
                 setTimeout(renderAdminComercioMap, 80);
             }
@@ -7032,7 +7225,10 @@
             renderAdminMaintenanceBanner();
             renderAdminMaintenancePanel();
             renderAdminFleetAlertsPanel();
-            renderAdminSosafePanel();
+            if (typeof cal6x2UpdateBadges === 'function') cal6x2UpdateBadges();
+            if (!document.getElementById('admin-panel-calendario')?.classList.contains('hidden') && typeof cal6x2MountInto === 'function') {
+                cal6x2MountInto('admin-calendario-mount');
+            }
             if (typeof renderAdminComercioPanel === 'function') renderAdminComercioPanel();
             if (typeof renderAdminInventarioPanel === 'function') renderAdminInventarioPanel();
             renderAdminMonitor();
@@ -9130,6 +9326,9 @@
             }
             if (Array.isArray(data.sosafeAccessLogs)) {
                 saveSosafeAccessLogsDB(data.sosafeAccessLogs);
+            }
+            if (data.calendarioDotacion && typeof data.calendarioDotacion === 'object' && typeof cal6x2ApplyCloudState === 'function') {
+                cal6x2ApplyCloudState(data.calendarioDotacion);
             }
             if (Array.isArray(data.comercioLocales)) {
                 safeLocalStorageSet('pena_seguro_comercio_locales_v1', JSON.stringify(data.comercioLocales));
@@ -13954,25 +14153,25 @@
             }
         }
 
-        // --- Control Estricto de Privilegios por Rol CENCO (v46 + SOSAFE v49 + CallCenter v75 + Malloquito v97) ---
+        // --- Control Estricto de Privilegios por Rol CENCO (v46 + Calendario 6x2 v132 + CallCenter v75 + Malloquito v97) ---
         function getAllowedCencoModulesForRole(role) {
             const r = String(role || AppState.userRole || '').trim().toUpperCase();
             if (r === 'ADMIN' || r === 'CENCO_SUPERVISOR') {
-                return ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
+                return ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'calendario', 'reportes'];
             }
             if (r === 'CENCO_MALLOQUITO') {
-                return ['malloquito', 'analitica', 'seguridad', 'inteligencia'];
+                return ['malloquito', 'analitica', 'seguridad', 'inteligencia', 'calendario'];
             }
             if (r === 'CENCO_CCTV') {
-                return ['central', 'cctv', 'analitica', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
+                return ['central', 'cctv', 'analitica', 'procedimientos', 'turnos', 'inteligencia', 'calendario'];
             }
             if (r === 'CENCO_TELEFONISTA') {
-                return ['callcenter', 'central', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
+                return ['callcenter', 'central', 'procedimientos', 'turnos', 'inteligencia', 'calendario'];
             }
             if (r === 'CENCO_DESPACHADOR') {
-                return ['central', 'analitica', 'callcenter', 'malloquito', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
+                return ['central', 'analitica', 'callcenter', 'malloquito', 'procedimientos', 'turnos', 'inteligencia', 'calendario'];
             }
-            return ['central', 'callcenter', 'procedimientos', 'turnos', 'inteligencia', 'sosafe'];
+            return ['central', 'callcenter', 'procedimientos', 'turnos', 'inteligencia', 'calendario'];
         }
 
         function applyCencoRolePrivileges() {
@@ -13983,7 +14182,7 @@
             const allowed = getAllowedCencoModulesForRole(role);
 
             // Mostrar solo los módulos permitidos en la barra superior
-            const allMods = ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'sosafe', 'reportes'];
+            const allMods = ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'calendario', 'reportes'];
             allMods.forEach(m => {
                 const btn = document.getElementById(`cad-nav-${m}`);
                 if (btn) btn.classList.toggle('hidden', !allowed.includes(m));
@@ -14160,8 +14359,8 @@
                 renderIntelWorkspace('cenco');
             } else if (modName === 'seguridad') {
                 setTimeout(() => renderMacroSecurityModule(), 100);
-            } else if (modName === 'sosafe') {
-                setTimeout(() => renderCencoSosafeModule(), 100);
+            } else if (modName === 'calendario') {
+                if (typeof cal6x2MountInto === 'function') cal6x2MountInto('cenco-calendario-mount');
             } else if (modName === 'callcenter') {
                 renderCallCenterModule();
             } else if (modName === 'malloquito') {
@@ -15777,9 +15976,10 @@
             if (!document.getElementById('cad-mod-inteligencia')?.classList.contains('hidden') && typeof renderIntelWorkspace === 'function') {
                 renderIntelWorkspace('cenco', true);
             }
-            if (!document.getElementById('cad-mod-sosafe')?.classList.contains('hidden') && typeof renderCencoSosafeModule === 'function') {
-                renderCencoSosafeModule();
+            if (!document.getElementById('cad-mod-calendario')?.classList.contains('hidden') && typeof cal6x2MountInto === 'function') {
+                cal6x2MountInto('cenco-calendario-mount');
             }
+            if (typeof cal6x2UpdateBadges === 'function') cal6x2UpdateBadges();
         }
 
         // --- Render Central -> Subtab Abiertos (Tarjetas compactas + Alertas CCTV + Recordatorios 5 min) ---
@@ -22439,6 +22639,1110 @@
             });
             showToast(res && res.ok ? `✓ Body ${cur.codigo} reintegrada a Bodega (${nowStr})` : `⚠️ Reintegro guardado localmente (en cola)`, res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
         }
+
+        // ========================================================================
+        // MÓDULO v132: CALENDARIO ANUAL DOTACIÓN 6x2 SINCRONIZADO (VAC / LM / DA)
+        // Reemplaza SOSAFE en Admin y CENCO y queda disponible para todos los funcionarios
+        // ========================================================================
+        const CAL6X2_STORAGE_KEY = 'penaflor_seguridad_real_staff_v5';
+        const CAL6X2_CYCLE = ['T', 'T', 'M', 'M', 'N', 'N', 'SN', 'L'];
+        const CAL6X2_SHIFT_LABELS = {
+            M: 'Mañana (07:00 - 15:00)',
+            T: 'Tarde (15:00 - 23:00)',
+            N: 'Noche (23:00 - 07:00)',
+            SN: 'Saliente de Noche (Libre 1)',
+            L: 'Libre (Libre 2)',
+            DA: 'Día Administrativo (DA)',
+            VAC: 'Vacaciones / Feriado Legal (VAC)',
+            LM: 'Licencia Médica (LM)',
+            MOV: 'Movido a cubrir otro puesto (MOV)'
+        };
+
+        let _cal6x2ReturnView = 'view-menu';
+        let _cal6x2Initialized = false;
+        let _cal6x2State = {
+            currentFacility: 'ALL',
+            config: {
+                anchorDate: '2026-12-07',
+                inst3Name: '3ª Instalación (Reserva)',
+                inst3Shifts: 3,
+                inst3Min: 0
+            },
+            staff: [],
+            overrides: {},
+            updatedAt: '',
+            updatedBy: '',
+            updatedMs: 0
+        };
+
+        function cal6x2CanEdit() {
+            const role = String(AppState.userRole || '').trim().toUpperCase();
+            return role === 'ADMIN' || role === 'CENCO_SUPERVISOR';
+        }
+
+        function cal6x2InitDefaultStaff() {
+            return [
+                { id: 'PS_T1_1', name: 'Yasna Aguila', facility: 'PS1410', role: 'Despachador', groupLabel: 'Primer Turno', cycleOffset: 6 },
+                { id: 'PS_T1_2', name: 'Manuel Vera', facility: 'PS1410', role: 'CCTV', groupLabel: 'Primer Turno', cycleOffset: 6 },
+                { id: 'PS_T1_3', name: 'Joshua Ibarra', facility: 'PS1410', role: 'Callcenter', groupLabel: 'Primer Turno', cycleOffset: 6 },
+                { id: 'ML_T1_1', name: 'Carla Jones', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Primer Turno', cycleOffset: 6 },
+
+                { id: 'PS_T2_1', name: 'Jessica Zuñiga', facility: 'PS1410', role: 'Despachador', groupLabel: 'Segundo Turno', cycleOffset: 2 },
+                { id: 'PS_T2_2', name: 'Valeria Galaz', facility: 'PS1410', role: 'CCTV', groupLabel: 'Segundo Turno', cycleOffset: 2 },
+                { id: 'PS_T2_3', name: 'Claudia González', facility: 'PS1410', role: 'Callcenter', groupLabel: 'Segundo Turno', cycleOffset: 2 },
+                { id: 'ML_T2_1', name: 'Jorge Soto', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Segundo Turno', cycleOffset: 2 },
+                { id: 'ML_T2_2', name: 'Paul Berenguela', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Segundo Turno', cycleOffset: 2 },
+
+                { id: 'PS_T3_1', name: 'Nancy Cárcamo', facility: 'PS1410', role: 'Despachador', groupLabel: 'Tercer Turno', cycleOffset: 0 },
+                { id: 'PS_T3_2', name: 'Felipe Millán', facility: 'PS1410', role: 'CCTV', groupLabel: 'Tercer Turno', cycleOffset: 0 },
+                { id: 'PS_T3_3', name: 'Rosa Madrid', facility: 'PS1410', role: 'Callcenter', groupLabel: 'Tercer Turno', cycleOffset: 0 },
+                { id: 'ML_T3_1', name: 'Leticia Cabrera', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Tercer Turno', cycleOffset: 0 },
+
+                { id: 'PS_T4_1', name: 'Marcela Massone', facility: 'PS1410', role: 'Despachador', groupLabel: 'Cuarto Turno', cycleOffset: 4 },
+                { id: 'PS_T4_2', name: 'Sofia Cabrera', facility: 'PS1410', role: 'CCTV', groupLabel: 'Cuarto Turno', cycleOffset: 4 },
+                { id: 'PS_T4_3', name: 'Daniel Montecinos', facility: 'PS1410', role: 'Callcenter', groupLabel: 'Cuarto Turno', cycleOffset: 4 },
+                { id: 'ML_T4_1', name: 'Raúl Soto', facility: 'MALLOQUITO', role: 'CCTV', groupLabel: 'Cuarto Turno', cycleOffset: 4 }
+            ];
+        }
+
+        function cal6x2LoadState() {
+            if (_cal6x2Initialized) return;
+            _cal6x2Initialized = true;
+            try {
+                const saved = localStorage.getItem(CAL6X2_STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && Array.isArray(parsed.staff) && parsed.staff.length > 0) {
+                        _cal6x2State = Object.assign(_cal6x2State, parsed);
+                    } else {
+                        _cal6x2State.staff = cal6x2InitDefaultStaff();
+                    }
+                } else {
+                    _cal6x2State.staff = cal6x2InitDefaultStaff();
+                }
+            } catch (e) {
+                _cal6x2State.staff = cal6x2InitDefaultStaff();
+            }
+
+            // Seleccionar mes y año actual por defecto
+            const now = new Date();
+            const ySel = document.getElementById('cal6x2-yearSelect');
+            const mSel = document.getElementById('cal6x2-monthSelect');
+            if (ySel) {
+                const curY = String(now.getFullYear());
+                if (Array.from(ySel.options).some(o => o.value === curY)) ySel.value = curY;
+            }
+            if (mSel) {
+                mSel.value = String(now.getMonth());
+            }
+            cal6x2SyncConfigUI();
+        }
+
+        function cal6x2SaveState(pushCloud = true) {
+            _cal6x2State.updatedMs = Date.now();
+            _cal6x2State.updatedAt = new Date().toLocaleString('es-CL');
+            _cal6x2State.updatedBy = AppState.userName || AppState.userRut || 'Administrador';
+            safeLocalStorageSet(CAL6X2_STORAGE_KEY, JSON.stringify(_cal6x2State));
+            if (pushCloud && typeof sendPayloadToGoogleSheets === 'function') {
+                sendPayloadToGoogleSheets({
+                    action: 'CALENDARIO_DOTACION_SAVE',
+                    state: {
+                        config: _cal6x2State.config,
+                        staff: _cal6x2State.staff,
+                        overrides: _cal6x2State.overrides
+                    },
+                    updatedBy: _cal6x2State.updatedBy
+                }).catch(() => {});
+            }
+        }
+
+        function cal6x2ApplyCloudState(cloudState) {
+            if (!cloudState || typeof cloudState !== 'object') return;
+            cal6x2LoadState();
+            const cloudMs = Number(cloudState.updatedMs || 0);
+            const localMs = Number(_cal6x2State.updatedMs || 0);
+            if (cloudMs > 0 && localMs > 0 && localMs > cloudMs && (Date.now() - localMs) < 30000) {
+                return;
+            }
+            if (cloudState.config && typeof cloudState.config === 'object') {
+                _cal6x2State.config = Object.assign({}, _cal6x2State.config, cloudState.config);
+            }
+            if (Array.isArray(cloudState.staff) && cloudState.staff.length > 0) {
+                _cal6x2State.staff = cloudState.staff;
+            }
+            if (cloudState.overrides && typeof cloudState.overrides === 'object') {
+                _cal6x2State.overrides = cloudState.overrides;
+            }
+            _cal6x2State.updatedAt = cloudState.updatedAt || _cal6x2State.updatedAt;
+            _cal6x2State.updatedBy = cloudState.updatedBy || _cal6x2State.updatedBy;
+            _cal6x2State.updatedMs = cloudMs || Date.now();
+            safeLocalStorageSet(CAL6X2_STORAGE_KEY, JSON.stringify(_cal6x2State));
+            cal6x2SyncConfigUI();
+            cal6x2UpdateBadges();
+            const root = document.getElementById('cal6x2-root');
+            if (root && root.parentElement && root.parentElement.id !== 'cal6x2-staging') {
+                cal6x2RenderAll();
+            }
+        }
+
+        function cal6x2MountInto(mountId) {
+            cal6x2LoadState();
+            const target = document.getElementById(mountId);
+            const root = document.getElementById('cal6x2-root');
+            if (!target || !root) return;
+            if (root.parentElement !== target) {
+                target.innerHTML = '';
+                target.appendChild(root);
+            }
+            cal6x2RenderAll();
+        }
+
+        function openFuncionarioCalendario(returnView = 'view-menu') {
+            _cal6x2ReturnView = returnView || 'view-menu';
+            navigateTo('view-calendario-dotacion');
+        }
+
+        function closeFuncionarioCalendario() {
+            navigateTo(_cal6x2ReturnView || 'view-menu');
+        }
+
+        function cal6x2SyncConfigUI() {
+            const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+            setTxt('cal6x2-tabInst3Label', _cal6x2State.config.inst3Name || '3ª Instalación');
+            setTxt('cal6x2-optModalInst3', _cal6x2State.config.inst3Name || '3ª Instalación');
+            setTxt('cal6x2-optStaffInst3', _cal6x2State.config.inst3Name || '3ª Instalación');
+            setVal('cal6x2-cfgAnchorDate', _cal6x2State.config.anchorDate || '2026-12-07');
+            setVal('cal6x2-cfgInst3Name', _cal6x2State.config.inst3Name || '3ª Instalación (Reserva)');
+            setVal('cal6x2-cfgInst3Shifts', String(_cal6x2State.config.inst3Shifts || 3));
+            setVal('cal6x2-cfgInst3Min', String(_cal6x2State.config.inst3Min || 0));
+        }
+
+        function cal6x2GetDaysInMonth(year, month) {
+            return new Date(year, month + 1, 0).getDate();
+        }
+
+        function cal6x2FormatDateKey(year, month, day) {
+            return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+
+        function cal6x2GetBaseDayAssignment(person, year, month, day) {
+            const anchorParts = (_cal6x2State.config.anchorDate || '2026-12-07').split('-').map(Number);
+            const utcDate = Date.UTC(year, month, day);
+            const utcEpoch = Date.UTC(anchorParts[0], anchorParts[1] - 1, anchorParts[2]);
+            const daysSinceEpoch = Math.floor((utcDate - utcEpoch) / (1000 * 60 * 60 * 24));
+            const cycleIdx = (((daysSinceEpoch + Number(person.cycleOffset || 0)) % 8) + 8) % 8;
+            const code = CAL6X2_CYCLE[cycleIdx];
+            if (code === 'SN' || code === 'L') {
+                return { status: code, facility: person.facility, shift: null, role: person.role };
+            }
+            return { status: code, facility: person.facility, shift: code, role: person.role };
+        }
+
+        function cal6x2GetEffectiveAssignment(person, dateKey, year, month, day) {
+            const ov = _cal6x2State.overrides[`${person.id}_${dateKey}`];
+            if (ov) {
+                if (['DA', 'VAC', 'LM', 'SN', 'L'].includes(ov.status)) {
+                    return { status: ov.status, facility: person.facility, shift: null, role: person.role, isOverride: true };
+                }
+                if (ov.status === 'MOV') {
+                    return { status: 'MOV', facility: ov.targetFac, shift: ov.targetShift, role: ov.targetRole, isOverride: true };
+                }
+                return { status: ov.status, facility: person.facility, shift: ov.status, role: person.role, isOverride: true };
+            }
+            return cal6x2GetBaseDayAssignment(person, year, month, day);
+        }
+
+        function cal6x2EvaluateDayCoverage(year, month, day) {
+            const dateKey = cal6x2FormatDateKey(year, month, day);
+            const issues = [];
+            const psCov = {
+                M: { Despachador: [], Callcenter: [], CCTV: [] },
+                T: { Despachador: [], Callcenter: [], CCTV: [] },
+                N: { Despachador: [], Callcenter: [], CCTV: [] }
+            };
+            const mallCov = { M: [], T: [], N: [] };
+            const inst3Cov = { M: [], T: [], N: [] };
+
+            _cal6x2State.staff.forEach(p => {
+                const eff = cal6x2GetEffectiveAssignment(p, dateKey, year, month, day);
+                if (!eff.shift) return;
+                if (eff.facility === 'PS1410' && psCov[eff.shift]) {
+                    const roleKey = psCov[eff.shift][eff.role] ? eff.role : 'Despachador';
+                    psCov[eff.shift][roleKey].push(p);
+                } else if (eff.facility === 'MALLOQUITO' && mallCov[eff.shift]) {
+                    mallCov[eff.shift].push(p);
+                } else if (eff.facility === 'INST3' && inst3Cov[eff.shift]) {
+                    inst3Cov[eff.shift].push(p);
+                }
+            });
+
+            ['M', 'T', 'N'].forEach(sh => {
+                ['Despachador', 'Callcenter', 'CCTV'].forEach(rl => {
+                    const count = psCov[sh][rl].length;
+                    if (count === 0) {
+                        issues.push({
+                            level: 'error', dateKey, targetFac: 'PS1410', targetShift: sh, targetRole: rl,
+                            facility: 'Peña Seguro 1410',
+                            msg: `Día ${day}: Puesto ${rl} DESCUBIERTO en ${CAL6X2_SHIFT_LABELS[sh]} (0/1).`
+                        });
+                    } else if (count > 1) {
+                        issues.push({
+                            level: 'warn', dateKey, facility: 'Peña Seguro 1410',
+                            msg: `Día ${day}: Duplicidad en ${rl} ${CAL6X2_SHIFT_LABELS[sh]} (${count} funcionarios).`
+                        });
+                    }
+                });
+            });
+
+            ['M', 'T', 'N'].forEach(sh => {
+                if (mallCov[sh].length < 1) {
+                    issues.push({
+                        level: 'error', dateKey, targetFac: 'MALLOQUITO', targetShift: sh, targetRole: 'CCTV',
+                        facility: 'C.C. Malloquito',
+                        msg: `Día ${day}: Sin cobertura CCTV en ${CAL6X2_SHIFT_LABELS[sh]} (0/1 mínimo).`
+                    });
+                }
+            });
+
+            if (Number(_cal6x2State.config.inst3Min || 0) > 0) {
+                const shiftsI3 = Number(_cal6x2State.config.inst3Shifts) === 2 ? ['M', 'T'] : ['M', 'T', 'N'];
+                shiftsI3.forEach(sh => {
+                    const count = inst3Cov[sh].length;
+                    if (count < Number(_cal6x2State.config.inst3Min)) {
+                        issues.push({
+                            level: 'error', dateKey, targetFac: 'INST3', targetShift: sh, targetRole: 'CCTV',
+                            facility: _cal6x2State.config.inst3Name,
+                            msg: `Día ${day}: Déficit en ${CAL6X2_SHIFT_LABELS[sh]} (${count}/${_cal6x2State.config.inst3Min}).`
+                        });
+                    }
+                });
+            }
+            return { psCov, mallCov, inst3Cov, issues };
+        }
+
+        function cal6x2UpdateBadges() {
+            cal6x2LoadState();
+            const now = new Date();
+            const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+            const todayKey = cal6x2FormatDateKey(y, m, d);
+            let absentToday = 0;
+            _cal6x2State.staff.forEach(p => {
+                const eff = cal6x2GetEffectiveAssignment(p, todayKey, y, m, d);
+                if (['VAC', 'LM', 'DA'].includes(eff.status)) absentToday++;
+            });
+            ['admin-calendario-tab-badge', 'cad-badge-calendario'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.innerText = absentToday;
+                    el.classList.toggle('hidden', absentToday === 0);
+                }
+            });
+        }
+
+        function cal6x2SelectFacility(fac, btn) {
+            _cal6x2State.currentFacility = fac;
+            document.querySelectorAll('#cal6x2-facilityTabs .cal-tab-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            cal6x2RenderAll();
+        }
+
+        function cal6x2RenderStaffSidebar(canEdit) {
+            const container = document.getElementById('cal6x2-staffListContainer');
+            if (!container) return;
+            container.innerHTML = '';
+            const countEl = document.getElementById('cal6x2-staffTotalCount');
+            if (countEl) countEl.textContent = _cal6x2State.staff.length;
+
+            _cal6x2State.staff.forEach(p => {
+                const div = document.createElement('div');
+                let cls = 'cal-staff-item';
+                let facName = 'Peña Seguro 1410';
+                if (p.facility === 'MALLOQUITO') { cls += ' malloquito'; facName = 'C.C. Malloquito'; }
+                if (p.facility === 'INST3') { cls += ' inst3'; facName = _cal6x2State.config.inst3Name; }
+                div.className = cls;
+                div.innerHTML = `
+                    <div>
+                        <div><strong>${p.name}</strong></div>
+                        <div class="cal-staff-meta">${facName} • ${p.role} (${p.groupLabel})</div>
+                    </div>
+                    ${canEdit ? `
+                    <div style="display:flex; gap:3px;">
+                        <button type="button" class="cal-btn-outline" style="padding:2px 6px; font-size:0.68rem;" title="Editar datos/nombre" onclick="cal6x2OpenEditStaffModal('${p.id}')">✏️</button>
+                        <button type="button" class="cal-btn-outline" style="padding:2px 6px; font-size:0.68rem;" title="Registrar DA/VAC/LM/MOV" onclick="cal6x2OpenAbsenceModal('${p.id}', null)">Turno</button>
+                    </div>` : ''}
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function cal6x2RenderAll() {
+            cal6x2LoadState();
+            const canEdit = cal6x2CanEdit();
+            document.querySelectorAll('.cal6x2-admin-only').forEach(el => {
+                el.style.display = canEdit ? '' : 'none';
+            });
+            const roBadge = document.getElementById('cal6x2-mode-badge');
+            if (roBadge) roBadge.classList.toggle('hidden', canEdit);
+            const metaEl = document.getElementById('cal6x2-sync-meta');
+            if (metaEl) {
+                metaEl.textContent = _cal6x2State.updatedAt
+                    ? `Última actualización: ${_cal6x2State.updatedAt} (${_cal6x2State.updatedBy || 'Sistema'})`
+                    : 'Sincronizado en tiempo real — Vacaciones (VAC), Licencias Médicas (LM) y Días Admin. (DA)';
+            }
+
+            const ySel = document.getElementById('cal6x2-yearSelect');
+            const mSel = document.getElementById('cal6x2-monthSelect');
+            if (!ySel || !mSel) return;
+            const year = parseInt(ySel.value, 10);
+            const month = parseInt(mSel.value, 10);
+            const daysInMonth = cal6x2GetDaysInMonth(year, month);
+
+            cal6x2RenderStaffSidebar(canEdit);
+
+            let allMonthIssues = [];
+            let okDaysCount = 0;
+            let absenceCount = 0;
+            let moveCount = 0;
+            const absenceSummaryMap = new Map();
+
+            const dayEvaluations = {};
+            for (let d = 1; d <= daysInMonth; d++) {
+                const evalRes = cal6x2EvaluateDayCoverage(year, month, d);
+                dayEvaluations[d] = evalRes;
+                const errors = evalRes.issues.filter(i => i.level === 'error');
+                if (errors.length === 0) okDaysCount++;
+                allMonthIssues = allMonthIssues.concat(evalRes.issues);
+            }
+
+            const visibleStaff = _cal6x2State.staff.filter(p => {
+                if (_cal6x2State.currentFacility === 'ALL') return true;
+                return p.facility === _cal6x2State.currentFacility;
+            });
+
+            const todayIso = new Date().toISOString().slice(0, 10);
+            let html = `<table class="cal-table"><thead><tr><th class="sticky-col">Funcionario / Puesto Titular</th>`;
+            const dayNames = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dow = new Date(year, month, d).getDay();
+                const isWknd = (dow === 0 || dow === 6);
+                const dKey = cal6x2FormatDateKey(year, month, d);
+                const isToday = dKey === todayIso;
+                const thStyle = isToday
+                    ? 'background:#1d4ed8; color:#fff; box-shadow:inset 0 -2px 0 #fbbf24;'
+                    : (isWknd ? 'background:#1e293b; color:#fbbf24;' : '');
+                html += `<th style="${thStyle}">${d}<br><span style="font-size:0.62rem;">${dayNames[dow]}</span></th>`;
+            }
+            html += `</tr></thead><tbody>`;
+
+            visibleStaff.forEach(p => {
+                const facTag = p.facility === 'PS1410' ? '1410' : (p.facility === 'MALLOQUITO' ? 'MALL' : 'I3');
+                html += `<tr><td class="sticky-col">
+                    <div>${p.name}</div>
+                    <div style="font-size:0.66rem; color:#94a3b8;">[${facTag}] ${p.role} • ${p.groupLabel}</div>
+                </td>`;
+
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const dateKey = cal6x2FormatDateKey(year, month, d);
+                    const eff = cal6x2GetEffectiveAssignment(p, dateKey, year, month, d);
+
+                    if (['DA', 'VAC', 'LM'].includes(eff.status)) {
+                        absenceCount++;
+                        const k = `${p.id}_${eff.status}`;
+                        if (!absenceSummaryMap.has(k)) {
+                            absenceSummaryMap.set(k, { name: p.name, facTag, role: p.role, status: eff.status, days: [] });
+                        }
+                        absenceSummaryMap.get(k).days.push(d);
+                    }
+                    if (eff.status === 'MOV') moveCount++;
+
+                    let label = eff.status;
+                    let tooltip = `${p.name} (${dateKey}): ${CAL6X2_SHIFT_LABELS[eff.status] || eff.status}`;
+                    if (eff.status === 'MOV') {
+                        label = `M→${eff.shift}`;
+                        tooltip = `${p.name} (${dateKey}): MOVIDO a ${eff.facility} (${CAL6X2_SHIFT_LABELS[eff.shift]} - ${eff.role})`;
+                    } else if (eff.shift) {
+                        tooltip += ` | Puesto: ${eff.role}`;
+                    }
+
+                    html += `<td>
+                        <button type="button" class="cal-cell-btn st-${eff.status}" title="${tooltip}" onclick="cal6x2HandleCellClick('${p.id}', '${dateKey}')">${label}</button>
+                    </td>`;
+                }
+                html += `</tr>`;
+            });
+
+            html += `<tr class="coverage-row"><td class="sticky-col" style="color:#93c5fd;">VALIDACIÓN COBERTURA (M / T / N)</td>`;
+            for (let d = 1; d <= daysInMonth; d++) {
+                const errs = dayEvaluations[d].issues.filter(i => i.level === 'error');
+                const dateKey = cal6x2FormatDateKey(year, month, d);
+                if (errs.length === 0) {
+                    html += `<td class="cov-ok" title="Todos los puestos cubiertos en M (07-15), T (15-23) y N (23-07)">✔</td>`;
+                } else {
+                    const msg = errs.map(e => e.msg).join(' | ');
+                    const firstErr = errs[0];
+                    const clickAttr = canEdit
+                        ? `onclick="cal6x2OpenCoverDeficitModal('${dateKey}', '${firstErr.targetFac}', '${firstErr.targetShift}', '${firstErr.targetRole}')"`
+                        : `onclick="showToast('${msg.replace(/'/g, '')}', 'bg-amber-600')"`;
+                    html += `<td class="cov-err" title="${msg}" ${clickAttr}>⚠️${errs.length}</td>`;
+                }
+            }
+            html += `</tr></tbody></table>`;
+
+            const calCont = document.getElementById('cal6x2-calendarContainer');
+            if (calCont) calCont.innerHTML = html;
+
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('cal6x2-kpiOkDays', `${okDaysCount} / ${daysInMonth}`);
+            const totalErrors = allMonthIssues.filter(i => i.level === 'error').length;
+            setTxt('cal6x2-kpiDeficits', totalErrors);
+            setTxt('cal6x2-kpiAbsences', absenceCount);
+            setTxt('cal6x2-kpiMoves', moveCount);
+            setTxt('cal6x2-alertCount', allMonthIssues.length);
+
+            // Resumen de Ausencias del Mes (VAC / LM / DA) visible para todos los funcionarios
+            const absArr = Array.from(absenceSummaryMap.values());
+            setTxt('cal6x2-absSummaryCount', absArr.length);
+            const absBox = document.getElementById('cal6x2-absSummaryContainer');
+            if (absBox) {
+                if (absArr.length === 0) {
+                    absBox.innerHTML = `<div class="cal-alert-item ok">✅ Sin vacaciones, licencias médicas ni días administrativos registrados en este mes.</div>`;
+                } else {
+                    const badgeStyle = {
+                        VAC: 'background:#06b6d4;color:#0f172a;',
+                        LM: 'background:#f43f5e;color:#fff;',
+                        DA: 'background:#8b5cf6;color:#fff;'
+                    };
+                    const typeLabel = { VAC: 'Vacaciones', LM: 'Licencia Médica', DA: 'Día Administrativo' };
+                    absBox.innerHTML = absArr.map(item => `
+                        <div class="cal-alert-item" style="background:rgba(30,41,59,0.85); border-color:#334155;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                                <strong>${item.name}</strong>
+                                <span style="${badgeStyle[item.status]} padding:1px 6px; border-radius:4px; font-size:0.68rem; font-weight:800;">${item.status}</span>
+                            </div>
+                            <div style="color:#94a3b8; font-size:0.71rem;">${typeLabel[item.status]} • [${item.facTag}] ${item.role}</div>
+                            <div style="color:#e2e8f0; font-size:0.71rem;">Días: <strong>${item.days.join(', ')}</strong> (${item.days.length} día${item.days.length > 1 ? 's' : ''})</div>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            const alertsBox = document.getElementById('cal6x2-alertsContainer');
+            if (alertsBox) {
+                if (allMonthIssues.length === 0) {
+                    alertsBox.innerHTML = `<div class="cal-alert-item ok">✅ <strong>Sin déficits:</strong> Cobertura 100% operativa en Peña Seguro 1410 (Despachador, Callcenter, CCTV) y C.C. Malloquito en las 3 franjas horarias.</div>`;
+                } else {
+                    alertsBox.innerHTML = allMonthIssues.slice(0, 45).map(a => `
+                        <div class="cal-alert-item ${a.level === 'warn' ? 'warn' : ''}">
+                            <div><strong>${a.facility}</strong> — ${a.msg}</div>
+                            ${(a.level === 'error' && canEdit) ? `<button type="button" class="cal-btn-primary" style="padding:3px 8px; font-size:0.72rem; align-self:flex-start;" onclick="cal6x2OpenCoverDeficitModal('${a.dateKey}', '${a.targetFac}', '${a.targetShift}', '${a.targetRole}')">⚡ Solucionar / Cubrir Puesto</button>` : ''}
+                        </div>
+                    `).join('');
+                }
+            }
+            cal6x2UpdateBadges();
+        }
+
+        function cal6x2HandleCellClick(staffId, dateKey) {
+            if (cal6x2CanEdit()) {
+                cal6x2OpenCellModal(staffId, dateKey);
+                return;
+            }
+            const person = _cal6x2State.staff.find(p => p.id === staffId);
+            if (!person) return;
+            const parts = dateKey.split('-').map(Number);
+            const eff = cal6x2GetEffectiveAssignment(person, dateKey, parts[0], parts[1] - 1, parts[2]);
+            const detail = eff.status === 'MOV'
+                ? `${person.name} (${dateKey}): Movido a ${eff.facility} — ${CAL6X2_SHIFT_LABELS[eff.shift]} (${eff.role})`
+                : `${person.name} (${dateKey}): ${CAL6X2_SHIFT_LABELS[eff.status] || eff.status}`;
+            showToast(detail, 'bg-blue-700');
+        }
+
+        function cal6x2PopulateStaffSelect(selectedId) {
+            const sel = document.getElementById('cal6x2-mStaffId');
+            if (!sel) return;
+            sel.innerHTML = _cal6x2State.staff.map(p => `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${p.name} (${p.facility} - ${p.role} - ${p.groupLabel})</option>`).join('');
+        }
+
+        function cal6x2OpenAbsenceModal(staffId = null, dateStr = null) {
+            if (!cal6x2CanEdit()) return;
+            cal6x2PopulateStaffSelect(staffId || (_cal6x2State.staff[0] && _cal6x2State.staff[0].id));
+            const year = document.getElementById('cal6x2-yearSelect').value;
+            const month = String(parseInt(document.getElementById('cal6x2-monthSelect').value, 10) + 1).padStart(2, '0');
+            const defDate = dateStr || `${year}-${month}-01`;
+            document.getElementById('cal6x2-mStartDate').value = defDate;
+            document.getElementById('cal6x2-mEndDate').value = defDate;
+            document.getElementById('cal6x2-mStatus').value = 'DA';
+            cal6x2ToggleMoveFields();
+            cal6x2UpdateReplacementSuggestions();
+            document.getElementById('cal6x2-absenceModal').classList.add('active');
+        }
+
+        function cal6x2OpenCoverDeficitModal(dateKey, targetFac, targetShift, targetRole) {
+            if (!cal6x2CanEdit()) return;
+            const parts = dateKey.split('-').map(Number);
+            const y = parts[0], m = parts[1] - 1, d = parts[2];
+            let candidate = _cal6x2State.staff.find(p => {
+                const eff = cal6x2GetEffectiveAssignment(p, dateKey, y, m, d);
+                return eff.status === 'L' || eff.status === 'SN';
+            });
+            if (!candidate) {
+                const mallWorking = _cal6x2State.staff.filter(p => {
+                    if (p.facility !== 'MALLOQUITO') return false;
+                    const eff = cal6x2GetEffectiveAssignment(p, dateKey, y, m, d);
+                    return ['M', 'T', 'N'].includes(eff.status);
+                });
+                if (mallWorking.length > 1) candidate = mallWorking[0];
+            }
+            cal6x2OpenAbsenceModal(candidate ? candidate.id : null, dateKey);
+            document.getElementById('cal6x2-mStatus').value = 'MOV';
+            cal6x2ToggleMoveFields();
+            document.getElementById('cal6x2-mTargetFac').value = targetFac || 'PS1410';
+            cal6x2UpdateTargetRoleOptions();
+            document.getElementById('cal6x2-mTargetShift').value = targetShift || 'M';
+            document.getElementById('cal6x2-mTargetRole').value = targetRole || 'Despachador';
+            cal6x2UpdateReplacementSuggestions();
+        }
+
+        function cal6x2OpenCellModal(staffId, dateKey) {
+            cal6x2OpenAbsenceModal(staffId, dateKey);
+            const ov = _cal6x2State.overrides[`${staffId}_${dateKey}`];
+            if (ov) {
+                document.getElementById('cal6x2-mStatus').value = ov.status;
+                cal6x2ToggleMoveFields();
+                if (ov.status === 'MOV') {
+                    document.getElementById('cal6x2-mTargetFac').value = ov.targetFac;
+                    cal6x2UpdateTargetRoleOptions();
+                    document.getElementById('cal6x2-mTargetShift').value = ov.targetShift;
+                    document.getElementById('cal6x2-mTargetRole').value = ov.targetRole;
+                }
+            }
+        }
+
+        function cal6x2ToggleMoveFields() {
+            const st = document.getElementById('cal6x2-mStatus').value;
+            document.getElementById('cal6x2-moveTargetFields').style.display = (st === 'MOV') ? 'block' : 'none';
+            cal6x2UpdateTargetRoleOptions();
+        }
+
+        function cal6x2UpdateTargetRoleOptions() {
+            const fac = document.getElementById('cal6x2-mTargetFac').value;
+            const roleSel = document.getElementById('cal6x2-mTargetRole');
+            if (fac === 'PS1410') {
+                roleSel.innerHTML = `<option value="Despachador">Despachador</option><option value="Callcenter">Callcenter</option><option value="CCTV">CCTV</option>`;
+            } else {
+                roleSel.innerHTML = `<option value="CCTV">CCTV</option>`;
+            }
+        }
+
+        function cal6x2UpdateReplacementSuggestions() {
+            const startStr = document.getElementById('cal6x2-mStartDate').value;
+            const staffId = document.getElementById('cal6x2-mStaffId').value;
+            const box = document.getElementById('cal6x2-replacementList');
+            if (!startStr || !staffId || !box) return;
+
+            const parts = startStr.split('-').map(Number);
+            const y = parts[0], m = parts[1] - 1, d = parts[2];
+            const dateKey = cal6x2FormatDateKey(y, m, d);
+
+            const freePeople = _cal6x2State.staff.filter(p => {
+                if (p.id === staffId) return false;
+                const eff = cal6x2GetEffectiveAssignment(p, dateKey, y, m, d);
+                return eff.status === 'L' || eff.status === 'SN';
+            });
+            const mallWorking = _cal6x2State.staff.filter(p => {
+                if (p.id === staffId || p.facility !== 'MALLOQUITO') return false;
+                const eff = cal6x2GetEffectiveAssignment(p, dateKey, y, m, d);
+                return ['M', 'T', 'N'].includes(eff.status);
+            });
+
+            let html = '';
+            if (freePeople.length > 0) {
+                html += freePeople.map(fp => {
+                    const eff = cal6x2GetEffectiveAssignment(fp, dateKey, y, m, d);
+                    const tag = eff.status === 'SN' ? 'Saliente Noche (SN)' : 'Libre 2 (L)';
+                    return `• <strong>${fp.name}</strong> (${fp.facility} - ${fp.role}) [${tag}]`;
+                }).join('<br>');
+            } else {
+                html += 'No hay personal en día Libre (L) o Saliente (SN) en esa fecha.';
+            }
+            if (mallWorking.length > 1) {
+                html += `<br><span style="color:#67e8f9;">• <strong>Excedente C.C. Malloquito (${mallWorking.length} activos):</strong> ${mallWorking.map(x => x.name).join(' y ')} (puede mover 1 sin descubrir Malloquito).</span>`;
+            }
+            box.innerHTML = html;
+        }
+
+        function cal6x2SaveScheduleEntry() {
+            if (!cal6x2CanEdit()) return;
+            const staffId = document.getElementById('cal6x2-mStaffId').value;
+            const startStr = document.getElementById('cal6x2-mStartDate').value;
+            const endStr = document.getElementById('cal6x2-mEndDate').value;
+            const status = document.getElementById('cal6x2-mStatus').value;
+
+            if (!startStr || !endStr || endStr < startStr) {
+                showToast('Verifique que la fecha de término sea igual o posterior al inicio.', 'bg-red-600');
+                return;
+            }
+            const targetFac = document.getElementById('cal6x2-mTargetFac').value;
+            const targetShift = document.getElementById('cal6x2-mTargetShift').value;
+            const targetRole = document.getElementById('cal6x2-mTargetRole').value;
+
+            let cur = new Date(startStr + 'T00:00:00');
+            const end = new Date(endStr + 'T00:00:00');
+            while (cur <= end) {
+                const dKey = cal6x2FormatDateKey(cur.getFullYear(), cur.getMonth(), cur.getDate());
+                if (status === 'RESET') {
+                    delete _cal6x2State.overrides[`${staffId}_${dKey}`];
+                } else {
+                    _cal6x2State.overrides[`${staffId}_${dKey}`] = {
+                        status,
+                        targetFac: status === 'MOV' ? targetFac : null,
+                        targetShift: status === 'MOV' ? targetShift : null,
+                        targetRole: status === 'MOV' ? targetRole : null
+                    };
+                }
+                cur.setDate(cur.getDate() + 1);
+            }
+            cal6x2SaveState(true);
+            cal6x2CloseModal('cal6x2-absenceModal');
+            cal6x2RenderAll();
+            showToast('✓ Cambio aplicado, cobertura recalculada y sincronizado.', 'bg-emerald-600');
+        }
+
+        function cal6x2OpenStaffModal() {
+            if (!cal6x2CanEdit()) return;
+            document.getElementById('cal6x2-staffModalTitle').textContent = 'Agregar Funcionario a Dotación Base (Ciclo 6x2)';
+            document.getElementById('cal6x2-editStaffId').value = '';
+            document.getElementById('cal6x2-sName').value = '';
+            document.getElementById('cal6x2-sFac').value = 'PS1410';
+            cal6x2UpdateNewStaffRoles();
+            document.getElementById('cal6x2-staffModal').classList.add('active');
+        }
+
+        function cal6x2OpenEditStaffModal(id) {
+            if (!cal6x2CanEdit()) return;
+            const person = _cal6x2State.staff.find(p => p.id === id);
+            if (!person) return;
+            document.getElementById('cal6x2-staffModalTitle').textContent = 'Editar Datos del Funcionario';
+            document.getElementById('cal6x2-editStaffId').value = person.id;
+            document.getElementById('cal6x2-sName').value = person.name;
+            document.getElementById('cal6x2-sFac').value = person.facility;
+            cal6x2UpdateNewStaffRoles();
+            document.getElementById('cal6x2-sRole').value = person.role;
+            document.getElementById('cal6x2-sCycleOffset').value = String(person.cycleOffset);
+            document.getElementById('cal6x2-staffModal').classList.add('active');
+        }
+
+        function cal6x2UpdateNewStaffRoles() {
+            const fac = document.getElementById('cal6x2-sFac').value;
+            const roleSel = document.getElementById('cal6x2-sRole');
+            if (fac === 'PS1410') {
+                roleSel.innerHTML = `<option value="Despachador">Despachador</option><option value="Callcenter">Callcenter</option><option value="CCTV">CCTV</option>`;
+            } else {
+                roleSel.innerHTML = `<option value="CCTV">CCTV</option>`;
+            }
+        }
+
+        function cal6x2SaveStaffMember() {
+            if (!cal6x2CanEdit()) return;
+            const editId = document.getElementById('cal6x2-editStaffId').value;
+            const name = document.getElementById('cal6x2-sName').value.trim();
+            if (!name) {
+                showToast('Ingrese el nombre del funcionario.', 'bg-red-600');
+                return;
+            }
+            const facility = document.getElementById('cal6x2-sFac').value;
+            const role = document.getElementById('cal6x2-sRole').value;
+            const cycleOffset = parseInt(document.getElementById('cal6x2-sCycleOffset').value, 10);
+            const groupMap = { 6: 'Primer Turno', 2: 'Segundo Turno', 0: 'Tercer Turno', 4: 'Cuarto Turno' };
+
+            if (editId) {
+                const idx = _cal6x2State.staff.findIndex(p => p.id === editId);
+                if (idx !== -1) {
+                    _cal6x2State.staff[idx].name = name;
+                    _cal6x2State.staff[idx].facility = facility;
+                    _cal6x2State.staff[idx].role = role;
+                    _cal6x2State.staff[idx].cycleOffset = cycleOffset;
+                    _cal6x2State.staff[idx].groupLabel = groupMap[cycleOffset] || '6x2';
+                }
+            } else {
+                _cal6x2State.staff.push({
+                    id: 'STF_' + Date.now(),
+                    name,
+                    facility,
+                    role,
+                    groupLabel: groupMap[cycleOffset] || '6x2',
+                    cycleOffset
+                });
+            }
+            cal6x2SaveState(true);
+            cal6x2CloseModal('cal6x2-staffModal');
+            cal6x2RenderAll();
+            showToast('✓ Datos de funcionario guardados y sincronizados.', 'bg-emerald-600');
+        }
+
+        function cal6x2OpenConfigModal() {
+            if (!cal6x2CanEdit()) return;
+            cal6x2SyncConfigUI();
+            document.getElementById('cal6x2-configModal').classList.add('active');
+        }
+
+        function cal6x2SaveConfig() {
+            if (!cal6x2CanEdit()) return;
+            _cal6x2State.config.anchorDate = document.getElementById('cal6x2-cfgAnchorDate').value || '2026-12-07';
+            _cal6x2State.config.inst3Name = document.getElementById('cal6x2-cfgInst3Name').value.trim() || '3ª Instalación';
+            _cal6x2State.config.inst3Shifts = parseInt(document.getElementById('cal6x2-cfgInst3Shifts').value, 10);
+            _cal6x2State.config.inst3Min = parseInt(document.getElementById('cal6x2-cfgInst3Min').value, 10);
+            cal6x2SyncConfigUI();
+            cal6x2SaveState(true);
+            cal6x2CloseModal('cal6x2-configModal');
+            cal6x2RenderAll();
+            showToast('✓ Parámetros de ciclo actualizados y sincronizados.', 'bg-emerald-600');
+        }
+
+        function cal6x2ResetDemoData() {
+            if (!cal6x2CanEdit()) return;
+            if (!confirm('¿Restablecer la dotación oficial y limpiar ausencias/movimientos registrados?')) return;
+            _cal6x2State.overrides = {};
+            _cal6x2State.staff = cal6x2InitDefaultStaff();
+            cal6x2SaveState(true);
+            cal6x2RenderAll();
+            showToast('✓ Dotación oficial y ciclo 6x2 restablecidos.', 'bg-emerald-600');
+        }
+
+        function cal6x2CloseModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('active');
+        }
+
+        function cal6x2ExportCSV() {
+            cal6x2LoadState();
+            const year = parseInt(document.getElementById('cal6x2-yearSelect').value, 10);
+            const month = parseInt(document.getElementById('cal6x2-monthSelect').value, 10);
+            const daysInMonth = cal6x2GetDaysInMonth(year, month);
+
+            let csv = '\uFEFFID;Funcionario;Instalacion Base;Puesto Titular;Turno Ciclo 6x2';
+            for (let d = 1; d <= daysInMonth; d++) csv += `;${cal6x2FormatDateKey(year, month, d)}`;
+            csv += '\n';
+
+            _cal6x2State.staff.forEach(p => {
+                csv += `${p.id};"${p.name}";${p.facility};${p.role};"${p.groupLabel}"`;
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const dKey = cal6x2FormatDateKey(year, month, d);
+                    const eff = cal6x2GetEffectiveAssignment(p, dKey, year, month, d);
+                    const val = eff.status === 'MOV' ? `MOV(${eff.facility}-${eff.shift}-${eff.role})` : eff.status;
+                    csv += `;${val}`;
+                }
+                csv += '\n';
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Calendario_Dotacion_Oficial_${year}_${String(month + 1).padStart(2, '0')}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('✓ Archivo CSV del Calendario 6x2 exportado.', 'bg-emerald-600');
+        }
     </script>
+
+    <!-- ================================================================== -->
+    <!-- COMPONENTE REUTILIZABLE: CALENDARIO ANUAL DOTACIÓN 6x2 (v132)      -->
+    <!-- ================================================================== -->
+    <div id="cal6x2-staging" class="hidden">
+        <div id="cal6x2-root" class="cal6x2-scope">
+            <div class="cal-header">
+                <div>
+                    <h2>
+                        🛡️ Control Anual Dotación 6x2
+                        <span class="cal-badge-inst">Seguridad Pública Peñaflor</span>
+                        <span id="cal6x2-mode-badge" class="cal-badge-readonly hidden">👁️ Consulta Funcionario</span>
+                    </h2>
+                    <div id="cal6x2-sync-meta" style="font-size:0.7rem; color:#93c5fd; margin-top:3px;">Sincronizado con Seguridad Pública Peñaflor</div>
+                </div>
+                <div class="cal-control-group">
+                    <button type="button" class="cal-btn-outline" onclick="syncBootstrapFromCloud(true)">☁️ Sincronizar</button>
+                    <button type="button" class="cal-btn-outline cal6x2-admin-only" onclick="cal6x2OpenConfigModal()">⚙️ Calibrar Inicio Ciclo / 3ª Inst.</button>
+                    <button type="button" class="cal-btn-success" onclick="cal6x2ExportCSV()">📥 Exportar CSV</button>
+                    <button type="button" class="cal-btn-danger cal6x2-admin-only" onclick="cal6x2ResetDemoData()">🔄 Restablecer Dotación</button>
+                </div>
+            </div>
+
+            <div class="cal-controls-bar">
+                <div class="cal-control-group">
+                    <label for="cal6x2-yearSelect">Año:</label>
+                    <select id="cal6x2-yearSelect" onchange="cal6x2RenderAll()">
+                        <option value="2026">2026</option>
+                        <option value="2027">2027</option>
+                        <option value="2028">2028</option>
+                    </select>
+
+                    <label for="cal6x2-monthSelect">Mes:</label>
+                    <select id="cal6x2-monthSelect" onchange="cal6x2RenderAll()">
+                        <option value="0">Enero</option>
+                        <option value="1">Febrero</option>
+                        <option value="2">Marzo</option>
+                        <option value="3">Abril</option>
+                        <option value="4">Mayo</option>
+                        <option value="5">Junio</option>
+                        <option value="6">Julio</option>
+                        <option value="7">Agosto</option>
+                        <option value="8">Septiembre</option>
+                        <option value="9">Octubre</option>
+                        <option value="10">Noviembre</option>
+                        <option value="11">Diciembre</option>
+                    </select>
+
+                    <div class="cal-tabs" id="cal6x2-facilityTabs">
+                        <button type="button" class="cal-tab-btn active" data-fac="ALL" onclick="cal6x2SelectFacility('ALL', this)">Todas las Instalaciones</button>
+                        <button type="button" class="cal-tab-btn" data-fac="PS1410" onclick="cal6x2SelectFacility('PS1410', this)">Peña Seguro 1410 (12)</button>
+                        <button type="button" class="cal-tab-btn" data-fac="MALLOQUITO" onclick="cal6x2SelectFacility('MALLOQUITO', this)">C.C. Malloquito (5)</button>
+                        <button type="button" class="cal-tab-btn" data-fac="INST3" id="cal6x2-tabInst3Label" onclick="cal6x2SelectFacility('INST3', this)">3ª Instalación</button>
+                    </div>
+                </div>
+
+                <div class="cal-control-group cal6x2-admin-only">
+                    <button type="button" class="cal-btn-primary" onclick="cal6x2OpenAbsenceModal()">+ Registrar DA / Vacaciones / Licencia / Movimiento</button>
+                </div>
+            </div>
+
+            <div class="cal-main-container">
+                <aside class="cal-sidebar">
+                    <!-- Resumen de Vacaciones, Licencias Médicas y Permisos Administrativos del Mes -->
+                    <div class="cal-card">
+                        <div class="cal-card-title">
+                            <span>📋 Ausencias del Mes (VAC / LM / DA)</span>
+                            <span id="cal6x2-absSummaryCount" style="background:#06b6d4; color:#0f172a; padding:1px 7px; border-radius:10px; font-size:0.72rem; font-weight:800;">0</span>
+                        </div>
+                        <div class="cal-alert-box" id="cal6x2-absSummaryContainer"></div>
+                    </div>
+
+                    <div class="cal-card">
+                        <div class="cal-card-title">
+                            <span>🔄 Esquema Operativo 6x2</span>
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--cal-text-muted); line-height: 1.5;">
+                            <p><strong style="color:#f8fafc;">Secuencia exacta (8 días):</strong><br>
+                            <span class="cal-cycle-pill">T</span> <span class="cal-cycle-pill">T</span> → <span class="cal-cycle-pill">M</span> <span class="cal-cycle-pill">M</span> → <span class="cal-cycle-pill">N</span> <span class="cal-cycle-pill">N</span> → <span class="cal-cycle-pill">SN (Libre 1)</span> → <span class="cal-cycle-pill">L (Libre 2)</span></p>
+                            <ul style="margin-left: 1.05rem; margin-top: 0.4rem;">
+                                <li><strong>M (Mañana):</strong> 07:00 a 15:00 hrs</li>
+                                <li><strong>T (Tarde):</strong> 15:00 a 23:00 hrs</li>
+                                <li><strong>N (Noche):</strong> 23:00 a 07:00 hrs</li>
+                                <li><strong>SN (Saliente Noche):</strong> Sale 07:00 am (1er libre)</li>
+                                <li><strong>L (Libre):</strong> 2do día libre completo</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="cal-card">
+                        <div class="cal-card-title">
+                            <span>🚨 Alertas y Cobertura Rápida</span>
+                            <span id="cal6x2-alertCount" style="background:#ef4444; color:#fff; padding:1px 7px; border-radius:10px; font-size:0.72rem;">0</span>
+                        </div>
+                        <div class="cal-alert-box" id="cal6x2-alertsContainer"></div>
+                    </div>
+
+                    <div class="cal-card">
+                        <div class="cal-card-title">
+                            <span>👮 Dotación Nominativa (<span id="cal6x2-staffTotalCount">0</span>)</span>
+                            <button type="button" class="cal-btn-outline cal6x2-admin-only" style="padding:2px 8px; font-size:0.72rem;" onclick="cal6x2OpenStaffModal()">+ Funcionario</button>
+                        </div>
+                        <div class="cal-staff-list" id="cal6x2-staffListContainer"></div>
+                    </div>
+                </aside>
+
+                <div class="cal-calendar-wrapper">
+                    <div class="cal-kpi-row">
+                        <div class="cal-kpi-box">
+                            <div class="cal-kpi-label">Días del Mes con Cobertura 100%</div>
+                            <div class="cal-kpi-val" id="cal6x2-kpiOkDays" style="color: var(--cal-ok);">0 / 31</div>
+                        </div>
+                        <div class="cal-kpi-box">
+                            <div class="cal-kpi-label">Déficit de Puestos Detectados</div>
+                            <div class="cal-kpi-val" id="cal6x2-kpiDeficits" style="color: var(--cal-err);">0</div>
+                        </div>
+                        <div class="cal-kpi-box">
+                            <div class="cal-kpi-label">Días de Ausencia (DA / VAC / LM)</div>
+                            <div class="cal-kpi-val" id="cal6x2-kpiAbsences" style="color: var(--cal-warn);">0</div>
+                        </div>
+                        <div class="cal-kpi-box">
+                            <div class="cal-kpi-label">Movimientos / Reasignaciones</div>
+                            <div class="cal-kpi-val" id="cal6x2-kpiMoves" style="color: var(--cal-mov);">0</div>
+                        </div>
+                    </div>
+
+                    <div class="cal-legend">
+                        <div class="cal-legend-item"><span class="cal-dot st-M"></span> M (07-15)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-T"></span> T (15-23)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-N"></span> N (23-07)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-SN"></span> SN (Saliente)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-L"></span> L (Libre 2)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-DA"></span> DA (Día Admin.)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-VAC"></span> VAC (Vacaciones)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-LM"></span> LM (Licencia Médica)</div>
+                        <div class="cal-legend-item"><span class="cal-dot st-MOV"></span> MOV (Movido)</div>
+                    </div>
+
+                    <div id="cal6x2-calendarContainer"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Registro Ausencia / Movimiento / Edición Celda -->
+    <div class="cal6x2-modal-backdrop" id="cal6x2-absenceModal" onclick="if(event.target===this) cal6x2CloseModal('cal6x2-absenceModal')">
+        <div class="cal6x2-modal">
+            <h3 id="cal6x2-modalTitle">Gestionar Turno, Ausencia o Movimiento de Personal</h3>
+            <div class="cal-validation-banner">
+                Seleccione el funcionario, rango de fechas y acción. El motor valida los puestos <strong>Despachador, Callcenter y CCTV</strong> en <strong>M (07-15), T (15-23) y N (23-07)</strong>.
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block mb-1">Funcionario:</label>
+                    <select id="cal6x2-mStaffId" onchange="cal6x2UpdateReplacementSuggestions()"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block mb-1">Fecha Inicio:</label>
+                        <input type="date" id="cal6x2-mStartDate" onchange="cal6x2UpdateReplacementSuggestions()">
+                    </div>
+                    <div>
+                        <label class="block mb-1">Fecha Término:</label>
+                        <input type="date" id="cal6x2-mEndDate" onchange="cal6x2UpdateReplacementSuggestions()">
+                    </div>
+                </div>
+                <div>
+                    <label class="block mb-1">Tipo de Registro / Estado:</label>
+                    <select id="cal6x2-mStatus" onchange="cal6x2ToggleMoveFields()">
+                        <option value="DA">DA - Día Administrativo</option>
+                        <option value="VAC">VAC - Feriado Legal / Vacaciones</option>
+                        <option value="LM">LM - Licencia Médica</option>
+                        <option value="MOV">MOV - Mover / Reasignar a cubrir otro puesto</option>
+                        <option value="M">M - Asignar Mañana (07:00 - 15:00)</option>
+                        <option value="T">T - Asignar Tarde (15:00 - 23:00)</option>
+                        <option value="N">N - Asignar Noche (23:00 - 07:00)</option>
+                        <option value="SN">SN - Saliente de Noche (Libre 1)</option>
+                        <option value="L">L - Día Libre (Libre 2)</option>
+                        <option value="RESET">Restaurar ciclo automático 6x2</option>
+                    </select>
+                </div>
+
+                <div id="cal6x2-moveTargetFields" style="display:none; background:#0f172a; padding:0.75rem; border-radius:6px; border:1px solid #334155;" class="space-y-2">
+                    <div>
+                        <label class="block mb-1">Instalación Destino a Cubrir:</label>
+                        <select id="cal6x2-mTargetFac" onchange="cal6x2UpdateTargetRoleOptions()">
+                            <option value="PS1410">Peña Seguro 1410</option>
+                            <option value="MALLOQUITO">Centro Comunitario Malloquito</option>
+                            <option value="INST3" id="cal6x2-optModalInst3">3ª Instalación</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-1">Franja Horaria Destino:</label>
+                        <select id="cal6x2-mTargetShift">
+                            <option value="M">Mañana (07:00 - 15:00)</option>
+                            <option value="T">Tarde (15:00 - 23:00)</option>
+                            <option value="N">Noche (23:00 - 07:00)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-1">Puesto Específico a Cubrir:</label>
+                        <select id="cal6x2-mTargetRole">
+                            <option value="Despachador">Despachador</option>
+                            <option value="Callcenter">Callcenter</option>
+                            <option value="CCTV">CCTV</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="background:rgba(249,115,22,0.12); border:1px solid #f97316; padding:0.65rem; border-radius:6px; font-size:0.78rem;">
+                    <strong>💡 Personal disponible (Libre o excedente) para cubrir este puesto:</strong>
+                    <div id="cal6x2-replacementList" style="margin-top:0.35rem; color:#fed7aa;">Seleccione fechas para evaluar disponibilidad...</div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+                <button type="button" class="px-3.5 py-2 rounded-lg border border-blue-400 text-blue-300 text-xs font-bold" onclick="cal6x2CloseModal('cal6x2-absenceModal')">Cancelar</button>
+                <button type="button" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold" onclick="cal6x2SaveScheduleEntry()">Aplicar y Validar Cobertura</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Agregar / Editar Funcionario -->
+    <div class="cal6x2-modal-backdrop" id="cal6x2-staffModal" onclick="if(event.target===this) cal6x2CloseModal('cal6x2-staffModal')">
+        <div class="cal6x2-modal">
+            <h3 id="cal6x2-staffModalTitle">Agregar Funcionario a Dotación Base (Ciclo 6x2)</h3>
+            <input type="hidden" id="cal6x2-editStaffId" value="">
+            <div class="space-y-3">
+                <div>
+                    <label class="block mb-1">Nombre Completo:</label>
+                    <input type="text" id="cal6x2-sName" placeholder="Ej. Juan Pérez Soto">
+                </div>
+                <div>
+                    <label class="block mb-1">Instalación Base:</label>
+                    <select id="cal6x2-sFac" onchange="cal6x2UpdateNewStaffRoles()">
+                        <option value="PS1410">Peña Seguro 1410</option>
+                        <option value="MALLOQUITO">Centro Comunitario Malloquito</option>
+                        <option value="INST3" id="cal6x2-optStaffInst3">3ª Instalación</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block mb-1">Puesto Titular:</label>
+                    <select id="cal6x2-sRole">
+                        <option value="Despachador">Despachador</option>
+                        <option value="Callcenter">Callcenter</option>
+                        <option value="CCTV">CCTV</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block mb-1">Turno / Grupo Ciclo 6x2:</label>
+                    <select id="cal6x2-sCycleOffset">
+                        <option value="6">Primer Turno</option>
+                        <option value="2">Segundo Turno</option>
+                        <option value="0">Tercer Turno</option>
+                        <option value="4">Cuarto Turno</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+                <button type="button" class="px-3.5 py-2 rounded-lg border border-blue-400 text-blue-300 text-xs font-bold" onclick="cal6x2CloseModal('cal6x2-staffModal')">Cancelar</button>
+                <button type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold" onclick="cal6x2SaveStaffMember()">Guardar Funcionario</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Configuración 3ra Instalación y Calibración Ciclo -->
+    <div class="cal6x2-modal-backdrop" id="cal6x2-configModal" onclick="if(event.target===this) cal6x2CloseModal('cal6x2-configModal')">
+        <div class="cal6x2-modal">
+            <h3>Calibración de Ciclo 6x2 y 3ª Instalación</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block mb-1">Fecha Ancla de Sincronización (07-Dic-2026):</label>
+                    <input type="date" id="cal6x2-cfgAnchorDate" value="2026-12-07">
+                </div>
+                <hr style="border-color: #334155;">
+                <div>
+                    <label class="block mb-1">Nombre 3ª Instalación:</label>
+                    <input type="text" id="cal6x2-cfgInst3Name" value="3ª Instalación (Reserva)">
+                </div>
+                <div>
+                    <label class="block mb-1">Franjas operativas en 3ª Instalación:</label>
+                    <select id="cal6x2-cfgInst3Shifts">
+                        <option value="2">2 Franjas (Mañana 07-15 / Tarde 15-23)</option>
+                        <option value="3" selected>3 Franjas (24/7: M, T, N)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block mb-1">Mínimo funcionarios requeridos por franja (3ª Inst.):</label>
+                    <input type="number" id="cal6x2-cfgInst3Min" min="0" max="5" value="0">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+                <button type="button" class="px-3.5 py-2 rounded-lg border border-blue-400 text-blue-300 text-xs font-bold" onclick="cal6x2CloseModal('cal6x2-configModal')">Cerrar</button>
+                <button type="button" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold" onclick="cal6x2SaveConfig()">Guardar Parámetros</button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

@@ -52,7 +52,9 @@ const SHEETS = {
   INVENTARIO_EQUIPOS: "Inventario_Equipos",
   BODYCAM_ENTREGAS: "Malloquito_Bodycam_Entregas",
   // --- Analítica IA CCTV + Lectura de Patentes LPR (v131) ---
-  IA_ANALITICA: "IA_Analitica_Eventos"
+  IA_ANALITICA: "IA_Analitica_Eventos",
+  // --- Calendario Anual Dotación 6x2 Sincronizado (v132) ---
+  CALENDARIO_DOTACION: "Calendario_Dotacion_6x2"
 };
 
 /**
@@ -288,6 +290,12 @@ function inicializarHojas() {
         "Confianza", "Direccion", "Color", "Confianza Color", "Patente",
         "Patente Formateada", "Confianza Patente", "Formato CL Valido",
         "Alerta Lista Negra", "Motivo Alerta", "Foto Vehiculo (URL)", "Foto Patente (URL)"
+      ]
+    },
+    {
+      name: SHEETS.CALENDARIO_DOTACION,
+      headers: [
+        "Clave", "Chunk_Index", "Payload_JSON", "Actualizado_En", "Actualizado_Por"
       ]
     }
   ];
@@ -1416,6 +1424,7 @@ function apiGetBootstrapData(forceRefresh) {
     cencoDispatches: cencoDispatches,
     cencoGeofenceAuths: getCloudGeofenceAuths(),
     customCategories: getCloudCustomCategories(),
+    calendarioDotacion: getCloudCalendarioDotacion(ss),
     intelMecheros: intelMecheros,
     intelRobados: intelRobados,
     intelCalle: intelCalle,
@@ -2178,6 +2187,16 @@ function apiHandleAction(payload) {
     if (action === "ADMIN_SAVE_CATEGORIES") {
       saveCloudCustomCategories(payload.customCategories || { cenco: {}, inspector: {}, malloquito: {} });
       return { ok: true, action: action };
+    }
+
+    if (action === "CALENDARIO_DOTACION_SAVE") {
+      const saved = saveCloudCalendarioDotacion(
+        ss,
+        payload.state || null,
+        String(payload.updatedBy || "Administrador").trim(),
+        nowFormatted
+      );
+      return { ok: true, action: action, updatedAt: saved.updatedAt };
     }
 
     if (action === "ADMIN_SAVE_INVENTARIO") {
@@ -4720,6 +4739,79 @@ function saveCloudCustomCategories(obj) {
     };
     PropertiesService.getScriptProperties().setProperty("CUSTOM_CATEGORIES_JSON", JSON.stringify(clean));
   } catch (e) {}
+}
+
+/**
+ * Persistencia en nube del Calendario Anual Dotación 6x2 (VAC / LM / DA / MOV).
+ * Almacena el JSON en la hoja Calendario_Dotacion_6x2 (chunked a 40.000 chars) para soportar
+ * historial anual sin límite de PropertiesService.
+ */
+function getCloudCalendarioDotacion(ss) {
+  try {
+    const spreadsheet = ss || obtenerSpreadsheet();
+    const sheet = spreadsheet.getSheetByName(SHEETS.CALENDARIO_DOTACION);
+    if (!sheet || sheet.getLastRow() < 2) return null;
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
+    const chunks = [];
+    let updatedAt = "";
+    let updatedBy = "";
+    rows.forEach(r => {
+      if (String(r[0] || "").trim() === "STATE_V1") {
+        chunks.push({ idx: Number(r[1] || 0), txt: String(r[2] || "") });
+        if (r[3]) updatedAt = String(r[3]);
+        if (r[4]) updatedBy = String(r[4]);
+      }
+    });
+    if (chunks.length === 0) return null;
+    chunks.sort((a, b) => a.idx - b.idx);
+    const fullJson = chunks.map(c => c.txt).join("");
+    const parsed = JSON.parse(fullJson);
+    if (parsed && typeof parsed === "object") {
+      parsed.updatedAt = parsed.updatedAt || updatedAt;
+      parsed.updatedBy = parsed.updatedBy || updatedBy;
+      return parsed;
+    }
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveCloudCalendarioDotacion(ss, stateObj, updatedBy, nowFormatted) {
+  const spreadsheet = ss || obtenerSpreadsheet();
+  let sheet = spreadsheet.getSheetByName(SHEETS.CALENDARIO_DOTACION);
+  if (!sheet) {
+    inicializarHojas();
+    sheet = spreadsheet.getSheetByName(SHEETS.CALENDARIO_DOTACION);
+  }
+  const cleanState = {
+    config: (stateObj && stateObj.config && typeof stateObj.config === "object") ? stateObj.config : {
+      anchorDate: "2026-12-07",
+      inst3Name: "3ª Instalación (Reserva)",
+      inst3Shifts: 3,
+      inst3Min: 0
+    },
+    staff: (stateObj && Array.isArray(stateObj.staff)) ? stateObj.staff : [],
+    overrides: (stateObj && stateObj.overrides && typeof stateObj.overrides === "object") ? stateObj.overrides : {},
+    updatedAt: nowFormatted || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss"),
+    updatedBy: updatedBy || "Administrador",
+    updatedMs: Date.now()
+  };
+  const serialized = JSON.stringify(cleanState);
+  const CHUNK_SIZE = 40000;
+  const rows = [];
+  for (let i = 0, idx = 0; i < serialized.length; i += CHUNK_SIZE, idx++) {
+    rows.push(["STATE_V1", idx, serialized.slice(i, i + CHUNK_SIZE), cleanState.updatedAt, cleanState.updatedBy]);
+  }
+  if (rows.length === 0) {
+    rows.push(["STATE_V1", 0, "{}", cleanState.updatedAt, cleanState.updatedBy]);
+  }
+  const lastRow = sheet.getLastRow();
+  if (lastRow > 1) {
+    sheet.getRange(2, 1, lastRow - 1, 5).clearContent();
+  }
+  sheet.getRange(2, 1, rows.length, 5).setValues(rows);
+  return cleanState;
 }
 
 function getCloudGeofenceAuths() {
