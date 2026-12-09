@@ -4273,8 +4273,12 @@
                                     <button type="button" id="mall-tab-btn-mapa" onclick="switchMalloquitoSubtab('mapa')" class="px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5">
                                         <i class="fa-solid fa-map-location-dot"></i> <span>Mapa JJ.VV. y Villas</span>
                                     </button>
+                                    <button type="button" id="mall-tab-btn-equipos" onclick="switchMalloquitoSubtab('equipos')" class="px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5">
+                                        <i class="fa-solid fa-vest-patches text-teal-400"></i> <span>Entrega Equipamiento</span>
+                                        <span id="mall-equip-tab-badge" class="px-1.5 py-0.2 rounded-full bg-teal-500/30 text-teal-200 text-[10px] font-black">0</span>
+                                    </button>
                                     <button type="button" id="mall-tab-btn-bodycamhist" onclick="switchMalloquitoSubtab('bodycamhist')" class="px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5">
-                                        <i class="fa-solid fa-clock-rotate-left text-teal-400"></i> <span>Historial Bodycam</span>
+                                        <i class="fa-solid fa-clock-rotate-left text-teal-400"></i> <span>Historial Equipamiento</span>
                                         <span id="mall-bchist-badge" class="px-1.5 py-0.2 rounded-full bg-teal-500/30 text-teal-200 text-[10px] font-black">0</span>
                                     </button>
                                 </div>
@@ -4332,34 +4336,59 @@
                             </div>
                         </form>
 
-                        <!-- ENTREGA DE CÁMARAS CORPORALES BODY AXON 4 — MALLOQUITO (v126: reportado en Cierre de Turno) -->
-                        <div class="cad-surface border border-teal-500/45 rounded-xl p-4 space-y-3 text-xs">
+                        <!-- SUB-PESTAÑA SEPARADA: ENTREGA DE EQUIPAMIENTO MALLOQUITO (Bodycam / Chaleco 1-70 / Casco 1-70 / Linterna 1-50) -->
+                        <div id="mall-pane-equipos" class="hidden cad-surface border border-teal-500/45 rounded-xl p-4 space-y-3 text-xs">
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b cad-border pb-2">
                                 <div>
                                     <h3 class="text-sm font-black text-teal-300 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-video text-teal-400"></i> Entrega de Cámaras Corporales Body Axon 4 (Malloquito)
+                                        <i class="fa-solid fa-vest-patches text-teal-400"></i> Entrega de Equipamiento a Funcionarios (Malloquito)
                                     </h3>
-                                    <p class="text-[10px] cad-muted">Registra cada cámara corporal entregada a funcionarios en terreno. Este listado se incluye automáticamente en el Cierre de Turno oficial.</p>
+                                    <p class="text-[10px] cad-muted">Selecciona el funcionario y entrega Cámara Corporal (Body Axon 4), Chaleco Táctico (1–70), Casco Balístico (1–70) y/o Linterna (1–50). Se incluye automáticamente en el Cierre de Turno oficial.</p>
                                 </div>
-                                <span id="mall-bodycam-active-count" class="px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/40 text-[10px] font-black">0 en terreno</span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select id="mall-equip-filter-tipo" onchange="renderMalloquitoBodycamSection()" class="cad-input py-1 px-2 text-[11px] font-bold">
+                                        <option value="ALL">Ver: Todo el Equipamiento</option>
+                                        <option value="BODYCAM">📹 Solo Cámaras Corporales</option>
+                                        <option value="CHALECO">🦺 Solo Chalecos Tácticos</option>
+                                        <option value="CASCO">🪖 Solo Cascos Balísticos</option>
+                                        <option value="LINTERNA">🔦 Solo Linternas</option>
+                                    </select>
+                                    <span id="mall-bodycam-active-count" class="px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/40 text-[10px] font-black">0 en terreno</span>
+                                </div>
                             </div>
-                            <form id="form-mall-bodycam" onsubmit="submitMalloquitoBodycamEntrega(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-end">
-                                <div class="lg:col-span-3">
-                                    <label class="block text-[10px] font-bold cad-muted uppercase mb-0.5">Cámara Body Axon 4 *</label>
-                                    <select id="mall-bc-camera" required class="cad-input w-full font-mono text-xs font-bold"></select>
+                            <form id="form-mall-bodycam" onsubmit="submitMalloquitoBodycamEntrega(event)" class="space-y-2.5">
+                                <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
+                                    <div class="md:col-span-5">
+                                        <label class="block text-[10px] font-bold cad-muted uppercase mb-0.5">Funcionario que recibe *</label>
+                                        <select id="mall-bc-funcionario" required class="cad-input w-full text-xs font-semibold"></select>
+                                    </div>
+                                    <div class="md:col-span-5">
+                                        <label class="block text-[10px] font-bold cad-muted uppercase mb-0.5">Observaciones (opcional)</label>
+                                        <input type="text" id="mall-bc-obs" class="cad-input w-full text-xs" placeholder="Ej: Con clip, batería 100%, funda intacta...">
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <button type="submit" id="btn-mall-bc-submit" class="w-full py-2 px-3 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs shadow">
+                                            <i class="fa-solid fa-hand-holding mr-1"></i> Entregar
+                                        </button>
+                                    </div>
                                 </div>
-                                <div class="lg:col-span-4">
-                                    <label class="block text-[10px] font-bold cad-muted uppercase mb-0.5">Funcionario que recibe *</label>
-                                    <select id="mall-bc-funcionario" required class="cad-input w-full text-xs font-semibold"></select>
-                                </div>
-                                <div class="lg:col-span-3">
-                                    <label class="block text-[10px] font-bold cad-muted uppercase mb-0.5">Observaciones (opcional)</label>
-                                    <input type="text" id="mall-bc-obs" class="cad-input w-full text-xs" placeholder="Ej: Con clip, batería 100%...">
-                                </div>
-                                <div class="lg:col-span-2">
-                                    <button type="submit" id="btn-mall-bc-submit" class="w-full py-2 px-3 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs shadow">
-                                        <i class="fa-solid fa-hand-holding mr-1"></i> Entregar
-                                    </button>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-teal-300 uppercase mb-0.5">📹 Cámara Corporal (Body Axon 4)</label>
+                                        <select id="mall-bc-camera" class="cad-input w-full font-mono text-xs font-bold"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-amber-300 uppercase mb-0.5">🦺 Chaleco Táctico (1 al 70)</label>
+                                        <select id="mall-bc-chaleco" class="cad-input w-full font-mono text-xs font-bold"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-indigo-300 uppercase mb-0.5">🪖 Casco Balístico (1 al 70)</label>
+                                        <select id="mall-bc-casco" class="cad-input w-full font-mono text-xs font-bold"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-yellow-300 uppercase mb-0.5">🔦 Linterna (1 al 50)</label>
+                                        <select id="mall-bc-linterna" class="cad-input w-full font-mono text-xs font-bold"></select>
+                                    </div>
                                 </div>
                             </form>
                             <div id="mall-bodycam-entregas-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
@@ -14045,11 +14074,12 @@
         }
 
         function switchMalloquitoSubtab(tab) {
-            const active = (tab === 'agenda' || tab === 'camaras' || tab === 'mapa' || tab === 'bodycamhist') ? tab : 'bitacora';
+            const active = (tab === 'agenda' || tab === 'camaras' || tab === 'mapa' || tab === 'equipos' || tab === 'bodycamhist') ? tab : 'bitacora';
             document.getElementById('mall-pane-bitacora')?.classList.toggle('hidden', active !== 'bitacora');
             document.getElementById('mall-pane-agenda')?.classList.toggle('hidden', active !== 'agenda');
             document.getElementById('mall-pane-camaras')?.classList.toggle('hidden', active !== 'camaras');
             document.getElementById('mall-pane-mapa')?.classList.toggle('hidden', active !== 'mapa');
+            document.getElementById('mall-pane-equipos')?.classList.toggle('hidden', active !== 'equipos');
             document.getElementById('mall-pane-bodycamhist')?.classList.toggle('hidden', active !== 'bodycamhist');
             const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-black bg-emerald-600 text-white shadow flex items-center gap-1.5';
             const idleCls = 'px-3 py-1.5 rounded-lg text-xs font-bold cad-muted hover:text-white flex items-center gap-1.5';
@@ -14057,13 +14087,18 @@
             const b2 = document.getElementById('mall-tab-btn-agenda');
             const b3 = document.getElementById('mall-tab-btn-camaras');
             const b4 = document.getElementById('mall-tab-btn-mapa');
+            const bEq = document.getElementById('mall-tab-btn-equipos');
             const b5 = document.getElementById('mall-tab-btn-bodycamhist');
             if (b1) b1.className = active === 'bitacora' ? activeCls : idleCls;
             if (b2) b2.className = active === 'agenda' ? activeCls : idleCls;
             if (b3) b3.className = active === 'camaras' ? activeCls : idleCls;
             if (b4) b4.className = active === 'mapa' ? activeCls : idleCls;
+            if (bEq) bEq.className = active === 'equipos' ? activeCls : idleCls;
             if (b5) b5.className = active === 'bodycamhist' ? activeCls : idleCls;
             renderMalloquitoModule();
+            if (active === 'equipos' && typeof renderMalloquitoBodycamSection === 'function') {
+                renderMalloquitoBodycamSection();
+            }
             if (active === 'bodycamhist' && typeof renderMalloquitoBodycamHistory === 'function') {
                 renderMalloquitoBodycamHistory();
             }
@@ -23406,11 +23441,32 @@
                 }).join('');
         }
 
+        function getMalloquitoEquipMeta(codigo) {
+            const raw = String(codigo || '').trim().toUpperCase();
+            if (raw.startsWith('CHALECO-')) {
+                const n = raw.replace('CHALECO-', '');
+                return { tipo: 'CHALECO', label: `🦺 Chaleco N° ${n}`, colorCls: 'text-amber-300', borderCls: 'border-amber-500/45' };
+            }
+            if (raw.startsWith('CASCO-')) {
+                const n = raw.replace('CASCO-', '');
+                return { tipo: 'CASCO', label: `🪖 Casco N° ${n}`, colorCls: 'text-indigo-300', borderCls: 'border-indigo-500/45' };
+            }
+            if (raw.startsWith('LINTERNA-')) {
+                const n = raw.replace('LINTERNA-', '');
+                return { tipo: 'LINTERNA', label: `🔦 Linterna N° ${n}`, colorCls: 'text-yellow-300', borderCls: 'border-yellow-500/45' };
+            }
+            return { tipo: 'BODYCAM', label: `📹 Body ${String(codigo || '').trim()}`, colorCls: 'text-teal-300', borderCls: 'border-teal-500/45' };
+        }
+
         function renderMalloquitoBodycamSection() {
             const camSel = document.getElementById('mall-bc-camera');
+            const chalecoSel = document.getElementById('mall-bc-chaleco');
+            const cascoSel = document.getElementById('mall-bc-casco');
+            const linternaSel = document.getElementById('mall-bc-linterna');
             const funcSel = document.getElementById('mall-bc-funcionario');
             const listWrap = document.getElementById('mall-bodycam-entregas-list');
             const cntBadge = document.getElementById('mall-bodycam-active-count');
+            const tabBadge = document.getElementById('mall-equip-tab-badge');
             if (!camSel && !listWrap) return;
 
             const activeShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
@@ -23421,28 +23477,50 @@
             if (camSel) {
                 const prev = camSel.value;
                 const cams = getInventarioEquiposDB().filter(i => i.tipo === 'BODYCAM' && i.estado === 'OPERATIVO');
-                camSel.innerHTML = `<option value="">-- Seleccionar Body Axon 4 (${cams.length} operativas) --</option>` +
+                camSel.innerHTML = `<option value="">-- Ninguna (${cams.length} op.) --</option>` +
                     cams.map(c => {
                         const busy = inUseCodes.has(String(c.codigo).toUpperCase());
                         return `<option value="${escCcHtml(c.id)}" ${busy ? 'disabled' : ''}>Body ${escCcHtml(c.codigo)} — ${escCcHtml(c.serie)}${busy ? ' [EN TERRENO]' : ''}</option>`;
                     }).join('');
                 if (prev && Array.from(camSel.options).some(o => o.value === prev && !o.disabled)) camSel.value = prev;
             }
+            const fillNumberedSelect = (selEl, prefix, label, maxNum) => {
+                if (!selEl) return;
+                const prev = selEl.value;
+                const opts = [`<option value="">-- Ninguno (1 al ${maxNum}) --</option>`];
+                for (let n = 1; n <= maxNum; n++) {
+                    const numStr = String(n).padStart(2, '0');
+                    const code = `${prefix}-${numStr}`;
+                    const busy = inUseCodes.has(code);
+                    opts.push(`<option value="${code}" ${busy ? 'disabled' : ''}>${label} N° ${numStr}${busy ? ' [EN TERRENO]' : ''}</option>`);
+                }
+                selEl.innerHTML = opts.join('');
+                if (prev && Array.from(selEl.options).some(o => o.value === prev && !o.disabled)) selEl.value = prev;
+            };
+            fillNumberedSelect(chalecoSel, 'CHALECO', 'Chaleco Táctico', 70);
+            fillNumberedSelect(cascoSel, 'CASCO', 'Casco Balístico', 70);
+            fillNumberedSelect(linternaSel, 'LINTERNA', 'Linterna', 50);
+
             if (funcSel && typeof buildStaffSelectOptions === 'function') {
                 const prevF = funcSel.value;
                 funcSel.innerHTML = buildStaffSelectOptions([], prevF, '-- Seleccionar Funcionario --');
             }
             if (cntBadge) cntBadge.innerText = `${inUseCodes.size} en terreno • ${entregasTurno.length} en turno`;
+            if (tabBadge) tabBadge.innerText = String(inUseCodes.size);
+
             if (listWrap) {
-                listWrap.innerHTML = entregasTurno.length === 0
-                    ? '<div class="col-span-full text-center py-3 cad-muted text-[11px] border border-dashed cad-border rounded-lg">Aún no se han registrado entregas de Cámaras Body Axon 4 en este turno.</div>'
-                    : entregasTurno.map(b => {
+                const tipoFilter = document.getElementById('mall-equip-filter-tipo')?.value || 'ALL';
+                const filtered = entregasTurno.filter(b => tipoFilter === 'ALL' || getMalloquitoEquipMeta(b.codigo).tipo === tipoFilter);
+                listWrap.innerHTML = filtered.length === 0
+                    ? '<div class="col-span-full text-center py-4 cad-muted text-[11px] border border-dashed cad-border rounded-lg">No hay entregas de equipamiento registradas en este filtro durante el turno actual.</div>'
+                    : filtered.map(b => {
                         const enTerr = String(b.estado || '').toUpperCase() === 'EN_TERRENO';
+                        const meta = getMalloquitoEquipMeta(b.codigo);
                         return `
-                            <div class="cad-elevated border ${enTerr ? 'border-teal-500/45' : 'cad-border opacity-75'} rounded-lg p-2.5 flex items-start justify-between gap-2">
+                            <div class="cad-elevated border ${enTerr ? meta.borderCls : 'cad-border opacity-75'} rounded-lg p-2.5 flex items-start justify-between gap-2">
                                 <div class="min-w-0">
-                                    <div class="flex items-center gap-1.5">
-                                        <span class="font-mono font-black text-teal-300 text-xs">📹 Body ${escCcHtml(b.codigo)}</span>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-mono font-black ${meta.colorCls} text-xs">${escCcHtml(meta.label)}</span>
                                         <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${enTerr ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'}">${enTerr ? '🚓 EN TERRENO' : '🏢 EN BODEGA'}</span>
                                     </div>
                                     <div class="text-[11px] font-bold cad-text truncate mt-0.5">${escCcHtml(b.funcionario)}</div>
@@ -23450,8 +23528,8 @@
                                     ${b.observaciones ? `<div class="text-[10px] text-amber-300 truncate mt-0.5">${escCcHtml(b.observaciones)}</div>` : ''}
                                 </div>
                                 ${enTerr
-                                    ? `<button type="button" onclick="markBodycamDevuelta('${escCcHtml(b.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black shadow flex items-center gap-1" title="Registrar regreso de cámara a bodega Malloquito"><i class="fa-solid fa-box-archive"></i> Reintegrar</button>`
-                                    : `<span class="text-[9px] text-emerald-400 font-mono shrink-0 text-right">✓ Reintegrada<br>${escCcHtml(String(b.fechaDevolucion || '').slice(-8))}</span>`}
+                                    ? `<button type="button" onclick="markBodycamDevuelta('${escCcHtml(b.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black shadow flex items-center gap-1" title="Registrar regreso a bodega Malloquito"><i class="fa-solid fa-box-archive"></i> Reintegrar</button>`
+                                    : `<span class="text-[9px] text-emerald-400 font-mono shrink-0 text-right">✓ Reintegrado<br>${escCcHtml(String(b.fechaDevolucion || '').slice(-8))}</span>`}
                             </div>`;
                     }).join('');
             }
@@ -23459,12 +23537,35 @@
 
         async function submitMalloquitoBodycamEntrega(e) {
             e.preventDefault();
-            const camId = document.getElementById('mall-bc-camera')?.value || '';
             const funcionario = document.getElementById('mall-bc-funcionario')?.value || '';
+            const camId = document.getElementById('mall-bc-camera')?.value || '';
+            const chalecoCode = document.getElementById('mall-bc-chaleco')?.value || '';
+            const cascoCode = document.getElementById('mall-bc-casco')?.value || '';
+            const linternaCode = document.getElementById('mall-bc-linterna')?.value || '';
             const obs = document.getElementById('mall-bc-obs')?.value.trim() || '';
-            if (!camId || !funcionario) return;
-            const cam = getInventarioEquiposDB().find(c => c.id === camId);
-            if (!cam) return;
+
+            if (!funcionario) {
+                showToast('⚠️ Selecciona el funcionario que recibe el equipamiento.', 'bg-amber-600');
+                return;
+            }
+            const itemsToDeliver = [];
+            if (camId) {
+                const cam = getInventarioEquiposDB().find(c => c.id === camId);
+                if (cam) itemsToDeliver.push({ camId: cam.id, codigo: cam.codigo, serie: cam.serie, label: `Body ${cam.codigo}` });
+            }
+            if (chalecoCode) {
+                itemsToDeliver.push({ camId: chalecoCode, codigo: chalecoCode, serie: `Chaleco Táctico N° ${chalecoCode.replace('CHALECO-', '')}`, label: `Chaleco ${chalecoCode.replace('CHALECO-', '')}` });
+            }
+            if (cascoCode) {
+                itemsToDeliver.push({ camId: cascoCode, codigo: cascoCode, serie: `Casco Balístico N° ${cascoCode.replace('CASCO-', '')}`, label: `Casco ${cascoCode.replace('CASCO-', '')}` });
+            }
+            if (linternaCode) {
+                itemsToDeliver.push({ camId: linternaCode, codigo: linternaCode, serie: `Linterna N° ${linternaCode.replace('LINTERNA-', '')}`, label: `Linterna ${linternaCode.replace('LINTERNA-', '')}` });
+            }
+            if (itemsToDeliver.length === 0) {
+                showToast('⚠️ Selecciona al menos un artículo (Cámara Corporal, Chaleco, Casco o Linterna).', 'bg-amber-600');
+                return;
+            }
 
             const btn = document.getElementById('btn-mall-bc-submit');
             if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
@@ -23472,27 +23573,41 @@
                 const activeShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
                 const h = new Date().getHours();
                 const turnoAuto = activeShift?.rangoHorario || ((h >= 7 && h < 15) ? 'MANANA' : ((h >= 15 && h < 23) ? 'TARDE' : 'NOCHE'));
-                const entrega = {
-                    id: `BC-ENT-${Date.now().toString().slice(-6)}`,
-                    fechaEntrega: new Date().toLocaleString('es-CL'),
-                    camId: cam.id,
-                    codigo: cam.codigo,
-                    serie: cam.serie,
-                    funcionario,
-                    turno: turnoAuto,
-                    entregadoPor: AppState.userName || AppState.userRut || 'Malloquito',
-                    estado: 'EN_TERRENO',
-                    fechaDevolucion: '',
-                    observaciones: obs,
-                    turnoCencoId: activeShift?.turnoCencoId || ''
-                };
+                const nowStr = new Date().toLocaleString('es-CL');
+                const entregadoPor = AppState.userName || AppState.userRut || 'Malloquito';
                 const list = getBodycamEntregasDB();
-                list.unshift(entrega);
+                const created = [];
+                itemsToDeliver.forEach((it, idx) => {
+                    const entrega = {
+                        id: `EQ-ENT-${Date.now().toString().slice(-6)}-${idx + 1}`,
+                        fechaEntrega: nowStr,
+                        camId: it.camId,
+                        codigo: it.codigo,
+                        serie: it.serie,
+                        funcionario,
+                        turno: turnoAuto,
+                        entregadoPor,
+                        estado: 'EN_TERRENO',
+                        fechaDevolucion: '',
+                        observaciones: obs,
+                        turnoCencoId: activeShift?.turnoCencoId || ''
+                    };
+                    list.unshift(entrega);
+                    created.push(entrega);
+                });
                 saveBodycamEntregasDB(list);
-                document.getElementById('mall-bc-obs').value = '';
+                ['mall-bc-camera', 'mall-bc-chaleco', 'mall-bc-casco', 'mall-bc-linterna', 'mall-bc-obs'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
+                });
                 renderMalloquitoBodycamSection();
-                const res = await sendPayloadToGoogleSheets(Object.assign({ action: 'MALLOQUITO_ENTREGAR_BODYCAM' }, entrega));
-                showToast(res && res.ok ? `✓ Body ${cam.codigo} entregada a ${funcionario}` : `⚠️ Entrega guardada localmente (en cola)`, res && res.ok ? 'bg-teal-600' : 'bg-amber-600');
+                let allOk = true;
+                for (let i = 0; i < created.length; i++) {
+                    const res = await sendPayloadToGoogleSheets(Object.assign({ action: 'MALLOQUITO_ENTREGAR_BODYCAM' }, created[i]));
+                    if (!res || !res.ok) allOk = false;
+                }
+                const labelsTxt = itemsToDeliver.map(x => x.label).join(' + ');
+                showToast(allOk ? `✓ Entregado a ${funcionario}: ${labelsTxt}` : `⚠️ Entregas guardadas localmente (en cola): ${labelsTxt}`, allOk ? 'bg-teal-600' : 'bg-amber-600');
             } finally {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-hand-holding mr-1"></i> Entregar'; }
             }
@@ -23503,9 +23618,10 @@
             const idx = list.findIndex(x => x.id === entregaId);
             if (idx < 0) return;
             const cur = list[idx];
+            const meta = getMalloquitoEquipMeta(cur.codigo);
             const obsRecep = prompt(
-                `📥 Reintegrar Cámara Body ${cur.codigo} (${cur.funcionario}) a Bodega Malloquito.\n\nEstado / observación de recepción:`,
-                'Recibida conforme en bodega sin novedades'
+                `📥 Reintegrar ${meta.label} (${cur.funcionario}) a Bodega Malloquito.\n\nEstado / observación de recepción:`,
+                'Recibido conforme en bodega sin novedades'
             );
             if (obsRecep === null) return;
             const nowStr = new Date().toLocaleString('es-CL');
@@ -23523,7 +23639,7 @@
                 fechaDevolucion: nowStr,
                 observaciones: notaFinal
             });
-            showToast(res && res.ok ? `✓ Body ${cur.codigo} reintegrada a Bodega (${nowStr})` : `⚠️ Reintegro guardado localmente (en cola)`, res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
+            showToast(res && res.ok ? `✓ ${meta.label} reintegrado a Bodega (${nowStr})` : `⚠️ Reintegro guardado localmente (en cola)`, res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
         }
 
         // ========================================================================
