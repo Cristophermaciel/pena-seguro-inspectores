@@ -3584,8 +3584,8 @@
                                 <p class="text-xs cad-muted">Incluye llamados 1410, Inspectores en terreno, Malloquito Patrullaje Virtual, CCTV, Tareas Diarias y Botón de Pánico Comercio.</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <input type="text" id="bit-filter-search" oninput="renderCencoBitacora()" class="cad-input w-56" placeholder="Buscar folio, dirección, móvil...">
-                                <select id="bit-filter-origen" onchange="renderCencoBitacora()" class="cad-input">
+                                <input type="text" id="bit-filter-search" oninput="renderCencoBitacora(true)" class="cad-input w-56" placeholder="Buscar folio, dirección, móvil...">
+                                <select id="bit-filter-origen" onchange="renderCencoBitacora(true)" class="cad-input">
                                     <option value="ALL">Origen: Todos</option>
                                     <option value="LLAMADO 1410">Llamado 1410</option>
                                     <option value="INSPECTOR TERRENO">Inspector Terreno</option>
@@ -3601,7 +3601,7 @@
                                     <option value="WHATSAPP VECINAL">WhatsApp Vecinal</option>
                                     <option value="EMERGENCIA">Emergencia</option>
                                 </select>
-                                <select id="bit-filter-estado" onchange="renderCencoBitacora()" class="cad-input">
+                                <select id="bit-filter-estado" onchange="renderCencoBitacora(true)" class="cad-input">
                                     <option value="ALL">Estado: Todos</option>
                                     <option value="PENDIENTE_DESPACHO">Abierto (Sin Móvil)</option>
                                     <option value="DESPACHADO">Despachado</option>
@@ -3610,7 +3610,7 @@
                                     <option value="FINALIZADO">Cerrado</option>
                                     <option value="DESCARTADA">Descartado</option>
                                 </select>
-                                <select id="bit-filter-cuadrante" onchange="renderCencoBitacora()" class="cad-input">
+                                <select id="bit-filter-cuadrante" onchange="renderCencoBitacora(true)" class="cad-input">
                                     <option value="ALL">Cuadrante: Todos</option>
                                     <option value="252A">252A</option><option value="252B">252B</option><option value="252C">252C</option>
                                     <option value="253A">253A</option><option value="253B">253B</option><option value="SRA">SRA</option>
@@ -3645,9 +3645,10 @@
                                     <tbody id="cenco-bitacora-tbody" class="divide-y divide-slate-800/70"></tbody>
                                 </table>
                             </div>
-                            <div id="cenco-bitacora-footer" class="px-4 py-2.5 cad-elevated border-t cad-border flex items-center justify-between text-xs cad-muted">
+                            <div id="cenco-bitacora-footer" class="px-4 py-3 cad-elevated border-t cad-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs cad-muted">
                                 <span id="cenco-bitacora-count-label">0 procedimientos</span>
-                                <span>Sincronizado con CENCO_Bitacora_CAD</span>
+                                <div id="cenco-bitacora-pagination" class="flex flex-wrap items-center gap-1"></div>
+                                <span class="text-[11px] opacity-80">Sincronizado con CENCO_Bitacora_CAD</span>
                             </div>
                         </div>
                     </div>
@@ -6628,7 +6629,9 @@
                     movil: AppState.movil,
                     cuadrante: AppState.cuadrante,
                     kmInicial: AppState.kmInicial,
-                    rangoHorario: AppState.rangoHorario
+                    rangoHorario: AppState.rangoHorario,
+                    cencoSessionShiftId: AppState.cencoSessionShiftId || '',
+                    sessionLoginMs: Number(AppState.sessionLoginMs || 0)
                 };
                 const jsonStr = JSON.stringify(sessionPayload);
                 safeLocalStorageSet(STORAGE_KEYS.ACTIVE_SESSION, jsonStr);
@@ -6677,6 +6680,8 @@
                 AppState.cuadrante = saved.cuadrante || '';
                 AppState.kmInicial = saved.kmInicial || 0;
                 AppState.rangoHorario = saved.rangoHorario || 'MANANA';
+                AppState.cencoSessionShiftId = saved.cencoSessionShiftId || '';
+                AppState.sessionLoginMs = Number(saved.sessionLoginMs || 0);
 
                 document.getElementById('header-rut-display').innerText = AppState.userName || AppState.userRut;
 
@@ -9787,6 +9792,8 @@
 
             AppState.isLoggedIn = true;
             AppState.maintAlertShownThisLogin = false;
+            AppState.sessionLoginMs = Date.now();
+            AppState.cencoSessionShiftId = (isCencoRole(AppState.userRole) && getActiveCencoShift()) ? (getActiveCencoShift().turnoCencoId || '') : '';
             document.getElementById('header-rut-display').innerText = `${AppState.userName || AppState.userRut}`;
             document.getElementById('header-shift-display').innerText = AppState.userRole === 'ADMIN' ? 'ADMINISTRADOR' : 'CONFIGURANDO TURNO';
 
@@ -11584,9 +11591,17 @@
             pollTimer: null
         };
 
-        // --- Persistencia Local CENCO ---
+        // --- Persistencia Local CENCO (Memoria completa sin límite + respaldo localStorage) ---
+        window._cencoIncidentsMemCache = window._cencoIncidentsMemCache || null;
+        window._cencoShiftsMemCache = window._cencoShiftsMemCache || null;
+
         function getCencoIncidentsDB() {
-            try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_INCIDENTS)) || []; } catch (e) { return []; }
+            if (Array.isArray(window._cencoIncidentsMemCache)) return window._cencoIncidentsMemCache;
+            try {
+                const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_INCIDENTS)) || [];
+                window._cencoIncidentsMemCache = Array.isArray(parsed) ? parsed : [];
+                return window._cencoIncidentsMemCache;
+            } catch (e) { return []; }
         }
         function sanitizeCencoRecordForStorage(rec, stripAllDataUrls = false) {
             if (!rec || typeof rec !== 'object') return rec;
@@ -11605,29 +11620,42 @@
             return clean;
         }
         function saveCencoIncidentsDB(list) {
-            const arr = Array.isArray(list) ? list.slice(0, 300) : [];
-            const cleaned = arr.map((item, idx) => sanitizeCencoRecordForStorage(item, idx >= 2));
+            const fullArr = Array.isArray(list) ? list : [];
+            // Conservar TODOS los registros en memoria para paginación, filtros, reportes e informes históricos
+            window._cencoIncidentsMemCache = fullArr;
+            const cleanedAll = fullArr.map((item, idx) => sanitizeCencoRecordForStorage(item, idx >= 2));
             try {
-                localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(cleaned));
+                localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(cleanedAll));
             } catch (e) {
                 try {
-                    const slim = arr.slice(0, 180).map(item => sanitizeCencoRecordForStorage(item, true));
+                    const slim = fullArr.slice(0, 400).map(item => sanitizeCencoRecordForStorage(item, true));
                     localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(slim));
                 } catch (e2) {
                     try {
-                        const minimal = arr.slice(0, 80).map(item => sanitizeCencoRecordForStorage(item, true));
+                        const minimal = fullArr.slice(0, 120).map(item => sanitizeCencoRecordForStorage(item, true));
                         localStorage.setItem(STORAGE_KEYS.CENCO_INCIDENTS, JSON.stringify(minimal));
                     } catch (ignore) {}
                 }
             }
         }
         function getCencoShiftsDB() {
-            try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_SHIFTS)) || []; } catch (e) { return []; }
+            if (Array.isArray(window._cencoShiftsMemCache)) return window._cencoShiftsMemCache;
+            try {
+                const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_SHIFTS)) || [];
+                window._cencoShiftsMemCache = Array.isArray(parsed) ? parsed : [];
+                return window._cencoShiftsMemCache;
+            } catch (e) { return []; }
         }
         function saveCencoShiftsDB(list) {
+            const fullShifts = Array.isArray(list) ? list : [];
+            window._cencoShiftsMemCache = fullShifts;
             try {
-                localStorage.setItem(STORAGE_KEYS.CENCO_SHIFTS, JSON.stringify((list || []).slice(0, 100)));
-            } catch (e) {}
+                localStorage.setItem(STORAGE_KEYS.CENCO_SHIFTS, JSON.stringify(fullShifts));
+            } catch (e) {
+                try {
+                    localStorage.setItem(STORAGE_KEYS.CENCO_SHIFTS, JSON.stringify(fullShifts.slice(0, 200)));
+                } catch (ignore) {}
+            }
         }
         function getCencoCctvAlertsDB() {
             try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_CCTV_ALERTS)) || []; } catch (e) { return []; }
@@ -11724,6 +11752,105 @@
                 safeLocalStorageSet(STORAGE_KEYS.CENCO_ACTIVE_SHIFT, JSON.stringify(toSave));
             }
         }
+        function forceAutoLogoutOnShiftClose(reasonMsg) {
+            if (window._autoLogoutInProgress) return;
+            window._autoLogoutInProgress = true;
+            try {
+                const effRole = String(AppState.userRole || '').trim().toUpperCase();
+                const isCencoOp = isCencoRole(effRole) && effRole !== 'ADMIN';
+                // Registrar salida automática de puestos complementarios en bitácora de turnos si aplica
+                if (isCencoOp && ['CENCO_TELEFONISTA', 'CENCO_CCTV', 'CENCO_MALLOQUITO', 'CENCO_SUPERVISOR'].includes(effRole)) {
+                    const nowStr = new Date().toLocaleString('es-CL');
+                    const opCloseId = `OP-FIN-${Date.now().toString().slice(-6)}`;
+                    try {
+                        sendPayloadToGoogleSheets({
+                            action: 'CENCO_CERRAR_TURNO',
+                            turnoCencoId: opCloseId,
+                            fechaInicio: nowStr,
+                            fechaCierre: nowStr,
+                            rut: AppState.userRut || '',
+                            operador: AppState.userName || AppState.userRut || 'Operador',
+                            rolCenco: effRole,
+                            puesto: effRole.replace('CENCO_', ''),
+                            rangoHorario: AppState.rangoHorario || 'MANANA',
+                            resumenCierre: `Cierre automático de puesto por término de turno CENCO (${nowStr})`
+                        });
+                    } catch (e) {}
+                }
+                // Cerrar cualquier modal abierto en pantalla
+                ['cenco-close-shift-modal', 'cenco-conformacion-modal', 'cenco-dispatch-modal', 'cenco-folio-modal', 'cenco-role-picker-modal'].forEach(id => {
+                    document.getElementById(id)?.classList.add('hidden');
+                });
+                AppState.isLoggedIn = false;
+                AppState.turnoActivo = false;
+                AppState.maintAlertShownThisLogin = false;
+                AppState.turnoId = '';
+                AppState.fechaInicioTurno = '';
+                AppState.movil = '';
+                AppState.cuadrante = '';
+                AppState.kmInicial = 0;
+                AppState.cencoSessionShiftId = '';
+                AppState.sessionLoginMs = 0;
+                clearActiveSessionStorage();
+                saveActiveCencoShift(null);
+                navigateTo('view-login');
+                showToast(reasonMsg || '🔒 Turno CENCO cerrado: tu sesión de puesto finalizó automáticamente. Inicia sesión para el nuevo turno.', 'bg-amber-700');
+            } finally {
+                setTimeout(() => { window._autoLogoutInProgress = false; }, 4000);
+            }
+        }
+
+        function enforceOperatorAutoLogoutOnShiftClose(sanitizedShifts, cloudActive) {
+            try {
+                if (!AppState.isLoggedIn) return;
+                const role = String(AppState.userRole || '').trim().toUpperCase();
+                if (!isCencoRole(role) || role === 'ADMIN') return;
+
+                const officialShifts = (sanitizedShifts || []).filter(s => s && !String(s.turnoCencoId || '').toUpperCase().startsWith('OP-FIN-'));
+                const myShiftId = String(AppState.cencoSessionShiftId || '').trim();
+                const isCreatingShift = getSyncQueue().some(q => q && q.action === 'CENCO_INICIO_TURNO');
+                if (isCreatingShift) return;
+
+                // 1) Si el operador estaba vinculado a un turno CENCO específico
+                if (myShiftId) {
+                    const myShiftCloud = officialShifts.find(s => String(s.turnoCencoId || '').trim() === myShiftId);
+                    const myShiftClosed = myShiftCloud && String(myShiftCloud.estado || '').toUpperCase() !== 'ACTIVO';
+                    const switchedToNewShift = cloudActive && String(cloudActive.turnoCencoId || '').trim() !== myShiftId;
+                    if (myShiftClosed || switchedToNewShift || isCencoShiftClosedLocally(myShiftId)) {
+                        forceAutoLogoutOnShiftClose(`🔒 El turno ${myShiftId} fue cerrado. Todos los operadores salen automáticamente de sus puestos; inicia sesión para el nuevo turno.`);
+                        return;
+                    }
+                    return;
+                }
+
+                // 2) Si el operador NO tenía cencoSessionShiftId guardado (sesión anterior o ingreso previo a la apertura)
+                const loginMs = Number(AppState.sessionLoginMs || 0);
+                // Buscar si hubo un cierre oficial de turno POSTERIOR a su inicio de sesión
+                if (loginMs > 0) {
+                    const closedAfterLogin = officialShifts.find(s => {
+                        if (String(s.estado || '').toUpperCase() === 'ACTIVO') return false;
+                        const closeMs = typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(s.fechaCierre) : 0;
+                        return closeMs > (loginMs + 30000);
+                    });
+                    if (closedAfterLogin) {
+                        forceAutoLogoutOnShiftClose(`🔒 El turno ${closedAfterLogin.turnoCencoId} fue cerrado. Tu sesión de puesto finalizó automáticamente; inicia sesión para el nuevo turno.`);
+                        return;
+                    }
+                } else if (officialShifts.length > 0 && !cloudActive) {
+                    // Sesión heredada de versión anterior sin timestamp y sin turno activo en la nube
+                    forceAutoLogoutOnShiftClose('🔒 No hay turno CENCO activo para tu sesión anterior. Inicia sesión nuevamente para el turno en curso.');
+                    return;
+                }
+
+                // Si existe un turno activo ahora y la sesión es vigente, vincularla a este turno
+                if (cloudActive && cloudActive.turnoCencoId) {
+                    AppState.cencoSessionShiftId = cloudActive.turnoCencoId;
+                    if (!AppState.sessionLoginMs) AppState.sessionLoginMs = Date.now();
+                    saveActiveSessionState();
+                }
+            } catch (e) {}
+        }
+
         function syncActiveCencoShiftFromCloud(cloudShifts) {
             try {
                 const list = Array.isArray(cloudShifts) ? cloudShifts : [];
@@ -11756,12 +11883,24 @@
                         if (typeof renderConformacionSummaryCard === 'function') renderConformacionSummaryCard();
                     }
                 }
+                // Expulsar automáticamente a operadores de otros puestos cuando su turno cerró
+                enforceOperatorAutoLogoutOnShiftClose(sanitized, cloudActive);
             } catch (e) {}
         }
         function restoreActiveInspectorShiftFromCloud(recentShifts) {
             try {
-                if (!AppState.isLoggedIn || AppState.turnoActivo) return;
+                if (!AppState.isLoggedIn) return;
                 if (AppState.userRole === 'ADMIN' || isCencoRole(AppState.userRole)) return;
+                // Si el inspector tiene turnoActivo=true pero en la nube su turnoId ya fue CERRADO/FINALIZADO por CENCO, sacarlo automáticamente
+                if (AppState.turnoActivo && AppState.turnoId) {
+                    const cloudMine = (recentShifts || []).find(s => s && String(s.turnoId || '').trim() === String(AppState.turnoId).trim());
+                    if (cloudMine && ['FINALIZADO', 'CERRADO'].includes(String(cloudMine.estadoTurno || '').toUpperCase())) {
+                        forceAutoLogoutOnShiftClose(`🔒 Tu turno (${AppState.movil}) fue cerrado por Central CENCO. Inicia sesión para un nuevo turno.`);
+                        return;
+                    }
+                    return;
+                }
+                if (AppState.turnoActivo) return;
                 const norm = (v) => String(v || '').replace(/[\.\-\s]/g, '').toUpperCase();
                 const myRut = norm(AppState.userRut);
                 const myName = String(AppState.userName || '').trim().toUpperCase();
@@ -16438,17 +16577,57 @@
             });
         }
 
-        function renderCencoBitacora() {
+        const CENCO_BITACORA_PAGE_SIZE = 200;
+        window._cencoBitacoraPage = window._cencoBitacoraPage || 1;
+
+        function setCencoBitacoraPage(pageNum) {
+            window._cencoBitacoraPage = Math.max(1, Number(pageNum) || 1);
+            renderCencoBitacora(false);
+            const mod = document.getElementById('cad-mod-procedimientos');
+            if (mod) mod.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderCencoBitacora(resetPage = false) {
             const tbody = document.getElementById('cenco-bitacora-tbody');
             const lbl = document.getElementById('cenco-bitacora-count-label');
+            const pagEl = document.getElementById('cenco-bitacora-pagination');
             if (!tbody) return;
+            if (resetPage) window._cencoBitacoraPage = 1;
             const list = getFilteredCencoBitacora();
-            if (lbl) lbl.innerText = `Mostrando ${list.length} procedimientos`;
-            if (list.length === 0) {
+            const total = list.length;
+            const totalPages = Math.max(1, Math.ceil(total / CENCO_BITACORA_PAGE_SIZE));
+            if (window._cencoBitacoraPage > totalPages) window._cencoBitacoraPage = totalPages;
+            const currentPage = window._cencoBitacoraPage;
+            const startIdx = (currentPage - 1) * CENCO_BITACORA_PAGE_SIZE;
+            const endIdx = Math.min(startIdx + CENCO_BITACORA_PAGE_SIZE, total);
+            const pageItems = list.slice(startIdx, endIdx);
+
+            if (lbl) {
+                lbl.innerText = total === 0
+                    ? 'Mostrando 0 procedimientos'
+                    : `Mostrando ${startIdx + 1}–${endIdx} de ${total.toLocaleString('es-CL')} procedimientos (Página ${currentPage} de ${totalPages})`;
+            }
+            if (pagEl) {
+                if (totalPages <= 1) {
+                    pagEl.innerHTML = '';
+                } else {
+                    const btns = [];
+                    btns.push(`<button type="button" onclick="setCencoBitacoraPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${currentPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">« Ant.</button>`);
+                    for (let p = 1; p <= totalPages; p++) {
+                        const isCur = p === currentPage;
+                        const rangeStart = (p - 1) * CENCO_BITACORA_PAGE_SIZE + 1;
+                        const rangeEnd = Math.min(p * CENCO_BITACORA_PAGE_SIZE, total);
+                        btns.push(`<button type="button" onclick="setCencoBitacoraPage(${p})" title="Registros ${rangeStart} a ${rangeEnd}" class="px-2.5 py-1 rounded border text-[11px] font-bold transition ${isCur ? 'bg-blue-600 border-blue-500 text-white shadow' : 'cad-surface cad-border cad-text hover:border-blue-400'}">Pág. ${p}</button>`);
+                    }
+                    btns.push(`<button type="button" onclick="setCencoBitacoraPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2.5 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${currentPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">Sig. »</button>`);
+                    pagEl.innerHTML = btns.join('');
+                }
+            }
+            if (total === 0) {
                 tbody.innerHTML = '<tr><td colspan="10" class="py-10 text-center cad-muted">No hay procedimientos que coincidan con los filtros.</td></tr>';
                 return;
             }
-            tbody.innerHTML = list.map(inc => `
+            tbody.innerHTML = pageItems.map(inc => `
                 <tr class="hover:bg-blue-500/5 transition cursor-pointer" onclick="openCencoFolioModal('${inc.folioId}')">
                     <td class="py-2.5 px-3 font-mono font-bold text-blue-400 whitespace-nowrap">${inc.folioId}</td>
                     <td class="py-2.5 px-3 whitespace-nowrap">${getGovernaStatusPill(inc.estado)}</td>
@@ -16929,10 +17108,7 @@
                 const safeShiftId = String(s.turnoCencoId || '').replace(/'/g, "\\'");
                 const pdfCell = isOpen
                     ? `<span class="text-[10px] cad-muted italic">En curso</span>`
-                    : ((s.pdfUrl && s.pdfUrl.startsWith('http'))
-                        ? `<div class="inline-flex items-center gap-1"><a href="${s.pdfUrl}" target="_blank" rel="noopener" title="Abrir PDF oficial en Drive" class="inline-flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> Drive</a><button type="button" onclick="downloadCencoShiftPdfById('${safeShiftId}')" title="Generar y descargar Informe Completo PDF actualizado (con bitácora e imágenes)" class="inline-flex items-center gap-1 bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-[11px] font-bold px-2 py-1.5 rounded-md"><i class="fa-solid fa-download"></i></button></div>`
-                        : `<button type="button" onclick="downloadCencoShiftPdfById('${safeShiftId}')" title="Descargar Informe Completo PDF del turno (con bitácora e imágenes)" class="inline-flex items-center gap-1 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/40 text-[11px] font-bold px-2.5 py-1.5 rounded-md"><i class="fa-solid fa-file-pdf"></i> PDF</button>`
-                    );
+                    : `<div class="inline-flex items-center gap-1"><button type="button" onclick="downloadCencoShiftPdfById('${safeShiftId}')" title="Generar y descargar Informe Completo PDF (Versión Final actualizada con gráficos, Sección 4, bitácora e imágenes)" class="inline-flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-md shadow-sm"><i class="fa-solid fa-file-pdf"></i> Informe PDF</button>${(s.pdfUrl && s.pdfUrl.startsWith('http')) ? `<a href="${s.pdfUrl}" target="_blank" rel="noopener" title="Abrir copia archivada en Google Drive" class="inline-flex items-center gap-1 bg-slate-700/70 hover:bg-slate-600 text-slate-200 border border-slate-500/40 text-[10px] font-bold px-2 py-1.5 rounded-md"><i class="fa-brands fa-google-drive"></i></a>` : ''}</div>`;
 
                 return `
                     <tr class="hover:bg-blue-500/5">

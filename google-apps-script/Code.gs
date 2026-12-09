@@ -796,8 +796,8 @@ function apiGetBootstrapData(forceRefresh) {
   const closedTurnoIds = {};
   const shCierresCheck = ss.getSheetByName(SHEETS.CIERRES);
   if (shCierresCheck && shCierresCheck.getLastRow() > 1) {
-    const cCount = Math.min(200, shCierresCheck.getLastRow() - 1);
-    const cStart = shCierresCheck.getLastRow() - cCount + 1;
+    const cCount = shCierresCheck.getLastRow() - 1;
+    const cStart = 2;
     const cIds = shCierresCheck.getRange(cStart, 3, cCount, 1).getValues();
     cIds.forEach(cr => {
       const tid = String(cr[0] || "").trim();
@@ -822,8 +822,8 @@ function apiGetBootstrapData(forceRefresh) {
     return isNaN(parsed) ? NaN : parsed;
   }
   if (shTurnos && shTurnos.getLastRow() > 1) {
-    const count = Math.min(60, shTurnos.getLastRow() - 1);
-    const startRow = shTurnos.getLastRow() - count + 1;
+    const count = shTurnos.getLastRow() - 1;
+    const startRow = 2;
     const rows = shTurnos.getRange(startRow, 1, count, 17).getValues();
     rows.reverse().forEach(r => {
       const tid = String(r[0] || "").trim();
@@ -916,8 +916,8 @@ function apiGetBootstrapData(forceRefresh) {
   const shCencoBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
   const cencoIncidents = [];
   if (shCencoBit && shCencoBit.getLastRow() > 1) {
-    const count = Math.min(200, shCencoBit.getLastRow() - 1);
-    const startRow = shCencoBit.getLastRow() - count + 1;
+    const count = shCencoBit.getLastRow() - 1;
+    const startRow = 2;
     const numCols = Math.min(24, Math.max(20, shCencoBit.getLastColumn()));
     const rows = shCencoBit.getRange(startRow, 1, count, numCols).getValues();
     rows.reverse().forEach(r => {
@@ -963,8 +963,8 @@ function apiGetBootstrapData(forceRefresh) {
   const shCencoTurnos = ss.getSheetByName(SHEETS.CENCO_TURNOS);
   const cencoShifts = [];
   if (shCencoTurnos && shCencoTurnos.getLastRow() > 1) {
-    const count = Math.min(60, shCencoTurnos.getLastRow() - 1);
-    const startRow = shCencoTurnos.getLastRow() - count + 1;
+    const count = shCencoTurnos.getLastRow() - 1;
+    const startRow = 2;
     const numColsT = Math.min(16, Math.max(15, shCencoTurnos.getLastColumn()));
     const rows = shCencoTurnos.getRange(startRow, 1, count, numColsT).getValues();
     rows.reverse().forEach(r => {
