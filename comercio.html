@@ -62,7 +62,7 @@
                     <img src="./logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="w-16 h-16 rounded-2xl bg-white p-1.5 shadow-lg" onerror="this.style.display='none'">
                 </div>
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-[10px] font-black uppercase tracking-wider">
-                    <i class="fa-solid fa-shield-halved"></i> Red Comercio Seguro 1410
+                    <i class="fa-solid fa-shield-halved"></i> Cámara de Comercio Peñaflor • 1410
                 </span>
                 <h1 class="text-xl font-black text-white leading-tight">Botón de Pánico Virtual</h1>
                 <p class="text-xs text-slate-300 leading-relaxed">
@@ -344,6 +344,7 @@
 
     <script>
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzA-qJkVTWhnL_0YKPb3uA3k_-Pr7Wlp-gQUZXxQJjBacM5eHTJ7PiCh7eeTKN2LjxroA/exec';
+        const CAMARA_ID = 'PENAFLOR';
         const SESSION_KEY = 'pena_seguro_comercio_session_v1';
         const QUAD_COLORS = {
             '252A': '#38bdf8', '252B': '#a78bfa', '252C': '#f472b6',
@@ -454,7 +455,7 @@
             const btn = document.getElementById('btn-login-submit');
             if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> VERIFICANDO AUTORIZACIÓN...'; }
             try {
-                const data = await apiGet({ action: 'comercioLogin', telefono: tel });
+                const data = await apiGet({ action: 'comercioLogin', telefono: tel, camara: CAMARA_ID });
                 if (!data || !data.ok) {
                     setLoginStatus('No se pudo conectar con Central 1410. Verifica tu conexión e intenta nuevamente.', 'err');
                     return;
@@ -488,7 +489,7 @@
             const saved = State.local?.telefono || (() => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || '{}').telefono || ''; } catch (e) { return ''; } })();
             if (!saved) return;
             try {
-                const data = await apiGet({ action: 'comercioLogin', telefono: saved });
+                const data = await apiGet({ action: 'comercioLogin', telefono: saved, camara: CAMARA_ID });
                 if (data && data.ok) {
                     if (!data.authorized) {
                         localStorage.removeItem(SESSION_KEY);
@@ -917,6 +918,7 @@
                 const res = await apiPost({
                     action: 'COMERCIO_SAVE_LOCAL',
                     selfRegister: true,
+                    camara: CAMARA_ID,
                     nombreLocal: document.getElementById('reg-nombre-local').value.trim(),
                     dueno: document.getElementById('reg-dueno').value.trim(),
                     rut: document.getElementById('reg-rut').value.trim(),

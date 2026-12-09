@@ -2586,10 +2586,16 @@
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <a href="./comercio.html" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white text-red-800 font-black text-xs shadow flex items-center gap-1.5">
-                                <i class="fa-solid fa-mobile-screen-button"></i> Abrir Portal Comercio
+                                <i class="fa-solid fa-mobile-screen-button"></i> Portal Peñaflor
                             </a>
-                            <button type="button" onclick="copyComercioPortalLink()" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs border border-red-300/40 flex items-center gap-1.5">
-                                <i class="fa-solid fa-copy"></i> Copiar Enlace Instalación
+                            <button type="button" onclick="copyComercioPortalLink('PENAFLOR')" class="px-2.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs border border-red-300/40 flex items-center gap-1">
+                                <i class="fa-solid fa-copy"></i> Link Peñaflor
+                            </button>
+                            <a href="./comercio-malloco.html" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-900 font-black text-xs shadow flex items-center gap-1.5 border border-indigo-200">
+                                <i class="fa-solid fa-store"></i> Portal Malloco
+                            </a>
+                            <button type="button" onclick="copyComercioPortalLink('MALLOCO')" class="px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs border border-indigo-300/40 flex items-center gap-1">
+                                <i class="fa-solid fa-copy"></i> Link Malloco
                             </button>
                         </div>
                     </div>
@@ -2604,6 +2610,13 @@
                             <form id="form-admin-comercio" class="space-y-2.5" onsubmit="saveAdminComercioLocal(event)">
                                 <input type="hidden" id="adm-com-id">
                                 <input type="hidden" id="adm-com-foto-existing">
+                                <div>
+                                    <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Cámara de Comercio *</label>
+                                    <select id="adm-com-camara" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-black text-slate-900 bg-slate-50">
+                                        <option value="PENAFLOR">🏪 Cámara de Comercio Peñaflor</option>
+                                        <option value="MALLOCO">🏬 Cámara de Comercio de Malloco</option>
+                                    </select>
+                                </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     <div>
                                         <label class="block text-[10px] font-black uppercase text-slate-600 mb-0.5">Nombre Local Comercial *</label>
@@ -2710,6 +2723,11 @@
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h4 class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-solid fa-list text-red-600 mr-1"></i> Locales Comerciales Registrados (<span id="adm-com-count">0</span>)</h4>
                             <div class="flex flex-wrap gap-2">
+                                <select id="adm-com-filter-camara" onchange="renderAdminComercioList()" class="px-2.5 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50/60 text-xs font-black text-indigo-900">
+                                    <option value="ALL">Todas las Cámaras</option>
+                                    <option value="PENAFLOR">🏪 Cámara de Comercio Peñaflor</option>
+                                    <option value="MALLOCO">🏬 Cámara de Comercio de Malloco</option>
+                                </select>
                                 <select id="adm-com-filter-estado" onchange="renderAdminComercioList()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
                                     <option value="ALL">Todos los estados</option>
                                     <option value="PENDIENTE">⏳ Pendientes</option>
@@ -2725,6 +2743,48 @@
                             </div>
                         </div>
                         <div id="adm-com-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- Configuración de Bots Telegram EXCLUSIVOS para Botón de Pánico (sin interrumpir bot principal de procedimientos) -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                            <div>
+                                <h4 class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-brands fa-telegram text-sky-500 mr-1"></i> Bots Telegram Exclusivos de Botón de Pánico (Solo Alarmas — Independientes del Bot Principal)</h4>
+                                <p class="text-[11px] text-slate-500">Cada bot recibe únicamente las alarmas de pánico de su Cámara (nunca procedimientos regulares) y no interfiere con el bot operativo actual.</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+                            <!-- Bot Cámara de Comercio Peñaflor -->
+                            <div class="rounded-2xl border border-red-200 bg-red-50/40 p-3.5 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-black text-red-900"><i class="fa-solid fa-bell text-red-600 mr-1"></i>Bot: Cámara de Comercio Peñaflor</span>
+                                    <span id="badge-tg-panico-penaflor" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-200 text-slate-600">Pendiente</span>
+                                </div>
+                                <input type="text" id="adm-tg-panico-penaflor-token" placeholder="Token @BotFather (Bot Cámara de Comercio Peñaflor)" class="w-full px-3 py-2 rounded-xl border border-red-200 bg-white font-mono text-[11px]">
+                                <div class="flex gap-1.5">
+                                    <input type="text" id="adm-tg-panico-penaflor-chat" placeholder="Chat ID grupo/canal Peñaflor (Ej: -100...)" class="flex-1 px-3 py-2 rounded-xl border border-red-200 bg-white font-mono text-[11px]">
+                                    <button type="button" onclick="detectPanicTelegramChat('PENAFLOR')" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-[10px] shrink-0">Detectar Chat</button>
+                                </div>
+                                <button type="button" onclick="savePanicTelegramBotConfig('PENAFLOR')" class="w-full py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-[11px] shadow">
+                                    <i class="fa-brands fa-telegram mr-1"></i> Guardar y Probar Bot Cámara Peñaflor
+                                </button>
+                            </div>
+                            <!-- Bot Cámara de Comercio de Malloco -->
+                            <div class="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-black text-indigo-900"><i class="fa-solid fa-bell text-indigo-600 mr-1"></i>Bot: Cámara de Comercio de Malloco</span>
+                                    <span id="badge-tg-panico-malloco" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-200 text-slate-600">Pendiente</span>
+                                </div>
+                                <input type="text" id="adm-tg-panico-malloco-token" placeholder="Token @BotFather (Bot Cámara de Comercio de Malloco)" class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white font-mono text-[11px]">
+                                <div class="flex gap-1.5">
+                                    <input type="text" id="adm-tg-panico-malloco-chat" placeholder="Chat ID grupo/canal Malloco (Ej: -100...)" class="flex-1 px-3 py-2 rounded-xl border border-indigo-200 bg-white font-mono text-[11px]">
+                                    <button type="button" onclick="detectPanicTelegramChat('MALLOCO')" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-[10px] shrink-0">Detectar Chat</button>
+                                </div>
+                                <button type="button" onclick="savePanicTelegramBotConfig('MALLOCO')" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] shadow">
+                                    <i class="fa-brands fa-telegram mr-1"></i> Guardar y Probar Bot Cámara Malloco
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Historial de Alertas de Pánico Comercial -->
@@ -9698,6 +9758,24 @@
             if (Array.isArray(data.comercioLocales)) {
                 safeLocalStorageSet('pena_seguro_comercio_locales_v1', JSON.stringify(data.comercioLocales));
                 if (typeof updateAdminComercioBadge === 'function') updateAdminComercioBadge();
+            }
+            if (typeof data.telegramPanicoPenaflorConfigured === 'boolean') {
+                const bP = document.getElementById('badge-tg-panico-penaflor');
+                if (bP) {
+                    bP.innerText = data.telegramPanicoPenaflorConfigured ? '✅ Activo' : 'Pendiente';
+                    bP.className = data.telegramPanicoPenaflorConfigured
+                        ? 'px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800'
+                        : 'px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-200 text-slate-600';
+                }
+            }
+            if (typeof data.telegramPanicoMallocoConfigured === 'boolean') {
+                const bM = document.getElementById('badge-tg-panico-malloco');
+                if (bM) {
+                    bM.innerText = data.telegramPanicoMallocoConfigured ? '✅ Activo' : 'Pendiente';
+                    bM.className = data.telegramPanicoMallocoConfigured
+                        ? 'px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800'
+                        : 'px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-200 text-slate-600';
+                }
             }
             if (Array.isArray(data.comercioAlertas)) {
                 safeLocalStorageSet('pena_seguro_comercio_alertas_v1', JSON.stringify(data.comercioAlertas));
@@ -22453,13 +22531,65 @@
             badge.classList.toggle('hidden', pend === 0);
         }
 
-        function copyComercioPortalLink() {
-            const url = new URL('./comercio.html', window.location.href).href;
+        function copyComercioPortalLink(camara = 'PENAFLOR') {
+            const isMalloco = String(camara || '').toUpperCase() === 'MALLOCO';
+            const file = isMalloco ? './comercio-malloco.html' : './comercio.html';
+            const label = isMalloco ? 'Cámara de Comercio de Malloco' : 'Cámara de Comercio Peñaflor';
+            const url = new URL(file, window.location.href).href;
             navigator.clipboard?.writeText(url).then(() => {
-                showToast('✓ Enlace del Portal Comercio copiado para enviar a locatarios', 'bg-emerald-600');
+                showToast(`✓ Enlace del Portal ${label} copiado para enviar a locatarios`, 'bg-emerald-600');
             }).catch(() => {
-                prompt('Copia este enlace del Portal Comercio:', url);
+                prompt(`Copia este enlace del Portal ${label}:`, url);
             });
+        }
+
+        async function detectPanicTelegramChat(camara) {
+            const key = camara === 'MALLOCO' ? 'malloco' : 'penaflor';
+            const token = document.getElementById(`adm-tg-panico-${key}-token`)?.value.trim() || '';
+            if (!token) {
+                showToast('⚠️ Pega primero el Token del Bot generado en @BotFather', 'bg-amber-600');
+                return;
+            }
+            showToast('Consultando chats recientes del bot en Telegram...', 'bg-blue-700');
+            const res = await sendPayloadToGoogleSheets({ action: 'ADMIN_DETECT_TELEGRAM_CHAT', token });
+            if (res && res.ok && Array.isArray(res.chats) && res.chats.length > 0) {
+                const last = res.chats[res.chats.length - 1];
+                const chatInp = document.getElementById(`adm-tg-panico-${key}-chat`);
+                if (chatInp) chatInp.value = last.chatId;
+                showToast(`✓ Chat detectado: ${last.title} (${last.chatId})`, 'bg-emerald-600');
+            } else {
+                showToast(`⚠️ ${res?.error || 'No se detectaron chats. Agrega el bot al grupo y escribe un mensaje primero.'}`, 'bg-amber-600');
+            }
+        }
+
+        async function savePanicTelegramBotConfig(camara) {
+            const key = camara === 'MALLOCO' ? 'malloco' : 'penaflor';
+            const label = camara === 'MALLOCO' ? 'Cámara de Comercio de Malloco' : 'Cámara de Comercio Peñaflor';
+            const token = document.getElementById(`adm-tg-panico-${key}-token`)?.value.trim() || '';
+            const chatId = document.getElementById(`adm-tg-panico-${key}-chat`)?.value.trim() || '';
+            if (!token || !chatId) {
+                showToast(`⚠️ Ingresa el Token y el Chat ID del bot ${label}`, 'bg-red-600');
+                return;
+            }
+            showToast(`Vinculando y probando bot ${label}...`, 'bg-blue-700');
+            const res = await sendPayloadToGoogleSheets({
+                action: 'ADMIN_SAVE_PANIC_TELEGRAM_CONFIG',
+                camara: camara,
+                token: token,
+                chatId: chatId,
+                usuario: AppState.userName || 'Administrador'
+            });
+            if (res && res.ok) {
+                const b = document.getElementById(`badge-tg-panico-${key}`);
+                if (b) {
+                    b.innerText = '✅ Activo';
+                    b.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800';
+                }
+                showToast(`✓ Bot '${label}' activo y verificado en Telegram`, 'bg-emerald-600');
+            } else {
+                const errTxt = (res?.error && typeof res.error === 'object') ? (res.error.message || String(res.error)) : (res?.error || 'No se pudo vincular el bot');
+                showToast(`⚠️ ${errTxt}`, 'bg-red-600');
+            }
         }
 
         function renderAdminComercioPanel() {
@@ -22531,12 +22661,15 @@
             const wrap = document.getElementById('adm-com-list');
             const cnt = document.getElementById('adm-com-count');
             if (!wrap) return;
+            const fCam = document.getElementById('adm-com-filter-camara')?.value || 'ALL';
             const fEst = document.getElementById('adm-com-filter-estado')?.value || 'ALL';
             const fQuad = document.getElementById('adm-com-filter-quad')?.value || 'ALL';
-            const list = getComercioLocalesDB().filter(l =>
-                (fEst === 'ALL' || String(l.estado || '').toUpperCase() === fEst) &&
-                (fQuad === 'ALL' || l.cuadrante === fQuad)
-            );
+            const list = getComercioLocalesDB().filter(l => {
+                const cam = String(l.camara || 'PENAFLOR').toUpperCase();
+                return (fCam === 'ALL' || cam === fCam) &&
+                    (fEst === 'ALL' || String(l.estado || '').toUpperCase() === fEst) &&
+                    (fQuad === 'ALL' || l.cuadrante === fQuad);
+            });
             if (cnt) cnt.innerText = list.length;
             if (list.length === 0) {
                 wrap.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-slate-400">No hay locales comerciales registrados en este filtro.</div>';
@@ -22554,7 +22687,10 @@
                         <div class="space-y-1">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
-                                    <h5 class="text-xs font-black text-slate-900 truncate">${l.nombreLocal}</h5>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <h5 class="text-xs font-black text-slate-900 truncate">${l.nombreLocal}</h5>
+                                        <span class="px-1.5 py-0.5 rounded text-[8px] font-black ${String(l.camara || 'PENAFLOR').toUpperCase() === 'MALLOCO' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' : 'bg-red-100 text-red-800 border border-red-200'}">${String(l.camara || 'PENAFLOR').toUpperCase() === 'MALLOCO' ? 'MALLOCO' : 'PEÑAFLOR'}</span>
+                                    </div>
                                     <p class="text-[11px] text-slate-600 truncate">${l.dueno} • <span class="font-mono">${l.rut}</span></p>
                                 </div>
                                 <span class="px-2 py-0.5 rounded-full text-[9px] font-black border shrink-0 ${estBadge}">${est}</span>
@@ -22608,6 +22744,8 @@
             document.getElementById('form-admin-comercio')?.reset();
             document.getElementById('adm-com-id').value = '';
             document.getElementById('adm-com-foto-existing').value = '';
+            const camEl = document.getElementById('adm-com-camara');
+            if (camEl) camEl.value = 'PENAFLOR';
             document.getElementById('adm-com-lat').value = '-33.606300';
             document.getElementById('adm-com-lng').value = '-70.876800';
             _admComLastGeocodedDir = '';
@@ -22627,6 +22765,8 @@
             if (!l) return;
             document.getElementById('adm-com-id').value = l.id;
             document.getElementById('adm-com-foto-existing').value = l.fotoLocal || '';
+            const camEl = document.getElementById('adm-com-camara');
+            if (camEl) camEl.value = String(l.camara || 'PENAFLOR').toUpperCase() === 'MALLOCO' ? 'MALLOCO' : 'PENAFLOR';
             document.getElementById('adm-com-nombre').value = l.nombreLocal || '';
             document.getElementById('adm-com-dueno').value = l.dueno || '';
             document.getElementById('adm-com-rut').value = l.rut || '';
@@ -22733,6 +22873,7 @@
                 const payload = {
                     action: 'COMERCIO_SAVE_LOCAL',
                     id: document.getElementById('adm-com-id').value.trim() || undefined,
+                    camara: document.getElementById('adm-com-camara')?.value || 'PENAFLOR',
                     nombreLocal: document.getElementById('adm-com-nombre').value.trim(),
                     dueno: document.getElementById('adm-com-dueno').value.trim(),
                     rut: document.getElementById('adm-com-rut').value.trim(),

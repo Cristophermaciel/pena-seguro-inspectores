@@ -566,7 +566,8 @@ function doGet(e) {
 
     if (action === "comercioLogin") {
       const telParam = (e && e.parameter && e.parameter.telefono) ? String(e.parameter.telefono) : "";
-      return respuestaJSON(apiGetComercioLogin(telParam));
+      const camaraParam = (e && e.parameter && e.parameter.camara) ? String(e.parameter.camara) : "";
+      return respuestaJSON(apiGetComercioLogin(telParam, camaraParam));
     }
 
     if (action === "comercioPanicPoll") {
@@ -1300,7 +1301,8 @@ function apiGetBootstrapData(forceRefresh) {
   const shComLoc = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
   const comercioLocales = [];
   if (shComLoc && shComLoc.getLastRow() > 1) {
-    const rowsCL = shComLoc.getRange(2, 1, shComLoc.getLastRow() - 1, 16).getDisplayValues();
+    const numColsCL = Math.min(17, Math.max(16, shComLoc.getLastColumn()));
+    const rowsCL = shComLoc.getRange(2, 1, shComLoc.getLastRow() - 1, numColsCL).getDisplayValues();
     rowsCL.forEach(r => {
       if (String(r[0]).trim()) {
         let perms = { robo: true, ambulancia: true, sospechoso: true };
@@ -1316,6 +1318,7 @@ function apiGetBootstrapData(forceRefresh) {
             }
           }
         } catch (ignoreP) {}
+        const camRaw = (r.length > 16 ? String(r[16] || "") : "").trim().toUpperCase();
         comercioLocales.push({
           id: String(r[0]).trim(),
           fechaRegistro: String(r[1]).trim(),
@@ -1332,7 +1335,8 @@ function apiGetBootstrapData(forceRefresh) {
           estado: String(r[12]).trim().toUpperCase() || "PENDIENTE",
           permisos: perms,
           observaciones: String(r[14]).trim(),
-          autorizadoPor: String(r[15]).trim()
+          autorizadoPor: String(r[15]).trim(),
+          camara: camRaw === "MALLOCO" ? "MALLOCO" : "PENAFLOR"
         });
       }
     });
@@ -1418,6 +1422,8 @@ function apiGetBootstrapData(forceRefresh) {
     spreadsheetUrl: "https://docs.google.com/spreadsheets/d/" + CONFIG.SPREADSHEET_ID + "/edit",
     gpsConfigured: Boolean(PropertiesService.getScriptProperties().getProperty("WIALON_TOKEN")),
     telegramConfigured: Boolean(PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") && PropertiesService.getScriptProperties().getProperty("TELEGRAM_CHAT_ID")),
+    telegramPanicoPenaflorConfigured: Boolean(PropertiesService.getScriptProperties().getProperty("TELEGRAM_PANICO_PENAFLOR_TOKEN") && PropertiesService.getScriptProperties().getProperty("TELEGRAM_PANICO_PENAFLOR_CHAT_ID")),
+    telegramPanicoMallocoConfigured: Boolean(PropertiesService.getScriptProperties().getProperty("TELEGRAM_PANICO_MALLOCO_TOKEN") && PropertiesService.getScriptProperties().getProperty("TELEGRAM_PANICO_MALLOCO_CHAT_ID")),
     mailBridgeConfigured: Boolean(PropertiesService.getScriptProperties().getProperty("MAIL_BRIDGE_URL")),
     users: users,
     staffDirectory: staffDirectory,
@@ -3801,6 +3807,14 @@ function apiHandleAction(payload) {
         : { robo: true, ambulancia: true, sospechoso: true };
       const obs = String(payload.observaciones || "").trim();
       const autorizadoPor = isSelfReg ? "Pendiente Admin" : String(payload.autorizadoPor || "Administrador").trim();
+      const camara = String(payload.camara || "PENAFLOR").trim().toUpperCase() === "MALLOCO" ? "MALLOCO" : "PENAFLOR";
+
+      // Asegurar encabezado col. 17 "Cámara de Comercio" si aún no existe
+      try {
+        if (shCL.getLastColumn() < 17 || !String(shCL.getRange(1, 17).getValue() || "").trim()) {
+          shCL.getRange(1, 17).setValue("Cámara de Comercio");
+        }
+      } catch (ignoreCamHdr) {}
 
       let foundRow = -1;
       if (shCL.getLastRow() > 1) {
@@ -3839,22 +3853,23 @@ function apiHandleAction(payload) {
         estado,
         JSON.stringify(permsObj),
         obs,
-        autorizadoPor
+        autorizadoPor,
+        camara
       ];
 
       if (foundRow > 0) {
-        const rng = shCL.getRange(foundRow, 1, 1, 16);
+        const rng = shCL.getRange(foundRow, 1, 1, 17);
         rng.setNumberFormat("@");
         rng.setValues([rowVals]);
       } else {
         const nextRow = shCL.getLastRow() + 1;
-        const rng = shCL.getRange(nextRow, 1, 1, 16);
+        const rng = shCL.getRange(nextRow, 1, 1, 17);
         rng.setNumberFormat("@");
         rng.setValues([rowVals]);
       }
       try { SpreadsheetApp.flush(); } catch (ignoreFl) {}
       invalidateBootstrapCache();
-      return { ok: true, action: action, id: id, telefono: telefono, lat: lat, lng: lng, fotoLocal: fotoUrl, wazeUrl: wazeUrl, estado: estado };
+      return { ok: true, action: action, id: id, telefono: telefono, lat: lat, lng: lng, fotoLocal: fotoUrl, wazeUrl: wazeUrl, estado: estado, camara: camara };
     }
 
     if (action === "COMERCIO_TOGGLE_ESTADO") {
@@ -3915,7 +3930,8 @@ function apiHandleAction(payload) {
       const targetTelNorm = normalizePhoneGs(payload.telefono || "");
       let local = null;
       if (shCL && shCL.getLastRow() > 1) {
-        const rows = shCL.getRange(2, 1, shCL.getLastRow() - 1, 16).getDisplayValues();
+        const numColsPanic = Math.min(17, Math.max(16, shCL.getLastColumn()));
+        const rows = shCL.getRange(2, 1, shCL.getLastRow() - 1, numColsPanic).getDisplayValues();
         for (let i = 0; i < rows.length; i++) {
           const r = rows[i];
           const matchId = targetId && String(r[0] || "").trim().toUpperCase() === targetId;
@@ -3923,6 +3939,7 @@ function apiHandleAction(payload) {
           if (matchId || matchTel) {
             let perms = { robo: true, ambulancia: true, sospechoso: true };
             try { if (r[13]) perms = Object.assign(perms, JSON.parse(String(r[13]))); } catch (ignoreP) {}
+            const camStr = (r.length > 16 ? String(r[16] || "") : "").trim().toUpperCase();
             local = {
               id: String(r[0]).trim(),
               nombreLocal: String(r[2]).trim(),
@@ -3936,7 +3953,8 @@ function apiHandleAction(payload) {
               wazeUrl: String(r[10]).trim() || (r[8] && r[9] ? ("https://waze.com/ul?ll=" + encodeURIComponent(String(r[8]).trim() + "," + String(r[9]).trim()) + "&navigate=yes") : ""),
               fotoLocal: String(r[11]).trim(),
               estado: String(r[12]).trim().toUpperCase(),
-              permisos: perms
+              permisos: perms,
+              camara: camStr === "MALLOCO" ? "MALLOCO" : "PENAFLOR"
             };
             break;
           }
@@ -4064,23 +4082,24 @@ function apiHandleAction(payload) {
         }), 21600);
       } catch (cacheErr) {}
 
-      // 3) Respaldo inmediato en Telegram con foto del local + GPS + Waze
-      try {
-        enviarRespaldoTelegram({
-          titulo: "🚨 BOTÓN DE PÁNICO COMERCIO — " + tipoMeta.label,
-          folio: folioId,
-          fecha: nowFormatted,
-          tipo: tipoMeta.cat + " — " + local.nombreLocal,
-          cuadrante: local.cuadrante,
-          lugar: local.direccion,
-          gps: gpsStr,
-          movil: "DESPACHO INMEDIATO REQUERIDO",
-          responsable: local.dueno + " (RUT " + local.rut + " | Tel: " + local.telefono + ")",
-          detalle: detalleCompleto,
-          urlFotoDrive: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? local.fotoLocal : "",
-          urlsFotosDrive: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? [local.fotoLocal] : []
-        });
-      } catch (tgErr) {}
+      // 3) Respaldo en Telegram principal (sin interrumpir flujo actual) + Bot exclusivo de la Cámara de Comercio (SOLO pánico)
+      const camaraLabel = local.camara === "MALLOCO" ? "CÁMARA DE COMERCIO DE MALLOCO" : "CÁMARA DE COMERCIO PEÑAFLOR";
+      const panicTgPayload = {
+        titulo: "🚨 BOTÓN DE PÁNICO — " + camaraLabel + " — " + tipoMeta.label,
+        folio: folioId,
+        fecha: nowFormatted,
+        tipo: tipoMeta.cat + " — " + local.nombreLocal,
+        cuadrante: local.cuadrante,
+        lugar: local.direccion,
+        gps: gpsStr,
+        movil: "DESPACHO INMEDIATO REQUERIDO",
+        responsable: local.dueno + " (RUT " + local.rut + " | Tel: " + local.telefono + ")",
+        detalle: detalleCompleto,
+        urlFotoDrive: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? local.fotoLocal : "",
+        urlsFotosDrive: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? [local.fotoLocal] : []
+      };
+      try { enviarRespaldoTelegram(panicTgPayload); } catch (tgErr) {}
+      try { enviarAlertaPanicoCamaraTelegram(local.camara, panicTgPayload, false); } catch (tgCamErr) {}
 
       return {
         ok: true,
@@ -4224,6 +4243,38 @@ function apiHandleAction(payload) {
         imagenesBase64: []
       }, true);
       return { ok: Boolean(testRes && testRes.ok), action: action, configured: Boolean(testRes && testRes.ok), error: (testRes && testRes.error) || "" };
+    }
+
+    if (action === "ADMIN_SAVE_PANIC_TELEGRAM_CONFIG") {
+      const camara = String(payload.camara || "PENAFLOR").trim().toUpperCase() === "MALLOCO" ? "MALLOCO" : "PENAFLOR";
+      const token = String(payload.token || "").trim();
+      const chatId = String(payload.chatId || "").trim();
+      const props = PropertiesService.getScriptProperties();
+      if (!token || !chatId) {
+        return { ok: false, error: "Debe ingresar tanto el Token del Bot como el Chat ID" };
+      }
+      if (camara === "MALLOCO") {
+        props.setProperty("TELEGRAM_PANICO_MALLOCO_TOKEN", token);
+        props.setProperty("TELEGRAM_PANICO_MALLOCO_CHAT_ID", chatId);
+      } else {
+        props.setProperty("TELEGRAM_PANICO_PENAFLOR_TOKEN", token);
+        props.setProperty("TELEGRAM_PANICO_PENAFLOR_CHAT_ID", chatId);
+      }
+      const nombreBot = camara === "MALLOCO" ? "Cámara de Comercio de Malloco" : "Cámara de Comercio Peñaflor";
+      const testRes = enviarAlertaPanicoCamaraTelegram(camara, {
+        titulo: "🚨 CONEXIÓN EXITOSA — BOT " + nombreBot.toUpperCase(),
+        folio: "TEST-PANICO-" + camara,
+        fecha: nowFormatted,
+        tipo: "Bot Exclusivo de Alarmas Botón de Pánico (" + nombreBot + ")",
+        cuadrante: camara === "MALLOCO" ? "MALLOCO" : "PEÑAFLOR",
+        lugar: "Central CENCO CAD — Peña Seguro 1410",
+        movil: "SOLO ALERTAS BOTÓN DE PÁNICO",
+        responsable: payload.usuario || "Administrador",
+        detalle: "✅ Bot '" + nombreBot + "' vinculado correctamente. Este bot recibirá EXCLUSIVAMENTE alarmas de Botón de Pánico de " + nombreBot + " (sin procedimientos regulares y sin interrumpir el bot principal).",
+        imagenesBase64: []
+      }, true);
+      invalidateBootstrapCache();
+      return { ok: Boolean(testRes && testRes.ok), action: action, camara: camara, configured: Boolean(testRes && testRes.ok), error: (testRes && testRes.error) || "" };
     }
 
     return { ok: false, error: "Acción no reconocida: " + action };
@@ -4531,11 +4582,24 @@ function apiGetGpsLive(bypassCache) {
  * Envía respaldo automático a Telegram (Bot API) con fecha, hora, lugar, móvil, detalle e imágenes reales.
  * Usa TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID almacenados en ScriptProperties.
  */
-function enviarRespaldoTelegram(datos, isTest) {
+function enviarAlertaPanicoCamaraTelegram(camara, datos, isTest) {
   try {
     const props = PropertiesService.getScriptProperties();
-    const token = String(props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
-    const chatId = String(props.getProperty("TELEGRAM_CHAT_ID") || "").trim();
+    const isMalloco = String(camara || "PENAFLOR").trim().toUpperCase() === "MALLOCO";
+    const token = String(props.getProperty(isMalloco ? "TELEGRAM_PANICO_MALLOCO_TOKEN" : "TELEGRAM_PANICO_PENAFLOR_TOKEN") || "").trim();
+    const chatId = String(props.getProperty(isMalloco ? "TELEGRAM_PANICO_MALLOCO_CHAT_ID" : "TELEGRAM_PANICO_PENAFLOR_CHAT_ID") || "").trim();
+    if (!token || !chatId) return { ok: false, error: "Bot de Pánico " + (isMalloco ? "Malloco" : "Peñaflor") + " no configurado" };
+    return enviarRespaldoTelegram(datos, isTest, { token: token, chatId: chatId });
+  } catch (e) {
+    return { ok: false, error: e.toString() };
+  }
+}
+
+function enviarRespaldoTelegram(datos, isTest, customCreds) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const token = String((customCreds && customCreds.token) || props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+    const chatId = String((customCreds && customCreds.chatId) || props.getProperty("TELEGRAM_CHAT_ID") || "").trim();
     if (!token || !chatId) return { ok: false, error: "Telegram no configurado" };
 
     const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -5174,21 +5238,24 @@ function apiGetComercioAlertStatus(folioId, localId) {
   }
 }
 
-function apiGetComercioLogin(telefono) {
+function apiGetComercioLogin(telefono, camaraFilter) {
   const ss = obtenerSpreadsheet();
   const shCL = ss.getSheetByName(SHEETS.COMERCIO_LOCALES);
   const shCA = ss.getSheetByName(SHEETS.COMERCIO_ALERTAS);
   const telNorm = normalizePhoneGs(telefono);
+  const camFilterNorm = String(camaraFilter || "").trim().toUpperCase();
 
   let matchedLocal = null;
   const mapLocales = [];
 
   if (shCL && shCL.getLastRow() > 1) {
-    const rows = shCL.getRange(2, 1, shCL.getLastRow() - 1, 16).getDisplayValues();
+    const numColsCL = Math.min(17, Math.max(16, shCL.getLastColumn()));
+    const rows = shCL.getRange(2, 1, shCL.getLastRow() - 1, numColsCL).getDisplayValues();
     rows.forEach(r => {
       const id = String(r[0] || "").trim();
       if (!id) return;
       const estado = String(r[12] || "").trim().toUpperCase() || "PENDIENTE";
+      const camVal = (r.length > 16 && String(r[16] || "").trim().toUpperCase() === "MALLOCO") ? "MALLOCO" : "PENAFLOR";
       let perms = { robo: true, ambulancia: true, sospechoso: true };
       try {
         if (r[13]) {
@@ -5218,10 +5285,12 @@ function apiGetComercioLogin(telefono) {
         fotoLocal: String(r[11]).trim(),
         estado: estado,
         permisos: perms,
-        observaciones: String(r[14]).trim()
+        observaciones: String(r[14]).trim(),
+        camara: camVal
       };
 
-      if (estado === "AUTORIZADO" && obj.lat && obj.lng) {
+      const matchesCamFilter = !camFilterNorm || camVal === camFilterNorm;
+      if (estado === "AUTORIZADO" && obj.lat && obj.lng && matchesCamFilter) {
         mapLocales.push({
           id: obj.id,
           nombreLocal: obj.nombreLocal,
@@ -5230,7 +5299,8 @@ function apiGetComercioLogin(telefono) {
           lat: obj.lat,
           lng: obj.lng,
           wazeUrl: obj.wazeUrl,
-          fotoLocal: obj.fotoLocal
+          fotoLocal: obj.fotoLocal,
+          camara: obj.camara
         });
       }
 

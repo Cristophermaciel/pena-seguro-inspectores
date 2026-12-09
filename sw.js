@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pena-seguro-1410-cache-v154';
+const CACHE_NAME = 'pena-seguro-1410-cache-v155';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,8 +8,10 @@ const APP_SHELL = [
   './policia.html',
   './mantenimiento.html',
   './comercio.html',
+  './comercio-malloco.html',
   './manifest.json',
   './manifest-comercio.json',
+  './manifest-comercio-malloco.json',
   './logo-pena-seguro-1410.png',
   './logo-pena-seguro-horizontal.png',
   './escudo-pena-seguro-watermark.png',

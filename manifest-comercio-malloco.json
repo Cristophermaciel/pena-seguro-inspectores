@@ -1,0 +1,25 @@
+{
+  "name": "Botón de Pánico — Cámara de Comercio de Malloco 1410",
+  "short_name": "Pánico Malloco",
+  "description": "Botón de pánico virtual oficial para locales autorizados de la Cámara de Comercio de Malloco conectado en tiempo real con Central CENCO CAD 1410.",
+  "start_url": "./comercio-malloco.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070d1a",
+  "theme_color": "#3730a3",
+  "icons": [
+    {
+      "src": "./logo-pena-seguro-1410.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./logo-pena-seguro-1410.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
