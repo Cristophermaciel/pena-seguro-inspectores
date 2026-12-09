@@ -12989,8 +12989,36 @@
         // ====================================================================
         // DERIVACIÓN CALL CENTER -> DESPACHADOR + CCTV (CÁMARA MÁS CERCANA v81)
         // ====================================================================
+        const CAD_DISMISSED_PENDING_KEY = 'pena_seguro_cad_dismissed_pending_v1';
+        const CAD_DISMISSED_DAILY_KEY = 'pena_seguro_cad_dismissed_daily_v1';
+        const CAD_DISMISSED_FIELD_KEY = 'pena_seguro_cad_dismissed_field_v1';
+
+        function _loadDismissedIdSet(storageKey, dailyScoped = false) {
+            try {
+                const raw = JSON.parse(localStorage.getItem(storageKey) || 'null');
+                if (dailyScoped) {
+                    const todayKey = new Date().toISOString().slice(0, 10);
+                    if (raw && raw.day === todayKey && Array.isArray(raw.ids)) return new Set(raw.ids);
+                    return new Set();
+                }
+                if (Array.isArray(raw)) return new Set(raw);
+            } catch (e) {}
+            return new Set();
+        }
+        function _saveDismissedIdSet(storageKey, setObj, dailyScoped = false, maxItems = 600) {
+            try {
+                const arr = Array.from(setObj || []).slice(-maxItems);
+                if (dailyScoped) {
+                    const todayKey = new Date().toISOString().slice(0, 10);
+                    localStorage.setItem(storageKey, JSON.stringify({ day: todayKey, ids: arr }));
+                } else {
+                    localStorage.setItem(storageKey, JSON.stringify(arr));
+                }
+            } catch (e) {}
+        }
+
         window._cadNotifiedPendingIds = window._cadNotifiedPendingIds || new Set();
-        window._cadDismissedPendingIds = window._cadDismissedPendingIds || new Set();
+        window._cadDismissedPendingIds = _loadDismissedIdSet(CAD_DISMISSED_PENDING_KEY, false);
 
         function calcGeoDistanceMeters(lat1, lon1, lat2, lon2) {
             const R = 6371000;
@@ -13059,6 +13087,7 @@
 
         function dismissPendingDispatchBanner(folioId) {
             window._cadDismissedPendingIds.add(folioId);
+            _saveDismissedIdSet(CAD_DISMISSED_PENDING_KEY, window._cadDismissedPendingIds, false);
             checkPendingCallCenterDerivations();
         }
 
@@ -13343,7 +13372,7 @@
         // ALERTAS DE TAREAS DIARIAS PARA DESPACHADOR (FIJAS + ALEATORIAS v87)
         // ====================================================================
         window._cadNotifiedDailyTaskIds = window._cadNotifiedDailyTaskIds || new Set();
-        window._cadDismissedDailyTaskIds = window._cadDismissedDailyTaskIds || new Set();
+        window._cadDismissedDailyTaskIds = _loadDismissedIdSet(CAD_DISMISSED_DAILY_KEY, true);
 
         function getCurrentShiftRangoForDailyTasks() {
             const activeShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
@@ -13495,6 +13524,7 @@
 
         function dismissDailyTaskAlert(taskId) {
             window._cadDismissedDailyTaskIds.add(taskId);
+            _saveDismissedIdSet(CAD_DISMISSED_DAILY_KEY, window._cadDismissedDailyTaskIds, true);
             checkDailyTasksDispatcherAlerts();
             renderCentralOpenQueue();
         }
@@ -13536,6 +13566,7 @@
             list.unshift(Object.assign({}, payload, { imagenes: [] }));
             saveCencoIncidentsDB(list);
             window._cadDismissedDailyTaskIds.add(taskId);
+            _saveDismissedIdSet(CAD_DISMISSED_DAILY_KEY, window._cadDismissedDailyTaskIds, true);
             renderAllCencoPanels();
             showToast(`📋 Tarea diaria enviada a Central (${folioId})`, 'bg-emerald-600');
             try { await sendPayloadToGoogleSheets(payload); } catch (e) {}
@@ -13606,7 +13637,7 @@
         // ALERTA EN VIVO AL DESPACHADOR POR PATRULLAJES / PROCEDIMIENTOS TERRENO (v91)
         // ====================================================================
         window._cadSeenFieldProcIds = window._cadSeenFieldProcIds || null;
-        window._cadDismissedFieldProcIds = window._cadDismissedFieldProcIds || new Set();
+        window._cadDismissedFieldProcIds = _loadDismissedIdSet(CAD_DISMISSED_FIELD_KEY, false);
         window._cadActiveFieldProcAlerts = window._cadActiveFieldProcAlerts || new Map();
 
         function parseClDateToMsSimple(str) {
@@ -13615,8 +13646,8 @@
             if (m) {
                 let hh = Number(m[4] || 0);
                 const lower = String(str).toLowerCase();
-                if (lower.includes('p. m.') || lower.includes('pm')) { if (hh < 12) hh += 12; }
-                else if (lower.includes('a. m.') || lower.includes('am')) { if (hh === 12) hh = 0; }
+                if (lower.includes('p. m.') || lower.includes('p.m.') || lower.includes('pm')) { if (hh < 12) hh += 12; }
+                else if (lower.includes('a. m.') || lower.includes('a.m.') || lower.includes('am')) { if (hh === 12) hh = 0; }
                 return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), hh, Number(m[5] || 0), Number(m[6] || 0)).getTime();
             }
             const t = Date.parse(str);
@@ -13624,8 +13655,20 @@
         }
 
         function dismissFieldPatrolBanner(folioId) {
-            window._cadDismissedFieldProcIds.add(folioId);
-            window._cadActiveFieldProcAlerts.delete(folioId);
+            if (folioId) {
+                window._cadDismissedFieldProcIds.add(folioId);
+                window._cadActiveFieldProcAlerts.delete(folioId);
+                _saveDismissedIdSet(CAD_DISMISSED_FIELD_KEY, window._cadDismissedFieldProcIds, false);
+            }
+            renderFieldPatrolBannerUI();
+        }
+
+        function dismissAllFieldPatrolBanners() {
+            Array.from(window._cadActiveFieldProcAlerts.keys()).forEach(fid => {
+                window._cadDismissedFieldProcIds.add(fid);
+            });
+            window._cadActiveFieldProcAlerts.clear();
+            _saveDismissedIdSet(CAD_DISMISSED_FIELD_KEY, window._cadDismissedFieldProcIds, false);
             renderFieldPatrolBannerUI();
         }
 
@@ -13633,9 +13676,21 @@
             const banner = document.getElementById('cad-field-patrol-banner');
             const listEl = document.getElementById('cad-field-patrol-banner-list');
             if (!banner || !listEl) return;
+            const nowMs = Date.now();
+            const MAX_VISIBLE_AGE_MS = 30 * 60 * 1000; // Auto-ocultar si ya superó 30 min
+            for (const [fid, inc] of window._cadActiveFieldProcAlerts.entries()) {
+                const ms = parseClDateToMsSimple(inc?.fechaIngreso);
+                const isExpired = isNaN(ms) || (nowMs - ms) > MAX_VISIBLE_AGE_MS;
+                if (window._cadDismissedFieldProcIds.has(fid) || isExpired) {
+                    window._cadActiveFieldProcAlerts.delete(fid);
+                }
+            }
             const active = Array.from(window._cadActiveFieldProcAlerts.values()).filter(i => !window._cadDismissedFieldProcIds.has(i.folioId));
             banner.classList.toggle('hidden', active.length === 0);
-            listEl.innerHTML = active.slice(0, 3).map(inc => {
+            const clearAllHtml = active.length > 1
+                ? `<div class="flex justify-end pb-1"><button type="button" onclick="dismissAllFieldPatrolBanners()" class="px-2.5 py-0.5 rounded-md bg-slate-950/70 hover:bg-slate-950 text-sky-200 font-bold text-[10px]">✓ Marcar todas como entendidas (${active.length})</button></div>`
+                : '';
+            listEl.innerHTML = clearAllHtml + active.slice(0, 3).map(inc => {
                 const cleanDir = String(inc.direccion || 'En terreno').replace(/\s*\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)\s*$/, '').trim();
                 const mov = inc.movilesAsignados || String(inc.referenciaCamara || '').replace(/^Móvil en terreno:\s*/i, '') || 'Patrullero';
                 const insp = String(inc.ingresadoPor || '').replace(/^INSPECTOR:\s*/i, '') || 'Inspector';
@@ -13648,7 +13703,7 @@
                             <span class="truncate"><i class="fa-solid fa-location-dot text-sky-300 mr-1"></i><strong>${escCcHtml(cleanDir)}</strong> (${escCcHtml(inc.cuadrante || 'Peñaflor')}) • ${escCcHtml(insp)}</span>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <button type="button" onclick="openCencoFolioModal('${escCcHtml(inc.folioId)}')" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white font-black text-[11px]">
+                            <button type="button" onclick="openCencoFolioModal('${escCcHtml(inc.folioId)}'); dismissFieldPatrolBanner('${escCcHtml(inc.folioId)}');" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white font-black text-[11px]">
                                 <i class="fa-regular fa-eye mr-1"></i>Ver Detalle
                             </button>
                             <button type="button" onclick="focusIncidentOnMap('${escCcHtml(inc.folioId)}')" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-[11px]" title="Ubicar en mapa"><i class="fa-solid fa-location-crosshairs"></i></button>
@@ -13672,13 +13727,13 @@
                 return orig.includes('INSPECTOR') || orig.includes('MALLOQUITO PATRULLAJE VIRTUAL');
             });
             const nowMs = Date.now();
-            const RECENT_WINDOW_MS = 15 * 60 * 1000; // 15 min al iniciar sesión
+            const RECENT_WINDOW_MS = 15 * 60 * 1000; // Solo últimos 15 min (nunca mostrar alertas antiguas al sincronizar)
 
             if (window._cadSeenFieldProcIds === null) {
                 window._cadSeenFieldProcIds = new Set();
                 fieldProcs.forEach(inc => {
                     const ms = parseClDateToMsSimple(inc.fechaIngreso);
-                    const isVeryRecent = !isNaN(ms) && (nowMs - ms) >= -60000 && (nowMs - ms) <= RECENT_WINDOW_MS;
+                    const isVeryRecent = !isNaN(ms) && (nowMs - ms) >= -120000 && (nowMs - ms) <= RECENT_WINDOW_MS;
                     if (isVeryRecent && !window._cadDismissedFieldProcIds.has(inc.folioId)) {
                         window._cadActiveFieldProcAlerts.set(inc.folioId, inc);
                     }
@@ -13692,7 +13747,10 @@
             fieldProcs.forEach(inc => {
                 if (!window._cadSeenFieldProcIds.has(inc.folioId)) {
                     window._cadSeenFieldProcIds.add(inc.folioId);
-                    if (!window._cadDismissedFieldProcIds.has(inc.folioId)) {
+                    const ms = parseClDateToMsSimple(inc.fechaIngreso);
+                    const isVeryRecent = !isNaN(ms) && (nowMs - ms) >= -120000 && (nowMs - ms) <= RECENT_WINDOW_MS;
+                    // Nunca inyectar alertas antiguas cuando llegan registros históricos desde la nube
+                    if (isVeryRecent && !window._cadDismissedFieldProcIds.has(inc.folioId)) {
                         window._cadActiveFieldProcAlerts.set(inc.folioId, inc);
                         foundNew = true;
                         const mov = inc.movilesAsignados || 'Patrullero';
