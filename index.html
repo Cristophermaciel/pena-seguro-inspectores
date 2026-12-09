@@ -3581,17 +3581,24 @@
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                             <div>
                                 <h2 class="text-lg font-bold cad-text">Procedimientos y Bitácora Unificada</h2>
-                                <p class="text-xs cad-muted">Incluye llamados 1410, alertas CCTV, despachos y procedimientos directos de Inspectores en terreno.</p>
+                                <p class="text-xs cad-muted">Incluye llamados 1410, Inspectores en terreno, Malloquito Patrullaje Virtual, CCTV, Tareas Diarias y Botón de Pánico Comercio.</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <input type="text" id="bit-filter-search" oninput="renderCencoBitacora()" class="cad-input w-56" placeholder="Buscar folio, dirección, móvil...">
                                 <select id="bit-filter-origen" onchange="renderCencoBitacora()" class="cad-input">
                                     <option value="ALL">Origen: Todos</option>
                                     <option value="LLAMADO 1410">Llamado 1410</option>
-                                    <option value="CCTV">CCTV</option>
                                     <option value="INSPECTOR TERRENO">Inspector Terreno</option>
                                     <option value="TAREA DIARIA">Tarea Diaria</option>
+                                    <option value="MALLOQUITO PATRULLAJE VIRTUAL">Malloquito Patrullaje Virtual</option>
+                                    <option value="CCTV">CCTV (Todos)</option>
+                                    <option value="MALLOQUITO CCTV">Malloquito CCTV</option>
+                                    <option value="CALLCENTER AGENDADO">Call Center Agendado</option>
+                                    <option value="BOTÓN PÁNICO COMERCIO">Botón Pánico Comercio</option>
+                                    <option value="AUTORIZACIÓN CUADRANTE CENCO">Autorización Cuadrante</option>
                                     <option value="ALERTA GPS GEOCERCA">Alerta GPS Geocerca</option>
+                                    <option value="ALERTA LPR LISTA NEGRA">Alerta LPR Lista Negra</option>
+                                    <option value="WHATSAPP VECINAL">WhatsApp Vecinal</option>
                                     <option value="EMERGENCIA">Emergencia</option>
                                 </select>
                                 <select id="bit-filter-estado" onchange="renderCencoBitacora()" class="cad-input">
@@ -4717,12 +4724,18 @@
                                         <select id="cad-rep-origen" onchange="updateCencoReportPreview()" class="cad-input w-full">
                                             <option value="ALL">Todos los Orígenes</option>
                                             <option value="LLAMADO 1410">Llamado 1410</option>
-                                            <option value="CCTV">CCTV</option>
                                             <option value="INSPECTOR TERRENO">Inspector Terreno</option>
                                             <option value="TAREA DIARIA">Tarea Diaria</option>
+                                            <option value="MALLOQUITO PATRULLAJE VIRTUAL">Malloquito Patrullaje Virtual</option>
+                                            <option value="CCTV">CCTV (Todos)</option>
+                                            <option value="MALLOQUITO CCTV">Malloquito CCTV</option>
+                                            <option value="CALLCENTER AGENDADO">Call Center Agendado</option>
+                                            <option value="BOTÓN PÁNICO COMERCIO">Botón Pánico Comercio</option>
+                                            <option value="AUTORIZACIÓN CUADRANTE CENCO">Autorización Cuadrante</option>
                                             <option value="ALERTA GPS GEOCERCA">Alerta GPS Geocerca</option>
                                             <option value="ALERTA LPR LISTA NEGRA">Alerta LPR Lista Negra</option>
                                             <option value="AVISTAMIENTO MECHERO">Avistamiento Mechero</option>
+                                            <option value="WHATSAPP VECINAL">WhatsApp Vecinal</option>
                                             <option value="EMERGENCIA">Emergencia</option>
                                         </select>
                                     </div>
@@ -10942,8 +10955,30 @@
                 return;
             }
             const warnTurn = kmRec > 450 ? '\n\n⚠️ ATENCIÓN: Recorrido superior a 450 km en un turno. Verifica el tablero.' : '';
-            const okKmEnd = confirm(`¿Estás seguro de colocar este kilometraje de término?\n\n• Móvil: ${AppState.movil}\n• Km Inicial: ${formatKm(kmInicial)} km\n• Km Término ingresado: ${formatKm(kmTermino)} km\n• Recorrido del turno: ${formatKm(kmRec)} km${warnTurn}\n\nPresiona ACEPTAR para confirmar y cerrar tu turno.`);
+            let procsTurnoInspector = 0;
+            try {
+                const normMov = typeof normalizeVehicleKey === 'function'
+                    ? normalizeVehicleKey(AppState.movil)
+                    : String(AppState.movil || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                const startTurnoMs = typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(AppState.fechaInicioTurno) : 0;
+                const allIncs = typeof getCencoIncidentsDB === 'function' ? getCencoIncidentsDB() : [];
+                procsTurnoInspector = allIncs.filter(inc => {
+                    if (!inc || String(inc.estado || '').toUpperCase() === 'DESCARTADA') return false;
+                    const movs = String(inc.movilesAsignados || '').split(/[,;/]+/).map(s => typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(s) : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase());
+                    if (!movs.includes(normMov)) return false;
+                    if (AppState.turnoId && String(inc.turnoCencoId || '').trim() === String(AppState.turnoId).trim()) return true;
+                    const incMs = typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(inc.fechaIngreso) : 0;
+                    return startTurnoMs > 0 && incMs >= (startTurnoMs - 15 * 60000);
+                }).length;
+            } catch (e) {}
+            const warnZeroProcs = (kmRec > 15 && procsTurnoInspector === 0)
+                ? `\n\n⚠️ CONTROL DE REPORTE: Registras ${formatKm(kmRec)} km recorridos y 0 procedimientos en este turno. Por protocolo CENCO, debes regularizar tus novedades preventivas en la app antes de cerrar turno.\nSi deseas volver para registrarlas, presiona CANCELAR.`
+                : '';
+            const okKmEnd = confirm(`¿Estás seguro de colocar este kilometraje de término?\n\n• Móvil: ${AppState.movil}\n• Km Inicial: ${formatKm(kmInicial)} km\n• Km Término ingresado: ${formatKm(kmTermino)} km\n• Recorrido del turno: ${formatKm(kmRec)} km\n• Procedimientos en turno: ${procsTurnoInspector}${warnTurn}${warnZeroProcs}\n\nPresiona ACEPTAR para confirmar y cerrar tu turno.`);
             if (!okKmEnd) {
+                if (kmRec > 15 && procsTurnoInspector === 0) {
+                    showToast('📋 Registra tus procedimientos o novedades preventivas antes de cerrar el turno.', 'bg-amber-600');
+                }
                 document.getElementById('km-termino')?.focus();
                 return;
             }
@@ -17542,17 +17577,28 @@
             if (!row) return;
             const kmIni = Number(row.dataset.kmInicial || 0);
             const kmTerm = Number(inputEl.value || 0);
+            const procsCount = Number(row.dataset.procsCount || 0);
             const deltaEl = row.querySelector('.cenco-close-km-delta');
             if (!deltaEl) return;
+            row.classList.remove('border-amber-400', 'bg-amber-50/70');
+            row.classList.add('border-blue-200', 'bg-white');
             if (!inputEl.value) {
-                deltaEl.innerText = 'Ingrese Km término';
+                deltaEl.innerText = 'Opcional';
                 deltaEl.className = 'cenco-close-km-delta text-[10px] font-bold text-slate-400';
             } else if (kmTerm < kmIni) {
                 deltaEl.innerText = `⚠️ Debe ser ≥ ${kmIni}`;
                 deltaEl.className = 'cenco-close-km-delta text-[10px] font-black text-red-600';
             } else {
-                deltaEl.innerText = `+${(kmTerm - kmIni).toLocaleString('es-CL')} km`;
-                deltaEl.className = 'cenco-close-km-delta text-[10px] font-black text-emerald-700';
+                const delta = kmTerm - kmIni;
+                if (delta > 15 && procsCount === 0) {
+                    deltaEl.innerText = `+${delta.toLocaleString('es-CL')} km ⚠️ 0 proc.`;
+                    deltaEl.className = 'cenco-close-km-delta text-[10px] font-black text-amber-700';
+                    row.classList.remove('border-blue-200', 'bg-white');
+                    row.classList.add('border-amber-400', 'bg-amber-50/70');
+                } else {
+                    deltaEl.innerText = `+${delta.toLocaleString('es-CL')} km`;
+                    deltaEl.className = 'cenco-close-km-delta text-[10px] font-black text-emerald-700';
+                }
             }
         }
 
@@ -17617,9 +17663,18 @@
                     vehListEl.innerHTML = `<p class="text-[11px] text-slate-500 italic py-1">No hay vehículos activos pendientes de cierre.</p>`;
                 } else {
                     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                    const normMovKey = (m) => typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(m) : String(m || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                    const procsByMovil = new Map();
+                    shiftIncidents.forEach(inc => {
+                        if (!inc || String(inc.estado || '').toUpperCase() === 'DESCARTADA') return;
+                        String(inc.movilesAsignados || '').split(/[,;/]+/).map(s => normMovKey(s)).filter(Boolean).forEach(k => {
+                            procsByMovil.set(k, (procsByMovil.get(k) || 0) + 1);
+                        });
+                    });
                     vehListEl.innerHTML = activeVehicles.map(v => {
                         const kmIni = Number(v.kmInicial || 0);
                         const isManual = v.origen === 'MANUAL_CENCO' || String(v.estadoChecklist || '').toLowerCase().includes('manual') || String(v.turnoId || '').startsWith('MAN-');
+                        const procsCount = procsByMovil.get(normMovKey(v.movil)) || 0;
                         return `
                             <div class="cenco-close-vehicle-row bg-white border border-blue-200 rounded-xl p-2.5 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
                                  data-turno-id="${esc(v.turnoId || '')}"
@@ -17627,12 +17682,14 @@
                                  data-rut="${esc(v.rut || '')}"
                                  data-cuadrante="${esc(v.cuadrante || '')}"
                                  data-rango="${esc(v.rangoHorario || activeShift.rangoHorario || 'MANANA')}"
-                                 data-km-inicial="${kmIni}">
+                                 data-km-inicial="${kmIni}"
+                                 data-procs-count="${procsCount}">
                                 <div class="sm:col-span-6 min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <span class="font-black text-[#0a2463] text-xs">${esc(v.movil)}</span>
                                         <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${esc(v.cuadrante || '-')}</span>
                                         <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${isManual ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${isManual ? 'Manual CENCO' : 'Checklist'}</span>
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${procsCount === 0 ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-800'}">${procsCount} proc.</span>
                                     </div>
                                     <p class="text-[10px] text-slate-600 truncate mt-0.5">${esc(v.rut || 'Inspector en turno')} • Km Inicio: <strong class="font-mono text-slate-800">${kmIni.toLocaleString('es-CL')}</strong></p>
                                 </div>
@@ -18033,31 +18090,57 @@
 
             const totalKmTurno = vehSummaryList.reduce((acc, r) => acc + Number(r.kmRecorridos || 0), 0);
             const totalConChecklist = vehSummaryList.filter(r => r.hizoChecklist).length;
+            const unidadesSinReporte = vehSummaryList.filter(r => Number(r.kmRecorridos || 0) > 15 && Number(r.procsCount || 0) === 0);
 
             doc.autoTable({
                 startY: curY, theme: 'striped', styles: { fontSize: 7.2, cellPadding: 1.7 },
                 headStyles: { fillColor: [15, 23, 42], textColor: 255 },
                 head: [['Móvil / Moto', 'Conductor / Inspector', 'Checklist', 'Cuad.', 'Km Ini', 'Km Fin', 'Recorrido', 'Proc. / Sectores']],
                 body: vehSummaryList.length > 0
-                    ? vehSummaryList.map(r => [
-                        r.movil,
-                        r.conductor,
-                        r.estadoChecklist,
-                        r.cuadrante,
-                        r.kmInicio ? r.kmInicio.toLocaleString('es-CL') : '-',
-                        r.kmTermino ? r.kmTermino.toLocaleString('es-CL') : '-',
-                        r.kmRecorridos ? `${r.kmRecorridos.toLocaleString('es-CL')} km` : '0 km',
-                        `${r.procsCount} proc.${r.sectores.size ? ' (' + Array.from(r.sectores).slice(0, 2).join(', ') + ')' : ''}`
-                    ])
-                    : [['-', 'Sin móviles registrados en este turno', '-', '-', '-', '-', '-', '-']]
+                    ? vehSummaryList.map(r => {
+                        const isSinReporte = Number(r.kmRecorridos || 0) > 15 && Number(r.procsCount || 0) === 0;
+                        return [
+                            r.movil,
+                            r.conductor,
+                            r.estadoChecklist,
+                            r.cuadrante,
+                            r.kmInicio ? r.kmInicio.toLocaleString('es-CL') : '-',
+                            r.kmTermino ? r.kmTermino.toLocaleString('es-CL') : '-',
+                            r.kmRecorridos ? `${r.kmRecorridos.toLocaleString('es-CL')} km` : '0 km',
+                            isSinReporte
+                                ? '0 proc. [SIN REPORTE >15 km]'
+                                : `${r.procsCount} proc.${r.sectores.size ? ' (' + Array.from(r.sectores).slice(0, 2).join(', ') + ')' : ''}`
+                        ];
+                    })
+                    : [['-', 'Sin móviles registrados en este turno', '-', '-', '-', '-', '-', '-']],
+                didParseCell: function (data) {
+                    if (data.section === 'body' && vehSummaryList[data.row.index]) {
+                        const r = vehSummaryList[data.row.index];
+                        if (Number(r.kmRecorridos || 0) > 15 && Number(r.procsCount || 0) === 0 && (data.column.index === 6 || data.column.index === 7)) {
+                            data.cell.styles.fillColor = [254, 243, 199];
+                            data.cell.styles.textColor = [180, 83, 9];
+                            data.cell.styles.fontStyle = 'bold';
+                        }
+                    }
+                }
             });
 
-            // Nota transparencia checklist + total km
+            // Nota transparencia checklist + total km + alerta de control de reporte
             let yAfterVeh = doc.lastAutoTable.finalY + 4;
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8);
             doc.setTextColor(15, 23, 42);
             doc.text(`Transparencia Flota: ${totalConChecklist} de ${vehSummaryList.length} unidad(es) con Checklist App realizado  |  Recorrido Total del Turno: ${totalKmTurno.toLocaleString('es-CL')} km`, 14, yAfterVeh);
+            if (unidadesSinReporte.length > 0) {
+                yAfterVeh += 4.2;
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.6);
+                doc.setTextColor(180, 83, 9);
+                const listaSinRep = unidadesSinReporte.map(u => `${u.movil} (${u.kmRecorridos} km)`).join(', ');
+                const alertLines = doc.splitTextToSize(`ALERTA CONTROL DE REPORTE: ${unidadesSinReporte.length} unidad(es) registran > 15 km recorridos con 0 procedimientos en app: ${listaSinRep}. Regularizar novedades preventivas con Jefatura CENCO.`, 182);
+                doc.text(alertLines, 14, yAfterVeh);
+                yAfterVeh += (alertLines.length - 1) * 3.5;
+            }
 
             // Gráfico de recorrido por móvil si hay km > 0
             const kmEntries = vehSummaryList
@@ -19503,14 +19586,19 @@
                         rangoHorario: row.dataset.rango || 'MANANA',
                         kmInicial: kmIni,
                         kmTermino: hasKmTerm ? kmTerm : '',
-                        kmRecorridos: hasKmTerm ? Math.max(0, kmTerm - kmIni) : 0
+                        kmRecorridos: hasKmTerm ? Math.max(0, kmTerm - kmIni) : 0,
+                        procsCount: Number(row.dataset.procsCount || 0)
                     });
                 }
 
                 const conKm = vehiculosCierre.filter(v => v.kmTermino !== '');
+                const sinReporteCierre = conKm.filter(v => v.kmRecorridos > 15 && Number(v.procsCount || 0) === 0);
                 if (conKm.length > 0) {
-                    const resumenKm = conKm.map(v => `• ${v.movil}: ${formatKm(v.kmInicial)} → ${formatKm(v.kmTermino)} km (+${formatKm(v.kmRecorridos)} km)`).join('\n');
-                    const okVehKm = confirm(`¿Estás seguro de colocar estos kilometrajes de término?\n\n${resumenKm}\n\nPresiona ACEPTAR para confirmar, cerrar el turno y salir al inicio de sesión.`);
+                    const resumenKm = conKm.map(v => `• ${v.movil}: ${formatKm(v.kmInicial)} → ${formatKm(v.kmTermino)} km (+${formatKm(v.kmRecorridos)} km | ${v.procsCount} proc.)`).join('\n');
+                    const warnSinRep = sinReporteCierre.length > 0
+                        ? `\n\n⚠️ CONTROL DE REPORTE (>15 km y 0 proc.):\n${sinReporteCierre.map(v => `• ${v.movil} (+${formatKm(v.kmRecorridos)} km, 0 proc.)`).join('\n')}\nSolicita a estas unidades regularizar sus novedades en la app antes de cerrar, o presiona ACEPTAR para emitir el acta con esta observación.`
+                        : '';
+                    const okVehKm = confirm(`¿Estás seguro de colocar estos kilometrajes de término?\n\n${resumenKm}${warnSinRep}\n\nPresiona ACEPTAR para confirmar, cerrar el turno y salir al inicio de sesión.`);
                     if (!okVehKm) return;
                 }
 
