@@ -327,8 +327,8 @@
                     <label id="reg-geo-status" class="block text-[10px] font-bold uppercase text-cyan-300">Al escribir tu dirección se calculan automáticamente las coordenadas reales (o toca el mapa):</label>
                     <div id="reg-picker-map" class="w-full h-44 rounded-xl overflow-hidden border border-slate-700"></div>
                     <div class="grid grid-cols-2 gap-2">
-                        <input type="text" id="reg-lat" required placeholder="Latitud *" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-[11px]">
-                        <input type="text" id="reg-lng" required placeholder="Longitud *" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-[11px]">
+                        <input type="text" id="reg-lat" placeholder="Latitud" value="-33.606300" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-[11px]">
+                        <input type="text" id="reg-lng" placeholder="Longitud" value="-70.876800" class="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-[11px]">
                     </div>
                 </div>
                 <div>
@@ -812,6 +812,10 @@
                     setCoords({ lat: -33.6063, lng: -70.8768 });
                     State.regMap.on('click', (ev) => { State.regPin.setLatLng(ev.latlng); setCoords(ev.latlng); });
                     State.regPin.on('dragend', () => setCoords(State.regPin.getLatLng()));
+                } else if (State.regMap) {
+                    if (!document.getElementById('reg-lat').value.trim()) document.getElementById('reg-lat').value = '-33.606300';
+                    if (!document.getElementById('reg-lng').value.trim()) document.getElementById('reg-lng').value = '-70.876800';
+                    State.regMap.invalidateSize();
                 }
                 if (State.regMap) State.regMap.invalidateSize();
             }, 80);
@@ -893,25 +897,34 @@
                 if (isDefaultCenter) {
                     await geocodeComercioRegAddress(true);
                 }
-                const fotoInput = document.getElementById('reg-foto');
-                const fotoFiles = fotoInput?.files ? Array.from(fotoInput.files).slice(0, 8) : [];
-                const fotosB64 = [];
-                for (let i = 0; i < fotoFiles.length; i++) {
-                    const b64 = await compressFileToBase64(fotoFiles[i]);
-                    if (b64) fotosB64.push(b64);
+                const finalLat = document.getElementById('reg-lat').value.trim() || '-33.606300';
+                const finalLng = document.getElementById('reg-lng').value.trim() || '-70.876800';
+                const rawTel = document.getElementById('reg-telefono').value.trim();
+                const telDigits = rawTel.replace(/\D/g, '');
+                if (telDigits.length < 8) {
+                    showToast('⚠️ Ingresa un número de teléfono válido (mínimo 8 dígitos).', 'bg-red-700');
+                    document.getElementById('reg-telefono')?.focus();
+                    return;
                 }
-                const fotoB64 = fotosB64[0] || '';
+                const normTel = (telDigits.length >= 9 && telDigits.slice(-9).startsWith('9')) ? `+56${telDigits.slice(-9)}` : rawTel.replace(/\s+/g, '');
+
+                const fotoInput = document.getElementById('reg-foto');
+                const fotoFiles = fotoInput?.files ? Array.from(fotoInput.files).slice(0, 1) : [];
+                let fotoB64 = '';
+                if (fotoFiles[0]) {
+                    try { fotoB64 = await compressFileToBase64(fotoFiles[0]); } catch (ignoreF) { fotoB64 = ''; }
+                }
                 const res = await apiPost({
                     action: 'COMERCIO_SAVE_LOCAL',
                     selfRegister: true,
                     nombreLocal: document.getElementById('reg-nombre-local').value.trim(),
                     dueno: document.getElementById('reg-dueno').value.trim(),
                     rut: document.getElementById('reg-rut').value.trim(),
-                    telefono: document.getElementById('reg-telefono').value.trim(),
+                    telefono: normTel,
                     direccion: document.getElementById('reg-direccion').value.trim(),
                     cuadrante: document.getElementById('reg-cuadrante').value,
-                    lat: document.getElementById('reg-lat').value.trim(),
-                    lng: document.getElementById('reg-lng').value.trim(),
+                    lat: finalLat,
+                    lng: finalLng,
                     fotoLocalBase64: fotoB64
                 });
                 if (!res || !res.ok) {
@@ -923,7 +936,7 @@
                 setLoginStatus('<strong>✓ Solicitud enviada correctamente.</strong> Tu local quedó en revisión para ser autorizado por Administración.', 'ok');
                 showToast('✓ Solicitud enviada a Administración', 'bg-emerald-600');
             } catch (err) {
-                showToast('Error de conexión al enviar solicitud.', 'bg-red-700');
+                showToast(`⚠️ ${err?.message || 'Error de conexión al enviar solicitud.'}`, 'bg-red-700');
             } finally {
                 if (btn) { btn.disabled = false; btn.innerText = 'ENVIAR SOLICITUD DE AUTORIZACIÓN'; }
             }

@@ -3764,20 +3764,31 @@ function apiHandleAction(payload) {
       const nombreLocal = String(payload.nombreLocal || "").trim();
       const dueno = String(payload.dueno || "").trim();
       const rut = String(payload.rut || "").trim();
-      const telefono = String(payload.telefono || "").trim();
+      const rawTel = String(payload.telefono || "").trim();
+      const telNorm = normalizePhoneGs(rawTel);
+      if (!nombreLocal || !dueno || !telNorm || telNorm.length < 8) {
+        return { ok: false, error: "Faltan datos obligatorios: Nombre del Local, Dueño y Teléfono válido (mínimo 8 dígitos)." };
+      }
+      // Normalizar teléfono sin espacios para evitar que Google Sheets lo interprete como fórmula (#ERROR!)
+      const telefono = (telNorm.length === 9 && telNorm.charAt(0) === "9")
+        ? ("+56" + telNorm)
+        : rawTel.replace(/\s+/g, "");
       const direccion = String(payload.direccion || "").trim();
-      const cuadrante = String(payload.cuadrante || "252A").trim();
-      const lat = String(payload.lat || "").trim();
-      const lng = String(payload.lng || "").trim();
+      const cuadrante = String(payload.cuadrante || "252A").trim() || "252A";
+      const lat = String(payload.lat || "").trim() || "-33.606300";
+      const lng = String(payload.lng || "").trim() || "-70.876800";
       const wazeUrl = (lat && lng)
         ? ("https://waze.com/ul?ll=" + encodeURIComponent(lat + "," + lng) + "&navigate=yes")
         : String(payload.wazeUrl || "").trim();
 
       let fotoUrl = String(payload.fotoLocal || "").trim();
       if (payload.fotoLocalBase64 && String(payload.fotoLocalBase64).indexOf("data:") === 0) {
-        fotoUrl = guardarFotoEnDrive(payload.fotoLocalBase64, id + "_Local_" + Date.now() + ".jpg");
+        const uploaded = guardarFotoEnDrive(payload.fotoLocalBase64, id + "_Local_" + Date.now() + ".jpg");
+        if (uploaded && String(uploaded).indexOf("http") === 0) {
+          fotoUrl = uploaded;
+        }
       }
-      if (!fotoUrl) fotoUrl = "Sin foto";
+      if (!fotoUrl || fotoUrl.indexOf("Error al guardar foto") === 0) fotoUrl = "Sin foto";
 
       const isSelfReg = Boolean(payload.selfRegister);
       const estado = isSelfReg ? "PENDIENTE" : (String(payload.estado || "AUTORIZADO").trim().toUpperCase());
@@ -3794,14 +3805,20 @@ function apiHandleAction(payload) {
       let foundRow = -1;
       if (shCL.getLastRow() > 1) {
         const rows = shCL.getRange(2, 1, shCL.getLastRow() - 1, 6).getDisplayValues();
-        const telNorm = normalizePhoneGs(telefono);
         for (let i = 0; i < rows.length; i++) {
-          if (String(rows[i][0] || "").trim().toUpperCase() === id.toUpperCase()) {
+          const rowId = String(rows[i][0] || "").trim().toUpperCase();
+          if (rowId === id.toUpperCase()) {
             foundRow = i + 2;
             break;
           }
-          if (isSelfReg && telNorm && normalizePhoneGs(rows[i][5]) === telNorm) {
-            return { ok: false, error: "Este número de teléfono ya está registrado. Contacta al Administrador." };
+          if (telNorm && normalizePhoneGs(rows[i][5]) === telNorm) {
+            const existingName = String(rows[i][2] || "otro local").trim();
+            return {
+              ok: false,
+              error: isSelfReg
+                ? "Este número de teléfono ya está registrado (" + existingName + "). Contacta al Administrador."
+                : "El teléfono " + telefono + " ya está registrado en '" + existingName + "' (" + rowId + "). Edita ese local o usa otro número."
+            };
           }
         }
       }
@@ -3837,7 +3854,7 @@ function apiHandleAction(payload) {
       }
       try { SpreadsheetApp.flush(); } catch (ignoreFl) {}
       invalidateBootstrapCache();
-      return { ok: true, action: action, id: id, fotoLocal: fotoUrl, wazeUrl: wazeUrl, estado: estado };
+      return { ok: true, action: action, id: id, telefono: telefono, lat: lat, lng: lng, fotoLocal: fotoUrl, wazeUrl: wazeUrl, estado: estado };
     }
 
     if (action === "COMERCIO_TOGGLE_ESTADO") {
