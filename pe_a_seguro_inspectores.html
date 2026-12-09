@@ -2303,7 +2303,7 @@
                                 <div class="grid grid-cols-2 gap-2">
                                     <div>
                                         <label class="block font-bold text-slate-700 mb-1">Tipo</label>
-                                        <select id="adm-fleet-tipo" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                                        <select id="adm-fleet-tipo" onchange="toggleAdminFleetUreaField()" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
                                             <option value="Móvil">Móvil (10.000 km)</option>
                                             <option value="Camioneta">Camioneta (10.000 km)</option>
                                             <option value="Motocicleta">Motocicleta (Aceite 3.000 km)</option>
@@ -2335,6 +2335,33 @@
                                     <div>
                                         <label class="block font-bold text-slate-700 mb-1">Km Últ. Mantención</label>
                                         <input type="number" id="adm-fleet-km-ultima" min="0" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono" placeholder="Ej: 40000">
+                                    </div>
+                                </div>
+                                <div id="adm-fleet-urea-wrap" class="hidden pt-1 border-t border-amber-100 bg-amber-50/60 p-2.5 rounded-xl">
+                                    <label class="block font-bold text-amber-900 mb-1"><i class="fa-solid fa-flask text-amber-600 mr-1"></i>Km para Cambio de Urea (Solo Camioneta)</label>
+                                    <input type="number" id="adm-fleet-km-urea" min="0" class="w-full p-2 rounded-lg border border-amber-300 bg-white font-mono font-bold text-slate-900" placeholder="Ej: 55000 o km restantes">
+                                </div>
+                                <div class="pt-2 border-t border-slate-200 space-y-2">
+                                    <p class="text-[11px] font-extrabold text-[#1e3a8a] uppercase tracking-wide flex items-center gap-1">
+                                        <i class="fa-solid fa-calendar-check text-blue-600"></i> Caducidad de Documentos del Vehículo
+                                    </p>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Permiso de Circulación</label>
+                                            <input type="date" id="adm-fleet-doc-permiso" class="w-full p-2 rounded-lg border border-slate-300 text-[11px] font-semibold bg-white">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Homologación</label>
+                                            <input type="date" id="adm-fleet-doc-homologacion" class="w-full p-2 rounded-lg border border-slate-300 text-[11px] font-semibold bg-white">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Seguro Obligatorio (SOAP)</label>
+                                            <input type="date" id="adm-fleet-doc-soap" class="w-full p-2 rounded-lg border border-slate-300 text-[11px] font-semibold bg-white">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Revisión Técnica</label>
+                                            <input type="date" id="adm-fleet-doc-revtech" class="w-full p-2 rounded-lg border border-slate-300 text-[11px] font-semibold bg-white">
+                                        </div>
                                     </div>
                                 </div>
                                 <button type="submit" class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-extrabold py-3 rounded-xl shadow flex items-center justify-center gap-1.5">
@@ -6022,6 +6049,8 @@
             moto_doc_padron: { label: 'Padrón del vehículo', categoria: 'DOCUMENTACION', prioridad: 'ALTA', accionAtrasada: 'Renovar Padrón de motocicleta', accionNoPorta: 'Reponer copia de Padrón en moto' },
             auto_doc_permiso: { label: 'Permiso de Circulación', categoria: 'DOCUMENTACION', prioridad: 'CRITICA', accionAtrasada: 'Renovar Permiso de Circulación vencido', accionNoPorta: 'Reponer Permiso de Circulación en móvil' },
             moto_doc_permiso: { label: 'Permiso de Circulación', categoria: 'DOCUMENTACION', prioridad: 'CRITICA', accionAtrasada: 'Renovar Permiso de Circulación vencido', accionNoPorta: 'Reponer Permiso de Circulación en moto' },
+            auto_doc_homologacion: { label: 'Homologación', categoria: 'DOCUMENTACION', prioridad: 'CRITICA', accionAtrasada: 'Renovar Certificado de Homologación vencido', accionNoPorta: 'Reponer Certificado de Homologación en vehículo' },
+            moto_doc_homologacion: { label: 'Homologación', categoria: 'DOCUMENTACION', prioridad: 'CRITICA', accionAtrasada: 'Renovar Certificado de Homologación vencido', accionNoPorta: 'Reponer Certificado de Homologación en moto' },
             auto_doc_revtech: { label: 'Revisión Técnica', categoria: 'DOCUMENTACION', prioridad: 'CRITICA', accionAtrasada: 'Gestionar Revisión Técnica vencida (urgente)', accionNoPorta: 'Reponer certificado de Revisión Técnica' },
             moto_doc_revtech: { label: 'Revisión Técnica', categoria: 'DOCUMENTACION', prioridad: 'CRITICA', accionAtrasada: 'Gestionar Revisión Técnica vencida (urgente)', accionNoPorta: 'Reponer certificado de Revisión Técnica' },
             auto_doc_soap: { label: 'Seguro Obligatorio (SOAP)', categoria: 'DOCUMENTACION', prioridad: 'CRITICA', accionAtrasada: 'Renovar Seguro Obligatorio SOAP vencido', accionNoPorta: 'Reponer póliza SOAP en móvil' },
@@ -6037,7 +6066,10 @@
             auto_flu_frenos: { label: 'Líquido de frenos', categoria: 'FLUIDOS', prioridad: 'CRITICA', accion: 'Revisar fuga y rellenar líquido de frenos' },
             moto_niv_frenos: { label: 'Líquido de frenos', categoria: 'FLUIDOS', prioridad: 'CRITICA', accion: 'Revisar y rellenar líquido de frenos en moto' },
             auto_flu_refrigerante: { label: 'Refrigerante / Agua de motor', categoria: 'FLUIDOS', prioridad: 'ALTA', accion: 'Rellenar refrigerante y revisar temperatura' },
-            auto_flu_plumillas: { label: 'Limpiaparabrisas, Plumillas y Sapito', categoria: 'FLUIDOS', prioridad: 'MEDIA', accion: 'Cambiar plumillas o rellenar agua limpiaparabrisas' },
+            auto_flu_plumillas: { label: 'Limpiaparabrisas', categoria: 'FLUIDOS', prioridad: 'MEDIA', accion: 'Revisar o reemplazar limpiaparabrisas' },
+            auto_ele_bateria: { label: 'Batería', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Revisar o reemplazar batería del vehículo' },
+            auto_ele_arranque: { label: 'Arranque / Encendido', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Revisar motor de arranque / sistema de encendido' },
+            auto_ele_testigos: { label: 'Testigos en Tablero', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Diagnóstico escáner por testigo encendido en tablero' },
             auto_mec_tablero: { label: 'Batería, Arranque y Testigos en Tablero', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Diagnóstico escáner / revisión batería y testigos tablero' },
 
             // Luces y Sistema Eléctrico
@@ -6050,12 +6082,18 @@
             auto_ele_baliza: { label: 'Baliza LED destelladora', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Reparar o reemplazar baliza LED de emergencia' },
             moto_ele_baliza: { label: 'Baliza LED de motocicleta', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Reparar o reemplazar baliza LED de moto' },
             auto_ele_sirena: { label: 'Sirena y perifoneo / megáfono', categoria: 'LUCES_ELECTRICO', prioridad: 'ALTA', accion: 'Revisar sirena / módulo de perifoneo' },
-            moto_ele_sirena: { label: 'Sirena y Claxon / Bocina', categoria: 'LUCES_ELECTRICO', prioridad: 'ALTA', accion: 'Reparar sirena / bocina de moto' },
+            moto_ele_sirena: { label: 'Sirena (Moto)', categoria: 'LUCES_ELECTRICO', prioridad: 'ALTA', accion: 'Reparar sirena de moto' },
+            moto_ele_bocina: { label: 'Bocina / Claxon (Moto)', categoria: 'LUCES_ELECTRICO', prioridad: 'ALTA', accion: 'Reparar bocina / claxon de moto' },
             auto_ele_radio: { label: 'Radio comunicador base / móvil y antena', categoria: 'LUCES_ELECTRICO', prioridad: 'ALTA', accion: 'Revisar o reemplazar radio comunicador 1410' },
             moto_ele_radio: { label: 'Radio Handie / Comunicador', categoria: 'LUCES_ELECTRICO', prioridad: 'ALTA', accion: 'Revisar o reponer radio portátil / batería' },
+            auto_ele_bocina: { label: 'Bocina', categoria: 'LUCES_ELECTRICO', prioridad: 'MEDIA', accion: 'Reparar o reemplazar bocina' },
+            auto_ele_alzavidrios: { label: 'Alzavidrios', categoria: 'LUCES_ELECTRICO', prioridad: 'MEDIA', accion: 'Reparar motor o comando de alzavidrios' },
+            auto_ele_cierre_central: { label: 'Cierre Centralizado', categoria: 'LUCES_ELECTRICO', prioridad: 'MEDIA', accion: 'Reparar cierre centralizado de puertas' },
             auto_ele_bocina_vidrios: { label: 'Bocina, Alzavidrios y Cierre Centralizado', categoria: 'LUCES_ELECTRICO', prioridad: 'MEDIA', accion: 'Reparar bocina, motor alzavidrios o cierre centralizado' },
             auto_ele_clima: { label: 'Aire Acondicionado / Calefacción / Desempañador', categoria: 'LUCES_ELECTRICO', prioridad: 'MEDIA', accion: 'Revisar sistema de climatización y desempañador' },
-            moto_ele_bateria: { label: 'Batería, Encendido Eléctrico y Tablero (Moto)', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Revisar batería, motor de partida o tablero de moto' },
+            moto_ele_bateria: { label: 'Batería (Moto)', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Revisar o reemplazar batería de moto' },
+            moto_ele_arranque: { label: 'Arranque / Encendido Eléctrico (Moto)', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Revisar motor de partida / encendido de moto' },
+            moto_ele_testigos: { label: 'Testigos y Tablero / Velocímetro (Moto)', categoria: 'LUCES_ELECTRICO', prioridad: 'CRITICA', accion: 'Revisar testigos en tablero / velocímetro de moto' },
 
             // Neumáticos y Mecánica
             auto_neu_delanteros: { label: 'Neumáticos delanteros', categoria: 'MECANICA_NEUMATICOS', prioridad: 'CRITICA', accion: 'Cambio o reparación de neumáticos delanteros' },
@@ -6079,8 +6117,6 @@
             // Equipamiento y Seguridad
             auto_seg_extintor: { label: 'Extintor de incendios', categoria: 'EQUIPAMIENTO', prioridad: 'ALTA', accion: 'Recargar o reemplazar extintor vencido/descargado' },
             moto_seg_extintor: { label: 'Extintor de incendios', categoria: 'EQUIPAMIENTO', prioridad: 'ALTA', accion: 'Recargar o reponer extintor' },
-            auto_seg_botiquin: { label: 'Botiquín de primeros auxilios', categoria: 'EQUIPAMIENTO', prioridad: 'MEDIA', accion: 'Reponer insumos faltantes del botiquín' },
-            moto_seg_botiquin: { label: 'Botiquín de primeros auxilios', categoria: 'EQUIPAMIENTO', prioridad: 'MEDIA', accion: 'Reponer insumos faltantes del botiquín' },
             auto_seg_conos: { label: 'Conos de seguridad', categoria: 'EQUIPAMIENTO', prioridad: 'MEDIA', accion: 'Reponer conos de seguridad faltantes (dotación 4 conos)' },
             moto_seg_conos: { label: 'Conos de seguridad', categoria: 'EQUIPAMIENTO', prioridad: 'MEDIA', accion: 'Reponer conos de seguridad faltantes' },
             auto_seg_triangulos: { label: 'Triángulo de seguridad', categoria: 'EQUIPAMIENTO', prioridad: 'MEDIA', accion: 'Reponer triángulo reflectante de seguridad' },
@@ -6212,17 +6248,46 @@
             if (val === '1/2') {
                 return 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-amber-50 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-600 peer-checked:shadow-sm';
             }
+            if (val === '3/4') {
+                return 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-sky-50 peer-checked:bg-sky-600 peer-checked:text-white peer-checked:border-sky-700 peer-checked:shadow-sm';
+            }
             return 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-emerald-50 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-700 peer-checked:shadow-sm';
+        }
+
+        function formatVehicleDocExpiryBadge(isoDateStr, compact = false) {
+            const raw = String(isoDateStr || '').trim();
+            if (!raw) return compact ? '' : '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-semibold">Sin fecha reg.</span>';
+            const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            const dt = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59) : new Date(raw);
+            if (isNaN(dt.getTime())) return '';
+            const labelFecha = m ? `${m[3]}-${m[2]}-${m[1]}` : raw.slice(0, 10);
+            const diffDays = Math.ceil((dt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+            if (diffDays < 0) {
+                return `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 text-[9px] font-black">VENCIDO ${labelFecha}</span>`;
+            }
+            if (diffDays <= 30) {
+                return `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-black">Vence ${labelFecha} (${diffDays}d)</span>`;
+            }
+            return `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold">Vence ${labelFecha}</span>`;
         }
 
         function generateChecklist() {
             const movLower = (AppState.movil || '').toLowerCase();
-            const isMoto = movLower.includes('moto') || movLower.includes('tango');
+            const fleetUnit = (typeof getFleetDB === 'function' ? getFleetDB() : []).find(u =>
+                String(u?.nombre || '').trim().toLowerCase() === movLower.trim()
+            ) || null;
+            const tipoLower = String(fleetUnit?.tipo || '').toLowerCase();
+            const isMoto = tipoLower.includes('moto') || movLower.includes('moto') || movLower.includes('tango');
+            const isCamioneta = !isMoto && (tipoLower.includes('camioneta') || movLower.includes('camioneta') || movLower.includes('vigus') || movLower.includes('jmc') || movLower.includes('pickup'));
+            const vehicleTypeLabel = isMoto ? 'Motocicleta' : (isCamioneta ? 'Camioneta' : 'Móvil');
+
             const displayEl = document.getElementById('checklist-vehiculo-display');
-            if(displayEl) displayEl.innerText = `${AppState.movil} • Cuadrante ${AppState.cuadrante}`;
+            if(displayEl) displayEl.innerText = `${AppState.movil} (${vehicleTypeLabel}) • Cuadrante ${AppState.cuadrante}`;
             
             const iconEl = document.getElementById('checklist-icon');
-            if(iconEl) iconEl.className = isMoto ? "fa-solid fa-motorcycle text-xl text-amber-300" : "fa-solid fa-car-side text-xl text-amber-300";
+            if(iconEl) iconEl.className = isMoto
+                ? "fa-solid fa-motorcycle text-xl text-amber-300"
+                : (isCamioneta ? "fa-solid fa-truck-pickup text-xl text-amber-300" : "fa-solid fa-car-side text-xl text-amber-300");
 
             clearPhotoSlot('chk-general');
             clearPhotoSlot('chk-defect');
@@ -6235,53 +6300,63 @@
             window.ChecklistItemPhotos = {};
             
             let categories = [];
+            const docBadges = {
+                permiso: formatVehicleDocExpiryBadge(fleetUnit?.docPermisoVenc),
+                homologacion: formatVehicleDocExpiryBadge(fleetUnit?.docHomologacionVenc),
+                soap: formatVehicleDocExpiryBadge(fleetUnit?.docSoapVenc),
+                revtech: formatVehicleDocExpiryBadge(fleetUnit?.docRevTecnicaVenc)
+            };
             
             if (isMoto) {
-                // CHECKLIST PARA MOTORISTAS (TANGO)
+                // 1. CHECKLIST EXCLUSIVO PARA MOTOCICLETAS (TANGO)
                 categories = [
                     {
-                        title: "1. Documentación del Vehículo",
+                        title: "1. Documentación de Motocicleta",
                         icon: "fa-file-contract",
                         defaultOptions: ["Al día", "Atrasada", "No porta"],
                         items: [
                             { id: "moto_doc_padron", label: "Padrón del vehículo", noDetail: true },
-                            { id: "moto_doc_permiso", label: "Permiso de Circulación", noDetail: true },
-                            { id: "moto_doc_revtech", label: "Revisión Técnica", noDetail: true },
-                            { id: "moto_doc_soap", label: "Seguro Obligatorio (SOAP)", noDetail: true },
+                            { id: "moto_doc_permiso", label: "Permiso de Circulación", docBadge: docBadges.permiso, noDetail: true },
+                            { id: "moto_doc_homologacion", label: "Homologación", docBadge: docBadges.homologacion, noDetail: true },
+                            { id: "moto_doc_soap", label: "Seguro Obligatorio (SOAP)", docBadge: docBadges.soap, noDetail: true },
+                            { id: "moto_doc_revtech", label: "Revisión Técnica", docBadge: docBadges.revtech, noDetail: true },
                             { id: "moto_doc_patente", label: "Placa Patente y soporte trasero", options: ["Bueno", "Malo"] }
                         ]
                     },
                     {
-                        title: "2. Niveles de Fluido",
+                        title: "2. Niveles de Fluido (Motocicleta)",
                         icon: "fa-oil-can",
-                        defaultOptions: ["1/4", "1/2", "Full"],
+                        defaultOptions: ["1/4", "1/2", "3/4", "Full"],
                         items: [
                             { id: "moto_niv_combustible", label: "Nivel de Combustible" },
-                            { id: "moto_niv_aceite", label: "Nivel de Aceite de motor" },
-                            { id: "moto_niv_frenos", label: "Líquido de frenos (Delantero y Trasero)" }
+                            { id: "moto_niv_aceite", label: "Nivel de Aceite de motor", options: ["Bueno", "Malo"] },
+                            { id: "moto_niv_frenos", label: "Líquido de frenos (Delantero y Trasero)", options: ["Bueno", "Malo"] }
                         ]
                     },
                     {
-                        title: "3. Sistema Eléctrico, Luces y Emergencia",
+                        title: "3. Sistema Eléctrico, Batería, Arranque y Testigos",
                         icon: "fa-bolt",
                         defaultOptions: ["Bueno", "Malo"],
                         items: [
+                            { id: "moto_ele_bateria", label: "Batería" },
+                            { id: "moto_ele_arranque", label: "Arranque / Encendido Eléctrico" },
+                            { id: "moto_ele_testigos", label: "Testigos y Tablero / Velocímetro" },
+                            { id: "moto_ele_bocina", label: "Bocina / Claxon" },
                             { id: "moto_ele_luces", label: "Luz delantera (Alta y Baja)" },
                             { id: "moto_ele_freno", label: "Luz trasera y luz de freno" },
                             { id: "moto_ele_guinos", label: "Guiños / Intermitentes (Del./Tras. — Izq./Der.)" },
                             { id: "moto_ele_baliza", label: "Baliza destelladora LED de motocicleta", options: ["Bueno", "Malo"], noDetail: true },
-                            { id: "moto_ele_sirena", label: "Sirena y Claxon / Bocina", options: ["Bueno", "Malo", "Roto"], noDetail: true },
-                            { id: "moto_ele_radio", label: "Radio Handie / Comunicador portable", options: ["Bueno", "Malo", "Desconfigurado"], noDetail: true },
-                            { id: "moto_ele_bateria", label: "Batería, Encendido Eléctrico y Tablero / Velocímetro" }
+                            { id: "moto_ele_sirena", label: "Sirena", options: ["Bueno", "Malo", "Roto"], noDetail: true },
+                            { id: "moto_ele_radio", label: "Radio Handie / Comunicador portable", options: ["Bueno", "Malo", "Desconfigurado"], noDetail: true }
                         ]
                     },
                     {
-                        title: "4. Neumáticos, Frenos, Suspensión y Mecánica",
+                        title: "4. Neumáticos, Frenos, Suspensión y Mecánica (Motocicleta)",
                         icon: "fa-circle-dot",
                         defaultOptions: ["Bueno", "Malo"],
                         items: [
-                            { id: "moto_neu_delantero", label: "Neumático delantero (Presión, dibujo, llanta y rayos)" },
-                            { id: "moto_neu_trasero", label: "Neumático trasero (Presión, dibujo, llanta y rayos)" },
+                            { id: "moto_neu_delantero", label: "Estado Neumático delantero (Especificar detalle y foto solo si es Malo)" },
+                            { id: "moto_neu_trasero", label: "Estado Neumático trasero (Especificar detalle y foto solo si es Malo)" },
                             { id: "moto_fre_delantero", label: "Sistema Freno delantero (Manillar, disco y pastillas)" },
                             { id: "moto_fre_trasero", label: "Sistema Freno trasero (Pedal, balatas / disco)" },
                             { id: "moto_trans_cadena", label: "Cadena, piñón, corona y transmisión" },
@@ -6292,57 +6367,63 @@
                         ]
                     }
                 ];
-            } else {
-                // CHECKLIST PARA MÓVILES Y CAMIONETAS
+            } else if (isCamioneta) {
+                // 2. CHECKLIST EXCLUSIVO PARA CAMIONETAS (INCLUYE KM CAMBIO DE UREA Y TRACCIÓN 4x4)
                 categories = [
                     {
-                        title: "1. Documentación y Patentes del Vehículo",
+                        title: "1. Documentación y Patentes (Camioneta)",
                         icon: "fa-file-lines",
                         defaultOptions: ["Al día", "Atrasada", "No porta"],
                         items: [
                             { id: "auto_doc_padron", label: "Padrón del vehículo", noDetail: true },
-                            { id: "auto_doc_permiso", label: "Permiso de Circulación", noDetail: true },
-                            { id: "auto_doc_revtech", label: "Revisión Técnica y Gases", noDetail: true },
-                            { id: "auto_doc_soap", label: "Seguro Obligatorio (SOAP)", noDetail: true },
+                            { id: "auto_doc_permiso", label: "Permiso de Circulación", docBadge: docBadges.permiso, noDetail: true },
+                            { id: "auto_doc_homologacion", label: "Homologación", docBadge: docBadges.homologacion, noDetail: true },
+                            { id: "auto_doc_soap", label: "Seguro Obligatorio (SOAP)", docBadge: docBadges.soap, noDetail: true },
+                            { id: "auto_doc_revtech", label: "Revisión Técnica y Gases", docBadge: docBadges.revtech, noDetail: true },
                             { id: "auto_doc_patentes", label: "Placas Patentes (Del./Tras.) y Tarjeta Combustible", options: ["Bueno", "Malo"] }
                         ]
                     },
                     {
-                        title: "2. Niveles de Fluido, Batería y Tablero",
+                        title: "2. Niveles de Fluido y Urea (Camioneta)",
                         icon: "fa-droplet",
-                        defaultOptions: ["1/4", "1/2", "Full"],
+                        defaultOptions: ["Bueno", "Malo"],
                         items: [
-                            { id: "auto_flu_combustible", label: "Nivel de Combustible" },
-                            { id: "auto_flu_aceite", label: "Aceite de motor" },
-                            { id: "auto_flu_frenos", label: "Líquido de frenos" },
-                            { id: "auto_flu_refrigerante", label: "Refrigerante / Agua de motor" },
-                            { id: "auto_flu_plumillas", label: "Limpiaparabrisas, Plumillas y Sapito", options: ["Bueno", "Malo"] },
-                            { id: "auto_mec_tablero", label: "Batería, Arranque y Testigos en Tablero", options: ["Bueno", "Malo"] }
+                            { id: "auto_flu_combustible", label: "Nivel de Combustible", options: ["1/4", "1/2", "3/4", "Full"] },
+                            { id: "camioneta_km_urea", label: "Kilometraje para Cambio de Urea (AdBlue)", inputType: "urea_km", initialValue: fleetUnit?.kmCambioUrea ?? "" },
+                            { id: "auto_flu_aceite", label: "Aceite de motor", options: ["1/4", "1/2", "3/4", "Full"] },
+                            { id: "auto_flu_frenos", label: "Líquido de frenos", options: ["1/4", "1/2", "3/4", "Full"] },
+                            { id: "auto_flu_refrigerante", label: "Refrigerante / Agua de motor", options: ["1/4", "1/2", "3/4", "Full"] },
+                            { id: "auto_flu_plumillas", label: "Limpiaparabrisas", options: ["Bueno", "Malo"], noDetail: true }
                         ]
                     },
                     {
-                        title: "3. Sistema Eléctrico, Luces y Emergencia",
+                        title: "3. Batería, Arranque, Testigos y Sistema Eléctrico",
                         icon: "fa-lightbulb",
                         defaultOptions: ["Bueno", "Malo"],
                         items: [
+                            { id: "auto_ele_bateria", label: "Batería" },
+                            { id: "auto_ele_arranque", label: "Arranque / Encendido" },
+                            { id: "auto_ele_testigos", label: "Testigos en Tablero" },
+                            { id: "auto_ele_bocina", label: "Bocina" },
+                            { id: "auto_ele_alzavidrios", label: "Alzavidrios" },
+                            { id: "auto_ele_cierre_central", label: "Cierre Centralizado" },
                             { id: "auto_ele_luces", label: "Luces principales (Altas, Bajas y Neblineros)" },
                             { id: "auto_ele_intermitentes", label: "Intermitentes y Hazard" },
                             { id: "auto_ele_frenoreversa", label: "Luces de freno, posición trasera y reversa" },
                             { id: "auto_ele_baliza", label: "Baliza de seguridad LED destelladora" },
                             { id: "auto_ele_sirena", label: "Sirena y sistema de perifoneo / megáfono" },
                             { id: "auto_ele_radio", label: "Radio comunicador base / móvil y antena" },
-                            { id: "auto_ele_bocina_vidrios", label: "Bocina, Alzavidrios y Cierre Centralizado" },
                             { id: "auto_ele_clima", label: "Aire Acondicionado / Calefacción / Desempañador" }
                         ]
                     },
                     {
-                        title: "4. Neumáticos, Frenos, Dirección y Mecánica",
+                        title: "4. Neumáticos, Frenos, Dirección y Mecánica (Camioneta)",
                         icon: "fa-wrench",
                         defaultOptions: ["Bueno", "Malo"],
                         items: [
-                            { id: "auto_neu_delanteros", label: "Neumáticos delanteros (Presión, dibujo y llantas)" },
-                            { id: "auto_neu_traseros", label: "Neumáticos traseros (Presión, dibujo y llantas)" },
-                            { id: "auto_neu_repuesto", label: "Neumático de repuesto funcional" },
+                            { id: "auto_neu_delanteros", label: "Estado Neumáticos delanteros (Especificar detalle y foto solo si es Malo)" },
+                            { id: "auto_neu_traseros", label: "Estado Neumáticos traseros (Especificar detalle y foto solo si es Malo)" },
+                            { id: "auto_neu_repuesto", label: "Estado Neumático de repuesto (Especificar detalle y foto solo si es Malo)" },
                             { id: "auto_mec_gata", label: "Gata hidráulica, llave de ruedas y gancho remolque" },
                             { id: "auto_mec_frenomano", label: "Freno de servicio (pedal) y Freno de mano" },
                             { id: "auto_mec_direccion", label: "Dirección, Suspensión y Amortiguadores" },
@@ -6351,7 +6432,83 @@
                         ]
                     },
                     {
-                        title: "5. Carrocería, Vidrios e Interior",
+                        title: "5. Carrocería, Vidrios e Interior (Camioneta)",
+                        icon: "fa-truck-pickup",
+                        defaultOptions: ["Bueno", "Malo"],
+                        items: [
+                            { id: "auto_car_parabrisas", label: "Parabrisas, luneta y vidrios sin trizaduras" },
+                            { id: "auto_car_espejos", label: "Espejos retrovisores (Interior y Laterales)" },
+                            { id: "auto_car_carroceria", label: "Carrocería, pick-up, puertas, parachoques y gráfica 1410" },
+                            { id: "auto_car_cinturones", label: "Cinturones de seguridad y asientos" },
+                            { id: "auto_car_aseo", label: "Aseo interior y exterior de la camioneta" }
+                        ]
+                    }
+                ];
+            } else {
+                // 3. CHECKLIST EXCLUSIVO PARA MÓVILES (VEHÍCULOS / SUV)
+                categories = [
+                    {
+                        title: "1. Documentación y Patentes (Móvil)",
+                        icon: "fa-file-lines",
+                        defaultOptions: ["Al día", "Atrasada", "No porta"],
+                        items: [
+                            { id: "auto_doc_padron", label: "Padrón del vehículo", noDetail: true },
+                            { id: "auto_doc_permiso", label: "Permiso de Circulación", docBadge: docBadges.permiso, noDetail: true },
+                            { id: "auto_doc_homologacion", label: "Homologación", docBadge: docBadges.homologacion, noDetail: true },
+                            { id: "auto_doc_soap", label: "Seguro Obligatorio (SOAP)", docBadge: docBadges.soap, noDetail: true },
+                            { id: "auto_doc_revtech", label: "Revisión Técnica y Gases", docBadge: docBadges.revtech, noDetail: true },
+                            { id: "auto_doc_patentes", label: "Placas Patentes (Del./Tras.) y Tarjeta Combustible", options: ["Bueno", "Malo"] }
+                        ]
+                    },
+                    {
+                        title: "2. Niveles de Fluido (Móvil)",
+                        icon: "fa-droplet",
+                        defaultOptions: ["1/4", "1/2", "3/4", "Full"],
+                        items: [
+                            { id: "auto_flu_combustible", label: "Nivel de Combustible" },
+                            { id: "auto_flu_aceite", label: "Aceite de motor" },
+                            { id: "auto_flu_frenos", label: "Líquido de frenos" },
+                            { id: "auto_flu_refrigerante", label: "Refrigerante / Agua de motor" },
+                            { id: "auto_flu_plumillas", label: "Limpiaparabrisas", options: ["Bueno", "Malo"], noDetail: true }
+                        ]
+                    },
+                    {
+                        title: "3. Batería, Arranque, Testigos y Sistema Eléctrico",
+                        icon: "fa-lightbulb",
+                        defaultOptions: ["Bueno", "Malo"],
+                        items: [
+                            { id: "auto_ele_bateria", label: "Batería" },
+                            { id: "auto_ele_arranque", label: "Arranque / Encendido" },
+                            { id: "auto_ele_testigos", label: "Testigos en Tablero" },
+                            { id: "auto_ele_bocina", label: "Bocina" },
+                            { id: "auto_ele_alzavidrios", label: "Alzavidrios" },
+                            { id: "auto_ele_cierre_central", label: "Cierre Centralizado" },
+                            { id: "auto_ele_luces", label: "Luces principales (Altas, Bajas y Neblineros)" },
+                            { id: "auto_ele_intermitentes", label: "Intermitentes y Hazard" },
+                            { id: "auto_ele_frenoreversa", label: "Luces de freno, posición trasera y reversa" },
+                            { id: "auto_ele_baliza", label: "Baliza de seguridad LED destelladora" },
+                            { id: "auto_ele_sirena", label: "Sirena y sistema de perifoneo / megáfono" },
+                            { id: "auto_ele_radio", label: "Radio comunicador base / móvil y antena" },
+                            { id: "auto_ele_clima", label: "Aire Acondicionado / Calefacción / Desempañador" }
+                        ]
+                    },
+                    {
+                        title: "4. Neumáticos, Frenos, Dirección y Mecánica (Móvil)",
+                        icon: "fa-wrench",
+                        defaultOptions: ["Bueno", "Malo"],
+                        items: [
+                            { id: "auto_neu_delanteros", label: "Estado Neumáticos delanteros (Especificar detalle y foto solo si es Malo)" },
+                            { id: "auto_neu_traseros", label: "Estado Neumáticos traseros (Especificar detalle y foto solo si es Malo)" },
+                            { id: "auto_neu_repuesto", label: "Estado Neumático de repuesto (Especificar detalle y foto solo si es Malo)" },
+                            { id: "auto_mec_gata", label: "Gata hidráulica, llave de ruedas y gancho remolque" },
+                            { id: "auto_mec_frenomano", label: "Freno de servicio (pedal) y Freno de mano" },
+                            { id: "auto_mec_direccion", label: "Dirección, Suspensión y Amortiguadores" },
+                            { id: "auto_mec_transmision", label: "Embrague y Caja de Cambios" },
+                            { id: "auto_mec_fugas", label: "Sin fugas de aceite / agua ni ruidos anormales" }
+                        ]
+                    },
+                    {
+                        title: "5. Carrocería, Vidrios e Interior (Móvil)",
                         icon: "fa-car",
                         defaultOptions: ["Bueno", "Malo"],
                         items: [
@@ -6374,6 +6531,21 @@
                     <div class="space-y-2.5">`;
                 
                 cat.items.forEach(item => {
+                    if (item.inputType === 'urea_km') {
+                        catHtml += `
+                        <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200 flex flex-col gap-1.5">
+                            <label for="chk-camioneta-km-urea" class="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                                <i class="fa-solid fa-flask text-amber-600"></i> ${item.label} <span class="text-red-500">*</span>
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="chk-camioneta-km-urea" name="camioneta_km_urea" min="0" step="1" required value="${item.initialValue !== '' && item.initialValue !== undefined ? item.initialValue : ''}" placeholder="Ingrese kilometraje para cambio de urea (Ej: 5000)" class="flex-1 px-3 py-2 rounded-lg border border-amber-300 bg-white font-mono font-bold text-xs text-slate-900 outline-none focus:border-amber-500">
+                                <span class="text-xs font-black text-amber-800">km</span>
+                            </div>
+                            <p class="text-[10px] text-amber-800">Solo para Camionetas: registra el kilometraje restante o próximo cambio de Urea (AdBlue).</p>
+                        </div>`;
+                        return;
+                    }
+
                     const opts = item.options || cat.defaultOptions || ["Bueno", "Malo"];
                     const optsHtml = opts.map(optVal => `
                         <label class="cursor-pointer select-none">
@@ -6385,7 +6557,7 @@
                     const partChips = item.noDetail ? [] : getChecklistPartOptions(item.id);
                     const chipsHtml = partChips.map(p => `<button type="button" onclick="appendChecklistPartChip('${item.id}', '${p.replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-lg bg-white hover:bg-red-100 border border-red-200 text-[10px] font-bold text-red-900 transition active:scale-95">+ ${p}</button>`).join('');
                     const isFluidOnly = partChips.length === 1 && partChips[0] === 'Faltante';
-                    const detailTitle = isFluidOnly ? 'Indicar nivel faltante / observación y foto (opcional):' : 'Especificar parte exacta y foto de la falla:';
+                    const detailTitle = isFluidOnly ? 'Indicar nivel faltante / observación y foto (opcional):' : 'Especificar detalle / falla exacta y adjuntar foto:';
                     const detailPlaceholder = isFluidOnly ? 'Ej: Faltante / Nivel bajo...' : 'Ej: Trasero derecho / Foco izquierdo quemado / Rueda pinchada...';
                     const detailBlockHtml = item.noDetail ? '' : `
                         <div id="chk-detail-${item.id}" class="hidden mt-1 rounded-xl bg-red-50/90 border border-red-200 p-2.5 space-y-2">
@@ -6405,7 +6577,10 @@
 
                     catHtml += `
                     <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col gap-2">
-                        <span class="text-xs font-bold text-slate-800">${item.label} <span class="text-red-500">*</span></span>
+                        <div class="flex flex-wrap items-center justify-between gap-1">
+                            <span class="text-xs font-bold text-slate-800">${item.label} <span class="text-red-500">*</span></span>
+                            ${item.docBadge || ''}
+                        </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             ${optsHtml}
                         </div>
@@ -6428,15 +6603,18 @@
             moto_niv_combustible: ['Faltante'],
             moto_niv_aceite: ['Faltante'],
             moto_niv_frenos: ['Faltante'],
-            auto_flu_plumillas: ['Plumilla Piloto', 'Plumilla Copiloto', 'Plumilla Trasera', 'Sapito sin agua / tapado'],
-            auto_mec_tablero: ['Testigo Check Engine', 'Testigo Batería / Alternador', 'Testigo ABS / Frenos', 'Testigo Airbag', 'Cuesta arrancar'],
+            auto_ele_bateria: ['Batería descargada', 'Borne sulfatado / suelto', 'No retiene carga'],
+            auto_ele_arranque: ['Cuesta arrancar', 'Ruido motor de partida', 'No da contacto'],
+            auto_ele_testigos: ['Testigo Check Engine', 'Testigo Batería / Alternador', 'Testigo ABS / Frenos', 'Testigo Airbag', 'Testigo Temperatura / Aceite'],
+            auto_ele_bocina: ['Sin sonido', 'Sonido intermitente', 'Botón dañado'],
+            auto_ele_alzavidrios: ['Alzavidrio Piloto', 'Alzavidrio Copiloto', 'Alzavidrio Trasero Izq.', 'Alzavidrio Trasero Der.'],
+            auto_ele_cierre_central: ['No cierra puertas', 'Puerta Piloto', 'Puerta Copiloto', 'Puerta Trasera', 'Control remoto sin pila'],
             auto_ele_luces: ['Foco Delantero Izq. (Piloto)', 'Foco Delantero Der. (Copiloto)', 'Luz Baja', 'Luz Alta', 'Neblinero Izq.', 'Neblinero Der.'],
             auto_ele_intermitentes: ['Delantero Izquierdo', 'Delantero Derecho', 'Trasero Izquierdo', 'Trasero Derecho', 'Lateral Izquierdo', 'Lateral Derecho', 'Botón / Relay Hazard'],
             auto_ele_frenoreversa: ['Freno Izquierdo', 'Freno Derecho', 'Tercera Luz de Freno', 'Reversa Izquierda', 'Reversa Derecha', 'Luz Posición Trasera'],
             auto_ele_baliza: ['Módulo LED Delantero', 'Módulo LED Trasero', 'Control / Consola', 'No enciende'],
             auto_ele_sirena: ['Sirena sin sonido', 'Micrófono / Perifoneo', 'Parlante dañado'],
             auto_ele_radio: ['Sin señal / Antena', 'Micrófono / PTT', 'No enciende'],
-            auto_ele_bocina_vidrios: ['Bocina / Claxon', 'Alzavidrio Piloto', 'Alzavidrio Copiloto', 'Alzavidrio Trasero', 'Cierre Centralizado'],
             auto_ele_clima: ['Aire Acondicionado no enfría', 'Calefacción', 'Desempañador parabrisas', 'Ventilador'],
             auto_neu_delanteros: ['Delantero Izquierdo (Piloto)', 'Delantero Derecho (Copiloto)', 'Ambos Delanteros', 'Desgaste liso', 'Pinchado / Baja presión', 'Llanta dañada'],
             auto_neu_traseros: ['Trasero Izquierdo', 'Trasero Derecho', 'Ambos Traseros', 'Desgaste liso', 'Pinchado / Baja presión', 'Llanta dañada'],
@@ -6452,7 +6630,10 @@
             moto_ele_luces: ['Luz Baja', 'Luz Alta', 'Foco delantero trizado'],
             moto_ele_freno: ['Luz de posición trasera', 'Luz de freno', 'Mica rota'],
             moto_ele_guinos: ['Delantero Izquierdo', 'Delantero Derecho', 'Trasero Izquierdo', 'Trasero Derecho'],
-            moto_ele_bateria: ['Batería descargada', 'Botón encendido', 'Velocímetro / Tablero'],
+            moto_ele_bateria: ['Batería descargada', 'Borne suelto', 'No retiene carga'],
+            moto_ele_arranque: ['Botón encendido falla', 'Cuesta arrancar', 'Motor de partida'],
+            moto_ele_testigos: ['Testigo encendido', 'Velocímetro no marca', 'Tablero apagado'],
+            moto_ele_bocina: ['Sin sonido', 'Botón dañado'],
             moto_neu_delantero: ['Pinchado / Baja presión', 'Desgaste liso', 'Llanta / Rayos sueltos'],
             moto_neu_trasero: ['Pinchado / Baja presión', 'Desgaste liso', 'Llanta / Rayos sueltos'],
             moto_fre_delantero: ['Pastillas gastadas', 'Manillar / Bomba freno', 'Disco dañado'],
@@ -7839,7 +8020,13 @@
                             ${maintBadge}
                         </div>
                         <p class="text-[11px] text-slate-500 mt-0.5">${f.tipo} • ${f.patente || 'S/P'} • Base: ${f.cuadranteBase || 'SRA1'}</p>
-                        <p class="text-[10px] font-mono text-slate-600 mt-0.5">Km Actual: <strong>${formatKm(m.kmActual)}</strong> • Próx. ${m.isMoto ? 'Aceite' : 'Mant.'}: <strong>${formatKm(m.kmProxima)} km</strong></p>
+                        <p class="text-[10px] font-mono text-slate-600 mt-0.5">Km Actual: <strong>${formatKm(m.kmActual)}</strong> • Próx. ${m.isMoto ? 'Aceite' : 'Mant.'}: <strong>${formatKm(m.kmProxima)} km</strong>${String(f.tipo || '').toLowerCase().includes('camioneta') && f.kmCambioUrea ? ` • Urea: <strong>${formatKm(f.kmCambioUrea)} km</strong>` : ''}</p>
+                        ${(f.docPermisoVenc || f.docHomologacionVenc || f.docSoapVenc || f.docRevTecnicaVenc) ? `<div class="flex flex-wrap gap-1 mt-1">
+                            ${f.docPermisoVenc ? `<span class="text-[9px] text-slate-600">Perm:${formatVehicleDocExpiryBadge(f.docPermisoVenc, true)}</span>` : ''}
+                            ${f.docHomologacionVenc ? `<span class="text-[9px] text-slate-600">Homol:${formatVehicleDocExpiryBadge(f.docHomologacionVenc, true)}</span>` : ''}
+                            ${f.docSoapVenc ? `<span class="text-[9px] text-slate-600">SOAP:${formatVehicleDocExpiryBadge(f.docSoapVenc, true)}</span>` : ''}
+                            ${f.docRevTecnicaVenc ? `<span class="text-[9px] text-slate-600">Rev.Téc:${formatVehicleDocExpiryBadge(f.docRevTecnicaVenc, true)}</span>` : ''}
+                        </div>` : ''}
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                         <button type="button" onclick="editAdminFleet('${f.id}')" class="px-2 py-1 rounded bg-white border border-slate-300 text-blue-700 text-[11px]" title="Editar unidad">
@@ -7853,10 +8040,17 @@
             }).join('');
         }
 
+        function toggleAdminFleetUreaField() {
+            const tipo = String(document.getElementById('adm-fleet-tipo')?.value || '').toLowerCase();
+            const wrap = document.getElementById('adm-fleet-urea-wrap');
+            if (wrap) wrap.classList.toggle('hidden', !tipo.includes('camioneta'));
+        }
+
         function resetAdminFleetForm() {
             document.getElementById('form-admin-fleet')?.reset();
             const idEl = document.getElementById('adm-fleet-id');
             if (idEl) idEl.value = '';
+            toggleAdminFleetUreaField();
         }
 
         function editAdminFleet(id) {
@@ -7872,6 +8066,14 @@
             const kmUltEl = document.getElementById('adm-fleet-km-ultima');
             if (kmActEl) kmActEl.value = f.kmActual || '';
             if (kmUltEl) kmUltEl.value = (f.kmUltimaMantencion !== undefined && f.kmUltimaMantencion !== null) ? f.kmUltimaMantencion : '';
+            const kmUreaEl = document.getElementById('adm-fleet-km-urea');
+            if (kmUreaEl) kmUreaEl.value = (f.kmCambioUrea !== undefined && f.kmCambioUrea !== null) ? f.kmCambioUrea : '';
+            const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = String(v || '').slice(0, 10); };
+            setVal('adm-fleet-doc-permiso', f.docPermisoVenc);
+            setVal('adm-fleet-doc-homologacion', f.docHomologacionVenc);
+            setVal('adm-fleet-doc-soap', f.docSoapVenc);
+            setVal('adm-fleet-doc-revtech', f.docRevTecnicaVenc);
+            toggleAdminFleetUreaField();
         }
 
         function deleteAdminFleet(id) {
@@ -9956,17 +10158,25 @@
             const existing = fleet.find(f => f.id === idInput || f.nombre.toLowerCase() === document.getElementById('adm-fleet-nombre').value.trim().toLowerCase());
             const kmActualRaw = document.getElementById('adm-fleet-km-actual')?.value.trim();
             const kmUltimaRaw = document.getElementById('adm-fleet-km-ultima')?.value.trim();
+            const kmUreaRaw = document.getElementById('adm-fleet-km-urea')?.value.trim();
+            const tipoVal = document.getElementById('adm-fleet-tipo').value;
+            const isCamionetaUnit = String(tipoVal || '').toLowerCase().includes('camioneta');
 
             const newUnit = {
                 id: idInput || existing?.id || `UND-${Date.now()}`,
                 nombre: document.getElementById('adm-fleet-nombre').value.trim(),
-                tipo: document.getElementById('adm-fleet-tipo').value,
+                tipo: tipoVal,
                 patente: document.getElementById('adm-fleet-patente').value.trim(),
                 estado: document.getElementById('adm-fleet-estado').value,
                 cuadranteBase: document.getElementById('adm-fleet-cuadrante').value.trim() || 'SRA1',
                 kmActual: kmActualRaw !== '' && kmActualRaw !== undefined ? Number(kmActualRaw) : Number(existing?.kmActual || 0),
                 kmUltimaMantencion: kmUltimaRaw !== '' && kmUltimaRaw !== undefined ? Number(kmUltimaRaw) : (existing?.kmUltimaMantencion ?? ''),
                 fechaUltimaMantencion: existing?.fechaUltimaMantencion || '',
+                docPermisoVenc: document.getElementById('adm-fleet-doc-permiso')?.value || '',
+                docHomologacionVenc: document.getElementById('adm-fleet-doc-homologacion')?.value || '',
+                docSoapVenc: document.getElementById('adm-fleet-doc-soap')?.value || '',
+                docRevTecnicaVenc: document.getElementById('adm-fleet-doc-revtech')?.value || '',
+                kmCambioUrea: isCamionetaUnit && kmUreaRaw !== '' && kmUreaRaw !== undefined ? Number(kmUreaRaw) : (isCamionetaUnit ? (existing?.kmCambioUrea ?? '') : ''),
                 _localKmUpdatedMs: Date.now()
             };
 
@@ -10705,7 +10915,26 @@
                 const respuestasChecklist = {};
                 const itemsMalosList = [];
                 const alertasChecklist = [];
-                const obsChecklist = document.getElementById('checklist-observaciones')?.value.trim() || '';
+                const obsChecklistRaw = document.getElementById('checklist-observaciones')?.value.trim() || '';
+                const ureaKmInputEl = document.getElementById('chk-camioneta-km-urea');
+                const ureaKmVal = ureaKmInputEl && ureaKmInputEl.value.trim() !== '' ? Number(ureaKmInputEl.value.trim()) : '';
+                if (ureaKmVal !== '' && !isNaN(ureaKmVal)) {
+                    respuestasChecklist.camioneta_km_urea = `${ureaKmVal} km`;
+                    // Actualizar también el registro local de la camioneta en flota
+                    try {
+                        const fleetList = getFleetDB();
+                        const fIdx = fleetList.findIndex(u => String(u?.nombre || '').trim().toLowerCase() === String(AppState.movil || '').trim().toLowerCase());
+                        if (fIdx >= 0) {
+                            fleetList[fIdx].kmCambioUrea = ureaKmVal;
+                            saveFleetDB(fleetList);
+                            sendPayloadToGoogleSheets(Object.assign({ action: 'ADMIN_SAVE_VEHICLE' }, fleetList[fIdx]));
+                        }
+                    } catch (e) {}
+                }
+                const obsChecklist = [
+                    (ureaKmVal !== '' && !isNaN(ureaKmVal)) ? `Km Cambio Urea (Camioneta): ${ureaKmVal} km` : '',
+                    obsChecklistRaw
+                ].filter(Boolean).join(' | ');
                 const fechaAlerta = AppState.fechaInicioTurno || new Date().toLocaleString('es-CL');
                 const inspectorAlerta = AppState.userName || AppState.userRut || 'Inspector';
 

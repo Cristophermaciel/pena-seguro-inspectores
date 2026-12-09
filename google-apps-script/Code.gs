@@ -117,7 +117,9 @@ function inicializarHojas() {
       name: SHEETS.CONFIG_FLOTA,
       headers: [
         "ID Unidad", "Nombre Unidad", "Tipo", "Patente / Código", "Estado Operativo",
-        "Cuadrante Base", "Km Actual", "Km Última Mantención", "Fecha Última Mantención"
+        "Cuadrante Base", "Km Actual", "Km Última Mantención", "Fecha Última Mantención",
+        "Venc. Permiso Circulación", "Venc. Homologación", "Venc. SOAP", "Venc. Revisión Técnica",
+        "Km Cambio Urea (Camioneta)"
       ]
     },
     {
@@ -747,8 +749,15 @@ function apiGetBootstrapData(forceRefresh) {
   }
 
   if (shFlota && shFlota.getLastRow() > 1) {
-    const numCols = Math.min(9, Math.max(6, shFlota.getLastColumn()));
+    const numCols = Math.min(14, Math.max(6, shFlota.getLastColumn()));
     const rows = shFlota.getRange(2, 1, shFlota.getLastRow() - 1, numCols).getValues();
+    const fmtIsoDocDate = (v) => {
+      if (!v) return "";
+      if (v instanceof Date && !isNaN(v.getTime())) {
+        return Utilities.formatDate(v, Session.getScriptTimeZone(), "yyyy-MM-dd");
+      }
+      return String(v).trim().slice(0, 10);
+    };
     rows.forEach(r => {
       if (String(r[0]).trim()) {
         const nombre = String(r[1]).trim();
@@ -760,6 +769,10 @@ function apiGetBootstrapData(forceRefresh) {
         const kmUltimaMantencion = (rawUltima !== "" && rawUltima !== null && rawUltima !== undefined && !isNaN(Number(rawUltima)))
           ? Number(rawUltima)
           : "";
+        const rawUrea = r.length > 13 ? r[13] : "";
+        const kmCambioUrea = (rawUrea !== "" && rawUrea !== null && rawUrea !== undefined && !isNaN(Number(rawUrea)))
+          ? Number(rawUrea)
+          : "";
         fleet.push({
           id: String(r[0]).trim(),
           nombre: nombre,
@@ -769,7 +782,12 @@ function apiGetBootstrapData(forceRefresh) {
           cuadranteBase: String(r[5]).trim(),
           kmActual: kmActual,
           kmUltimaMantencion: kmUltimaMantencion,
-          fechaUltimaMantencion: r.length > 8 ? String(r[8] || "").trim() : ""
+          fechaUltimaMantencion: r.length > 8 ? String(r[8] || "").trim() : "",
+          docPermisoVenc: r.length > 9 ? fmtIsoDocDate(r[9]) : "",
+          docHomologacionVenc: r.length > 10 ? fmtIsoDocDate(r[10]) : "",
+          docSoapVenc: r.length > 11 ? fmtIsoDocDate(r[11]) : "",
+          docRevTecnicaVenc: r.length > 12 ? fmtIsoDocDate(r[12]) : "",
+          kmCambioUrea: kmCambioUrea
         });
       }
     });
@@ -2058,6 +2076,23 @@ function apiHandleAction(payload) {
         ? Number(payload.kmUltimaMantencion)
         : "";
       const fechaUltimaVal = String(payload.fechaUltimaMantencion || "").trim();
+      const docPermisoVal = String(payload.docPermisoVenc || "").trim().slice(0, 10);
+      const docHomologVal = String(payload.docHomologacionVenc || "").trim().slice(0, 10);
+      const docSoapVal = String(payload.docSoapVenc || "").trim().slice(0, 10);
+      const docRevTechVal = String(payload.docRevTecnicaVenc || "").trim().slice(0, 10);
+      const kmUreaVal = (payload.kmCambioUrea !== undefined && payload.kmCambioUrea !== "" && !isNaN(Number(payload.kmCambioUrea)))
+        ? Number(payload.kmCambioUrea)
+        : "";
+
+      // Asegurar encabezados de documentos y urea en Config_Flota (cols 10 a 14) si aún no existen
+      try {
+        if (sheet.getLastColumn() < 14 || !String(sheet.getRange(1, 10).getValue() || "").trim()) {
+          sheet.getRange(1, 10, 1, 5).setValues([[
+            "Venc. Permiso Circulación", "Venc. Homologación", "Venc. SOAP",
+            "Venc. Revisión Técnica", "Km Cambio Urea (Camioneta)"
+          ]]);
+        }
+      } catch (ignoreHdr) {}
 
       const rowValues = [
         id,
@@ -2068,11 +2103,16 @@ function apiHandleAction(payload) {
         payload.cuadranteBase || "SRA1",
         kmActualVal,
         kmUltimaVal,
-        fechaUltimaVal
+        fechaUltimaVal,
+        docPermisoVal,
+        docHomologVal,
+        docSoapVal,
+        docRevTechVal,
+        kmUreaVal
       ];
 
       if (foundRow > 0) {
-        sheet.getRange(foundRow, 1, 1, 9).setValues([rowValues]);
+        sheet.getRange(foundRow, 1, 1, 14).setValues([rowValues]);
       } else {
         sheet.appendRow(rowValues);
       }
