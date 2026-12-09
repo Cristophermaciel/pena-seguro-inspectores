@@ -2797,7 +2797,15 @@
                                 <span id="cenco-panic-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[9px] uppercase tracking-wide"><span class="w-1.5 h-1.5 rounded-full bg-red-600 animate-ping"></span>🚨 PÁNICO COMERCIO</span>
                                 <h3 id="cenco-panic-title" class="text-xs font-black leading-snug mt-1 truncate">ROBO EN LOCAL COMERCIAL</h3>
                                 <p id="cenco-panic-sub" class="text-[11px] text-red-100 font-semibold leading-tight mt-0.5 line-clamp-2"></p>
-                                <p id="cenco-panic-contact" class="text-[10px] text-amber-200 font-mono mt-0.5 truncate"></p>
+                                <p id="cenco-panic-contact" class="text-[10px] text-amber-100 mt-0.5 leading-tight break-words"></p>
+                                <div id="cenco-panic-phone-row" class="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                                    <a id="cenco-panic-phone-link" href="tel:" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono font-black text-xs shadow">
+                                        <i class="fa-solid fa-phone-volume"></i> <span id="cenco-panic-phone-text">Sin teléfono</span>
+                                    </a>
+                                    <button type="button" id="cenco-panic-phone-copy" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-amber-100 text-[10px] font-bold" title="Copiar número">
+                                        <i class="fa-regular fa-copy"></i> Copiar
+                                    </button>
+                                </div>
                             </div>
                         </div>
                         <div class="grid grid-cols-3 gap-1.5">
@@ -16698,6 +16706,7 @@
                             </div>
                             <div class="mt-1">${getGovernaCategoryPill(inc.categoria)}</div>
                             <p class="text-[11px] cad-text font-medium mt-1 truncate"><i class="fa-solid fa-location-dot text-blue-400 mr-1"></i>${inc.direccion}</p>
+                            ${inc.telefono ? `<p class="text-[10px] text-amber-300 font-mono font-bold mt-0.5"><i class="fa-solid fa-phone mr-1"></i>Tel. afectado: <a href="tel:${escCcHtml(String(inc.telefono).replace(/\s+/g, ''))}" class="underline hover:text-amber-200">${escCcHtml(inc.telefono)}</a></p>` : ''}
                             <p class="text-[10px] cad-muted mt-0.5">${inc.fechaIngreso} • ${inc.movilesAsignados ? `<strong class="text-emerald-400">${inc.movilesAsignados}</strong>` : '<span class="text-red-400">Pendiente despacho</span>'}</p>
                         </div>
                         <div class="flex flex-col gap-1 shrink-0">
@@ -22886,7 +22895,27 @@
             document.getElementById('cenco-panic-badge').innerText = `🚨 BOTÓN DE PÁNICO COMERCIO • ${activePanic.folioId} • CUAD. ${activePanic.cuadrante || 'S/C'}`;
             document.getElementById('cenco-panic-title').innerText = `${activePanic.categoria || 'EMERGENCIA COMERCIAL'} — ${activePanic.ingresadoPor || ''}`;
             document.getElementById('cenco-panic-sub').innerText = `${activePanic.direccion || ''} (${activePanic.gps || ''})`;
-            document.getElementById('cenco-panic-contact').innerText = `${activePanic.denunciante || ''} • Tel: ${activePanic.telefono || '-'}`;
+            // Resolver teléfono del afectado (directo del evento o desde Comercio_Locales como respaldo)
+            let panicTel = String(activePanic.telefono || '').trim();
+            if (!panicTel && typeof getComercioLocalesDB === 'function') {
+                const matchLoc = getComercioLocalesDB().find(l =>
+                    (activePanic.localId && l.id === activePanic.localId) ||
+                    (activePanic.ingresadoPor && String(l.nombreLocal || '').trim().toLowerCase() === String(activePanic.ingresadoPor || '').trim().toLowerCase())
+                );
+                if (matchLoc && matchLoc.telefono) panicTel = String(matchLoc.telefono).trim();
+            }
+            document.getElementById('cenco-panic-contact').innerText = `${activePanic.denunciante || ''}`;
+            const phoneLinkEl = document.getElementById('cenco-panic-phone-link');
+            const phoneTextEl = document.getElementById('cenco-panic-phone-text');
+            const phoneCopyEl = document.getElementById('cenco-panic-phone-copy');
+            if (phoneTextEl) phoneTextEl.innerText = panicTel || 'Sin teléfono registrado';
+            if (phoneLinkEl) phoneLinkEl.href = panicTel ? `tel:${panicTel.replace(/\s+/g, '')}` : '#';
+            if (phoneCopyEl) {
+                phoneCopyEl.onclick = () => {
+                    if (!panicTel) return;
+                    navigator.clipboard?.writeText(panicTel).then(() => showToast(`📋 Teléfono copiado: ${panicTel}`, 'bg-amber-600')).catch(() => showToast(`Tel: ${panicTel}`, 'bg-amber-600'));
+                };
+            }
             const photoEl = document.getElementById('cenco-panic-photo');
             const firstImg = Array.isArray(activePanic.imagenes) && activePanic.imagenes[0] ? activePanic.imagenes[0] : '';
             if (photoEl) photoEl.src = firstImg ? (firstImg.match(/\/d\/([a-zA-Z0-9_-]+)/) ? `https://drive.google.com/thumbnail?id=${firstImg.match(/\/d\/([a-zA-Z0-9_-]+)/)[1]}&sz=w300` : firstImg) : './logo-pena-seguro-1410.png';
