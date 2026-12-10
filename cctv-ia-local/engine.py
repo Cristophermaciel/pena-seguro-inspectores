@@ -18,12 +18,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 # Configurar opciones FFmpeg/RTSP UNA SOLA VEZ antes de importar cv2 (thread-safe):
-# - rtsp_transport;tcp: evita pérdida de paquetes UDP y slices HEVC corruptos (cu_qp_delta)
-# - fflags;nobuffer + flags;low_delay: evita acumulación de buffer
-os.environ.setdefault(
-    "OPENCV_FFMPEG_CAPTURE_OPTIONS",
-    "rtsp_transport;tcp|fflags;nobuffer|flags;low_delay|max_delay;500000",
-)
+# rtsp_transport;tcp evita pérdida de paquetes UDP y permite abrir HD (1280x720) con keyframe completo
+os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
 os.environ.setdefault("OPENCV_FFMPEG_READ_ATTEMPTS", "2048")
 
 import cv2
@@ -304,9 +300,9 @@ class RTSPFrameGrabber(threading.Thread):
         # (CAP_PROP_BUFFERSIZE NO es aceptado en params y provoca Bailout; se configura después con cap.set)
         params: List[int] = []
         if hasattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC"):
-            params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 8000])
+            params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 10000])
         if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
-            params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 8000])
+            params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 10000])
         cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG, params) if params else cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
         if not cap.isOpened() and params:
             # Respaldo sin params si alguna cámara/backend no los acepta
@@ -524,11 +520,11 @@ class CameraWorker(threading.Thread):
             grabber = RTSPFrameGrabber(stream_url, grab_stop, target_decode_fps=12.0)
             grabber.start()
 
-            # Esperar hasta 7.5s el primer frame limpio (alineado con timeout FFmpeg de 6s)
+            # Esperar hasta 12s el primer keyframe limpio (permite abrir HD 1280x720)
             wait_t0 = time.time()
             last_fid = 0
             first_frame = None
-            while not self.stop_flag.is_set() and (time.time() - wait_t0) < 7.5:
+            while not self.stop_flag.is_set() and (time.time() - wait_t0) < 12.0:
                 first_frame, last_fid = grabber.get_latest(last_fid)
                 if first_frame is not None:
                     break
