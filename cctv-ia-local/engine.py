@@ -145,9 +145,13 @@ def sync_watchlist_from_intel_cloud() -> Dict[str, Any]:
     if not url:
         return {"ok": False, "synced": 0, "error": "Sin URL nube"}
     try:
-        r = requests.get(url, params={"action": "bootstrap", "fresh": "1"}, timeout=15)
+        r = requests.get(url, params={"action": "lprWatchlist"}, timeout=15)
         data = r.json()
         robados = data.get("intelRobados") if isinstance(data, dict) else None
+        if not isinstance(robados, list):
+            r = requests.get(url, params={"action": "bootstrap"}, timeout=20)
+            data = r.json()
+            robados = data.get("intelRobados") if isinstance(data, dict) else None
         if not isinstance(robados, list):
             return {"ok": False, "synced": 0, "error": "Sin intelRobados en respuesta"}
 

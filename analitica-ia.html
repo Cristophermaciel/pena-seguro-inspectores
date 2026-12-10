@@ -1543,8 +1543,12 @@
         items = DEMO_WATCHLIST;
       } else if (cloudMode) {
         try {
-          const r = await fetch(`${CLOUD_URL}?action=bootstrap`, { signal: AbortSignal.timeout(9000) });
-          const d = await r.json();
+          let r = await fetch(`${CLOUD_URL}?action=lprWatchlist`, { signal: AbortSignal.timeout(12000) });
+          let d = await r.json();
+          if (!d || !Array.isArray(d.intelRobados)) {
+            r = await fetch(`${CLOUD_URL}?action=bootstrap`, { signal: AbortSignal.timeout(15000) });
+            d = await r.json();
+          }
           const robados = Array.isArray(d?.intelRobados) ? d.intelRobados : [];
           items = robados
             .filter(x => x && x.patente && !String(x.estado || '').toUpperCase().includes('RECUPERADO') && !String(x.estado || '').toUpperCase().includes('INACTIVO'))

@@ -569,6 +569,20 @@ function doGet(e) {
       return respuestaJSON(apiGetMantenimientoBootstrap(freshM));
     }
 
+    if (action === "cadHistory") {
+      return respuestaJSON(apiGetCadHistory());
+    }
+
+    if (action === "lprWatchlist") {
+      const freshL = Boolean(e && e.parameter && e.parameter.fresh === "1");
+      return respuestaJSON(apiGetLprWatchlist(freshL));
+    }
+
+    if (action === "policiaBootstrap") {
+      const freshP = Boolean(e && e.parameter && e.parameter.fresh === "1");
+      return respuestaJSON(apiGetPoliciaBootstrap(freshP));
+    }
+
     if (action === "comercioLogin") {
       const telParam = (e && e.parameter && e.parameter.telefono) ? String(e.parameter.telefono) : "";
       const camaraParam = (e && e.parameter && e.parameter.camara) ? String(e.parameter.camara) : "";
@@ -628,19 +642,19 @@ function ensureSheetsInitializedFast() {
   }
 }
 
-function getCachedBootstrapData() {
+function getChunkedCache(prefix) {
   try {
     const cache = CacheService.getScriptCache();
-    const metaRaw = cache.get("BOOT_CACHE_META_V46");
+    const metaRaw = cache.get(prefix + "_META");
     if (!metaRaw) return null;
     const meta = JSON.parse(metaRaw);
     if (!meta || !meta.chunks) return null;
     const keys = [];
-    for (let i = 0; i < meta.chunks; i++) keys.push("BOOT_CACHE_C_" + i);
+    for (let i = 0; i < meta.chunks; i++) keys.push(prefix + "_C_" + i);
     const map = cache.getAll(keys);
     let fullStr = "";
     for (let i = 0; i < meta.chunks; i++) {
-      const part = map["BOOT_CACHE_C_" + i];
+      const part = map[prefix + "_C_" + i];
       if (part === undefined || part === null) return null;
       fullStr += part;
     }
@@ -650,39 +664,285 @@ function getCachedBootstrapData() {
   }
 }
 
-function setCachedBootstrapData(obj) {
+function putChunkedCache(prefix, obj, ttlSec) {
   try {
     const cache = CacheService.getScriptCache();
     const fullStr = JSON.stringify(obj);
     const CHUNK_SIZE = 90000;
     const count = Math.ceil(fullStr.length / CHUNK_SIZE);
-    if (count > 12) return; // Seguridad
-    const batch = { "BOOT_CACHE_META_V46": JSON.stringify({ chunks: count, ts: Date.now() }) };
+    if (count > 15) return false;
+    const batch = {};
+    batch[prefix + "_META"] = JSON.stringify({ chunks: count, ts: Date.now() });
     for (let i = 0; i < count; i++) {
-      batch["BOOT_CACHE_C_" + i] = fullStr.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+      batch[prefix + "_C_" + i] = fullStr.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
     }
-    cache.putAll(batch, 20); // 20s TTL compartido entre los 100 usuarios
-  } catch (e) {}
+    cache.putAll(batch, ttlSec || 25);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function getCachedBootstrapData() {
+  return getChunkedCache("BOOT_CACHE_V47");
+}
+
+function setCachedBootstrapData(obj) {
+  putChunkedCache("BOOT_CACHE_V47", obj, 25);
 }
 
 function invalidateBootstrapCache() {
   try {
     const cache = CacheService.getScriptCache();
-    cache.remove("BOOT_CACHE_META_V46");
-    cache.remove("MAINT_BOOT_CACHE_V1");
+    cache.removeAll([
+      "BOOT_CACHE_META_V46",
+      "BOOT_CACHE_V47_META",
+      "MAINT_BOOT_CACHE_V1",
+      "MAINT_BOOT_V2_META",
+      "POLICIA_BOOT_V1_META",
+      "LPR_WATCHLIST_V1"
+    ]);
   } catch (e) {}
+}
+
+/**
+ * Endpoint ultra-rápido para LPR local (engine.py) y analitica-ia.html (~10 KB, caché 30s).
+ */
+function apiGetLprWatchlist(forceRefresh) {
+  const cache = CacheService.getScriptCache();
+  if (!forceRefresh) {
+    try {
+      const raw = cache.get("LPR_WATCHLIST_V1");
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+  }
+  const ss = obtenerSpreadsheet();
+  const shRob = ss.getSheetByName(SHEETS.INTEL_ROBADOS);
+  const intelRobados = [];
+  if (shRob && shRob.getLastRow() > 1) {
+    const rows = shRob.getRange(2, 1, shRob.getLastRow() - 1, 11).getDisplayValues();
+    rows.reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        intelRobados.push({
+          id: String(r[0]).trim(),
+          fecha: String(r[1]).trim(),
+          patente: String(r[2]).trim().toUpperCase().replace(/[^A-Z0-9]/g, ""),
+          marcaModelo: String(r[3]).trim(),
+          color: String(r[4]).trim(),
+          tipoEncargo: String(r[5]).trim() || "ROBO VEHÍCULO",
+          cuadrante: String(r[6]).trim(),
+          estado: String(r[7]).trim().toUpperCase() || "ENCARGO VIGENTE",
+          observaciones: String(r[8]).trim(),
+          foto: String(r[9]).trim(),
+          registradoPor: String(r[10]).trim()
+        });
+      }
+    });
+  }
+  const out = { ok: true, lite: "lprWatchlist", intelRobados: intelRobados };
+  try { cache.put("LPR_WATCHLIST_V1", JSON.stringify(out), 30); } catch (e) {}
+  return out;
+}
+
+/**
+ * Endpoint liviano exclusivo para policia.html (~80 KB, caché multi-chunk 25s).
+ */
+function apiGetPoliciaBootstrap(forceRefresh) {
+  if (!forceRefresh) {
+    const cached = getChunkedCache("POLICIA_BOOT_V1");
+    if (cached && cached.ok) return cached;
+  }
+  ensureSheetsInitializedFast();
+  const ss = obtenerSpreadsheet();
+
+  const shUsers = ss.getSheetByName(SHEETS.USUARIOS);
+  const users = [];
+  if (shUsers && shUsers.getLastRow() > 1) {
+    shUsers.getRange(2, 1, shUsers.getLastRow() - 1, 6).getDisplayValues().forEach(r => {
+      if (String(r[0]).trim()) {
+        users.push({
+          rut: String(r[0]).trim(), nombre: String(r[1]).trim(), cargo: String(r[2]).trim(),
+          password: String(r[3]).trim(), rol: String(r[4]).trim().toUpperCase() || "INSPECTOR",
+          estado: String(r[5]).trim().toUpperCase() || "ACTIVO"
+        });
+      }
+    });
+  }
+
+  const readIntel = (sheetName, mapper) => {
+    const sh = ss.getSheetByName(sheetName);
+    const arr = [];
+    if (sh && sh.getLastRow() > 1) {
+      sh.getRange(2, 1, sh.getLastRow() - 1, 11).getDisplayValues().reverse().forEach(r => {
+        if (String(r[0]).trim()) arr.push(mapper(r));
+      });
+    }
+    return arr;
+  };
+  const intelMecheros = readIntel(SHEETS.INTEL_MECHEROS, r => ({
+    id: String(r[0]).trim(), fecha: String(r[1]).trim(), alias: String(r[2]).trim(),
+    cuadrante: String(r[3]).trim(), sector: String(r[4]).trim(), senas: String(r[5]).trim(),
+    riesgo: String(r[6]).trim().toUpperCase() || "ALTO", estado: String(r[7]).trim().toUpperCase() || "ACTIVO",
+    observaciones: String(r[8]).trim(), foto: String(r[9]).trim(), registradoPor: String(r[10]).trim()
+  }));
+  const intelRobados = readIntel(SHEETS.INTEL_ROBADOS, r => ({
+    id: String(r[0]).trim(), fecha: String(r[1]).trim(),
+    patente: String(r[2]).trim().toUpperCase().replace(/[^A-Z0-9]/g, ""),
+    marcaModelo: String(r[3]).trim(), color: String(r[4]).trim(),
+    tipoEncargo: String(r[5]).trim() || "ROBO VEHÍCULO", cuadrante: String(r[6]).trim(),
+    estado: String(r[7]).trim().toUpperCase() || "ENCARGO VIGENTE",
+    observaciones: String(r[8]).trim(), foto: String(r[9]).trim(), registradoPor: String(r[10]).trim()
+  }));
+  const intelCalle = readIntel(SHEETS.INTEL_CALLE, r => ({
+    id: String(r[0]).trim(), fecha: String(r[1]).trim(), nombre: String(r[2]).trim(),
+    cuadrante: String(r[3]).trim(), sector: String(r[4]).trim(), vulnerabilidad: String(r[5]).trim(),
+    riesgo: String(r[6]).trim().toUpperCase() || "MEDIO", estado: String(r[7]).trim().toUpperCase() || "ACTIVO",
+    observaciones: String(r[8]).trim(), foto: String(r[9]).trim(), registradoPor: String(r[10]).trim()
+  }));
+  const intelCalor = readIntel(SHEETS.INTEL_CALOR, r => ({
+    id: String(r[0]).trim(), fecha: String(r[1]).trim(), titulo: String(r[2]).trim(),
+    cuadrante: String(r[3]).trim(), sector: String(r[4]).trim(), delito: String(r[5]).trim(),
+    nivel: String(r[6]).trim().toUpperCase() || "ALTO", horario: String(r[7]).trim(),
+    observaciones: String(r[8]).trim(), gps: String(r[9]).trim(), registradoPor: String(r[10]).trim()
+  }));
+
+  const shCctv = ss.getSheetByName(SHEETS.CENCO_CCTV_ALERTAS);
+  const cencoCctvAlerts = [];
+  if (shCctv && shCctv.getLastRow() > 1) {
+    const count = Math.min(100, shCctv.getLastRow() - 1);
+    const startRow = shCctv.getLastRow() - count + 1;
+    shCctv.getRange(startRow, 1, count, 14).getDisplayValues().reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        const rawImgs = String(r[9] || "").trim();
+        cencoCctvAlerts.push({
+          alertaId: String(r[0]).trim(), fecha: String(r[1]).trim(), camaraId: String(r[2]).trim(),
+          camaraNombre: String(r[3]).trim(), cuadrante: String(r[4]).trim(), categoria: String(r[5]).trim(),
+          prioridad: String(r[6]).trim().toUpperCase() || "ALTA", descripcion: String(r[7]).trim(),
+          operadorCctv: String(r[8]).trim(),
+          imagenes: rawImgs && rawImgs !== "Sin foto" ? rawImgs.split(/\s*\|\s*/).filter(Boolean) : [],
+          estado: String(r[10]).trim().toUpperCase() || "ENVIADA_A_DESPACHADOR",
+          movilSugerido: String(r[11]).trim(), folioVinculado: String(r[12]).trim(), atendidoPor: String(r[13]).trim()
+        });
+      }
+    });
+  }
+
+  const shCam = ss.getSheetByName(SHEETS.CENCO_CAMARAS);
+  const cencoCameras = [];
+  if (shCam && shCam.getLastRow() > 1) {
+    shCam.getRange(2, 1, shCam.getLastRow() - 1, 8).getDisplayValues().forEach(r => {
+      if (String(r[0]).trim()) {
+        cencoCameras.push({
+          id: String(r[0]).trim(), nombre: String(r[1]).trim(), cuadrante: String(r[2]).trim(),
+          sector: String(r[3]).trim(), tipo: String(r[4]).trim(),
+          estado: String(r[5]).trim().toUpperCase() || "OPERATIVA",
+          gps: String(r[6]).trim(), observaciones: String(r[7]).trim()
+        });
+      }
+    });
+  }
+
+  const out = {
+    ok: true, lite: "policia", users: users,
+    intelMecheros: intelMecheros, intelRobados: intelRobados,
+    intelCalle: intelCalle, intelCalor: intelCalor,
+    cencoCctvAlerts: cencoCctvAlerts, cencoCameras: cencoCameras
+  };
+  putChunkedCache("POLICIA_BOOT_V1", out, 25);
+  return out;
+}
+
+/**
+ * Endpoint bajo demanda para Histórico Completo CAD (todos los procedimientos y turnos desde el día 1).
+ * Se invoca SOLO al abrir Bitácora Unificada, Reportes o Historial de Turnos para no inflar el bootstrap en vivo.
+ */
+function apiGetCadHistory() {
+  const ss = obtenerSpreadsheet();
+  const shCencoBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
+  const cencoIncidents = [];
+  if (shCencoBit && shCencoBit.getLastRow() > 1) {
+    const numCols = Math.min(24, Math.max(20, shCencoBit.getLastColumn()));
+    const rows = shCencoBit.getRange(2, 1, shCencoBit.getLastRow() - 1, numCols).getValues();
+    rows.reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        let historial = [];
+        try { historial = r[23] ? JSON.parse(String(r[23])) : []; } catch (ignore) { historial = []; }
+        const rawImgs = String(r[20] || "").trim();
+        cencoIncidents.push({
+          folioId: String(r[0]).trim(), fechaIngreso: String(r[1]).trim(),
+          origen: String(r[2]).trim() || "LLAMADO 1410",
+          estado: String(r[3]).trim().toUpperCase() || "PENDIENTE_DESPACHO",
+          prioridad: String(r[4]).trim().toUpperCase() || "MEDIA",
+          categoria: String(r[5]).trim(), subcategoria: String(r[6]).trim(),
+          cuadrante: String(r[7]).trim(), direccion: String(r[8]).trim(),
+          referenciaCamara: String(r[9]).trim(), denunciante: String(r[10]).trim(),
+          telefono: String(r[11]).trim(), detalle: String(r[12]).trim(),
+          ingresadoPor: String(r[13]).trim(), despachador: String(r[14]).trim(),
+          movilesAsignados: String(r[15]).trim(), horaDespacho: String(r[16]).trim(),
+          horaArribo: String(r[17]).trim(), horaCierre: String(r[18]).trim(),
+          resolucion: String(r[19]).trim(),
+          imagenes: rawImgs && rawImgs !== "Sin foto" ? rawImgs.split(/\s*\|\s*/).filter(Boolean) : [],
+          turnoCencoId: String(r[21] || "").trim(), procInspectorId: String(r[22] || "").trim(),
+          historial: Array.isArray(historial) ? historial : []
+        });
+      }
+    });
+  }
+
+  const shCencoTurnos = ss.getSheetByName(SHEETS.CENCO_TURNOS);
+  const cencoShifts = [];
+  if (shCencoTurnos && shCencoTurnos.getLastRow() > 1) {
+    const numColsT = Math.min(16, Math.max(15, shCencoTurnos.getLastColumn()));
+    const rows = shCencoTurnos.getRange(2, 1, shCencoTurnos.getLastRow() - 1, numColsT).getValues();
+    rows.reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        let conformacionObj = null;
+        try { conformacionObj = r[15] ? JSON.parse(String(r[15])) : null; } catch (ignore) { conformacionObj = null; }
+        cencoShifts.push({
+          turnoCencoId: String(r[0]).trim(), fechaInicio: String(r[1]).trim(),
+          rut: String(r[2]).trim(), operador: String(r[3]).trim(),
+          rolCenco: String(r[4]).trim(), puesto: String(r[5]).trim(),
+          rangoHorario: String(r[6]).trim(), novedadesInicio: String(r[7]).trim(),
+          estado: String(r[8]).trim().toUpperCase() || "ACTIVO",
+          fechaCierre: String(r[9]).trim(), totalIngresados: Number(r[10] || 0),
+          totalDespachados: Number(r[11] || 0), totalFinalizados: Number(r[12] || 0),
+          resumenCierre: String(r[13]).trim(), pdfUrl: String(r[14]).trim(),
+          conformacion: conformacionObj
+        });
+      }
+    });
+  }
+
+  const shTurnos = ss.getSheetByName(SHEETS.TURNOS);
+  const recentShifts = [];
+  if (shTurnos && shTurnos.getLastRow() > 1) {
+    shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 17).getDisplayValues().reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        recentShifts.push({
+          turnoId: String(r[0]).trim(), fechaInicio: String(r[1]).trim(),
+          rut: String(r[2]).trim(), rangoHorario: String(r[3]).trim(),
+          movil: String(r[4]).trim(), cuadrante: String(r[5]).trim(),
+          kmInicial: Number(String(r[6] || "0").replace(/[^\d.-]/g, "")) || 0,
+          estadoChecklist: String(r[7]).trim(), itemsMalos: String(r[8]).trim(),
+          observaciones: String(r[9]).trim(), estadoTurno: String(r[13]).trim().toUpperCase() || "FINALIZADO",
+          fechaTermino: String(r[14]).trim(),
+          kmTermino: Number(String(r[15] || "0").replace(/[^\d.-]/g, "")) || 0,
+          kmRecorridos: Number(String(r[16] || "0").replace(/[^\d.-]/g, "")) || 0
+        });
+      }
+    });
+  }
+
+  return { ok: true, fullHistory: true, cencoIncidents: cencoIncidents, cencoShifts: cencoShifts, recentShifts: recentShifts };
 }
 
 /**
  * Endpoint ultra-rápido exclusivo para mantenimiento.html (solo lee 5 hojas livianas en lugar de las 20+ hojas del CAD).
  */
 function apiGetMantenimientoBootstrap(forceRefresh) {
-  const cache = CacheService.getScriptCache();
   if (!forceRefresh) {
-    try {
-      const rawCached = cache.get("MAINT_BOOT_CACHE_V1");
-      if (rawCached) return JSON.parse(rawCached);
-    } catch (e) {}
+    const cached = getChunkedCache("MAINT_BOOT_V2");
+    if (cached && cached.ok) return cached;
   }
   ensureSheetsInitializedFast();
   const ss = obtenerSpreadsheet();
@@ -832,10 +1092,7 @@ function apiGetMantenimientoBootstrap(forceRefresh) {
     recentShifts: recentShifts,
     emailDirectory: emailDirectory
   };
-  try {
-    const jsonStr = JSON.stringify(out);
-    if (jsonStr.length < 95000) cache.put("MAINT_BOOT_CACHE_V1", jsonStr, 25);
-  } catch (e) {}
+  putChunkedCache("MAINT_BOOT_V2", out, 25);
   return out;
 }
 
@@ -988,8 +1245,8 @@ function apiGetBootstrapData(forceRefresh) {
   const closedTurnoIds = {};
   const shCierresCheck = ss.getSheetByName(SHEETS.CIERRES);
   if (shCierresCheck && shCierresCheck.getLastRow() > 1) {
-    const cCount = shCierresCheck.getLastRow() - 1;
-    const cStart = 2;
+    const cCount = Math.min(200, shCierresCheck.getLastRow() - 1);
+    const cStart = shCierresCheck.getLastRow() - cCount + 1;
     const cIds = shCierresCheck.getRange(cStart, 3, cCount, 1).getValues();
     cIds.forEach(cr => {
       const tid = String(cr[0] || "").trim();
@@ -1014,8 +1271,8 @@ function apiGetBootstrapData(forceRefresh) {
     return isNaN(parsed) ? NaN : parsed;
   }
   if (shTurnos && shTurnos.getLastRow() > 1) {
-    const count = shTurnos.getLastRow() - 1;
-    const startRow = 2;
+    const count = Math.min(80, shTurnos.getLastRow() - 1);
+    const startRow = shTurnos.getLastRow() - count + 1;
     const rows = shTurnos.getRange(startRow, 1, count, 17).getValues();
     rows.reverse().forEach(r => {
       const tid = String(r[0] || "").trim();
@@ -1108,8 +1365,8 @@ function apiGetBootstrapData(forceRefresh) {
   const shCencoBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
   const cencoIncidents = [];
   if (shCencoBit && shCencoBit.getLastRow() > 1) {
-    const count = shCencoBit.getLastRow() - 1;
-    const startRow = 2;
+    const count = Math.min(250, shCencoBit.getLastRow() - 1);
+    const startRow = shCencoBit.getLastRow() - count + 1;
     const numCols = Math.min(24, Math.max(20, shCencoBit.getLastColumn()));
     const rows = shCencoBit.getRange(startRow, 1, count, numCols).getValues();
     rows.reverse().forEach(r => {
@@ -1155,8 +1412,8 @@ function apiGetBootstrapData(forceRefresh) {
   const shCencoTurnos = ss.getSheetByName(SHEETS.CENCO_TURNOS);
   const cencoShifts = [];
   if (shCencoTurnos && shCencoTurnos.getLastRow() > 1) {
-    const count = shCencoTurnos.getLastRow() - 1;
-    const startRow = 2;
+    const count = Math.min(40, shCencoTurnos.getLastRow() - 1);
+    const startRow = shCencoTurnos.getLastRow() - count + 1;
     const numColsT = Math.min(16, Math.max(15, shCencoTurnos.getLastColumn()));
     const rows = shCencoTurnos.getRange(startRow, 1, count, numColsT).getValues();
     rows.reverse().forEach(r => {
@@ -1640,6 +1897,10 @@ function apiHandleAction(payload) {
     return { ok: false, error: "Servidor ocupado procesando otros registros. Reintente en unos segundos." };
   }
 
+  // Tareas externas lentas (ej. Telegram con fotos) que se ejecutan DESPUÉS de liberar el LockService
+  // para que ningún otro usuario quede bloqueado esperando red externa.
+  const postLockTasks = [];
+
   try {
     ensureSheetsInitializedFast();
     invalidateBootstrapCache();
@@ -2072,8 +2333,8 @@ function apiHandleAction(payload) {
         ""
       ]);
 
-      // Notificación automática a Telegram CENCO 1410 (sin exponer la foto del carnet en el grupo)
-      enviarRespaldoTelegram({
+      // Notificación automática a Telegram CENCO 1410 post-lock (sin exponer la foto del carnet en el grupo)
+      const tgSosCrear = {
         titulo: "NUEVO REPORTE VECINAL — SOSAFE PEÑAFLOR",
         folio: repId,
         fecha: nowFormatted,
@@ -2087,7 +2348,8 @@ function apiHandleAction(payload) {
         urlFotoDrive: fotosUrls[0] || "",
         urlsFotosDrive: fotosUrls,
         imagenesBase64: Array.isArray(payload.fotosBase64) ? payload.fotosBase64.slice(0, 3) : []
-      });
+      };
+      postLockTasks.push(() => enviarRespaldoTelegram(tgSosCrear));
 
       return {
         ok: true,
@@ -2167,7 +2429,7 @@ function apiHandleAction(payload) {
         const sosDriveUrls = [];
         if (fotoSolUrl && fotoSolUrl.indexOf("http") === 0) sosDriveUrls.push(fotoSolUrl);
         existingSosImgs.forEach(u => { if (sosDriveUrls.indexOf(u) < 0) sosDriveUrls.push(u); });
-        enviarRespaldoTelegram({
+        const tgSosRes = {
           titulo: "REPORTE SOSAFE RESUELTO",
           folio: repId,
           fecha: fechaRes,
@@ -2180,7 +2442,8 @@ function apiHandleAction(payload) {
           urlFotoDrive: sosDriveUrls[0] || "",
           urlsFotosDrive: sosDriveUrls,
           imagenesBase64: payload.fotoSolucionBase64 ? [payload.fotoSolucionBase64] : []
-        });
+        };
+        postLockTasks.push(() => enviarRespaldoTelegram(tgSosRes));
       }
 
       return { ok: true, action: action, id: repId, estado: newEstado, fotoSolucion: fotoSolUrl, folioVinculado: folioVinc };
@@ -2679,8 +2942,8 @@ function apiHandleAction(payload) {
         enviarNotificacionCorreo(payload, urlFoto, nowFormatted);
       }
 
-      // Respaldo automático en Telegram (fecha, hora, lugar e imagen)
-      enviarRespaldoTelegram({
+      // Respaldo automático en Telegram post-lock (fecha, hora, lugar e imagen)
+      const tgProc = {
         titulo: "PROCEDIMIENTO INSPECTOR",
         folio: cencoFolioId || procId,
         fecha: payload.fechaRegistro || nowFormatted,
@@ -2693,7 +2956,8 @@ function apiHandleAction(payload) {
         detalle: payload.detalle || "Sin observaciones",
         urlFotoDrive: urlFoto,
         imagenesBase64: payload.fotoBase64 ? [payload.fotoBase64] : []
-      });
+      };
+      postLockTasks.push(() => enviarRespaldoTelegram(tgProc));
 
       return { ok: true, action: action, procId: procId, cencoFolioId: cencoFolioId, urlFoto: urlFoto };
     }
@@ -2772,8 +3036,8 @@ function apiHandleAction(payload) {
         ]);
       }
 
-      // Respaldo automático en Telegram (Tarea Diaria con fecha, hora, lugar e imagen)
-      enviarRespaldoTelegram({
+      // Respaldo automático en Telegram post-lock (Tarea Diaria con fecha, hora, lugar e imagen)
+      const tgTar = {
         titulo: "TAREA DIARIA CUMPLIDA",
         folio: cencoFolioId || regId,
         fecha: payload.fechaRegistro || nowFormatted,
@@ -2786,7 +3050,8 @@ function apiHandleAction(payload) {
         detalle: payload.detalle || "Visto bueno otorgado en terreno.",
         urlFotoDrive: urlFoto,
         imagenesBase64: payload.fotoBase64 ? [payload.fotoBase64] : []
-      });
+      };
+      postLockTasks.push(() => enviarRespaldoTelegram(tgTar));
 
       return { ok: true, action: action, regId: regId, cencoFolioId: cencoFolioId, urlFoto: urlFoto };
     }
@@ -2933,9 +3198,9 @@ function apiHandleAction(payload) {
           });
         }
 
-        // Enviar Conformación Oficial del Turno completa como respaldo automático a Telegram
+        // Enviar Conformación Oficial del Turno completa como respaldo automático a Telegram (post-lock)
         if (payload.conformacionResumen) {
-          enviarRespaldoTelegram({
+          const tgConf = {
             titulo: "CONFORMACIÓN DE TURNO " + (payload.rangoHorario || ""),
             folio: turnoCencoId,
             fecha: payload.fechaInicio || nowFormatted,
@@ -2946,7 +3211,8 @@ function apiHandleAction(payload) {
             responsable: payload.operador || "Despachador CENCO",
             detalle: payload.conformacionResumen,
             imagenesBase64: []
-          });
+          };
+          postLockTasks.push(() => enviarRespaldoTelegram(tgConf));
         }
       }
 
@@ -3230,7 +3496,7 @@ function apiHandleAction(payload) {
           tgLines.push("• Body " + (b.codigo || "-") + (b.serie ? (" (" + b.serie + ")") : "") + " → " + (b.funcionario || "-") + " [" + (b.estado || "EN_TERRENO") + "]");
         });
       }
-      enviarRespaldoTelegram({
+      const tgCierreCenco = {
         titulo: "CIERRE DE TURNO CENCO " + (payload.rangoHorario || ""),
         folio: turnoCencoId || ("CENCO-T-" + Date.now()),
         fecha: fechaCierre,
@@ -3242,7 +3508,8 @@ function apiHandleAction(payload) {
         detalle: tgLines.join("\n"),
         urlFotoDrive: pdfUrl || "",
         imagenesBase64: []
-      });
+      };
+      postLockTasks.push(() => enviarRespaldoTelegram(tgCierreCenco));
 
       return {
         ok: true,
@@ -3347,9 +3614,9 @@ function apiHandleAction(payload) {
         }
       }
 
-      // Respaldo automático en Telegram (Procedimiento CAD / Alerta GPS / Alerta LPR con fecha, hora, lugar e imágenes)
+      // Respaldo automático en Telegram post-lock (Procedimiento CAD / Alerta GPS / Alerta LPR)
       if (estadoInit !== "DESCARTADA") {
-        enviarRespaldoTelegram({
+        const tgInc = {
           titulo: (payload.origen || "PROCEDIMIENTO CENCO CAD").toUpperCase(),
           folio: folioId,
           fecha: payload.fechaIngreso || nowFormatted,
@@ -3363,7 +3630,8 @@ function apiHandleAction(payload) {
           urlFotoDrive: urlsFotos[0] || "",
           urlsFotosDrive: urlsFotos,
           imagenesBase64: Array.isArray(payload.imagenesBase64) ? payload.imagenesBase64 : []
-        });
+        };
+        postLockTasks.push(() => enviarRespaldoTelegram(tgInc));
       }
 
       return { ok: true, action: action, folioId: folioId, imagenes: urlsFotos };
@@ -3502,8 +3770,8 @@ function apiHandleAction(payload) {
         ]);
       }
 
-      // Enviar respuesta / autorización automáticamente a Telegram
-      enviarRespaldoTelegram({
+      // Enviar respuesta / autorización automáticamente a Telegram (post-lock)
+      const tgAut = {
         titulo: "AUTORIZACIÓN SALIDA DE CUADRANTE",
         folio: folioId || ("CAD-AUT-" + String(Date.now()).slice(-5)),
         fecha: nowFormatted,
@@ -3514,7 +3782,8 @@ function apiHandleAction(payload) {
         responsable: despachador + " / Jefe Turno: " + jefeTurno,
         detalle: resumenTexto,
         imagenesBase64: []
-      });
+      };
+      postLockTasks.push(() => enviarRespaldoTelegram(tgAut));
 
       return { ok: true, action: action, folioId: folioId, authId: authId };
     }
@@ -3648,7 +3917,7 @@ function apiHandleAction(payload) {
             "📋 Relato inicial: " + String(currentRow[12] || "-"),
             "🏁 Resolución / Resultado: " + String(newResolucion || (payload.eventoHistorial && payload.eventoHistorial.accion) || "Finalizado sin observaciones adicionales")
           ].join("\n");
-          enviarRespaldoTelegram({
+          const tgFin = {
             titulo: newEstado === "FINALIZADO" ? "PROCEDIMIENTO FINALIZADO" : "PROCEDIMIENTO CANCELADO",
             folio: folioId,
             fecha: newHoraCierre || nowFormatted,
@@ -3661,7 +3930,8 @@ function apiHandleAction(payload) {
             urlFotoDrive: allImgs[0] || "",
             urlsFotosDrive: allImgs,
             imagenesBase64: Array.isArray(payload.nuevasImagenesBase64) ? payload.nuevasImagenesBase64 : []
-          });
+          };
+          postLockTasks.push(() => enviarRespaldoTelegram(tgFin));
         } catch (tgErr) {}
       }
 
@@ -3787,8 +4057,8 @@ function apiHandleAction(payload) {
         shCctv.getRange(shCctv.getLastRow(), 13).setValue(folioCreado);
       }
 
-      // Respaldo automático en Telegram para alertas CCTV (con capturas reales + acceso Drive)
-      enviarRespaldoTelegram({
+      // Respaldo automático en Telegram post-lock para alertas CCTV (con capturas reales + acceso Drive)
+      const tgCctv = {
         titulo: "ALERTA CCTV — " + String(payload.camaraId || "CÁMARA"),
         folio: folioCreado || alertaId,
         fecha: payload.fecha || nowFormatted,
@@ -3802,7 +4072,8 @@ function apiHandleAction(payload) {
         urlFotoDrive: urlsFotos[0] || "",
         urlsFotosDrive: urlsFotos,
         imagenesBase64: Array.isArray(payload.imagenesBase64) ? payload.imagenesBase64 : []
-      });
+      };
+      postLockTasks.push(() => enviarRespaldoTelegram(tgCctv));
 
       return { ok: true, action: action, alertaId: alertaId, folioVinculado: folioCreado, imagenes: urlsFotos };
     }
@@ -4274,8 +4545,10 @@ function apiHandleAction(payload) {
         urlFotoDrive: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? local.fotoLocal : "",
         urlsFotosDrive: (local.fotoLocal && local.fotoLocal !== "Sin foto") ? [local.fotoLocal] : []
       };
-      try { enviarRespaldoTelegram(panicTgPayload); } catch (tgErr) {}
-      try { enviarAlertaPanicoCamaraTelegram(local.camara, panicTgPayload, false); } catch (tgCamErr) {}
+      postLockTasks.push(() => {
+        try { enviarRespaldoTelegram(panicTgPayload); } catch (tgErr) {}
+        try { enviarAlertaPanicoCamaraTelegram(local.camara, panicTgPayload, false); } catch (tgCamErr) {}
+      });
 
       return {
         ok: true,
@@ -4457,7 +4730,12 @@ function apiHandleAction(payload) {
   } catch (err) {
     return { ok: false, error: err.toString() };
   } finally {
-    lock.releaseLock();
+    try { lock.releaseLock(); } catch (ignoreLock) {}
+    if (postLockTasks.length > 0) {
+      for (let t = 0; t < postLockTasks.length; t++) {
+        try { postLockTasks[t](); } catch (postErr) {}
+      }
+    }
   }
 }
 

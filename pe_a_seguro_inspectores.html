@@ -9881,7 +9881,16 @@
                 });
                 saveFleetAlertsDB(Array.from(byId.values()));
             }
-            if (Array.isArray(data.recentShifts)) AppState.cloudRecentShifts = data.recentShifts;
+            if (Array.isArray(data.recentShifts)) {
+                if (window._cadFullHistoryLoaded && Array.isArray(AppState.cloudRecentShifts) && AppState.cloudRecentShifts.length > data.recentShifts.length) {
+                    const sMap = new Map();
+                    AppState.cloudRecentShifts.forEach(s => { if (s && s.turnoId) sMap.set(s.turnoId, s); });
+                    data.recentShifts.forEach(s => { if (s && s.turnoId) sMap.set(s.turnoId, s); });
+                    AppState.cloudRecentShifts = Array.from(sMap.values());
+                } else {
+                    AppState.cloudRecentShifts = data.recentShifts;
+                }
+            }
             if (typeof data.gpsConfigured === 'boolean') CencoState.gpsConfigured = data.gpsConfigured;
             if (Array.isArray(data.recentProcedures)) AppState.cloudRecentProcedures = data.recentProcedures;
 
@@ -9890,7 +9899,6 @@
                 mergeCencoIncidentsFromCloud(data.cencoIncidents);
             }
             if (Array.isArray(data.cencoShifts)) {
-                saveCencoShiftsDB(data.cencoShifts);
                 syncActiveCencoShiftFromCloud(data.cencoShifts);
             }
             if (Array.isArray(data.recentShifts)) {
@@ -12201,7 +12209,51 @@
             } catch (e) {}
         }
 
-        function syncActiveCencoShiftFromCloud(cloudShifts) {
+        window._cadFullHistoryLoaded = false;
+        window._cadFullHistoryPromise = null;
+
+        async function loadFullCadHistoryOnDemand(force = false) {
+            if (!force && window._cadFullHistoryLoaded) return true;
+            if (window._cadFullHistoryPromise) return window._cadFullHistoryPromise;
+            const url = (typeof getCloudApiUrl === 'function' ? getCloudApiUrl() : '') || (typeof CLOUD_CONFIG !== 'undefined' ? CLOUD_CONFIG.API_URL : '');
+            if (!url) return false;
+
+            window._cadFullHistoryPromise = (async () => {
+                try {
+                    const sep = url.includes('?') ? '&' : '?';
+                    const res = await fetch(`${url}${sep}action=cadHistory`, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+                    if (!res.ok) return false;
+                    const data = await res.json();
+                    if (!data || !data.ok) return false;
+
+                    window._cadFullHistoryLoaded = true;
+                    if (Array.isArray(data.cencoIncidents)) {
+                        mergeCencoIncidentsFromCloud(data.cencoIncidents, true);
+                    }
+                    if (Array.isArray(data.cencoShifts)) {
+                        syncActiveCencoShiftFromCloud(data.cencoShifts, true);
+                    }
+                    if (Array.isArray(data.recentShifts)) {
+                        const sMap = new Map();
+                        data.recentShifts.forEach(s => { if (s && s.turnoId) sMap.set(s.turnoId, s); });
+                        (AppState.cloudRecentShifts || []).forEach(s => { if (s && s.turnoId && !sMap.has(s.turnoId)) sMap.set(s.turnoId, s); });
+                        AppState.cloudRecentShifts = Array.from(sMap.values());
+                    }
+                    if (typeof renderAllCencoPanels === 'function') renderAllCencoPanels();
+                    if (typeof populateCencoReportCategories === 'function') populateCencoReportCategories();
+                    if (typeof updateCencoReportPreview === 'function') updateCencoReportPreview();
+                    return true;
+                } catch (err) {
+                    console.warn('Error cargando historial CAD completo:', err);
+                    return false;
+                } finally {
+                    window._cadFullHistoryPromise = null;
+                }
+            })();
+            return window._cadFullHistoryPromise;
+        }
+
+        function syncActiveCencoShiftFromCloud(cloudShifts, isFullHistory = false) {
             try {
                 const list = Array.isArray(cloudShifts) ? cloudShifts : [];
                 // Filtrar cualquier turno que acabamos de cerrar localmente para que no reviva por caché/latencia
@@ -12211,8 +12263,16 @@
                     }
                     return s;
                 });
-                saveCencoShiftsDB(sanitized);
-                const cloudActive = sanitized.find(s => s && String(s.estado || '').toUpperCase() === 'ACTIVO');
+                let mergedShifts = sanitized;
+                if (!isFullHistory && window._cadFullHistoryLoaded) {
+                    const existing = getCencoShiftsDB();
+                    const sMap = new Map();
+                    sanitized.forEach(s => { if (s && s.turnoCencoId) sMap.set(s.turnoCencoId, s); });
+                    existing.forEach(s => { if (s && s.turnoCencoId && !sMap.has(s.turnoCencoId)) sMap.set(s.turnoCencoId, s); });
+                    mergedShifts = Array.from(sMap.values());
+                }
+                saveCencoShiftsDB(mergedShifts);
+                const cloudActive = mergedShifts.find(s => s && String(s.estado || '').toUpperCase() === 'ACTIVO');
                 const localS = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_ACTIVE_SHIFT) || 'null');
                 if (cloudActive) {
                     const merged = Object.assign({}, cloudActive);
@@ -12294,9 +12354,10 @@
             return false;
         }
 
-        function mergeCencoIncidentsFromCloud(cloudList) {
+        function mergeCencoIncidentsFromCloud(cloudList, isFullHistory = false) {
             // Regla de alineación entre usuarios: Google Sheets es la fuente única de verdad.
-            // Conserva creaciones/actualizaciones locales en vuelo (< 60s) para evitar parpadeos o desapariciones mientras guarda Sheets.
+            // Conserva creaciones/actualizaciones locales en vuelo (< 60s) y, si ya se cargó el historial completo (cadHistory),
+            // preserva los registros históricos antiguos durante los refrescos rápidos de bootstrap (últimos 250).
             const nowMs = Date.now();
             const local = getCencoIncidentsDB();
             const map = new Map();
@@ -12307,7 +12368,9 @@
                 const isInFlightCreate = Number(item._localCreatedMs || 0) > 0 && (nowMs - Number(item._localCreatedMs)) <= 60000;
                 const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 60000;
                 if (!map.has(item.folioId)) {
-                    if (isInFlightCreate && !isGeo) map.set(item.folioId, item);
+                    if ((isInFlightCreate && !isGeo) || (!isFullHistory && window._cadFullHistoryLoaded)) {
+                        map.set(item.folioId, item);
+                    }
                 } else if (isInFlightUpdate && !isGeo) {
                     const cloudItem = map.get(item.folioId);
                     if (cloudItem && (!isClosedOrArchivedIncident(cloudItem) || isClosedOrArchivedIncident(item))) {
@@ -15073,6 +15136,9 @@
             });
 
             renderAllCencoPanels();
+            if (['procedimientos', 'turnos', 'reportes', 'seguridad'].includes(modName) && !window._cadFullHistoryLoaded) {
+                loadFullCadHistoryOnDemand(false);
+            }
             if (modName === 'central') {
                 setTimeout(() => initOrRefreshCadMap(), 120);
             } else if (modName === 'analitica') {
@@ -19169,6 +19235,10 @@
         }
 
         async function downloadCencoShiftPdfById(turnoCencoId) {
+            if (!window._cadFullHistoryLoaded) {
+                showToast('📄 Cargando historial completo del turno...', 'bg-blue-600');
+                await loadFullCadHistoryOnDemand(false);
+            }
             const shifts = getCencoShiftsDB();
             const shift = shifts.find(s => s && String(s.turnoCencoId || '') === String(turnoCencoId || ''));
             if (!shift) {

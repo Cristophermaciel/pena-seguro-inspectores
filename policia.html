@@ -1050,18 +1050,32 @@
         }
 
         async function fetchBootstrap() {
-            const res = await fetch(`${APPS_SCRIPT_URL}?action=bootstrap&t=${Date.now()}`, {
-                method: 'GET',
-                mode: 'cors',
-                credentials: 'omit',
-                redirect: 'follow',
-                cache: 'no-store'
-            });
-            if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar datos`);
-            const raw = await res.text();
-            if (!raw || raw.trim().startsWith('<')) throw new Error('El servidor devolvió una respuesta inválida');
-            const data = JSON.parse(raw);
-            if (!data || data.ok === false) throw new Error(data?.error || 'Error cargando datos');
+            let data = null;
+            for (const act of ['policiaBootstrap', 'bootstrap']) {
+                const res = await fetch(`${APPS_SCRIPT_URL}?action=${act}&t=${Date.now()}`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    redirect: 'follow',
+                    cache: 'no-store'
+                });
+                if (!res.ok) {
+                    if (act === 'policiaBootstrap') continue;
+                    throw new Error(`Error HTTP ${res.status} al cargar datos`);
+                }
+                const raw = await res.text();
+                if (!raw || raw.trim().startsWith('<')) {
+                    if (act === 'policiaBootstrap') continue;
+                    throw new Error('El servidor devolvió una respuesta inválida');
+                }
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.ok !== false && Array.isArray(parsed.intelRobados)) {
+                    data = parsed;
+                    break;
+                }
+                if (act === 'bootstrap') throw new Error(parsed?.error || 'Error cargando datos');
+            }
+            if (!data) throw new Error('No se pudieron cargar los datos de Inteligencia');
             State.users = Array.isArray(data.users) ? data.users : [];
             State.mecheros = Array.isArray(data.intelMecheros) ? data.intelMecheros : [];
             State.robados = Array.isArray(data.intelRobados) ? data.intelRobados : [];
