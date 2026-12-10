@@ -29,6 +29,7 @@ import requests
 import database as db
 from chile_lpr import LPREngine, PlateConsensusTracker
 from color_classifier import ColorClassifier
+from dahua_p2p import is_p2p_url, p2p_manager
 
 BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "models"
@@ -281,10 +282,11 @@ class RTSPFrameGrabber(threading.Thread):
     el último frame limpio sin lag, sin backlog HEVC/H.264 ni timeouts de 30s.
     """
 
-    def __init__(self, stream_url: str, stop_flag: threading.Event, target_decode_fps: float = 12.0):
+    def __init__(self, stream_url: str, stop_flag: threading.Event, target_decode_fps: float = 12.0, timeout_ms: int = 10000):
         super().__init__(daemon=True)
         self.stream_url = stream_url
         self.stop_flag = stop_flag
+        self.timeout_ms = int(timeout_ms)
         self.min_retrieve_interval = 1.0 / max(2.0, float(target_decode_fps))
         self._lock = threading.Lock()
         self._frame: Optional[np.ndarray] = None
@@ -304,9 +306,9 @@ class RTSPFrameGrabber(threading.Thread):
         # (CAP_PROP_BUFFERSIZE NO es aceptado en params y provoca Bailout; se configura después con cap.set)
         params: List[int] = []
         if hasattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC"):
-            params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 10000])
+            params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, self.timeout_ms])
         if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
-            params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 10000])
+            params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, self.timeout_ms])
         cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG, params) if params else cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
         if not cap.isOpened() and params:
             # Respaldo sin params si alguna cámara/backend no los acepta
@@ -502,124 +504,163 @@ class CameraWorker(threading.Thread):
         plate_tracker = PlateConsensusTracker()
         prev_centers: Dict[int, Tuple[float, float]] = {}
         crossed_ids: Dict[int, float] = {}
+        active_p2p_serial: Optional[str] = None
+        active_p2p_local_url: Optional[str] = None
+        active_p2p_source_url: Optional[str] = None
 
-        while not self.stop_flag.is_set():
-            # Si estamos en fallback SD por inestabilidad del HD, reintentar HD cada 5 minutos
-            if use_fallback_sd and prefer_hd and (time.time() - fallback_since_ts) >= 300.0:
-                use_fallback_sd = False
-                hd_fail_streak = 0
-
-            stream_url = sd_url if (use_fallback_sd or not prefer_hd) else hd_url
-            if not stream_url:
-                stream_url = hd_url or sd_url
-
-            self.status = "connecting"
-            if not _is_rtsp_reachable(stream_url, timeout=1.5):
-                self.status = "reconnecting"
-                self.last_error = f"Sin conexión RTSP ({self.camera_id})"
-                time.sleep(3.0)
-                continue
-
-            grab_stop = threading.Event()
-            grabber = RTSPFrameGrabber(stream_url, grab_stop, target_decode_fps=12.0)
-            grabber.start()
-
-            # Esperar hasta 12s el primer keyframe limpio (permite abrir HD 1280x720)
-            wait_t0 = time.time()
-            last_fid = 0
-            first_frame = None
-            while not self.stop_flag.is_set() and (time.time() - wait_t0) < 12.0:
-                first_frame, last_fid = grabber.get_latest(last_fid)
-                if first_frame is not None:
-                    break
-                if not grabber.is_alive():
-                    break
-                time.sleep(0.1)
-
-            if first_frame is None:
-                grab_stop.set()
-                # Esperar siempre a que cierre el socket anterior para NO acumular sesiones RTSP huérfanas
-                grabber.join(timeout=7.5)
-                if prefer_hd and not use_fallback_sd:
-                    hd_fail_streak += 1
-                    if hd_fail_streak >= 2 and sd_url:
-                        use_fallback_sd = True
-                        fallback_since_ts = time.time()
-                        self.last_error = f"HD inestable en {self.camera_id}; usando respaldo continuo"
-                        continue
-                self.status = "reconnecting"
-                self.last_error = grabber.last_error or f"Sin frames RTSP ({self.camera_id})"
-                time.sleep(2.0)
-                continue
-
-            session_started_ts = time.time()
-            self.status = "running"
-            self.last_error = ""
-            last_infer_ts = 0.0
-            frame_count = 0
-            fps_t0 = time.time()
-
-            while not self.stop_flag.is_set() and grabber.is_alive():
-                frame, last_fid = grabber.get_latest(last_fid)
-                if frame is None:
-                    # Si pasaron >7s sin frames nuevos, reconectar limpio (en vez de esperar 30s)
-                    if grabber.last_frame_ts and (time.time() - grabber.last_frame_ts) > 7.0:
-                        self.status = "reconnecting"
-                        self.last_error = f"Stream congelado >7s ({self.camera_id}), reconectando..."
-                        break
-                    time.sleep(0.03)
-                    continue
-
-                cam = db.get_camera(self.camera_id) or cam
-                raw_fps = max(1.0, float(cam.get("fps_limit") or 6.0))
-                fps_limit = min(raw_fps, 3.0) if self.shared.device == "cpu" else raw_fps
-                now = time.time()
-                if now - last_infer_ts < (1.0 / fps_limit):
-                    continue
-                last_infer_ts = now
-
-                try:
-                    annotated = self._process_frame(
-                        frame=frame,
-                        cam=cam,
-                        model=model,
-                        plate_tracker=plate_tracker,
-                        prev_centers=prev_centers,
-                        crossed_ids=crossed_ids,
-                        source_type="rtsp",
-                    )
-                except Exception as exc:
-                    self.last_error = f"Error inferencia: {exc}"
-                    continue
-
-                ph, pw = annotated.shape[:2]
-                preview = cv2.resize(annotated, (960, int(ph * (960.0 / pw)))) if pw > 960 else annotated
-                ok_jpg, buf = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 72])
-                if ok_jpg:
-                    with self.latest_lock:
-                        self.latest_jpeg = buf.tobytes()
-
-                frame_count += 1
-                if now - fps_t0 >= 2.0:
-                    self.fps_measured = round(frame_count / (now - fps_t0), 1)
-                    frame_count = 0
-                    fps_t0 = now
-
-            grab_stop.set()
-            grabber.join(timeout=7.5)
-            # Si el stream HD se cortó en menos de 25s repetidamente, activar respaldo SD temporal
-            if prefer_hd and not use_fallback_sd and not self.stop_flag.is_set():
-                if (time.time() - session_started_ts) < 25.0:
-                    hd_fail_streak += 1
-                    if hd_fail_streak >= 2 and sd_url:
-                        use_fallback_sd = True
-                        fallback_since_ts = time.time()
-                else:
+        try:
+            while not self.stop_flag.is_set():
+                # Si estamos en fallback SD por inestabilidad del HD, reintentar HD cada 5 minutos
+                if use_fallback_sd and prefer_hd and (time.time() - fallback_since_ts) >= 300.0:
+                    use_fallback_sd = False
                     hd_fail_streak = 0
-            if not self.stop_flag.is_set():
-                time.sleep(1.5)
 
-        self.status = "stopped"
+                stream_url = sd_url if (use_fallback_sd or not prefer_hd) else hd_url
+                if not stream_url:
+                    stream_url = hd_url or sd_url
+
+                self.status = "connecting"
+                p2p_mode = is_p2p_url(stream_url)
+                if p2p_mode:
+                    if active_p2p_local_url and active_p2p_source_url == stream_url:
+                        effective_url = active_p2p_local_url
+                    else:
+                        if active_p2p_serial:
+                            p2p_manager.release_tunnel(active_p2p_serial)
+                            active_p2p_serial = None
+                            active_p2p_local_url = None
+                            active_p2p_source_url = None
+                        try:
+                            self.last_error = f"Conectando túnel Dahua P2P ({self.camera_id})..."
+                            effective_url, active_p2p_serial = p2p_manager.resolve_url(stream_url, timeout_s=30.0)
+                            active_p2p_local_url = effective_url
+                            active_p2p_source_url = stream_url
+                        except Exception as p2p_exc:
+                            self.status = "reconnecting"
+                            self.last_error = f"Error P2P ({self.camera_id}): {p2p_exc}"
+                            time.sleep(5.0)
+                            continue
+                else:
+                    effective_url = stream_url
+                    if not _is_rtsp_reachable(effective_url, timeout=1.5):
+                        self.status = "reconnecting"
+                        self.last_error = f"Sin conexión RTSP ({self.camera_id})"
+                        time.sleep(3.0)
+                        continue
+
+                grab_stop = threading.Event()
+                grabber = RTSPFrameGrabber(
+                    effective_url,
+                    grab_stop,
+                    target_decode_fps=12.0,
+                    timeout_ms=22000 if p2p_mode else 10000,
+                )
+                grabber.start()
+
+                # Esperar el primer keyframe limpio (12s en LAN/HD, 25s en relay P2P)
+                wait_limit = 25.0 if p2p_mode else 12.0
+                wait_t0 = time.time()
+                last_fid = 0
+                first_frame = None
+                while not self.stop_flag.is_set() and (time.time() - wait_t0) < wait_limit:
+                    first_frame, last_fid = grabber.get_latest(last_fid)
+                    if first_frame is not None:
+                        break
+                    if not grabber.is_alive():
+                        break
+                    time.sleep(0.1)
+
+                if first_frame is None:
+                    grab_stop.set()
+                    # Esperar siempre a que cierre el socket anterior para NO acumular sesiones RTSP huérfanas
+                    grabber.join(timeout=7.5)
+                    if p2p_mode and active_p2p_serial:
+                        p2p_manager.release_tunnel(active_p2p_serial)
+                        active_p2p_serial = None
+                        active_p2p_local_url = None
+                        active_p2p_source_url = None
+                    if prefer_hd and not use_fallback_sd:
+                        hd_fail_streak += 1
+                        if hd_fail_streak >= 2 and sd_url:
+                            use_fallback_sd = True
+                            fallback_since_ts = time.time()
+                            self.last_error = f"HD inestable en {self.camera_id}; usando respaldo continuo"
+                            continue
+                    self.status = "reconnecting"
+                    self.last_error = grabber.last_error or f"Sin frames RTSP ({self.camera_id})"
+                    time.sleep(3.0 if p2p_mode else 2.0)
+                    continue
+
+                session_started_ts = time.time()
+                self.status = "running"
+                self.last_error = ""
+                last_infer_ts = 0.0
+                frame_count = 0
+                fps_t0 = time.time()
+                freeze_limit = 15.0 if p2p_mode else 7.0
+
+                while not self.stop_flag.is_set() and grabber.is_alive():
+                    frame, last_fid = grabber.get_latest(last_fid)
+                    if frame is None:
+                        if grabber.last_frame_ts and (time.time() - grabber.last_frame_ts) > freeze_limit:
+                            self.status = "reconnecting"
+                            self.last_error = f"Stream congelado >{int(freeze_limit)}s ({self.camera_id}), reconectando..."
+                            break
+                        time.sleep(0.03)
+                        continue
+
+                    cam = db.get_camera(self.camera_id) or cam
+                    raw_fps = max(1.0, float(cam.get("fps_limit") or 6.0))
+                    fps_limit = min(raw_fps, 3.0) if self.shared.device == "cpu" else raw_fps
+                    now = time.time()
+                    if now - last_infer_ts < (1.0 / fps_limit):
+                        continue
+                    last_infer_ts = now
+
+                    try:
+                        annotated = self._process_frame(
+                            frame=frame,
+                            cam=cam,
+                            model=model,
+                            plate_tracker=plate_tracker,
+                            prev_centers=prev_centers,
+                            crossed_ids=crossed_ids,
+                            source_type="rtsp",
+                        )
+                    except Exception as exc:
+                        self.last_error = f"Error inferencia: {exc}"
+                        continue
+
+                    ph, pw = annotated.shape[:2]
+                    preview = cv2.resize(annotated, (960, int(ph * (960.0 / pw)))) if pw > 960 else annotated
+                    ok_jpg, buf = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 72])
+                    if ok_jpg:
+                        with self.latest_lock:
+                            self.latest_jpeg = buf.tobytes()
+
+                    frame_count += 1
+                    if now - fps_t0 >= 2.0:
+                        self.fps_measured = round(frame_count / (now - fps_t0), 1)
+                        frame_count = 0
+                        fps_t0 = now
+
+                grab_stop.set()
+                grabber.join(timeout=7.5)
+                # Si el stream HD se cortó en menos de 25s repetidamente, activar respaldo SD temporal
+                if prefer_hd and not use_fallback_sd and not self.stop_flag.is_set():
+                    if (time.time() - session_started_ts) < 25.0:
+                        hd_fail_streak += 1
+                        if hd_fail_streak >= 2 and sd_url:
+                            use_fallback_sd = True
+                            fallback_since_ts = time.time()
+                    else:
+                        hd_fail_streak = 0
+                if not self.stop_flag.is_set():
+                    time.sleep(2.0 if p2p_mode else 1.5)
+        finally:
+            if active_p2p_serial:
+                p2p_manager.release_tunnel(active_p2p_serial)
+            self.status = "stopped"
 
     def _process_frame(
         self,
@@ -859,6 +900,7 @@ class AnalyticsManager:
             ids = list(self.workers.keys())
         for cid in ids:
             self.stop_camera(cid)
+        p2p_manager.stop_all()
         return {"stopped": ids, "count": len(ids)}
 
     def get_worker_status(self, camera_id: str) -> Dict[str, Any]:

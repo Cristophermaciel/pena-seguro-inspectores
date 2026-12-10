@@ -1,0 +1,186 @@
+"""
+Gestor de túneles Dahua P2P (Easy4ip Relay + Auth V2 + PTCP) -> RTSP local
+para el motor de analítica Peña Seguro 1410.
+
+Formato de URL soportado:
+    p2p://usuario:clave@SERIAL/cam/realmonitor?channel=1&subtype=1
+"""
+
+from __future__ import annotations
+
+import atexit
+import os
+import socket
+import subprocess
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, Optional, Tuple
+from urllib.parse import unquote, urlparse
+
+BASE_DIR = Path(__file__).resolve().parent
+BRIDGE_SCRIPT = BASE_DIR / "p2p-bridge" / "bridge.js"
+
+
+def is_p2p_url(url: str) -> bool:
+    return str(url or "").strip().lower().startswith("p2p://")
+
+
+def parse_p2p_url(url: str) -> Tuple[str, str, str, str]:
+    """Devuelve (serial, user, password, path_and_query)."""
+    parsed = urlparse(url.strip())
+    serial = (parsed.hostname or "").strip().upper()
+    user = unquote(parsed.username or "")
+    password = unquote(parsed.password or "")
+    path = parsed.path or "/cam/realmonitor"
+    if parsed.query:
+        path = f"{path}?{parsed.query}"
+    elif path == "/cam/realmonitor":
+        path = "/cam/realmonitor?channel=1&subtype=1"
+    return serial, user, password, path
+
+
+def _find_free_port(start: int = 18550, end: int = 18699) -> int:
+    for port in range(start, end + 1):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@dataclass
+class _TunnelEntry:
+    serial: str
+    port: int
+    proc: subprocess.Popen
+    refcount: int = 1
+    started_at: float = 0.0
+
+
+class DahuaP2PManager:
+    """Administra procesos node bridge.js (1 túnel por número de serie)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._tunnels: Dict[str, _TunnelEntry] = {}
+
+    def ensure_tunnel(
+        self, serial: str, user: str, password: str, timeout_s: float = 28.0
+    ) -> int:
+        serial = serial.strip().upper()
+        if not serial:
+            raise ValueError("Número de serie P2P vacío")
+        if not BRIDGE_SCRIPT.exists():
+            raise FileNotFoundError(f"No se encontró el puente P2P en {BRIDGE_SCRIPT}")
+
+        with self._lock:
+            existing = self._tunnels.get(serial)
+            if existing and existing.proc.poll() is None:
+                existing.refcount += 1
+                return existing.port
+            if existing:
+                self._tunnels.pop(serial, None)
+
+            port = _find_free_port()
+            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            proc = subprocess.Popen(
+                [
+                    "node",
+                    str(BRIDGE_SCRIPT),
+                    "--serial",
+                    serial,
+                    "--user",
+                    user,
+                    "--pass",
+                    password,
+                    "--port",
+                    str(port),
+                ],
+                cwd=str(BRIDGE_SCRIPT.parent),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                creationflags=creationflags,
+            )
+            entry = _TunnelEntry(serial=serial, port=port, proc=proc, refcount=1, started_at=time.time())
+            self._tunnels[serial] = entry
+
+        # Esperar P2P_READY fuera del lock global para no bloquear otras cámaras
+        deadline = time.time() + timeout_s
+        last_line = ""
+        try:
+            while time.time() < deadline:
+                if proc.poll() is not None:
+                    rem = proc.stdout.read() if proc.stdout else ""
+                    raise RuntimeError(f"Puente P2P {serial} finalizó: {(last_line + ' ' + rem).strip()}")
+                line = proc.stdout.readline() if proc.stdout else ""
+                if not line:
+                    time.sleep(0.1)
+                    continue
+                last_line = line.strip()
+                if last_line.startswith("P2P_READY"):
+                    # Hilo daemon para drenar stdout y evitar bloqueo de pipe
+                    threading.Thread(
+                        target=self._drain_stdout, args=(proc,), daemon=True, name=f"p2p-log-{serial}"
+                    ).start()
+                    return port
+                if last_line.startswith("P2P_ERROR"):
+                    raise RuntimeError(last_line)
+            raise TimeoutError(f"Timeout ({int(timeout_s)}s) esperando P2P_READY para {serial}. Último: {last_line}")
+        except Exception:
+            self.release_tunnel(serial, force=True)
+            raise
+
+    @staticmethod
+    def _drain_stdout(proc: subprocess.Popen) -> None:
+        try:
+            if not proc.stdout:
+                return
+            for _ in proc.stdout:
+                pass
+        except Exception:
+            pass
+
+    def resolve_url(self, p2p_url: str, timeout_s: float = 28.0) -> Tuple[str, str]:
+        """Abre/reutiliza el túnel P2P y devuelve (rtsp_local_url, serial)."""
+        serial, user, password, path = parse_p2p_url(p2p_url)
+        port = self.ensure_tunnel(serial, user, password, timeout_s=timeout_s)
+        auth = f"{user}:{password}@" if user else ""
+        return f"rtsp://{auth}127.0.0.1:{port}{path}", serial
+
+    def release_tunnel(self, serial: str, force: bool = False) -> None:
+        serial = serial.strip().upper()
+        proc_to_stop: Optional[subprocess.Popen] = None
+        with self._lock:
+            entry = self._tunnels.get(serial)
+            if not entry:
+                return
+            entry.refcount -= 1
+            if force or entry.refcount <= 0:
+                self._tunnels.pop(serial, None)
+                proc_to_stop = entry.proc
+        if proc_to_stop is not None:
+            try:
+                proc_to_stop.terminate()
+                proc_to_stop.wait(timeout=3)
+            except Exception:
+                try:
+                    proc_to_stop.kill()
+                except Exception:
+                    pass
+
+    def stop_all(self) -> None:
+        with self._lock:
+            serials = list(self._tunnels.keys())
+        for s in serials:
+            self.release_tunnel(s, force=True)
+
+
+p2p_manager = DahuaP2PManager()
+atexit.register(p2p_manager.stop_all)

@@ -296,19 +296,35 @@
                 <i class="fa-solid fa-file-import mr-1"></i>Importar go2rtc.yaml
               </button>
               <button onclick="toggleAddCameraBox()" class="px-2.5 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-[11px] font-black text-slate-950">
-                + RTSP
+                + RTSP / P2P
               </button>
             </div>
           </div>
 
-          <!-- Formulario Nueva Cámara -->
+          <!-- Formulario Nueva Cámara (RTSP o Dahua P2P) -->
           <form id="add-camera-form" onsubmit="saveNewCamera(event)" class="hidden bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
-            <div class="grid grid-cols-2 gap-2">
-              <input id="nc-id" required placeholder="ID (ej. CAM-123)" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
-              <input id="nc-name" required placeholder="Nombre / Intersección" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+            <div class="flex items-center gap-2 text-[11px]">
+              <button type="button" id="nc-mode-rtsp-btn" onclick="setNewCamMode('rtsp')" class="flex-1 py-1 rounded font-bold bg-cyan-600 text-white">RTSP Directo (IP)</button>
+              <button type="button" id="nc-mode-p2p-btn" onclick="setNewCamMode('p2p')" class="flex-1 py-1 rounded font-bold bg-slate-800 text-slate-300">Dahua P2P (NS)</button>
             </div>
-            <input id="nc-rtsp" required placeholder="RTSP Sub-stream (ej. rtsp://user:pass@IP:554/...&subtype=1)" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-white" />
-            <input id="nc-hd" placeholder="RTSP HD para Patentes (opcional, subtype=0)" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-white" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="nc-id" required placeholder="ID (ej. P2P-01 o CAM-123)" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+              <input id="nc-name" required placeholder="Nombre / Villa / Intersección" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+            </div>
+            <div id="nc-rtsp-fields" class="space-y-2">
+              <input id="nc-rtsp" required placeholder="RTSP Sub-stream (ej. rtsp://user:pass@IP:554/...&subtype=1)" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-white" />
+              <input id="nc-hd" placeholder="RTSP HD para Patentes (opcional, subtype=0)" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-white" />
+            </div>
+            <div id="nc-p2p-fields" class="hidden space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <input id="nc-p2p-serial" placeholder="N° Serie Dahua (ej. AJ001A1PAZC7F5E)" class="bg-slate-900 border border-purple-700/60 rounded px-2.5 py-1.5 text-xs font-mono text-white uppercase" />
+                <input id="nc-p2p-channel" type="number" min="1" max="32" value="1" placeholder="Canal (1..16)" class="bg-slate-900 border border-purple-700/60 rounded px-2.5 py-1.5 text-xs text-white" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="nc-p2p-user" value="muni" placeholder="Usuario Dahua" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+                <input id="nc-p2p-pass" type="password" placeholder="Contraseña Dahua" class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white" />
+              </div>
+            </div>
             <div class="flex items-center justify-between pt-1">
               <label class="text-xs text-slate-300 flex items-center gap-1.5"><input id="nc-lpr" type="checkbox" checked /> Activar LPR Patentes</label>
               <button type="submit" class="px-3 py-1 rounded bg-cyan-500 text-slate-950 font-black text-xs">Guardar Cámara</button>
@@ -1368,17 +1384,43 @@
       loadCameras();
     }
 
+    let newCamMode = 'rtsp';
+    function setNewCamMode(mode) {
+      newCamMode = mode === 'p2p' ? 'p2p' : 'rtsp';
+      const isP2p = newCamMode === 'p2p';
+      document.getElementById('nc-rtsp-fields').classList.toggle('hidden', isP2p);
+      document.getElementById('nc-p2p-fields').classList.toggle('hidden', !isP2p);
+      document.getElementById('nc-rtsp').required = !isP2p;
+      document.getElementById('nc-p2p-serial').required = isP2p;
+      document.getElementById('nc-mode-rtsp-btn').className = isP2p
+        ? 'flex-1 py-1 rounded font-bold bg-slate-800 text-slate-300'
+        : 'flex-1 py-1 rounded font-bold bg-cyan-600 text-white';
+      document.getElementById('nc-mode-p2p-btn').className = isP2p
+        ? 'flex-1 py-1 rounded font-bold bg-purple-600 text-white'
+        : 'flex-1 py-1 rounded font-bold bg-slate-800 text-slate-300';
+    }
+
     function toggleAddCameraBox() {
       document.getElementById('add-camera-form').classList.toggle('hidden');
     }
 
     async function saveNewCamera(e) {
       e.preventDefault();
+      let rtspUrl = document.getElementById('nc-rtsp').value.trim();
+      let hdUrl = document.getElementById('nc-hd').value.trim();
+      if (newCamMode === 'p2p') {
+        const serial = document.getElementById('nc-p2p-serial').value.trim().toUpperCase();
+        const ch = Math.max(1, parseInt(document.getElementById('nc-p2p-channel').value || '1', 10) || 1);
+        const u = encodeURIComponent(document.getElementById('nc-p2p-user').value.trim());
+        const p = encodeURIComponent(document.getElementById('nc-p2p-pass').value);
+        rtspUrl = `p2p://${u}:${p}@${serial}/cam/realmonitor?channel=${ch}&subtype=1`;
+        hdUrl = '';
+      }
       const payload = {
         id: document.getElementById('nc-id').value.trim(),
         name: document.getElementById('nc-name').value.trim(),
-        rtsp_url: document.getElementById('nc-rtsp').value.trim(),
-        hd_rtsp_url: document.getElementById('nc-hd').value.trim(),
+        rtsp_url: rtspUrl,
+        hd_rtsp_url: hdUrl,
         lpr_enabled: document.getElementById('nc-lpr').checked,
         color_enabled: true,
       };
