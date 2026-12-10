@@ -54,6 +54,9 @@ def _find_free_port(start: int = 18550, end: int = 18699) -> int:
         return int(s.getsockname()[1])
 
 
+IDLE_GRACE_SECONDS = 45.0
+
+
 @dataclass
 class _TunnelEntry:
     serial: str
@@ -63,6 +66,7 @@ class _TunnelEntry:
     ready_error: str = ""
     refcount: int = 1
     started_at: float = 0.0
+    idle_timer: Optional[threading.Timer] = None
 
 
 class DahuaP2PManager:
@@ -85,6 +89,13 @@ class DahuaP2PManager:
         with self._lock:
             existing = self._tunnels.get(serial)
             if existing and existing.proc.poll() is None:
+                # Si el túnel estaba en periodo de gracia (idle), cancelar el apagado y reutilizarlo al instante
+                if existing.idle_timer is not None:
+                    try:
+                        existing.idle_timer.cancel()
+                    except Exception:
+                        pass
+                    existing.idle_timer = None
                 existing.refcount += 1
                 existing_to_wait = existing
             else:
@@ -186,19 +197,46 @@ class DahuaP2PManager:
             entry = self._tunnels.get(serial)
             if not entry:
                 return
-            entry.refcount -= 1
-            if force or entry.refcount <= 0:
-                self._tunnels.pop(serial, None)
-                proc_to_stop = entry.proc
-        if proc_to_stop is not None:
-            try:
-                proc_to_stop.terminate()
-                proc_to_stop.wait(timeout=3)
-            except Exception:
+            if entry.idle_timer is not None:
                 try:
-                    proc_to_stop.kill()
+                    entry.idle_timer.cancel()
                 except Exception:
                     pass
+                entry.idle_timer = None
+            entry.refcount = max(0, entry.refcount - 1)
+            if force:
+                self._tunnels.pop(serial, None)
+                proc_to_stop = entry.proc
+            elif entry.refcount <= 0:
+                # Mantener el túnel P2P vivo 45s en reposo: si el operador cambia de CH01 a CH02
+                # en el mismo grabador, conecta al instante sin sufrir el cooldown de 20s de Dahua.
+                timer = threading.Timer(IDLE_GRACE_SECONDS, self._expire_idle_tunnel, args=(serial, entry))
+                timer.daemon = True
+                entry.idle_timer = timer
+                timer.start()
+        if proc_to_stop is not None:
+            self._terminate_proc(proc_to_stop)
+
+    def _expire_idle_tunnel(self, serial: str, expected_entry: _TunnelEntry) -> None:
+        proc_to_stop: Optional[subprocess.Popen] = None
+        with self._lock:
+            cur = self._tunnels.get(serial)
+            if cur is expected_entry and cur.refcount <= 0:
+                self._tunnels.pop(serial, None)
+                proc_to_stop = cur.proc
+        if proc_to_stop is not None:
+            self._terminate_proc(proc_to_stop)
+
+    @staticmethod
+    def _terminate_proc(proc: subprocess.Popen) -> None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=3)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
 
     def stop_all(self) -> None:
         with self._lock:
