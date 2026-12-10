@@ -331,6 +331,15 @@
             </div>
           </form>
 
+          <div class="space-y-1.5">
+            <input id="cameras-search-input" oninput="renderCamerasList()" placeholder="🔍 Buscar Junta de Vecinos, calle, cámara o ID..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500" />
+            <div class="flex flex-wrap gap-1 text-[10px]">
+              <button type="button" id="cam-flt-all" onclick="setCameraGroupFilter('all')" class="px-2 py-0.5 rounded font-bold bg-cyan-600 text-white">Todas</button>
+              <button type="button" id="cam-flt-rtsp" onclick="setCameraGroupFilter('rtsp')" class="px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-300">Municipales RTSP</button>
+              <button type="button" id="cam-flt-p2p" onclick="setCameraGroupFilter('p2p')" class="px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-300">JJVV P2P</button>
+              <button type="button" id="cam-flt-live" onclick="setCameraGroupFilter('live')" class="px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-300">En Vivo</button>
+            </div>
+          </div>
           <div id="cameras-list" class="space-y-2 max-h-[540px] overflow-y-auto pr-1"></div>
         </div>
       </div>
@@ -1040,40 +1049,7 @@
         camerasCache.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
       sel.value = prev || 'ALL';
 
-      const list = document.getElementById('cameras-list');
-      list.innerHTML = camerasCache.map(c => {
-        const rt = c.runtime || {};
-        const running = !!rt.running;
-        const selected = selectedCameraId === c.id;
-        let statusHtml = '<span class="text-slate-500">○ Detenida</span>';
-        if (running) {
-          if (rt.status === 'running' || rt.status === 'demo') {
-            statusHtml = `<span class="text-emerald-400 font-bold">● EN VIVO (${rt.fps || 0} FPS)</span>`;
-          } else if (rt.error) {
-            statusHtml = `<span class="text-red-400 font-bold">✕ ${rt.error}</span>`;
-          } else {
-            statusHtml = `<span class="text-amber-400 font-bold">◌ Conectando RTSP...</span>`;
-          }
-        }
-        return `
-          <div onclick="selectCameraForEditor('${c.id}')" class="p-3 rounded-lg border cursor-pointer transition ${selected ? 'bg-cyan-950/40 border-cyan-400' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <p class="text-xs font-black text-white truncate">${c.name}</p>
-                <p class="text-[10px] text-slate-400 mt-0.5 truncate">
-                  ${statusHtml} · LPR: ${c.lpr_enabled ? 'ON' : 'OFF'}
-                </p>
-              </div>
-              <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
-                ${running
-                  ? `<button onclick="toggleCameraWorker('${c.id}', false)" class="px-2.5 py-1 rounded bg-red-600/25 hover:bg-red-600 text-red-300 hover:text-white text-[11px] font-bold">Detener</button>`
-                  : `<button onclick="toggleCameraWorker('${c.id}', true)" class="px-2.5 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white text-[11px] font-bold">Iniciar IA</button>`
-                }
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
+      renderCamerasList();
 
       if (!selectedCameraId && camerasCache.length) {
         selectCameraForEditor(camerasCache[0].id);
@@ -1342,15 +1318,8 @@
     }
 
     function loadCamerasListHighlight() {
-      // Re-render rápido sin volver a pedir API
-      const list = document.getElementById('cameras-list');
-      if (!list) return;
-      Array.from(list.children).forEach((el, idx) => {
-        const c = camerasCache[idx];
-        if (!c) return;
-        const selected = c.id === selectedCameraId;
-        el.className = `p-3 rounded-lg border cursor-pointer transition ${selected ? 'bg-cyan-950/40 border-cyan-400' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}`;
-      });
+      // Re-render rápido agrupado por Junta de Vecinos sin volver a pedir API
+      renderCamerasList();
     }
 
     async function toggleCameraWorker(camId, start) {
@@ -1382,6 +1351,121 @@
       const data = await res.json();
       alert(`Se importaron ${data.imported} cámaras desde cctv-go2rtc-local/go2rtc.yaml`);
       loadCameras();
+    }
+
+    let cameraGroupFilter = 'all';
+    const openCameraGroups = new Set(['🏛️ Cámaras Municipales RTSP']);
+
+    function setCameraGroupFilter(flt) {
+      cameraGroupFilter = flt;
+      ['all', 'rtsp', 'p2p', 'live'].forEach(k => {
+        const b = document.getElementById(`cam-flt-${k}`);
+        if (b) b.className = k === flt
+          ? 'px-2 py-0.5 rounded font-bold bg-cyan-600 text-white'
+          : 'px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-300';
+      });
+      renderCamerasList();
+    }
+
+    function toggleCameraGroup(gKey) {
+      if (openCameraGroups.has(gKey)) openCameraGroups.delete(gKey);
+      else openCameraGroups.add(gKey);
+      renderCamerasList();
+    }
+
+    function getCameraGroupInfo(c) {
+      const m = String(c.name || '').match(/^\[([^\]]+)\]\s*(.*)$/);
+      const isP2p = String(c.rtsp_url || '').toLowerCase().startsWith('p2p://') || String(c.id || '').startsWith('P2P-');
+      if (m && isP2p) {
+        return { group: `🏘️ ${m[1]}`, shortName: m[2] || c.name, isP2p: true };
+      }
+      if (isP2p) {
+        return { group: '🏘️ Cámaras P2P Dahua', shortName: c.name, isP2p: true };
+      }
+      return { group: '🏛️ Cámaras Municipales RTSP', shortName: c.name, isP2p: false };
+    }
+
+    function renderCamerasList() {
+      const list = document.getElementById('cameras-list');
+      if (!list) return;
+      const q = (document.getElementById('cameras-search-input')?.value || '').trim().toLowerCase();
+      const filtered = camerasCache.filter(c => {
+        const info = getCameraGroupInfo(c);
+        const running = !!(c.runtime && c.runtime.running);
+        if (cameraGroupFilter === 'rtsp' && info.isP2p) return false;
+        if (cameraGroupFilter === 'p2p' && !info.isP2p) return false;
+        if (cameraGroupFilter === 'live' && !running) return false;
+        if (q) {
+          const hay = `${c.id} ${c.name} ${info.group}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = '<div class="text-center text-xs text-slate-500 py-6">No se encontraron cámaras con ese filtro.</div>';
+        return;
+      }
+
+      const groups = new Map();
+      filtered.forEach(c => {
+        const info = getCameraGroupInfo(c);
+        if (!groups.has(info.group)) groups.set(info.group, { isP2p: info.isP2p, items: [] });
+        groups.get(info.group).items.push({ cam: c, shortName: info.shortName });
+      });
+
+      const escAttr = (s) => String(s || '').replace(/'/g, "\\'");
+      list.innerHTML = Array.from(groups.entries()).map(([gName, gData]) => {
+        const activeCnt = gData.items.filter(x => x.cam.runtime && x.cam.runtime.running).length;
+        const isOpen = Boolean(q) || cameraGroupFilter === 'live' || openCameraGroups.has(gName);
+        const itemsHtml = isOpen ? `<div class="space-y-1.5 p-2 pt-1 border-t border-slate-800/80">${gData.items.map(({ cam: c, shortName }) => {
+          const rt = c.runtime || {};
+          const running = !!rt.running;
+          const selected = selectedCameraId === c.id;
+          let statusHtml = '<span class="text-slate-500">○ Detenida</span>';
+          if (running) {
+            if (rt.status === 'running' || rt.status === 'demo') {
+              statusHtml = `<span class="text-emerald-400 font-bold">● EN VIVO (${rt.fps || 0} FPS)</span>`;
+            } else if (rt.error) {
+              statusHtml = `<span class="text-red-400 font-bold">✕ ${rt.error}</span>`;
+            } else {
+              statusHtml = `<span class="text-amber-400 font-bold">◌ Conectando...</span>`;
+            }
+          }
+          return `
+            <div onclick="selectCameraForEditor('${c.id}')" class="p-2 rounded-lg border cursor-pointer transition ${selected ? 'bg-cyan-950/40 border-cyan-400' : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-[11px] font-bold text-white truncate" title="${c.name}">${shortName}</p>
+                  <p class="text-[10px] text-slate-400 mt-0.5 truncate">${statusHtml} · LPR: ${c.lpr_enabled ? 'ON' : 'OFF'}</p>
+                </div>
+                <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                  ${running
+                    ? `<button onclick="toggleCameraWorker('${c.id}', false)" class="px-2 py-0.5 rounded bg-red-600/25 hover:bg-red-600 text-red-300 hover:text-white text-[10px] font-bold">Detener</button>`
+                    : `<button onclick="toggleCameraWorker('${c.id}', true)" class="px-2 py-0.5 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white text-[10px] font-bold">Iniciar IA</button>`
+                  }
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}</div>` : '';
+
+        return `
+          <div class="rounded-lg border ${activeCnt > 0 ? 'border-emerald-500/50' : (gData.isP2p ? 'border-purple-500/30' : 'border-slate-800')} bg-slate-950 overflow-hidden">
+            <button type="button" onclick="toggleCameraGroup('${escAttr(gName)}')" class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-900/80 transition">
+              <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-[10px] text-slate-400"></i>
+                <span class="text-xs font-black text-white truncate">${gName}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${activeCnt > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">${activeCnt} activa${activeCnt > 1 ? 's' : ''}</span>` : ''}
+                <span class="px-1.5 py-0.5 rounded-full ${gData.isP2p ? 'bg-purple-500/20 text-purple-300' : 'bg-cyan-500/20 text-cyan-300'} text-[10px] font-bold">${gData.items.length} cam${gData.items.length === 1 ? '' : 's'}</span>
+              </div>
+            </button>
+            ${itemsHtml}
+          </div>
+        `;
+      }).join('');
     }
 
     let newCamMode = 'rtsp';

@@ -173,7 +173,7 @@ async function openAuthTunnel(opts) {
 }
 
 function parseArgs(argv) {
-  const out = { serial: "", user: "", pass: "", port: 18554, remotePort: 554 };
+  const out = { serial: "", user: "", pass: "", port: 18554, remotePort: 0 };
   for (let i = 2; i < argv.length; i++) {
     const k = argv[i];
     const v = argv[i + 1];
@@ -202,7 +202,7 @@ async function main() {
     busyRetryMs: 30000,
   });
 
-  const remotePort = (tunnel.handshake.info && tunnel.handshake.info.rtspport) || args.remotePort || 554;
+  const remotePort = args.remotePort || (tunnel.handshake.info && tunnel.handshake.info.rtspport) || 554;
 
   const attachCloseHandler = (t) => {
     t.on("closed", (reason) => {
