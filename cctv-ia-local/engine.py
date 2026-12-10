@@ -139,7 +139,7 @@ def enqueue_cloud_sync(ev: Dict[str, Any], crop_img: Optional[np.ndarray], plate
 def sync_watchlist_from_intel_cloud() -> Dict[str, Any]:
     """
     Sincroniza la Lista Negra local (SQLite watchlist) con la hoja oficial
-    Intel_Vehiculos_Robados (Inteligencia / LPR y Portal Policial) en Google Sheets.
+    Intel_Vehiculos_Robados (Inteligencia Operativa / LPR) en Google Sheets.
     """
     url = db.get_setting("cenco_apps_script_url", "").strip() or DEFAULT_CLOUD_SCRIPT_URL
     if not url:
@@ -180,7 +180,7 @@ def sync_watchlist_from_intel_cloud() -> Dict[str, Any]:
 def push_watchlist_plate_to_intel_cloud(plate: str, reason: str, priority: str = "ALTA", notes: str = "") -> None:
     """
     Envía una patente agregada manualmente en Analítica IA hacia la hoja oficial
-    Intel_Vehiculos_Robados para que también aparezca en Inteligencia/LPR y Portal Policial.
+    Intel_Vehiculos_Robados para que también aparezca en Inteligencia Operativa / LPR.
     """
     url = db.get_setting("cenco_apps_script_url", "").strip() or DEFAULT_CLOUD_SCRIPT_URL
     if not url:
