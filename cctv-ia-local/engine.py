@@ -17,6 +17,16 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
+# Configurar opciones FFmpeg/RTSP UNA SOLA VEZ antes de importar cv2 (thread-safe):
+# - rtsp_transport;tcp: evita pérdida de paquetes UDP y slices HEVC corruptos (cu_qp_delta)
+# - timeout;6000000: timeout real de 6s en FFmpeg 5/6+ (reemplaza stimeout deprecado)
+# - fflags;nobuffer+discardcorrupt + flags;low_delay: evita acumulación de buffer y bloqueos de 30s
+os.environ.setdefault(
+    "OPENCV_FFMPEG_CAPTURE_OPTIONS",
+    "rtsp_transport;tcp|timeout;6000000|fflags;nobuffer+discardcorrupt|flags;low_delay|max_delay;500000|reorder_queue_size;0",
+)
+os.environ.setdefault("OPENCV_FFMPEG_READ_ATTEMPTS", "2048")
+
 import cv2
 import numpy as np
 import requests
@@ -267,19 +277,22 @@ class SharedModels:
 
 class RTSPFrameGrabber(threading.Thread):
     """
-    Hilo lector liviano que drena continuamente cap.read() para mantener SIEMPRE
-    el último frame decodificado sin lag, sin buffers acumulados ni cortes H.264.
+    Hilo lector liviano que drena continuamente el socket RTSP con cap.grab()
+    y decodifica con cap.retrieve() a ritmo controlado para mantener SIEMPRE
+    el último frame limpio sin lag, sin backlog HEVC/H.264 ni timeouts de 30s.
     """
 
-    def __init__(self, stream_url: str, stop_flag: threading.Event):
+    def __init__(self, stream_url: str, stop_flag: threading.Event, target_decode_fps: float = 12.0):
         super().__init__(daemon=True)
         self.stream_url = stream_url
         self.stop_flag = stop_flag
+        self.min_retrieve_interval = 1.0 / max(2.0, float(target_decode_fps))
         self._lock = threading.Lock()
         self._frame: Optional[np.ndarray] = None
         self._frame_id = 0
         self.connected = False
         self.last_frame_ts = 0.0
+        self.last_error = ""
 
     def get_latest(self, last_seen_id: int) -> Tuple[Optional[np.ndarray], int]:
         with self._lock:
@@ -287,30 +300,71 @@ class RTSPFrameGrabber(threading.Thread):
                 return None, last_seen_id
             return self._frame.copy(), self._frame_id
 
+    def _open_capture(self) -> cv2.VideoCapture:
+        # Pasar timeouts nativos de OpenCV (6000 ms en lugar del default de 30000 ms)
+        params: List[int] = []
+        if hasattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC"):
+            params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 6000])
+        if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
+            params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 6000])
+        if hasattr(cv2, "CAP_PROP_BUFFERSIZE"):
+            params.extend([cv2.CAP_PROP_BUFFERSIZE, 1])
+        try:
+            cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG, params) if params else cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
+        except Exception:
+            cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
+        try:
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        except Exception:
+            pass
+        return cap
+
     def run(self) -> None:
-        os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp|stimeout;5000000"
-        cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
-        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        if not cap.isOpened():
-            self.connected = False
-            return
-        self.connected = True
-        fail_streak = 0
-        while not self.stop_flag.is_set():
-            ok, frame = cap.read()
-            if not ok or frame is None:
-                fail_streak += 1
-                if fail_streak >= 15:
-                    break
-                time.sleep(0.05)
-                continue
+        cap = self._open_capture()
+        try:
+            if not cap.isOpened():
+                self.connected = False
+                self.last_error = "No se pudo abrir stream RTSP"
+                return
+            self.connected = True
             fail_streak = 0
-            with self._lock:
-                self._frame = frame
-                self._frame_id += 1
-                self.last_frame_ts = time.time()
-        cap.release()
-        self.connected = False
+            last_retrieve_ts = 0.0
+            while not self.stop_flag.is_set():
+                # Drenar el socket TCP con grab() (muy bajo costo CPU, evita acumulación de buffer HEVC)
+                grabbed = cap.grab()
+                if not grabbed:
+                    fail_streak += 1
+                    if fail_streak >= 8:
+                        self.last_error = "Corte o timeout en stream RTSP"
+                        break
+                    time.sleep(0.05)
+                    continue
+
+                now = time.time()
+                # Decodificar a BGR solo al ritmo necesario para la IA + vista previa
+                if (now - last_retrieve_ts) < self.min_retrieve_interval and self._frame_id > 0:
+                    continue
+
+                ok, frame = cap.retrieve()
+                if not ok or frame is None or frame.size == 0:
+                    fail_streak += 1
+                    if fail_streak >= 8:
+                        self.last_error = "Frame corrupto/vacío en stream RTSP"
+                        break
+                    continue
+
+                fail_streak = 0
+                last_retrieve_ts = now
+                with self._lock:
+                    self._frame = frame
+                    self._frame_id += 1
+                    self.last_frame_ts = now
+        finally:
+            try:
+                cap.release()
+            except Exception:
+                pass
+            self.connected = False
 
 
 class TrackSpeedEstimator:
@@ -431,8 +485,13 @@ class CameraWorker(threading.Thread):
             self.last_error = "Cámara no encontrada"
             return
 
-        # Usar HD stream si LPR está habilitado y existe URL HD; si no, stream normal
-        stream_url = (cam.get("hd_rtsp_url") or cam["rtsp_url"]) if cam.get("lpr_enabled") else cam["rtsp_url"]
+        # Stream principal (HD si LPR habilitado) + fallback automático a stream normal para cero brechas
+        hd_url = (cam.get("hd_rtsp_url") or "").strip()
+        sd_url = (cam.get("rtsp_url") or "").strip()
+        prefer_hd = bool(cam.get("lpr_enabled") and hd_url and hd_url != sd_url)
+        use_fallback_sd = False
+        fallback_since_ts = 0.0
+        hd_fail_streak = 0
 
         try:
             model = self.shared.create_yolo()
@@ -446,22 +505,31 @@ class CameraWorker(threading.Thread):
         crossed_ids: Dict[int, float] = {}
 
         while not self.stop_flag.is_set():
+            # Si estamos en fallback SD por inestabilidad del HD, reintentar HD cada 5 minutos
+            if use_fallback_sd and prefer_hd and (time.time() - fallback_since_ts) >= 300.0:
+                use_fallback_sd = False
+                hd_fail_streak = 0
+
+            stream_url = sd_url if (use_fallback_sd or not prefer_hd) else hd_url
+            if not stream_url:
+                stream_url = hd_url or sd_url
+
             self.status = "connecting"
             if not _is_rtsp_reachable(stream_url, timeout=1.5):
                 self.status = "reconnecting"
                 self.last_error = f"Sin conexión RTSP ({self.camera_id})"
-                time.sleep(4.0)
+                time.sleep(3.0)
                 continue
 
             grab_stop = threading.Event()
-            grabber = RTSPFrameGrabber(stream_url, grab_stop)
+            grabber = RTSPFrameGrabber(stream_url, grab_stop, target_decode_fps=12.0)
             grabber.start()
 
-            # Esperar hasta 6s el primer frame limpio
+            # Esperar hasta 7.5s el primer frame limpio (alineado con timeout FFmpeg de 6s)
             wait_t0 = time.time()
             last_fid = 0
             first_frame = None
-            while not self.stop_flag.is_set() and (time.time() - wait_t0) < 6.0:
+            while not self.stop_flag.is_set() and (time.time() - wait_t0) < 7.5:
                 first_frame, last_fid = grabber.get_latest(last_fid)
                 if first_frame is not None:
                     break
@@ -471,11 +539,21 @@ class CameraWorker(threading.Thread):
 
             if first_frame is None:
                 grab_stop.set()
+                # Esperar siempre a que cierre el socket anterior para NO acumular sesiones RTSP huérfanas
+                grabber.join(timeout=7.5)
+                if prefer_hd and not use_fallback_sd:
+                    hd_fail_streak += 1
+                    if hd_fail_streak >= 2 and sd_url:
+                        use_fallback_sd = True
+                        fallback_since_ts = time.time()
+                        self.last_error = f"HD inestable en {self.camera_id}; usando respaldo continuo"
+                        continue
                 self.status = "reconnecting"
-                self.last_error = f"Sin frames RTSP ({self.camera_id})"
-                time.sleep(3.0)
+                self.last_error = grabber.last_error or f"Sin frames RTSP ({self.camera_id})"
+                time.sleep(2.0)
                 continue
 
+            session_started_ts = time.time()
             self.status = "running"
             self.last_error = ""
             last_infer_ts = 0.0
@@ -485,9 +563,10 @@ class CameraWorker(threading.Thread):
             while not self.stop_flag.is_set() and grabber.is_alive():
                 frame, last_fid = grabber.get_latest(last_fid)
                 if frame is None:
-                    # Si pasaron >8s sin frames nuevos, reconectar limpio
-                    if grabber.last_frame_ts and (time.time() - grabber.last_frame_ts) > 8.0:
+                    # Si pasaron >7s sin frames nuevos, reconectar limpio (en vez de esperar 30s)
+                    if grabber.last_frame_ts and (time.time() - grabber.last_frame_ts) > 7.0:
                         self.status = "reconnecting"
+                        self.last_error = f"Stream congelado >7s ({self.camera_id}), reconectando..."
                         break
                     time.sleep(0.03)
                     continue
@@ -528,9 +607,18 @@ class CameraWorker(threading.Thread):
                     fps_t0 = now
 
             grab_stop.set()
-            grabber.join(timeout=2.0)
+            grabber.join(timeout=7.5)
+            # Si el stream HD se cortó en menos de 25s repetidamente, activar respaldo SD temporal
+            if prefer_hd and not use_fallback_sd and not self.stop_flag.is_set():
+                if (time.time() - session_started_ts) < 25.0:
+                    hd_fail_streak += 1
+                    if hd_fail_streak >= 2 and sd_url:
+                        use_fallback_sd = True
+                        fallback_since_ts = time.time()
+                else:
+                    hd_fail_streak = 0
             if not self.stop_flag.is_set():
-                time.sleep(2.0)
+                time.sleep(1.5)
 
         self.status = "stopped"
 
