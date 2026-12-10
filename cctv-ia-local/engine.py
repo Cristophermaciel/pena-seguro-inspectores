@@ -19,7 +19,10 @@ from urllib.parse import urlparse
 
 # Configurar opciones FFmpeg/RTSP UNA SOLA VEZ antes de importar cv2 (thread-safe):
 # rtsp_transport;tcp evita pérdida de paquetes UDP y permite abrir HD (1280x720) con keyframe completo
-os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
+os.environ.setdefault(
+    "OPENCV_FFMPEG_CAPTURE_OPTIONS",
+    "rtsp_transport;tcp|probesize;300000|analyzeduration;1500000|max_delay;500000",
+)
 os.environ.setdefault("OPENCV_FFMPEG_READ_ATTEMPTS", "2048")
 
 import cv2
