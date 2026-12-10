@@ -154,7 +154,8 @@ async function authRelayHandshake(sock, serial, opts = {}) {
 }
 
 async function openAuthTunnel(opts) {
-  const deadline = Date.now() + (opts.busyRetryMs || 30000);
+  const deadline = Date.now() + (opts.busyRetryMs || 45000);
+  const maxAttempts = 4;
   for (let attempt = 1; ; attempt++) {
     const sock = new DhSocket();
     await sock.bind();
@@ -163,11 +164,14 @@ async function openAuthTunnel(opts) {
       return new Tunnel(sock, hs.session, hs);
     } catch (err) {
       sock.close();
-      if (err.code !== "DEVICE_BUSY" || Date.now() + 4000 > deadline) {
+      const msg = String(err && err.message || "");
+      const isTransient = err.code === "DEVICE_BUSY" || msg.includes("timeout") || msg.includes("PTCP SYNC");
+      if (!isTransient || attempt >= maxAttempts || Date.now() + 3000 > deadline) {
         throw err;
       }
-      console.error(`[P2P ${opts.serial}] ocupado (intento ${attempt}), reintentando en 4s...`);
-      await new Promise((r) => setTimeout(r, 4000));
+      const waitMs = err.code === "DEVICE_BUSY" ? 4000 : 1800;
+      console.error(`[P2P ${opts.serial}] reintento ${attempt}/${maxAttempts} (${msg}) en ${waitMs / 1000}s...`);
+      await new Promise((r) => setTimeout(r, waitMs));
     }
   }
 }
@@ -254,6 +258,12 @@ async function main() {
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  // Si el proceso padre (Python / INICIAR_IA_CCTV.bat) se cierra, stdin termina y este puente se apaga limpio (cero zombis)
+  if (!process.stdin.isTTY) {
+    process.stdin.resume();
+    process.stdin.on("end", shutdown);
+    process.stdin.on("close", shutdown);
+  }
 }
 
 main().catch((err) => {

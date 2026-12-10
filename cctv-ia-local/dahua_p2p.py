@@ -71,7 +71,7 @@ class DahuaP2PManager:
         self._tunnels: Dict[str, _TunnelEntry] = {}
 
     def ensure_tunnel(
-        self, serial: str, user: str, password: str, timeout_s: float = 28.0
+        self, serial: str, user: str, password: str, timeout_s: float = 42.0
     ) -> int:
         serial = serial.strip().upper()
         if not serial:
@@ -103,6 +103,7 @@ class DahuaP2PManager:
                     str(port),
                 ],
                 cwd=str(BRIDGE_SCRIPT.parent),
+                stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -147,7 +148,7 @@ class DahuaP2PManager:
         except Exception:
             pass
 
-    def resolve_url(self, p2p_url: str, timeout_s: float = 28.0) -> Tuple[str, str]:
+    def resolve_url(self, p2p_url: str, timeout_s: float = 42.0) -> Tuple[str, str]:
         """Abre/reutiliza el túnel P2P y devuelve (rtsp_local_url, serial)."""
         serial, user, password, path = parse_p2p_url(p2p_url)
         port = self.ensure_tunnel(serial, user, password, timeout_s=timeout_s)

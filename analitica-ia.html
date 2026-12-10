@@ -271,8 +271,22 @@
           </div>
         </div>
 
-        <!-- Selector rápido de cámaras para el mosaico -->
-        <div id="mosaic-cam-selector" class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800"></div>
+        <!-- Selector organizado por Junta de Vecinos + Buscador para el mosaico -->
+        <div id="mosaic-cam-selector" class="space-y-2 pt-2 border-t border-slate-800">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+            <div class="md:col-span-6 flex items-center gap-2">
+              <span class="text-[11px] font-bold text-slate-400 shrink-0">Junta / Grupo:</span>
+              <select id="mosaic-group-select" onchange="setMosaicGroup(this.value)" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"></select>
+            </div>
+            <div class="md:col-span-6">
+              <input id="mosaic-search-input" type="text" oninput="setMosaicSearch(this.value)"
+                placeholder="🔍 Buscar por Junta de Vecinos, calle o cámara (ej. Madrid, Pelvin, Basterrica)..."
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500" />
+            </div>
+          </div>
+          <div id="mosaic-selected-chips" class="flex flex-wrap items-center gap-1.5"></div>
+          <div id="mosaic-cam-pills" class="flex flex-wrap gap-1.5 max-h-[150px] overflow-y-auto pr-1"></div>
+        </div>
       </div>
 
       <!-- Grilla Multi-Cámara -->
@@ -1102,6 +1116,19 @@
       renderMosaicView();
     }
 
+    let mosaicGroupSelected = '🏛️ Cámaras Municipales RTSP';
+    let mosaicSearchQuery = '';
+
+    function setMosaicGroup(g) {
+      mosaicGroupSelected = g;
+      renderMosaicSelector();
+    }
+
+    function setMosaicSearch(val) {
+      mosaicSearchQuery = String(val || '');
+      renderMosaicSelector();
+    }
+
     function renderMosaicSelector() {
       const wrap = document.getElementById('mosaic-cam-selector');
       if (!wrap) return;
@@ -1109,17 +1136,75 @@
         wrap.innerHTML = '<span class="text-xs text-slate-500">Sin cámaras registradas. Importa go2rtc.yaml en la pestaña Cámaras RTSP.</span>';
         return;
       }
-      wrap.innerHTML = camerasCache.map(c => {
+
+      const groups = new Map();
+      camerasCache.forEach(c => {
+        const info = getCameraGroupInfo(c);
+        if (!groups.has(info.group)) groups.set(info.group, []);
+        groups.get(info.group).push({ cam: c, shortName: info.shortName, isP2p: info.isP2p });
+      });
+
+      const groupNames = Array.from(groups.keys());
+      if (!groups.has(mosaicGroupSelected) && groupNames.length) {
+        mosaicGroupSelected = groupNames[0];
+      }
+
+      const q = mosaicSearchQuery.trim().toLowerCase();
+      let visibleItems = [];
+      if (q) {
+        camerasCache.forEach(c => {
+          const info = getCameraGroupInfo(c);
+          const hay = `${c.id} ${c.name} ${info.group}`.toLowerCase();
+          if (hay.includes(q)) visibleItems.push({ cam: c, shortName: `${info.group.replace(/^[^\s]+\s/, '')} · ${info.shortName}`, isP2p: info.isP2p });
+        });
+      } else {
+        visibleItems = groups.get(mosaicGroupSelected) || [];
+      }
+
+      const selectedChips = mosaicSelectedIds
+        .map(id => camerasCache.find(x => x.id === id))
+        .filter(Boolean)
+        .map(c => {
+          const run = !!(c.runtime && c.runtime.running);
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/60 text-cyan-100 text-[11px] font-bold">
+              <span class="w-1.5 h-1.5 rounded-full ${run ? 'bg-emerald-400' : 'bg-slate-500'}"></span>
+              <span>${c.name}</span>
+              <button type="button" onclick="toggleMosaicCamera('${c.id}')" class="text-cyan-300 hover:text-white ml-0.5" title="Quitar del mosaico">×</button>
+            </span>
+          `;
+        }).join('');
+
+      const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const optionsHtml = groupNames.map(g => {
+        const arr = groups.get(g);
+        const act = arr.filter(x => x.cam.runtime && x.cam.runtime.running).length;
+        const label = `${g} (${arr.length} cam${arr.length === 1 ? '' : 's'}${act ? ` · ${act} en vivo` : ''})`;
+        return `<option value="${escHtml(g)}" ${g === mosaicGroupSelected ? 'selected' : ''}>${escHtml(label)}</option>`;
+      }).join('');
+
+      const pillsHtml = visibleItems.length ? visibleItems.slice(0, 60).map(({ cam: c, shortName, isP2p }) => {
         const sel = mosaicSelectedIds.includes(c.id);
         const run = !!(c.runtime && c.runtime.running);
         return `
-          <button type="button" onclick="toggleMosaicCamera('${c.id}')"
-            class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition flex items-center gap-1.5 ${sel ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400' : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-600'}">
-            <span class="w-2 h-2 rounded-full ${run ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
-            <span>${c.id}</span>
+          <button type="button" onclick="toggleMosaicCamera('${c.id}')" title="${escHtml(c.name)} (${c.id})"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition flex items-center gap-1.5 max-w-[260px] ${sel ? 'bg-cyan-500/25 text-cyan-100 border-cyan-400' : (isP2p ? 'bg-slate-950 text-slate-300 border-purple-500/30 hover:border-purple-400' : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600')}">
+            <span class="w-2 h-2 rounded-full shrink-0 ${run ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+            <span class="truncate">${escHtml(shortName)}</span>
           </button>
         `;
-      }).join('');
+      }).join('') : '<span class="text-xs text-slate-500 py-1">No hay cámaras que coincidan con la búsqueda.</span>';
+
+      const selEl = document.getElementById('mosaic-group-select');
+      const chipsEl = document.getElementById('mosaic-selected-chips');
+      const pillsEl = document.getElementById('mosaic-cam-pills');
+      if (selEl) selEl.innerHTML = optionsHtml;
+      if (chipsEl) {
+        chipsEl.innerHTML = selectedChips
+          ? `<span class="text-[10px] font-black uppercase tracking-wider text-cyan-400">En Mosaico (${mosaicSelectedIds.length}):</span>${selectedChips}`
+          : '';
+      }
+      if (pillsEl) pillsEl.innerHTML = pillsHtml;
     }
 
     function clearMosaicStreams() {
@@ -1133,8 +1218,19 @@
         const el = document.getElementById('mosaic-fps-' + c.id);
         if (!el) return;
         const rt = c.runtime || {};
-        el.textContent = rt.running ? `● ${rt.fps || 0} FPS` : '○ Detenida';
-        el.className = rt.running ? 'text-[10px] font-mono font-bold text-emerald-400' : 'text-[10px] font-mono text-slate-500';
+        if (!rt.running) {
+          el.textContent = '○ Detenida';
+          el.className = 'text-[10px] font-mono text-slate-500';
+        } else if (rt.status === 'running' || rt.status === 'demo') {
+          el.textContent = `● ${rt.fps || 0} FPS`;
+          el.className = 'text-[10px] font-mono font-bold text-emerald-400';
+        } else if (rt.error) {
+          el.textContent = `◌ ${rt.error}`;
+          el.className = 'text-[10px] font-mono font-bold text-amber-400 truncate max-w-[220px]';
+        } else {
+          el.textContent = '◌ Conectando...';
+          el.className = 'text-[10px] font-mono font-bold text-amber-400';
+        }
       });
     }
 
