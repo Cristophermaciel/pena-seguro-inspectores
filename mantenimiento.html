@@ -1952,7 +1952,10 @@
                 if (!u) { document.getElementById('rep-preview-text').value = 'Sin unidades registradas.'; return; }
                 const m = calcMaintStatus(u);
                 const header = type === 'WORKSHOP_ORDER' ? '🏭 *FICHA DE INGRESO / EGRESO DE TALLER — 1410*' : '🔧 *FICHA OFICIAL DE MANTENCIÓN Y RESOLUCIÓN — 1410*';
-                const uAlerts = State.alerts.filter(a => String(a.movil || '').trim().toUpperCase() === String(u.nombre || '').trim().toUpperCase()).slice(0, 6);
+                const uAlerts = State.alerts.filter(a =>
+                    !isAlertResolved(a) &&
+                    String(a.movil || '').trim().toUpperCase() === String(u.nombre || '').trim().toUpperCase()
+                );
                 const lastShift = State.shifts.find(s => (s.hasChecklist || s.estadoChecklist || s.respuestasChecklist) && String(s.movil || '').trim().toUpperCase() === String(u.nombre || '').trim().toUpperCase());
                 const lastShiftDate = lastShift ? parseShiftDateInfo(lastShift) : null;
                 txt = `${header}\n` +
@@ -1966,16 +1969,19 @@
                       `⏱️ *Kilometraje Actual:* ${m.kmActual.toLocaleString('es-CL')} km\n` +
                       `🛠️ *Última Mantención:* ${m.kmUlt.toLocaleString('es-CL')} km (${u.fechaUltimaMantencion || 'Sin registro'})\n` +
                       `🎯 *Próxima Mantención:* ${m.nextKm.toLocaleString('es-CL')} km (${m.remaining <= 0 ? 'VENCIDA' : `Faltan ${m.remaining.toLocaleString('es-CL')} km`})\n` +
-                      (lastShift ? `\n📋 *ÚLTIMO CHECKLIST REGISTRADO:*\n• Fecha/Turno: ${lastShiftDate?.dateShort || '-'} ${lastShiftDate?.timeLabel ? lastShiftDate.timeLabel + ' hrs' : ''} (Turno ${lastShift.rangoHorario || '-'})\n• Inspector: ${lastShift.rut || '-'} | Estado: ${lastShift.estadoChecklist || 'OK'}\n` + (lastShift.itemsMalos && lastShift.itemsMalos !== 'Ninguno' ? `• Novedades: ${lastShift.itemsMalos}\n` : '') + (lastShift.observaciones ? `• Obs. Inspector: ${lastShift.observaciones}\n` : '') : '') +
-                      (uAlerts.length > 0 ? `\n⚠️ *ÚLTIMAS NOVEDADES / RESOLUCIONES:*\n` + uAlerts.map(a => {
-                          const { baseLabel, exactPart } = splitAlertItemAndPart(a.itemLabel);
-                          return `• [${a.estadoGestion || 'PENDIENTE'} | ${a.prioridad || 'MEDIA'}] ${baseLabel}${exactPart ? ` (Parte: ${exactPart})` : ''} — ${a.estadoReportado || 'Malo'}` +
-                              (a.accionRecomendada ? ` | Acción: ${a.accionRecomendada}` : '') +
-                              (a.observaciones ? ` | Obs: ${a.observaciones}` : '') +
-                              (a.inspector ? ` | Resp: ${a.inspector} (${a.fecha || ''})` : '') +
-                              (a.foto && String(a.foto).startsWith('http') ? ` | Foto: ${a.foto}` : '') +
-                              (a.notaResolucion ? ` → Resolución: ${a.notaResolucion}` : '');
-                      }).join('\n') + '\n' : '') +
+                      (lastShift ? `\n📋 *ÚLTIMO CHECKLIST REGISTRADO:*\n• Fecha/Turno: ${lastShiftDate?.dateShort || '-'} ${lastShiftDate?.timeLabel ? lastShiftDate.timeLabel + ' hrs' : ''} (Turno ${lastShift.rangoHorario || '-'})\n• Inspector: ${lastShift.rut || '-'} | Estado: ${lastShift.estadoChecklist || 'OK'}\n` + (lastShift.observaciones ? `• Obs. Inspector: ${lastShift.observaciones}\n` : '') : '') +
+                      (uAlerts.length > 0
+                          ? `\n⚠️ *FALLAS PENDIENTES DEL VEHÍCULO (${uAlerts.length}):*\n` + uAlerts.map(a => {
+                              const { baseLabel, exactPart } = splitAlertItemAndPart(a.itemLabel);
+                              const estTxt = formatAlertEstadoClean(a.estadoReportado) || 'Malo';
+                              const fecTxt = formatAlertFechaClean(a.fecha);
+                              return `• [PENDIENTE | ${a.prioridad || 'MEDIA'}] ${baseLabel}${exactPart ? ` (Parte: ${exactPart})` : ''} — ${estTxt}` +
+                                  (a.accionRecomendada ? ` | Acción: ${a.accionRecomendada}` : '') +
+                                  (a.observaciones ? ` | Obs: ${a.observaciones}` : '') +
+                                  (a.inspector ? ` | Resp: ${a.inspector}${fecTxt ? ` (${fecTxt})` : ''}` : '') +
+                                  (a.foto && String(a.foto).startsWith('http') ? ` | Foto: ${a.foto}` : '');
+                          }).join('\n') + '\n'
+                          : `\n✅ *FALLAS PENDIENTES:* Sin fallas pendientes registradas para esta unidad.\n`) +
                       (extra ? `\n📝 *DETALLE / RESOLUCIÓN TÉCNICA:*\n${extra}\n` : '') +
                       `\nDirección de Seguridad Pública — I. Municipalidad de Peñaflor`;
             }
