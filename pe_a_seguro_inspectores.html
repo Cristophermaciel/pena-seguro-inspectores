@@ -2489,7 +2489,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                             <div>
                                 <h3 class="text-sm font-black text-[#0a2463] flex items-center gap-1.5">
-                                    <i class="fa-solid fa-boxes-stacked text-teal-600"></i> Inventario Operativo — Cámaras Body Axon 4, Radios Kenwood NX-100 y Pilas
+                                    <i class="fa-solid fa-boxes-stacked text-teal-600"></i> Inventario Operativo — Bodycam, Radios, Pilas, Chalecos (1–70), Cascos (1–70) y Linternas (1–50)
                                 </h3>
                                 <p class="text-[11px] text-slate-500">Solo Administrador: agrega, edita, borra o deshabilita ítems por falla/mantenimiento con observaciones. Los ítems deshabilitados se excluyen automáticamente de Malloquito y Conformación.</p>
                             </div>
@@ -2504,6 +2504,9 @@
                                     <option value="BODYCAM">📹 Cámara Body Axon 4</option>
                                     <option value="RADIO">📻 Radio Portátil</option>
                                     <option value="PILA">🔋 Pila de Radio</option>
+                                    <option value="CHALECO">🦺 Chaleco Táctico</option>
+                                    <option value="CASCO">🪖 Casco Balístico</option>
+                                    <option value="LINTERNA">🔦 Linterna</option>
                                 </select>
                             </div>
                             <div class="md:col-span-2">
@@ -2541,6 +2544,9 @@
                                     <option value="BODYCAM">📹 Cámaras Body Axon 4</option>
                                     <option value="RADIO">📻 Radios Portátiles</option>
                                     <option value="PILA">🔋 Pilas de Radio</option>
+                                    <option value="CHALECO">🦺 Chalecos Tácticos (1–70)</option>
+                                    <option value="CASCO">🪖 Cascos Balísticos (1–70)</option>
+                                    <option value="LINTERNA">🔦 Linternas (1–50)</option>
                                 </select>
                                 <select id="adm-inv-filter-estado" onchange="renderAdminInventarioPanel()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800">
                                     <option value="ALL">Todos los Estados</option>
@@ -23122,17 +23128,38 @@
                 ['016','D01B11814'],['017','D01B859Q'],['018','D01B0539W'],['019','D01B0316W'],['020','D01B0827Y']
             ];
             const rd = ['P01','P02','P03','P04','P05','P06','P07','P08','P09','P10','P11','P12','P13','P14','P15','M01','M02','M03','M04','M05','M06'];
+            const chalecos = Array.from({ length: 70 }, (_, idx) => {
+                const n = String(idx + 1).padStart(2, '0');
+                return { id: 'INV-CH-' + n, tipo: 'CHALECO', codigo: 'CHALECO-' + n, serie: 'Chaleco Táctico N° ' + n, estado: 'OPERATIVO', observaciones: '' };
+            });
+            const cascos = Array.from({ length: 70 }, (_, idx) => {
+                const n = String(idx + 1).padStart(2, '0');
+                return { id: 'INV-CA-' + n, tipo: 'CASCO', codigo: 'CASCO-' + n, serie: 'Casco Balístico N° ' + n, estado: 'OPERATIVO', observaciones: '' };
+            });
+            const linternas = Array.from({ length: 50 }, (_, idx) => {
+                const n = String(idx + 1).padStart(2, '0');
+                return { id: 'INV-LI-' + n, tipo: 'LINTERNA', codigo: 'LINTERNA-' + n, serie: 'Linterna N° ' + n, estado: 'OPERATIVO', observaciones: '' };
+            });
             return [
                 ...bc.map(([c, s]) => ({ id: 'INV-BC-' + c, tipo: 'BODYCAM', codigo: c, serie: 'Body Axon 4 — ' + s, estado: 'OPERATIVO', observaciones: '' })),
                 ...rd.map(c => ({ id: 'INV-RD-' + c, tipo: 'RADIO', codigo: c, serie: 'Kenwood NX-100', estado: 'OPERATIVO', observaciones: '' })),
-                ...rd.map(c => ({ id: 'INV-PL-' + c, tipo: 'PILA', codigo: c, serie: 'Pila Radio Kenwood NX-100 (' + c + ')', estado: 'OPERATIVO', observaciones: '' }))
+                ...rd.map(c => ({ id: 'INV-PL-' + c, tipo: 'PILA', codigo: c, serie: 'Pila Radio Kenwood NX-100 (' + c + ')', estado: 'OPERATIVO', observaciones: '' })),
+                ...chalecos,
+                ...cascos,
+                ...linternas
             ];
         })();
 
         function getInventarioEquiposDB() {
             try {
                 const arr = JSON.parse(localStorage.getItem('pena_seguro_inventario_equipos_v1') || 'null');
-                if (Array.isArray(arr) && arr.length > 0) return arr;
+                if (Array.isArray(arr) && arr.length > 0) {
+                    const existingKeys = new Set(arr.map(x => `${String(x?.tipo || '').toUpperCase()}:${String(x?.codigo || '').trim().toUpperCase()}`));
+                    const missingDefaults = DEFAULT_INVENTARIO_EQUIPOS
+                        .filter(d => !existingKeys.has(`${d.tipo}:${d.codigo.toUpperCase()}`))
+                        .map(d => Object.assign({}, d));
+                    return missingDefaults.length > 0 ? arr.concat(missingDefaults) : arr;
+                }
             } catch (e) {}
             return DEFAULT_INVENTARIO_EQUIPOS.map(x => Object.assign({}, x));
         }
@@ -23268,12 +23295,13 @@
 
         function getInventarioInFieldMap() {
             const map = new Map(); // key: "TIPO:CODIGO" -> { holder, detail }
-            // 1. Cámaras Body Axon 4 entregadas en terreno desde Malloquito
+            // 1. Equipamiento entregado en terreno desde Malloquito (Bodycam, Chaleco, Casco, Linterna)
             getBodycamEntregasDB().forEach(b => {
                 if (!b || String(b.estado || '').toUpperCase() !== 'EN_TERRENO') return;
                 const code = String(b.codigo || '').trim().toUpperCase();
                 if (!code) return;
-                const k = `BODYCAM:${code}`;
+                const eqTipo = typeof getMalloquitoEquipMeta === 'function' ? getMalloquitoEquipMeta(code).tipo : 'BODYCAM';
+                const k = `${eqTipo}:${code}`;
                 if (!map.has(k)) {
                     map.set(k, {
                         holder: b.funcionario || 'Funcionario en terreno',
@@ -23340,11 +23368,15 @@
             const cnt = document.getElementById('adm-inv-count');
             if (cnt) cnt.innerText = `${filtered.length} de ${all.length} ítems`;
 
-            const tipoBadge = (t) => t === 'BODYCAM'
-                ? '<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-black text-[10px]">📹 BODYCAM</span>'
-                : (t === 'RADIO'
-                    ? '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[10px]">📻 RADIO</span>'
-                    : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black text-[10px]">🔋 PILA</span>');
+            const tipoBadge = (t) => {
+                if (t === 'BODYCAM') return '<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-black text-[10px]">📹 BODYCAM</span>';
+                if (t === 'RADIO') return '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-[10px]">📻 RADIO</span>';
+                if (t === 'PILA') return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black text-[10px]">🔋 PILA</span>';
+                if (t === 'CHALECO') return '<span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 font-black text-[10px]">🦺 CHALECO</span>';
+                if (t === 'CASCO') return '<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-black text-[10px]">🪖 CASCO</span>';
+                if (t === 'LINTERNA') return '<span class="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-900 font-black text-[10px]">🔦 LINTERNA</span>';
+                return `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-black text-[10px]">${escCcHtml(t || 'EQUIPO')}</span>`;
+            };
             const estBadge = (e) => e === 'OPERATIVO'
                 ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">✅ OPERATIVO</span>'
                 : (e === 'MANTENIMIENTO'
@@ -23484,22 +23516,23 @@
                     }).join('');
                 if (prev && Array.from(camSel.options).some(o => o.value === prev && !o.disabled)) camSel.value = prev;
             }
-            const fillNumberedSelect = (selEl, prefix, label, maxNum) => {
+            const fillInventoryEquipSelect = (selEl, tipo, label) => {
                 if (!selEl) return;
                 const prev = selEl.value;
-                const opts = [`<option value="">-- Ninguno (1 al ${maxNum}) --</option>`];
-                for (let n = 1; n <= maxNum; n++) {
-                    const numStr = String(n).padStart(2, '0');
-                    const code = `${prefix}-${numStr}`;
+                const ops = getInventarioEquiposDB().filter(i => String(i.tipo || '').toUpperCase() === tipo && String(i.estado || 'OPERATIVO').toUpperCase() === 'OPERATIVO');
+                const opts = [`<option value="">-- Ninguno (${ops.length} op.) --</option>`];
+                ops.forEach(it => {
+                    const code = String(it.codigo || '').trim().toUpperCase();
                     const busy = inUseCodes.has(code);
-                    opts.push(`<option value="${code}" ${busy ? 'disabled' : ''}>${label} N° ${numStr}${busy ? ' [EN TERRENO]' : ''}</option>`);
-                }
+                    const disp = it.serie || `${label} ${code}`;
+                    opts.push(`<option value="${escCcHtml(code)}" ${busy ? 'disabled' : ''}>${escCcHtml(disp)}${busy ? ' [EN TERRENO]' : ''}</option>`);
+                });
                 selEl.innerHTML = opts.join('');
                 if (prev && Array.from(selEl.options).some(o => o.value === prev && !o.disabled)) selEl.value = prev;
             };
-            fillNumberedSelect(chalecoSel, 'CHALECO', 'Chaleco Táctico', 70);
-            fillNumberedSelect(cascoSel, 'CASCO', 'Casco Balístico', 70);
-            fillNumberedSelect(linternaSel, 'LINTERNA', 'Linterna', 50);
+            fillInventoryEquipSelect(chalecoSel, 'CHALECO', 'Chaleco Táctico');
+            fillInventoryEquipSelect(cascoSel, 'CASCO', 'Casco Balístico');
+            fillInventoryEquipSelect(linternaSel, 'LINTERNA', 'Linterna');
 
             if (funcSel && typeof buildStaffSelectOptions === 'function') {
                 const prevF = funcSel.value;
