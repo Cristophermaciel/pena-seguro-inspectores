@@ -19,11 +19,10 @@ from urllib.parse import urlparse
 
 # Configurar opciones FFmpeg/RTSP UNA SOLA VEZ antes de importar cv2 (thread-safe):
 # - rtsp_transport;tcp: evita pérdida de paquetes UDP y slices HEVC corruptos (cu_qp_delta)
-# - timeout;6000000: timeout real de 6s en FFmpeg 5/6+ (reemplaza stimeout deprecado)
-# - fflags;nobuffer+discardcorrupt + flags;low_delay: evita acumulación de buffer y bloqueos de 30s
+# - fflags;nobuffer + flags;low_delay: evita acumulación de buffer
 os.environ.setdefault(
     "OPENCV_FFMPEG_CAPTURE_OPTIONS",
-    "rtsp_transport;tcp|timeout;6000000|fflags;nobuffer+discardcorrupt|flags;low_delay|max_delay;500000|reorder_queue_size;0",
+    "rtsp_transport;tcp|fflags;nobuffer|flags;low_delay|max_delay;500000",
 )
 os.environ.setdefault("OPENCV_FFMPEG_READ_ATTEMPTS", "2048")
 
@@ -301,22 +300,22 @@ class RTSPFrameGrabber(threading.Thread):
             return self._frame.copy(), self._frame_id
 
     def _open_capture(self) -> cv2.VideoCapture:
-        # Pasar timeouts nativos de OpenCV (6000 ms en lugar del default de 30000 ms)
+        # Pasar SOLO los timeouts nativos soportados por VideoCapture.open() en OpenCV 5.1
+        # (CAP_PROP_BUFFERSIZE NO es aceptado en params y provoca Bailout; se configura después con cap.set)
         params: List[int] = []
         if hasattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC"):
-            params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 6000])
+            params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 8000])
         if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
-            params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 6000])
-        if hasattr(cv2, "CAP_PROP_BUFFERSIZE"):
-            params.extend([cv2.CAP_PROP_BUFFERSIZE, 1])
-        try:
-            cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG, params) if params else cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
-        except Exception:
+            params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 8000])
+        cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG, params) if params else cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
+        if not cap.isOpened() and params:
+            # Respaldo sin params si alguna cámara/backend no los acepta
             cap = cv2.VideoCapture(self.stream_url, cv2.CAP_FFMPEG)
-        try:
-            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        except Exception:
-            pass
+        if cap.isOpened():
+            try:
+                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            except Exception:
+                pass
         return cap
 
     def run(self) -> None:
