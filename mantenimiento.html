@@ -740,8 +740,80 @@
             return { interval, kmActual, kmUlt, nextKm, remaining, usedPct, level };
         }
 
-        async function fetchBootstrap() {
-            const res = await fetch(`${APPS_SCRIPT_URL}?action=bootstrap&t=${Date.now()}`, {
+        const MAINT_CACHE_KEY = 'pena_seguro_maint_cache_v1';
+        const MAINT_RESOLVED_GUARD_KEY = 'pena_seguro_maint_resolved_guard_v1';
+        let _maintSyncInFlight = false;
+        let _maintInFlightActions = 0;
+        let _maintDebouncedSyncTimer = null;
+
+        function _getResolvedGuardMap() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(MAINT_RESOLVED_GUARD_KEY) || '{}');
+                const now = Date.now();
+                const clean = {};
+                Object.keys(raw || {}).forEach(id => {
+                    if (raw[id] && (now - Number(raw[id].ts || 0)) < 5 * 60 * 1000) {
+                        clean[id] = raw[id];
+                    }
+                });
+                return clean;
+            } catch (e) { return {}; }
+        }
+
+        function _rememberResolvedAlert(id, fechaResolucion, resueltoPor, notaResolucion) {
+            try {
+                const map = _getResolvedGuardMap();
+                map[id] = { ts: Date.now(), fechaResolucion, resueltoPor, notaResolucion };
+                localStorage.setItem(MAINT_RESOLVED_GUARD_KEY, JSON.stringify(map));
+            } catch (e) {}
+        }
+
+        function _applyResolvedGuard(alertsList) {
+            const guard = _getResolvedGuardMap();
+            return (Array.isArray(alertsList) ? alertsList : []).map(a => {
+                if (a && a.id && guard[a.id]) {
+                    const g = guard[a.id];
+                    return Object.assign({}, a, {
+                        estadoGestion: 'RESUELTO',
+                        estado: 'RESUELTO',
+                        fechaResolucion: a.fechaResolucion || g.fechaResolucion,
+                        resueltoPor: a.resueltoPor || g.resueltoPor,
+                        notaResolucion: a.notaResolucion || g.notaResolucion
+                    });
+                }
+                return a;
+            });
+        }
+
+        function _loadMaintCache() {
+            try {
+                const c = JSON.parse(localStorage.getItem(MAINT_CACHE_KEY) || 'null');
+                if (!c || typeof c !== 'object') return false;
+                if (Array.isArray(c.users)) State.users = c.users;
+                if (Array.isArray(c.fleet)) State.fleet = c.fleet;
+                if (Array.isArray(c.alerts)) State.alerts = _applyResolvedGuard(c.alerts);
+                if (Array.isArray(c.shifts)) State.shifts = c.shifts;
+                if (Array.isArray(c.emails)) State.emails = c.emails;
+                return State.fleet.length > 0 || State.alerts.length > 0;
+            } catch (e) { return false; }
+        }
+
+        function _saveMaintCache() {
+            try {
+                localStorage.setItem(MAINT_CACHE_KEY, JSON.stringify({
+                    ts: Date.now(),
+                    users: State.users,
+                    fleet: State.fleet,
+                    alerts: State.alerts.slice(0, 300),
+                    shifts: State.shifts.slice(0, 80),
+                    emails: State.emails
+                }));
+            } catch (e) {}
+        }
+
+        async function fetchBootstrap(forceFresh = false) {
+            const freshParam = forceFresh ? '&fresh=1' : '';
+            let res = await fetch(`${APPS_SCRIPT_URL}?action=mantenimientoBootstrap${freshParam}&t=${Date.now()}`, {
                 method: 'GET',
                 mode: 'cors',
                 credentials: 'omit',
@@ -749,15 +821,24 @@
                 cache: 'no-store'
             });
             if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar datos`);
-            const raw = await res.text();
+            let raw = await res.text();
             if (!raw || raw.trim().startsWith('<')) throw new Error('El servidor devolvió una respuesta inválida');
-            const data = JSON.parse(raw);
+            let data = JSON.parse(raw);
+            if (!data || data.ok === false || !Array.isArray(data.fleet)) {
+                // Fallback seguro al bootstrap general si hiciera falta
+                res = await fetch(`${APPS_SCRIPT_URL}?action=bootstrap${freshParam}&t=${Date.now()}`, {
+                    method: 'GET', mode: 'cors', credentials: 'omit', redirect: 'follow', cache: 'no-store'
+                });
+                raw = await res.text();
+                data = JSON.parse(raw);
+            }
             if (!data || data.ok === false) throw new Error(data?.error || 'Error cargando datos');
             State.users = Array.isArray(data.users) ? data.users : [];
             State.fleet = Array.isArray(data.fleet) ? data.fleet : [];
-            State.alerts = Array.isArray(data.fleetAlerts) ? data.fleetAlerts : [];
+            State.alerts = _applyResolvedGuard(Array.isArray(data.fleetAlerts) ? data.fleetAlerts : []);
             State.shifts = Array.isArray(data.recentShifts) ? data.recentShifts : [];
             State.emails = Array.isArray(data.emailDirectory) ? data.emailDirectory : [];
+            _saveMaintCache();
             return data;
         }
 
@@ -824,21 +905,39 @@
         }
 
         function logoutMaint() {
+            if (_maintInFlightActions > 0) {
+                showToast('⏳ Espera un segundo, se está terminando de guardar una resolución...', 'bg-amber-600');
+                return;
+            }
+            clearTimeout(_maintDebouncedSyncTimer);
             localStorage.removeItem(SESSION_KEY);
             State.session = null;
             document.getElementById('screen-portal').classList.add('hidden');
             document.getElementById('screen-login').classList.remove('hidden');
         }
 
-        async function syncCloudData(showFeedback = false) {
+        async function syncCloudData(showFeedback = false, forceFresh = false) {
+            if (_maintSyncInFlight) return;
+            if (!forceFresh && _maintInFlightActions > 0) return;
+            _maintSyncInFlight = true;
             try {
-                await fetchBootstrap();
+                await fetchBootstrap(forceFresh);
+                if (!State.session) return;
                 document.getElementById('side-last-sync').innerText = `Actualizado: ${new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}`;
                 renderAll();
                 if (showFeedback) showToast('✅ Flota y alertas actualizadas desde Google Sheets');
             } catch (err) {
                 if (showFeedback) showToast('⚠️ Error al sincronizar: ' + err.message, 'bg-red-600');
+            } finally {
+                _maintSyncInFlight = false;
             }
+        }
+
+        function scheduleMaintCloudSync(delayMs = 2400) {
+            clearTimeout(_maintDebouncedSyncTimer);
+            _maintDebouncedSyncTimer = setTimeout(() => {
+                if (State.session && _maintInFlightActions === 0) syncCloudData(false, true);
+            }, delayMs);
         }
 
         function toggleMobileSidebar(open) {
@@ -1334,12 +1433,37 @@
             if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
         }
 
+        function formatAlertEstadoClean(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            // Corregir casos históricos donde Google Sheets convirtió "1/4" o "1/2" en fecha GMT
+            if (/GMT/i.test(s)) {
+                if (/Mar 31|Apr 0?1/i.test(s)) return '1/4';
+                if (/Jan 31|Feb 0?1/i.test(s)) return '1/2';
+                if (/Apr 0?2|Apr 0?3/i.test(s)) return '3/4';
+                return 'Nivel bajo';
+            }
+            return s;
+        }
+
+        function formatAlertFechaClean(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            if (/GMT/i.test(s)) {
+                const d = new Date(s);
+                if (!isNaN(d.getTime())) return d.toLocaleString('es-CL');
+            }
+            return s;
+        }
+
         function renderAlertCardHtml(a, slotMeta) {
             const isRes = isAlertResolved(a);
             const prio = String(a.prioridad || 'MEDIA').toUpperCase();
             const prioCls = prio.includes('CRIT') ? 'bg-red-600 text-white' : (prio === 'ALTA' ? 'bg-orange-500 text-slate-950' : 'bg-amber-400/25 text-amber-200 border border-amber-400/40');
             const thumb = driveThumbUrl(a.foto);
             const { baseLabel, exactPart } = splitAlertItemAndPart(a.itemLabel);
+            const estadoClean = formatAlertEstadoClean(a.estadoReportado);
+            const fechaClean = formatAlertFechaClean(a.fecha);
             return `
                 <div class="glass-card rounded-2xl p-4 space-y-2.5 text-xs border ${isRes ? 'border-emerald-500/40' : (prio.includes('CRIT') ? 'border-red-500/60' : 'border-amber-500/45')}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1361,7 +1485,7 @@
                             </div>
                             <div class="text-[13px] font-black text-rose-300 leading-snug">
                                 ${esc(baseLabel)}
-                                ${a.estadoReportado ? `<span class="ml-1.5 inline-block px-2 py-0.5 rounded-md bg-red-600/35 border border-red-400/50 text-red-200 text-[11px] font-black">${esc(a.estadoReportado)}</span>` : ''}
+                                ${estadoClean ? `<span class="ml-1.5 inline-block px-2 py-0.5 rounded-md bg-red-600/35 border border-red-400/50 text-red-200 text-[11px] font-black">${esc(estadoClean)}</span>` : ''}
                             </div>
                             ${exactPart ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/45 text-[11px] font-black text-amber-200"><i class="fa-solid fa-location-crosshairs text-amber-400"></i> Parte exacta: ${esc(exactPart)}</div>` : ''}
                         </div>
@@ -1382,13 +1506,13 @@
 
                     <div class="text-[10px] text-slate-300 space-y-0.5 pt-1 border-t border-slate-700/60">
                         <div><i class="fa-solid fa-user-shield text-cyan-400 mr-1"></i> Reportado por: <strong class="text-white">${esc(a.inspector || '-')}</strong></div>
-                        <div><i class="fa-regular fa-clock text-slate-400 mr-1"></i> ${esc(a.fecha || '')}</div>
+                        <div><i class="fa-regular fa-clock text-slate-400 mr-1"></i> ${esc(fechaClean)}</div>
                     </div>
 
                     ${isRes ? `
                         <div class="rounded-xl bg-emerald-950/55 border border-emerald-500/35 p-2.5 text-[11px] text-emerald-200 space-y-1">
                             <div><strong>Resolución (${esc(a.resueltoPor || 'Mantenimiento')}):</strong> ${esc(a.notaResolucion || 'Resuelto')}</div>
-                            ${a.fechaResolucion ? `<div class="text-[10px] text-emerald-300/80">${esc(a.fechaResolucion)}</div>` : ''}
+                            ${a.fechaResolucion ? `<div class="text-[10px] text-emerald-300/80">${esc(formatAlertFechaClean(a.fechaResolucion))}</div>` : ''}
                         </div>
                         <div class="flex flex-wrap items-center gap-2 pt-1">
                             <button type="button" onclick="sendAlertOrderWhatsApp('${esc(a.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-green-600/85 hover:bg-green-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
@@ -1400,7 +1524,7 @@
                         </div>
                     ` : `
                         <div class="flex flex-wrap items-center gap-2 pt-1">
-                            <button type="button" onclick="resolveFleetAlert('${esc(a.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
+                            <button type="button" onclick="resolveFleetAlert('${esc(a.id)}', this)" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
                                 <i class="fa-solid fa-check-double"></i> Marcar Resuelta
                             </button>
                             <button type="button" onclick="sendAlertOrderWhatsApp('${esc(a.id)}')" class="py-2 px-3 rounded-xl bg-green-600 hover:bg-green-500 text-white font-black text-[11px] flex items-center justify-center gap-1.5 shadow">
@@ -1705,30 +1829,46 @@
             }).join('');
         }
 
-        async function resolveFleetAlert(alertId) {
+        async function resolveFleetAlert(alertId, btnEl = null) {
+            if (!State.session) return;
             const nota = prompt('Ingresa la resolución técnica aplicada para esta falla:', 'Revisado y reparado en taller — unidad operativa');
             if (nota === null) return;
+            const cleanNota = nota.trim() || 'Resuelto';
             const fechaRes = new Date().toLocaleString('es-CL');
+            const resueltoPor = State.session.nombre || 'Mantenimiento';
+
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
+            }
+
+            // 1. Marcar inmediatamente en memoria + escudo local (evita conflictos con syncs en vuelo o al salir)
+            _rememberResolvedAlert(alertId, fechaRes, resueltoPor, cleanNota);
             const al = State.alerts.find(x => x.id === alertId);
             if (al) {
                 al.estadoGestion = 'RESUELTO';
                 al.estado = 'RESUELTO';
                 al.fechaResolucion = fechaRes;
-                al.resueltoPor = State.session.nombre;
-                al.notaResolucion = nota.trim() || 'Resuelto';
+                al.resueltoPor = resueltoPor;
+                al.notaResolucion = cleanNota;
+                _saveMaintCache();
                 renderAll();
             }
+
+            _maintInFlightActions += 1;
             try {
                 await postAction('ADMIN_RESOLVE_ALERT', {
                     id: alertId,
                     fechaResolucion: fechaRes,
-                    resueltoPor: State.session.nombre,
-                    notaResolucion: nota.trim() || 'Resuelto'
+                    resueltoPor: resueltoPor,
+                    notaResolucion: cleanNota
                 });
-                showToast('✅ Resolución guardada y reflejada en toda la app');
-                setTimeout(() => syncCloudData(false), 1800);
+                showToast('✅ Resolución guardada en Google Sheets');
+                scheduleMaintCloudSync(2500);
             } catch (err) {
                 showToast('⚠️ Error al guardar resolución: ' + err.message, 'bg-red-600');
+            } finally {
+                _maintInFlightActions = Math.max(0, _maintInFlightActions - 1);
             }
         }
 
@@ -1972,13 +2112,17 @@
                 const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
                 if (saved && saved.rut) {
                     State.session = saved;
+                    // Pintar instantáneamente desde caché local (carga en <50ms) y luego refrescar desde mantenimientoBootstrap
+                    _loadMaintCache();
                     enterPortal();
-                    await syncCloudData(false);
+                    syncCloudData(false, false);
                 }
             } catch (e) {}
             setInterval(() => {
-                if (State.session && document.visibilityState === 'visible') syncCloudData(false);
-            }, 30000);
+                if (State.session && document.visibilityState === 'visible' && _maintInFlightActions === 0) {
+                    syncCloudData(false, false);
+                }
+            }, 45000);
         })();
     </script>
 </body>

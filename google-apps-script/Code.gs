@@ -564,6 +564,11 @@ function doGet(e) {
       return respuestaJSON(apiGetSosafePublicData(rutParam));
     }
 
+    if (action === "mantenimientoBootstrap") {
+      const freshM = Boolean(e && e.parameter && e.parameter.fresh === "1");
+      return respuestaJSON(apiGetMantenimientoBootstrap(freshM));
+    }
+
     if (action === "comercioLogin") {
       const telParam = (e && e.parameter && e.parameter.telefono) ? String(e.parameter.telefono) : "";
       const camaraParam = (e && e.parameter && e.parameter.camara) ? String(e.parameter.camara) : "";
@@ -662,8 +667,176 @@ function setCachedBootstrapData(obj) {
 
 function invalidateBootstrapCache() {
   try {
-    CacheService.getScriptCache().remove("BOOT_CACHE_META_V46");
+    const cache = CacheService.getScriptCache();
+    cache.remove("BOOT_CACHE_META_V46");
+    cache.remove("MAINT_BOOT_CACHE_V1");
   } catch (e) {}
+}
+
+/**
+ * Endpoint ultra-rápido exclusivo para mantenimiento.html (solo lee 5 hojas livianas en lugar de las 20+ hojas del CAD).
+ */
+function apiGetMantenimientoBootstrap(forceRefresh) {
+  const cache = CacheService.getScriptCache();
+  if (!forceRefresh) {
+    try {
+      const rawCached = cache.get("MAINT_BOOT_CACHE_V1");
+      if (rawCached) return JSON.parse(rawCached);
+    } catch (e) {}
+  }
+  ensureSheetsInitializedFast();
+  const ss = obtenerSpreadsheet();
+
+  // 1. Usuarios (solo activos)
+  const shUsers = ss.getSheetByName(SHEETS.USUARIOS);
+  const users = [];
+  if (shUsers && shUsers.getLastRow() > 1) {
+    const uRows = shUsers.getRange(2, 1, shUsers.getLastRow() - 1, 6).getDisplayValues();
+    uRows.forEach(r => {
+      if (String(r[0]).trim()) {
+        users.push({
+          rut: String(r[0]).trim(),
+          nombre: String(r[1]).trim(),
+          cargo: String(r[2]).trim(),
+          password: String(r[3]).trim(),
+          rol: String(r[4]).trim().toUpperCase() || "INSPECTOR",
+          estado: String(r[5]).trim().toUpperCase() || "ACTIVO"
+        });
+      }
+    });
+  }
+
+  // 2. Flota (Config_Flota, hasta 14 cols)
+  const shFlota = ss.getSheetByName(SHEETS.CONFIG_FLOTA);
+  const fleet = [];
+  if (shFlota && shFlota.getLastRow() > 1) {
+    const numCols = Math.min(14, Math.max(6, shFlota.getLastColumn()));
+    const fRows = shFlota.getRange(2, 1, shFlota.getLastRow() - 1, numCols).getValues();
+    const fmtIsoDocDate = (v) => {
+      if (!v) return "";
+      if (v instanceof Date && !isNaN(v.getTime())) {
+        return Utilities.formatDate(v, Session.getScriptTimeZone(), "yyyy-MM-dd");
+      }
+      return String(v).trim().slice(0, 10);
+    };
+    fRows.forEach(r => {
+      if (String(r[0]).trim()) {
+        const rawUlt = r.length > 7 ? r[7] : "";
+        const rawUrea = r.length > 13 ? r[13] : "";
+        fleet.push({
+          id: String(r[0]).trim(),
+          nombre: String(r[1]).trim(),
+          tipo: String(r[2]).trim(),
+          patente: String(r[3]).trim(),
+          estado: String(r[4]).trim().toUpperCase() || "OPERATIVO",
+          cuadranteBase: String(r[5]).trim(),
+          kmActual: Number(r[6] || 0),
+          kmUltimaMantencion: (rawUlt !== "" && rawUlt !== null && !isNaN(Number(rawUlt))) ? Number(rawUlt) : "",
+          fechaUltimaMantencion: r.length > 8 ? String(r[8] || "").trim() : "",
+          docPermisoVenc: r.length > 9 ? fmtIsoDocDate(r[9]) : "",
+          docHomologacionVenc: r.length > 10 ? fmtIsoDocDate(r[10]) : "",
+          docSoapVenc: r.length > 11 ? fmtIsoDocDate(r[11]) : "",
+          docRevTecnicaVenc: r.length > 12 ? fmtIsoDocDate(r[12]) : "",
+          kmCambioUrea: (rawUrea !== "" && rawUrea !== null && !isNaN(Number(rawUrea))) ? Number(rawUrea) : ""
+        });
+      }
+    });
+  }
+
+  // 3. Alertas de Flota (getDisplayValues para evitar conversión de "1/4" en fecha)
+  const shAlertas = ss.getSheetByName(SHEETS.ALERTAS_FLOTA);
+  const fleetAlerts = [];
+  if (shAlertas && shAlertas.getLastRow() > 1) {
+    const count = Math.min(300, shAlertas.getLastRow() - 1);
+    const startRow = shAlertas.getLastRow() - count + 1;
+    const aRows = shAlertas.getRange(startRow, 1, count, 16).getDisplayValues();
+    aRows.reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        fleetAlerts.push({
+          id: String(r[0]).trim(),
+          fecha: String(r[1]).trim(),
+          movil: String(r[2]).trim(),
+          cuadrante: String(r[3]).trim(),
+          inspector: String(r[4]).trim(),
+          categoria: String(r[5]).trim(),
+          prioridad: String(r[6]).trim().toUpperCase() || "MEDIA",
+          itemLabel: String(r[7]).trim(),
+          estadoReportado: String(r[8]).trim(),
+          accionRecomendada: String(r[9]).trim(),
+          observaciones: String(r[10]).trim(),
+          foto: String(r[11]).trim(),
+          estadoGestion: String(r[12]).trim().toUpperCase() || "PENDIENTE",
+          fechaResolucion: String(r[13]).trim(),
+          resueltoPor: String(r[14]).trim(),
+          notaResolucion: String(r[15]).trim()
+        });
+      }
+    });
+  }
+
+  // 4. Últimos 80 checklists de flota (Turnos_y_Checklist)
+  const shTurnos = ss.getSheetByName(SHEETS.TURNOS);
+  const recentShifts = [];
+  if (shTurnos && shTurnos.getLastRow() > 1) {
+    const tCount = Math.min(80, shTurnos.getLastRow() - 1);
+    const tStart = shTurnos.getLastRow() - tCount + 1;
+    const tRows = shTurnos.getRange(tStart, 1, tCount, 17).getDisplayValues();
+    tRows.reverse().forEach(r => {
+      if (String(r[0]).trim()) {
+        recentShifts.push({
+          turnoId: String(r[0]).trim(),
+          fechaInicio: String(r[1]).trim(),
+          rut: String(r[2]).trim(),
+          rangoHorario: String(r[3]).trim(),
+          movil: String(r[4]).trim(),
+          cuadrante: String(r[5]).trim(),
+          kmInicial: Number(String(r[6] || "0").replace(/[^\d.-]/g, "")) || 0,
+          estadoChecklist: String(r[7]).trim(),
+          itemsMalos: String(r[8]).trim(),
+          observaciones: String(r[9]).trim(),
+          fotoGeneral: String(r[10]).trim(),
+          fotoDesperfecto: String(r[11]).trim(),
+          estadoTurno: String(r[13]).trim().toUpperCase() || "FINALIZADO",
+          fechaTermino: String(r[14]).trim(),
+          kmTermino: Number(String(r[15] || "0").replace(/[^\d.-]/g, "")) || 0,
+          kmRecorridos: Number(String(r[16] || "0").replace(/[^\d.-]/g, "")) || 0
+        });
+      }
+    });
+  }
+
+  // 5. Directorio de correos
+  const shEmails = ss.getSheetByName(SHEETS.CORREOS_DESTINATARIOS);
+  const emailDirectory = [];
+  if (shEmails && shEmails.getLastRow() > 1) {
+    const eRows = shEmails.getRange(2, 1, shEmails.getLastRow() - 1, 5).getDisplayValues();
+    eRows.forEach(r => {
+      if (String(r[2]).trim()) {
+        emailDirectory.push({
+          id: String(r[0]).trim(),
+          nombre: String(r[1]).trim(),
+          correo: String(r[2]).trim(),
+          cargo: String(r[3]).trim(),
+          area: String(r[4]).trim()
+        });
+      }
+    });
+  }
+
+  const out = {
+    ok: true,
+    lite: "mantenimiento",
+    users: users,
+    fleet: fleet,
+    fleetAlerts: fleetAlerts,
+    recentShifts: recentShifts,
+    emailDirectory: emailDirectory
+  };
+  try {
+    const jsonStr = JSON.stringify(out);
+    if (jsonStr.length < 95000) cache.put("MAINT_BOOT_CACHE_V1", jsonStr, 25);
+  } catch (e) {}
+  return out;
 }
 
 /**
@@ -904,9 +1077,9 @@ function apiGetBootstrapData(forceRefresh) {
   const shAlertas = ss.getSheetByName(SHEETS.ALERTAS_FLOTA);
   const fleetAlerts = [];
   if (shAlertas && shAlertas.getLastRow() > 1) {
-    const count = Math.min(120, shAlertas.getLastRow() - 1);
+    const count = Math.min(300, shAlertas.getLastRow() - 1);
     const startRow = shAlertas.getLastRow() - count + 1;
-    const rows = shAlertas.getRange(startRow, 1, count, 16).getValues();
+    const rows = shAlertas.getRange(startRow, 1, count, 16).getDisplayValues();
     rows.reverse().forEach(r => {
       if (String(r[0]).trim()) {
         fleetAlerts.push({
@@ -2219,14 +2392,17 @@ function apiHandleAction(payload) {
       const nota = String(payload.notaResolucion || "Atendido / Resuelto").trim();
 
       if (shAlertas && alertId && shAlertas.getLastRow() > 1) {
-        const ids = shAlertas.getRange(2, 1, shAlertas.getLastRow() - 1, 1).getValues();
+        const ids = shAlertas.getRange(2, 1, shAlertas.getLastRow() - 1, 1).getDisplayValues();
         for (let i = ids.length - 1; i >= 0; i--) {
           if (String(ids[i][0]).trim() === alertId) {
             shAlertas.getRange(i + 2, 13, 1, 4).setValues([["RESUELTO", fechaRes, resueltoPor, nota]]);
-            return { ok: true, action: action, id: alertId };
+            try { SpreadsheetApp.flush(); } catch (ignoreFl) {}
+            invalidateBootstrapCache();
+            return { ok: true, action: action, id: alertId, resolvedInSheet: true };
           }
         }
       }
+      invalidateBootstrapCache();
       return { ok: true, action: action, id: alertId, note: "Resuelto localmente" };
     }
 
