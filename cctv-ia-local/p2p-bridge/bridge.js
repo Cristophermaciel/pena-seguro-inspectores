@@ -229,9 +229,68 @@ async function main() {
   };
   attachCloseHandler(tunnel);
 
+  // Multiplexación real de múltiples cámaras/canales sobre un mismo túnel PTCP Dahua:
+  // Serializamos SOLO el instante del handshake BIND (150ms), NO toda la vida del stream,
+  // para poder abrir CH01, CH02, CH03, CH04 simultáneamente en el mismo NVR sin bloquearse.
+  const { Duplex } = require("node:stream");
+  let bindQueue = Promise.resolve();
+
+  function connectMultiplexed(t, port) {
+    const doBind = async () => {
+      if (t.closed) throw new Error(`tunnel closed (${t.closeReason})`);
+      const id = crypto.randomInt(1, 0x7fffffff);
+      const realm = new Duplex({
+        allowHalfOpen: false,
+        read() {},
+        write(chunk, _enc, cb) {
+          if (t.closed) return cb(new Error("tunnel closed"));
+          t.session.sendData(id, chunk);
+          cb();
+        },
+        final(cb) {
+          t.disconnect(realm);
+          cb();
+        },
+        destroy(err, cb) {
+          t.disconnect(realm);
+          cb(err);
+        },
+      });
+      realm.id = id;
+      realm.finished = false;
+      realm.remoteClosed = () => {
+        if (realm.finished) return;
+        realm.finished = true;
+        realm.push(null);
+      };
+      t.realms.set(id, realm);
+      const ok = await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          t.pendingBinds.delete(id);
+          resolve(false);
+        }, 10000);
+        t.pendingBinds.set(id, (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        });
+        t.session.send(bodies.bind(id, port));
+      });
+      if (!ok) {
+        t.realms.delete(id);
+        throw new Error(`El NVR rechazó el canal multiplexado en puerto ${port}`);
+      }
+      // Pequeña pausa de 150ms entre BINDs consecutivos del mismo NVR
+      await new Promise((r) => setTimeout(r, 150));
+      return realm;
+    };
+    const p = bindQueue.then(doBind, doBind);
+    bindQueue = p.then(() => undefined, () => undefined);
+    return p;
+  }
+
   const server = net.createServer(async (client) => {
     try {
-      const realm = await tunnel.connect(remotePort);
+      const realm = await connectMultiplexed(tunnel, remotePort);
       client.pipe(realm).pipe(client);
       const cleanup = () => {
         try { realm.destroy(); } catch {}

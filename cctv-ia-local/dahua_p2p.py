@@ -59,6 +59,8 @@ class _TunnelEntry:
     serial: str
     port: int
     proc: subprocess.Popen
+    ready_event: threading.Event
+    ready_error: str = ""
     refcount: int = 1
     started_at: float = 0.0
 
@@ -79,38 +81,57 @@ class DahuaP2PManager:
         if not BRIDGE_SCRIPT.exists():
             raise FileNotFoundError(f"No se encontró el puente P2P en {BRIDGE_SCRIPT}")
 
+        existing_to_wait: Optional[_TunnelEntry] = None
         with self._lock:
             existing = self._tunnels.get(serial)
             if existing and existing.proc.poll() is None:
                 existing.refcount += 1
-                return existing.port
-            if existing:
-                self._tunnels.pop(serial, None)
+                existing_to_wait = existing
+            else:
+                if existing:
+                    self._tunnels.pop(serial, None)
+                port = _find_free_port()
+                creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                proc = subprocess.Popen(
+                    [
+                        "node",
+                        str(BRIDGE_SCRIPT),
+                        "--serial",
+                        serial,
+                        "--user",
+                        user,
+                        "--pass",
+                        password,
+                        "--port",
+                        str(port),
+                    ],
+                    cwd=str(BRIDGE_SCRIPT.parent),
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    creationflags=creationflags,
+                )
+                entry = _TunnelEntry(
+                    serial=serial,
+                    port=port,
+                    proc=proc,
+                    ready_event=threading.Event(),
+                    refcount=1,
+                    started_at=time.time(),
+                )
+                self._tunnels[serial] = entry
 
-            port = _find_free_port()
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            proc = subprocess.Popen(
-                [
-                    "node",
-                    str(BRIDGE_SCRIPT),
-                    "--serial",
-                    serial,
-                    "--user",
-                    user,
-                    "--pass",
-                    password,
-                    "--port",
-                    str(port),
-                ],
-                cwd=str(BRIDGE_SCRIPT.parent),
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                creationflags=creationflags,
-            )
-            entry = _TunnelEntry(serial=serial, port=port, proc=proc, refcount=1, started_at=time.time())
-            self._tunnels[serial] = entry
+        # Si otro canal del mismo NVR ya estaba abriendo el túnel, esperar a que termine P2P_READY
+        if existing_to_wait is not None:
+            if not existing_to_wait.ready_event.wait(timeout=timeout_s):
+                self.release_tunnel(serial)
+                raise TimeoutError(f"Timeout esperando túnel compartido P2P para {serial}")
+            if existing_to_wait.ready_error or existing_to_wait.proc.poll() is not None:
+                err_msg = existing_to_wait.ready_error or f"Túnel P2P {serial} cerrado"
+                self.release_tunnel(serial)
+                raise RuntimeError(err_msg)
+            return existing_to_wait.port
 
         # Esperar P2P_READY fuera del lock global para no bloquear otras cámaras
         deadline = time.time() + timeout_s
@@ -126,6 +147,7 @@ class DahuaP2PManager:
                     continue
                 last_line = line.strip()
                 if last_line.startswith("P2P_READY"):
+                    entry.ready_event.set()
                     # Hilo daemon para drenar stdout y evitar bloqueo de pipe
                     threading.Thread(
                         target=self._drain_stdout, args=(proc,), daemon=True, name=f"p2p-log-{serial}"
@@ -134,7 +156,9 @@ class DahuaP2PManager:
                 if last_line.startswith("P2P_ERROR"):
                     raise RuntimeError(last_line)
             raise TimeoutError(f"Timeout ({int(timeout_s)}s) esperando P2P_READY para {serial}. Último: {last_line}")
-        except Exception:
+        except Exception as exc:
+            entry.ready_error = str(exc)
+            entry.ready_event.set()
             self.release_tunnel(serial, force=True)
             raise
 
