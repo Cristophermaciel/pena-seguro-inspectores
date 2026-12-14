@@ -2924,6 +2924,10 @@
                                     <span id="cad-badge-malloquito" class="hidden px-1.5 py-0.2 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black">0</span>
                                 </button>
                                 <button type="button" onclick="switchCencoModule('turnos')" id="cad-nav-turnos" class="cad-nav-link">Turnos</button>
+                                <button type="button" onclick="switchCencoModule('fiscalizacion')" id="cad-nav-fiscalizacion" class="cad-nav-link flex items-center gap-1.5">
+                                    <span>Fiscalización</span>
+                                    <span id="cad-badge-fiscalizacion" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">0</span>
+                                </button>
                                 <button type="button" onclick="switchCencoModule('vehiculos')" id="cad-nav-vehiculos" class="cad-nav-link">Vehículos</button>
                                 <button type="button" onclick="switchCencoModule('incivilidades')" id="cad-nav-incivilidades" class="cad-nav-link">Incivilidades</button>
                                 <button type="button" onclick="switchCencoModule('inteligencia')" id="cad-nav-inteligencia" class="cad-nav-link flex items-center gap-1">
@@ -4744,6 +4748,491 @@
                     </div>
 
                     <!-- ================================================================ -->
+                    <!-- MÓDULO 4B: FISCALIZACIÓN (VEHICULAR Y COMERCIAL + ACTAS/OFICIOS) -->
+                    <!-- ================================================================ -->
+                    <div id="cad-mod-fiscalizacion" class="cad-module hidden flex-1 p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-lg font-bold cad-text flex items-center gap-2">
+                                    <i class="fa-solid fa-file-contract text-amber-400"></i> Fiscalización Municipal
+                                </h2>
+                                <p class="text-xs cad-muted">Gestión de partes, actas de citación al Juzgado de Policía Local y oficios oficiales (Vehicular y Comercial).</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div class="inline-flex rounded-lg overflow-hidden border cad-border cad-elevated p-0.5">
+                                    <button type="button" id="fisc-tab-vehicular" onclick="switchFiscalizacionSubtab('Vehicular')" class="px-3.5 py-1.5 rounded-md text-xs font-bold bg-blue-600 text-white shadow transition">
+                                        <i class="fa-solid fa-car-side mr-1"></i> Fiscalización vehicular
+                                    </button>
+                                    <button type="button" id="fisc-tab-comercial" onclick="switchFiscalizacionSubtab('Comercial')" class="px-3.5 py-1.5 rounded-md text-xs font-bold cad-muted hover:cad-text transition">
+                                        <i class="fa-solid fa-store mr-1"></i> Fiscalización comercial
+                                    </button>
+                                </div>
+                                <button type="button" onclick="openFiscalizacionModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow flex items-center gap-1.5">
+                                    <i class="fa-solid fa-plus"></i> Crear fiscalización
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 4 KPI Cards (idénticas a Governa) -->
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div class="cad-surface border cad-border rounded-xl p-3.5">
+                                <div class="text-[11px] font-bold cad-muted uppercase tracking-wide">Hoy</div>
+                                <div id="fisc-kpi-hoy" class="text-2xl font-black cad-text mt-1">0</div>
+                            </div>
+                            <div class="cad-surface border cad-border rounded-xl p-3.5">
+                                <div class="text-[11px] font-bold cad-muted uppercase tracking-wide">Este mes</div>
+                                <div id="fisc-kpi-mes" class="text-2xl font-black text-blue-400 mt-1">0</div>
+                            </div>
+                            <div class="cad-surface border cad-border rounded-xl p-3.5">
+                                <div class="text-[11px] font-bold cad-muted uppercase tracking-wide">Citaciones pendientes</div>
+                                <div id="fisc-kpi-pendientes" class="text-2xl font-black text-amber-400 mt-1">0</div>
+                            </div>
+                            <div class="cad-surface border cad-border rounded-xl p-3.5">
+                                <div class="text-[11px] font-bold cad-muted uppercase tracking-wide">Borradores</div>
+                                <div id="fisc-kpi-borradores" class="text-2xl font-black text-slate-400 mt-1">0</div>
+                            </div>
+                        </div>
+
+                        <!-- Tabla + Barra de Herramientas y Filtros -->
+                        <div class="cad-surface border cad-border rounded-xl overflow-hidden">
+                            <div class="px-4 py-3 cad-elevated border-b cad-border flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-black uppercase tracking-wide cad-text">Registros</span>
+                                    <span id="fisc-subtab-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">Vehicular</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div class="relative">
+                                        <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-[11px] cad-muted"></i>
+                                        <input type="text" id="fisc-search-q" oninput="renderFiscalizacionTable(true)" placeholder="Buscar folio, patente, local, infractor..." class="cad-input pl-8 pr-3 py-1.5 text-xs w-56 sm:w-64">
+                                    </div>
+                                    <button type="button" onclick="toggleFiscalizacionFilters()" id="fisc-btn-toggle-filters" class="cad-surface border cad-border hover:border-blue-400 px-3 py-1.5 rounded-md text-xs font-bold cad-text flex items-center gap-1.5">
+                                        <i class="fa-solid fa-filter text-blue-400"></i> Filtrar
+                                    </button>
+                                    <button type="button" onclick="syncBootstrapFromCloud(true)" class="cad-surface border cad-border hover:border-emerald-400 px-2.5 py-1.5 rounded-md text-xs font-bold cad-text" title="Sincronizar registros desde Google Sheets">
+                                        <i class="fa-solid fa-rotate text-emerald-400"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Barra de Filtros Expandible -->
+                            <div id="fisc-filters-bar" class="hidden px-4 py-3 bg-slate-900/40 border-b cad-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+                                <select id="fisc-filter-estado" onchange="renderFiscalizacionTable(true)" class="cad-input">
+                                    <option value="ALL">Estado: Todos</option>
+                                    <option value="Borrador">Borrador</option>
+                                    <option value="Publicado">Publicado</option>
+                                </select>
+                                <input type="date" id="fisc-filter-fecha" onchange="renderFiscalizacionTable(true)" class="cad-input" title="Filtrar fecha infracción">
+                                <input type="text" id="fisc-filter-infractor" oninput="renderFiscalizacionTable(true)" placeholder="Filtrar infractor..." class="cad-input">
+                                <input type="text" id="fisc-filter-patente" oninput="renderFiscalizacionTable(true)" placeholder="Filtrar placa patente..." class="cad-input">
+                                <input type="text" id="fisc-filter-folio" oninput="renderFiscalizacionTable(true)" placeholder="Filtrar folio..." class="cad-input">
+                                <select id="fisc-filter-categoria" onchange="renderFiscalizacionTable(true)" class="cad-input">
+                                    <option value="ALL">Categoría: Todas</option>
+                                </select>
+                            </div>
+
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-xs">
+                                    <thead id="fisc-table-thead"></thead>
+                                    <tbody id="fisc-table-tbody" class="divide-y divide-slate-800/70"></tbody>
+                                </table>
+                            </div>
+
+                            <!-- Paginación Footer -->
+                            <div id="fisc-footer" class="px-4 py-3 cad-elevated border-t cad-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs cad-muted">
+                                <div class="flex items-center gap-2">
+                                    <span>Mostrar</span>
+                                    <select id="fisc-page-size" onchange="renderFiscalizacionTable(true)" class="cad-input py-1 px-2 text-xs">
+                                        <option value="20" selected>20</option>
+                                        <option value="50">50</option>
+                                        <option value="100">100</option>
+                                    </select>
+                                    <span id="fisc-count-label">0 registros</span>
+                                </div>
+                                <div id="fisc-pagination" class="flex flex-wrap items-center gap-1"></div>
+                                <span class="text-[11px] opacity-80">Sincronizado con CENCO_Fiscalizaciones</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MODAL CREAR / EDITAR FISCALIZACIÓN (Réplica exacta Governa) -->
+                    <div id="cenco-fiscalizacion-modal" class="hidden fixed inset-0 z-[945] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+                        <div class="cad-surface border cad-border rounded-2xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+                            <!-- Header Modal -->
+                            <div class="px-5 py-3.5 cad-elevated border-b cad-border flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 id="fisc-modal-title" class="text-sm sm:text-base font-black cad-text flex items-center gap-2">
+                                        <i class="fa-solid fa-file-signature text-amber-400"></i> Crear Fiscalización
+                                    </h3>
+                                    <p id="fisc-modal-subtitle" class="text-[11px] cad-muted">Complete los antecedentes para emitir el Acta de Citación y Oficio al Juzgado de Policía Local.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" onclick="copyFiscalizacionSummary()" class="px-2.5 py-1.5 rounded-md cad-surface border cad-border hover:border-blue-400 text-[11px] font-bold cad-text" title="Copiar resumen al portapapeles">
+                                        <i class="fa-regular fa-copy mr-1"></i> Copiar resumen
+                                    </button>
+                                    <button type="button" id="fisc-modal-btn-acta" onclick="downloadCurrentFiscalizacionPDF('acta')" class="hidden px-2.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold shadow">
+                                        <i class="fa-solid fa-file-pdf mr-1"></i> Acta PDF
+                                    </button>
+                                    <button type="button" id="fisc-modal-btn-oficio" onclick="downloadCurrentFiscalizacionPDF('oficio')" class="hidden px-2.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow">
+                                        <i class="fa-solid fa-scale-balanced mr-1"></i> Oficio PDF
+                                    </button>
+                                    <button type="button" onclick="closeFiscalizacionModal()" class="text-slate-400 hover:text-white text-xl px-2">&times;</button>
+                                </div>
+                            </div>
+
+                            <!-- Banner Recuperación de Borrador Local -->
+                            <div id="fisc-draft-banner" class="hidden px-5 py-2 bg-amber-500/15 border-b border-amber-500/30 flex items-center justify-between gap-2 text-xs text-amber-200">
+                                <span><i class="fa-solid fa-clock-rotate-left mr-1"></i> <strong>Recuperamos un borrador local.</strong> Lo que ingresaste la última vez quedó guardado en este dispositivo.</span>
+                                <button type="button" onclick="discardFiscalizacionLocalDraft()" class="px-2 py-0.5 rounded bg-amber-600/40 hover:bg-amber-600 text-white font-bold text-[11px]">Descartar</button>
+                            </div>
+
+                            <!-- Body Scrollable -->
+                            <form id="form-cenco-fiscalizacion" onsubmit="saveFiscalizacionForm(event, 'Borrador')" class="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+                                <input type="hidden" id="fisc-edit-id" value="">
+
+                                <!-- 1. REGISTRO OPERATIVO -->
+                                <div class="space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">1. Registro operativo</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Módulo <span class="text-red-400">*</span></label>
+                                            <select id="fisc-modulo" onchange="onFiscalizacionModuloChange()" class="cad-input w-full font-bold" required>
+                                                <option value="Vehicular">Vehicular</option>
+                                                <option value="Comercial">Comercial</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Folio / número de parte <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-folio" required placeholder="PFL-2026-0001" class="cad-input w-full font-mono font-bold">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Fecha infracción <span class="text-red-400">*</span></label>
+                                            <input type="date" id="fisc-fecha" required class="cad-input w-full">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Hora infracción <span class="text-red-400">*</span></label>
+                                            <input type="time" id="fisc-hora" required class="cad-input w-full">
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Inspector a cargo <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-inspector" list="fisc-inspectores-datalist" required placeholder="Seleccionar o escribir inspector..." class="cad-input w-full">
+                                            <datalist id="fisc-inspectores-datalist"></datalist>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Cuadrante</label>
+                                            <select id="fisc-cuadrante" class="cad-input w-full">
+                                                <option value="">Selecciona cuadrante...</option>
+                                                <option value="252A">252A</option>
+                                                <option value="252B">252B</option>
+                                                <option value="252C">252C</option>
+                                                <option value="253A">253A</option>
+                                                <option value="253B">253B</option>
+                                                <option value="SRA">SRA</option>
+                                                <option value="SRB">SRB</option>
+                                                <option value="SRC">SRC</option>
+                                                <option value="SRA1">SRA1</option>
+                                                <option value="Volante">Volante</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label id="fisc-dir-label" class="block text-[11px] font-bold cad-muted mb-1">Lugar exacto / intersección <span class="text-red-400">*</span></label>
+                                            <div class="flex gap-1.5">
+                                                <input type="text" id="fisc-direccion" required placeholder="Ej: Los Claveles con Las Araucarias" class="cad-input w-full">
+                                                <button type="button" onclick="useCurrentGpsForFiscalizacion()" class="px-2.5 py-1.5 rounded-md cad-elevated border cad-border hover:border-blue-400 text-blue-400 text-xs shrink-0" title="Usar mi ubicación GPS">
+                                                    <i class="fa-solid fa-location-crosshairs"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 2A. DATOS DEL VEHÍCULO (Solo Vehicular) -->
+                                <div id="fisc-sec-vehiculo" class="space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">2. Datos del vehículo</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Placa patente (PPU)</label>
+                                            <input type="text" id="fisc-patente" placeholder="Ej: TCZF-76" class="cad-input w-full uppercase font-mono font-bold">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Tipo de vehículo</label>
+                                            <select id="fisc-tipo-vehiculo" class="cad-input w-full">
+                                                <option value="">Seleccionar...</option>
+                                                <option value="Automóvil particular">Automóvil particular</option>
+                                                <option value="Motocicleta">Motocicleta</option>
+                                                <option value="Camioneta / SUV">Camioneta / SUV</option>
+                                                <option value="Camión de carga">Camión de carga</option>
+                                                <option value="Bus / Minibús urbano">Bus / Minibús urbano</option>
+                                                <option value="Taxi / Colectivo">Taxi / Colectivo</option>
+                                                <option value="Vehículo de reparto">Vehículo de reparto</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Revisión técnica</label>
+                                            <select id="fisc-revision-tecnica" class="cad-input w-full">
+                                                <option value="">Seleccionar...</option>
+                                                <option value="Al día / Vigente">Al día / Vigente</option>
+                                                <option value="Vencida">Vencida</option>
+                                                <option value="No presenta documento">No presenta documento</option>
+                                                <option value="Rechazada">Rechazada</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Marca</label>
+                                            <input type="text" id="fisc-marca" placeholder="Ej: KIA" class="cad-input w-full uppercase">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Modelo</label>
+                                            <input type="text" id="fisc-modelo" placeholder="Ej: Rio 5" class="cad-input w-full uppercase">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Color</label>
+                                            <input type="text" id="fisc-color" placeholder="Ej: BURDEO" class="cad-input w-full uppercase">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 2B. COMERCIO O PUESTO FISCALIZADO (Solo Comercial) -->
+                                <div id="fisc-sec-comercio" class="hidden space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">2. Comercio o puesto fiscalizado</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Giro / rubro <span class="text-red-400">*</span></label>
+                                            <select id="fisc-giro" class="cad-input w-full">
+                                                <option value="">Seleccionar giro...</option>
+                                                <option value="Botillería / Venta de alcoholes">Botillería / Venta de alcoholes</option>
+                                                <option value="Minimarket / Almacén de barrio">Minimarket / Almacén de barrio</option>
+                                                <option value="Comercio ambulante / Vía pública">Comercio ambulante / Vía pública</option>
+                                                <option value="Restaurant / Fuente de soda / Bar">Restaurant / Fuente de soda / Bar</option>
+                                                <option value="Taller mecánico / Servicio técnico">Taller mecánico / Servicio técnico</option>
+                                                <option value="Feria libre / Puesto persa">Feria libre / Puesto persa</option>
+                                                <option value="Local de entretenimiento / Juegos">Local de entretenimiento / Juegos</option>
+                                                <option value="Elaboración y venta de alimentos">Elaboración y venta de alimentos</option>
+                                                <option value="Propaganda y letreros publicitarios">Propaganda y letreros publicitarios</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Estado patente municipal <span class="text-red-400">*</span></label>
+                                            <select id="fisc-estado-patente" class="cad-input w-full">
+                                                <option value="">Seleccionar estado...</option>
+                                                <option value="Sin patente municipal (clandestino)">Sin patente municipal (clandestino)</option>
+                                                <option value="Patente vencida / morosa">Patente vencida / morosa</option>
+                                                <option value="Patente al día / vigente">Patente al día / vigente</option>
+                                                <option value="Permiso provisorio vencido">Permiso provisorio vencido</option>
+                                                <option value="Permiso precario vía pública">Permiso precario vía pública</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Nº rol patente municipal</label>
+                                            <input type="text" id="fisc-rol-patente" placeholder="Ej: 2-1458" class="cad-input w-full">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Razón social / titular legal <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-razon-social" placeholder="Razón social o nombre titular" class="cad-input w-full">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Nombre de fantasía del local <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-nombre-fantasia" placeholder="Ej: Botillería Don Pepe" class="cad-input w-full">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">RUT empresa o titular <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-rut-empresa" placeholder="76.123.456-7" class="cad-input w-full">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 3A. CONDUCTOR O INFRACTOR (Solo Vehicular) -->
+                                <div id="fisc-sec-infractor-veh" class="space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">3. Conductor o infractor</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Tipo <span class="text-red-400">*</span></label>
+                                            <select id="fisc-infractor-tipo" onchange="onFiscalizacionInfractorTipoChange()" class="cad-input w-full font-bold">
+                                                <option value="Empadronado">Empadronado</option>
+                                                <option value="Individualizado">Individualizado</option>
+                                            </select>
+                                        </div>
+                                        <div id="fisc-indiv-nombre-wrap" class="hidden sm:col-span-2">
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Nombre completo <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-infractor-nombre" placeholder="Nombre y apellidos" class="cad-input w-full">
+                                        </div>
+                                        <div id="fisc-indiv-rut-wrap" class="hidden">
+                                            <label id="fisc-indiv-rut-label" class="block text-[11px] font-bold cad-muted mb-1">RUT</label>
+                                            <input type="text" id="fisc-infractor-rut" placeholder="12.345.678-9" class="cad-input w-full">
+                                            <label class="inline-flex items-center gap-1.5 mt-1 text-[10px] cad-muted cursor-pointer">
+                                                <input type="checkbox" id="fisc-infractor-extranjero" onchange="document.getElementById('fisc-indiv-rut-label').innerText = this.checked ? 'N° de documento' : 'RUT'" class="accent-blue-500">
+                                                Documento extranjero
+                                            </label>
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Domicilio</label>
+                                            <input type="text" id="fisc-infractor-domicilio" placeholder="Dirección del infractor" class="cad-input w-full">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Clase de licencia retirada</label>
+                                            <select id="fisc-licencia-clase" class="cad-input w-full">
+                                                <option value="">Ninguna / -</option>
+                                                <option value="B">B</option>
+                                                <option value="C">C</option>
+                                                <option value="D">D</option>
+                                                <option value="A1">A1</option>
+                                                <option value="A2">A2</option>
+                                                <option value="A4">A4</option>
+                                                <option value="F">F</option>
+                                                <option value="Otro">Otro</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Estado de licencia</label>
+                                            <select id="fisc-licencia-estado" class="cad-input w-full">
+                                                <option value="">-</option>
+                                                <option value="Vigente">Vigente</option>
+                                                <option value="Vencida">Vencida</option>
+                                                <option value="Sin licencia de conducir">Sin licencia de conducir</option>
+                                                <option value="Retenida previamente">Retenida previamente</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 3B. PERSONA ATENDIENDO (Solo Comercial) -->
+                                <div id="fisc-sec-persona-com" class="hidden space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">3. Persona atendiendo</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Calidad del intervenido <span class="text-red-400">*</span></label>
+                                            <select id="fisc-persona-calidad" class="cad-input w-full">
+                                                <option value="">Seleccionar...</option>
+                                                <option value="Propietario / Dueño">Propietario / Dueño</option>
+                                                <option value="Representante legal">Representante legal</option>
+                                                <option value="Administrador / Encargado">Administrador / Encargado</option>
+                                                <option value="Dependiente / Empleado">Dependiente / Empleado</option>
+                                                <option value="Comerciante informal / Ambulante">Comerciante informal / Ambulante</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Nombre completo <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-persona-nombre" placeholder="Nombre y apellidos" class="cad-input w-full">
+                                        </div>
+                                        <div>
+                                            <label id="fisc-persona-rut-label" class="block text-[11px] font-bold cad-muted mb-1">RUT <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-persona-rut" placeholder="12.345.678-9" class="cad-input w-full">
+                                            <label class="inline-flex items-center gap-1.5 mt-1 text-[10px] cad-muted cursor-pointer">
+                                                <input type="checkbox" id="fisc-persona-extranjero" onchange="document.getElementById('fisc-persona-rut-label').innerHTML = (this.checked ? 'N° de documento' : 'RUT') + ' <span class=&quot;text-red-400&quot;>*</span>'" class="accent-blue-500">
+                                                Documento extranjero
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 4. TIPIFICACIÓN DE LA INFRACCIÓN -->
+                                <div class="space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">4. Tipificación de la infracción</h4>
+                                    <div>
+                                        <label class="block text-[11px] font-bold cad-muted mb-1">Falta o infracción principal <span class="text-red-400">*</span></label>
+                                        <select id="fisc-tipificacion" required class="cad-input w-full font-semibold"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold cad-muted mb-1">Hechos constatados por el inspector <span class="text-red-400">*</span></label>
+                                        <textarea id="fisc-hechos" rows="3" required placeholder="Describa detalladamente la infracción constatada, señalética, normativa infringida y circunstancias..." class="cad-input w-full"></textarea>
+                                    </div>
+                                </div>
+
+                                <!-- 5. TESTIGO -->
+                                <div class="space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">5. Testigo / Funcionario de apoyo</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Tipo de testigo</label>
+                                            <select id="fisc-testigo-tipo" onchange="onFiscalizacionTestigoTipoChange()" class="cad-input w-full">
+                                                <option value="">Sin testigo registrado</option>
+                                                <option value="Inspector de apoyo municipal">Inspector de apoyo municipal</option>
+                                                <option value="Carabineros de Chile">Carabineros de Chile</option>
+                                                <option value="Vecino / Denunciante">Vecino / Denunciante</option>
+                                                <option value="Funcionario público municipal">Funcionario público municipal</option>
+                                            </select>
+                                        </div>
+                                        <div id="fisc-testigo-nombre-wrap" class="hidden">
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Nombre completo / Inspector testigo</label>
+                                            <input type="text" id="fisc-testigo-nombre" list="fisc-inspectores-datalist" placeholder="Nombre del testigo" class="cad-input w-full">
+                                        </div>
+                                        <div id="fisc-testigo-run-wrap" class="hidden">
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">RUN / placa del testigo</label>
+                                            <input type="text" id="fisc-testigo-run" placeholder="RUT o N° placa" class="cad-input w-full">
+                                        </div>
+                                        <div id="fisc-testigo-tel-wrap" class="hidden">
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Teléfono / contacto</label>
+                                            <input type="text" id="fisc-testigo-tel" placeholder="+56 9..." class="cad-input w-full">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 6. CITACIÓN AL JUZGADO DE POLICÍA LOCAL -->
+                                <div class="space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">6. Citación al Juzgado de Policía Local</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Lugar de citación</label>
+                                            <input type="text" id="fisc-citacion-lugar" value="Primer" readonly class="cad-input w-full opacity-75">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Juzgado de policía</label>
+                                            <input type="text" id="fisc-citacion-juzgado" value="Peñaflor" readonly class="cad-input w-full opacity-75">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Fecha de comparecencia (10:00 hrs) <span class="text-red-400">*</span></label>
+                                            <input type="date" id="fisc-citacion-fecha" required class="cad-input w-full">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 7. EVIDENCIA Y FIRMA DEL INSPECTOR -->
+                                <div class="space-y-3">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">7. Firma del inspector (opcional)</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                                        <div>
+                                            <div class="flex items-center justify-between mb-1">
+                                                <span class="text-[11px] font-bold cad-muted">Firmar en pantalla</span>
+                                                <button type="button" onclick="clearFiscalizacionSignature()" class="text-[10px] font-bold text-amber-400 hover:underline">Limpiar firma</button>
+                                            </div>
+                                            <canvas id="fisc-signature-canvas" width="380" height="110" class="w-full h-[110px] rounded-lg bg-white border border-slate-400 cursor-crosshair touch-none"></canvas>
+                                            <p class="text-[10px] cad-muted mt-1">Si no se ingresa firma, el Acta y el Oficio salen con la línea en blanco para firmar en papel.</p>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">O subir imagen de firma (PNG)</label>
+                                            <input type="file" id="fisc-signature-file" accept="image/png,image/jpeg" onchange="handleFiscalizacionSignatureUpload(event)" class="cad-input w-full text-[11px]">
+                                            <div id="fisc-signature-preview-wrap" class="hidden mt-2 p-2 rounded-lg bg-white border border-slate-300 flex items-center justify-between">
+                                                <img id="fisc-signature-preview" src="" alt="Firma cargada" class="h-12 object-contain">
+                                                <button type="button" onclick="clearFiscalizacionSignature()" class="text-xs font-bold text-red-600 px-2">Quitar</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Historial de cambios (visible al editar) -->
+                                <div id="fisc-history-wrap" class="hidden space-y-2 pt-2 border-t cad-border">
+                                    <h4 class="text-[11px] font-black uppercase tracking-wider cad-muted">Historial de cambios</h4>
+                                    <div id="fisc-history-list" class="space-y-1 text-[11px] cad-muted"></div>
+                                </div>
+                            </form>
+
+                            <!-- Footer Acciones Modal -->
+                            <div class="px-5 py-3 cad-elevated border-t cad-border flex flex-wrap items-center justify-between gap-2">
+                                <button type="button" onclick="closeFiscalizacionModal()" class="px-3.5 py-2 rounded-lg cad-surface border cad-border text-xs font-bold cad-text">Cancelar</button>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" onclick="saveFiscalizacionForm(null, 'Borrador')" class="px-3.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shadow">
+                                        <i class="fa-regular fa-floppy-disk mr-1"></i> Guardar Borrador
+                                    </button>
+                                    <button type="button" onclick="saveFiscalizacionForm(null, 'Publicado')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow flex items-center gap-1.5">
+                                        <i class="fa-solid fa-check-double"></i> Publicar y Habilitar Acta
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ================================================================ -->
                     <!-- MÓDULO 5: VEHÍCULOS (GRID / LISTA RÉPLICA GOVERNA)               -->
                     <!-- ================================================================ -->
                     <div id="cad-mod-vehiculos" class="cad-module hidden flex-1 p-5 space-y-4">
@@ -5414,7 +5903,9 @@
             CENCO_GEOFENCE_AUTHS: 'pena_seguro_cenco_geofence_auths_v1',
             CENCO_GEOFENCE_COOLDOWNS: 'pena_seguro_cenco_geofence_cooldowns_v1',
             EMAIL_DIRECTORY: 'pena_seguro_email_directory_v1',
-            GEOCODE_CACHE: 'pena_seguro_geocode_cache_v1'
+            GEOCODE_CACHE: 'pena_seguro_geocode_cache_v1',
+            CENCO_FISCALIZACIONES: 'pena_seguro_cenco_fiscalizaciones_v1',
+            CENCO_FISCALIZACIONES_DRAFT: 'pena_seguro_cenco_fiscalizaciones_draft_v1'
         };
 
         // --- Central State Object Declaration ---
@@ -9857,6 +10348,9 @@
             }
             if (Array.isArray(data.scheduledServices)) {
                 mergeCallCenterServicesFromCloud(data.scheduledServices);
+            }
+            if (Array.isArray(data.cencoFiscalizaciones) && typeof mergeFiscalizacionesFromCloud === 'function') {
+                mergeFiscalizacionesFromCloud(data.cencoFiscalizaciones);
             }
             if (data.customCategories && typeof data.customCategories === 'object') {
                 saveCustomCategoriesDB(data.customCategories);
@@ -14905,7 +15399,7 @@
         function getAllowedCencoModulesForRole(role) {
             const r = String(role || AppState.userRole || '').trim().toUpperCase();
             if (r === 'ADMIN' || r === 'CENCO_SUPERVISOR') {
-                return ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'calendario', 'reportes'];
+                return ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'fiscalizacion', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'calendario', 'reportes'];
             }
             if (r === 'CENCO_MALLOQUITO') {
                 return ['malloquito', 'analitica', 'seguridad', 'inteligencia', 'calendario'];
@@ -14914,12 +15408,12 @@
                 return ['central', 'cctv', 'analitica', 'procedimientos', 'turnos', 'inteligencia', 'calendario'];
             }
             if (r === 'CENCO_TELEFONISTA') {
-                return ['callcenter', 'central', 'procedimientos', 'turnos', 'inteligencia', 'calendario'];
+                return ['callcenter', 'central', 'procedimientos', 'turnos', 'fiscalizacion', 'inteligencia', 'calendario'];
             }
             if (r === 'CENCO_DESPACHADOR') {
-                return ['central', 'analitica', 'callcenter', 'malloquito', 'procedimientos', 'turnos', 'inteligencia', 'calendario'];
+                return ['central', 'analitica', 'callcenter', 'malloquito', 'procedimientos', 'turnos', 'fiscalizacion', 'inteligencia', 'calendario'];
             }
-            return ['central', 'callcenter', 'procedimientos', 'turnos', 'inteligencia', 'calendario'];
+            return ['central', 'callcenter', 'procedimientos', 'turnos', 'fiscalizacion', 'inteligencia', 'calendario'];
         }
 
         function applyCencoRolePrivileges() {
@@ -14930,7 +15424,7 @@
             const allowed = getAllowedCencoModulesForRole(role);
 
             // Mostrar solo los módulos permitidos en la barra superior
-            const allMods = ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'calendario', 'reportes'];
+            const allMods = ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'fiscalizacion', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'calendario', 'reportes'];
             allMods.forEach(m => {
                 const btn = document.getElementById(`cad-nav-${m}`);
                 if (btn) btn.classList.toggle('hidden', !allowed.includes(m));
@@ -15116,6 +15610,8 @@
                 renderCallCenterModule();
             } else if (modName === 'malloquito') {
                 renderMalloquitoModule();
+            } else if (modName === 'fiscalizacion') {
+                if (typeof renderFiscalizacionModule === 'function') renderFiscalizacionModule();
             } else if (modName === 'reportes') {
                 populateCencoReportCategories();
                 updateCencoReportPreview();
@@ -16943,6 +17439,9 @@
             }
             if (!document.getElementById('cad-mod-malloquito')?.classList.contains('hidden') && typeof renderMalloquitoModule === 'function') {
                 renderMalloquitoModule();
+            }
+            if (typeof renderFiscalizacionModule === 'function') {
+                renderFiscalizacionModule();
             }
             if (!document.getElementById('cad-mod-inteligencia')?.classList.contains('hidden') && typeof renderIntelWorkspace === 'function') {
                 renderIntelWorkspace('cenco', true);
@@ -25371,5 +25870,1309 @@
             </div>
         </div>
     </div>
+    <!-- ====================================================================== -->
+    <!-- MÓDULO FISCALIZACIÓN MUNICIPAL (VEHICULAR Y COMERCIAL + ACTA / OFICIO) -->
+    <!-- ====================================================================== -->
+    <script>
+        const FISC_CATEGORIES_VEHICULAR = [
+            'Accidente de Tránsito',
+            'Botar Basura en Vía Pública',
+            'Circular sin Licencia de Conductor',
+            'Comercio Ambulante',
+            'Infringir Alguno art. de la ley 18.290',
+            'Ley de Alcoholes',
+            'Quemas no autorizadas',
+            'Otros',
+            'Ruidos Molestos',
+            'Vehículo Mal Estacionado',
+            'Estacionar en sitio prohibido señalizado o acera (Art. 154 Ley 18.290)',
+            'Conducir vehículo sin revisión técnica ni homologación al día',
+            'Conducir sin haber obtenido licencia de conducir',
+            'Vehículo sin seguro obligatorio (SOAP) ni permiso de circulación',
+            'No respetar señal disco pare / semáforo en rojo',
+            'Uso de teléfono celular u operador manual al conducir',
+            'Bloqueo de grifo de agua o estacionamiento para personas con discapacidad'
+        ];
+
+        const FISC_CATEGORIES_COMERCIAL = [
+            'Comercio en vía pública sin permiso municipal (Ord. Comercio Peñaflor)',
+            'Ejercer actividad comercial sin patente municipal visible o al día (DL 3063)',
+            'Expendio no autorizado de bebidas alcohólicas / horario de cierre (Ley 19.925)',
+            'Mal manejo de residuos comerciales / basura en vía pública (Decreto N° 1787)',
+            'Publicidad exterior y letreros instalados sin pago de derechos (Ord. Derechos)',
+            'Emisión de ruidos molestos comerciales (Ord. Protección Ambiental)'
+        ];
+
+        window._fiscState = {
+            subtab: 'Vehicular',
+            page: 1,
+            sortField: 'fecha',
+            sortDir: 'desc',
+            signatureDataUrl: '',
+            sigInitialized: false,
+            sigDrawing: false
+        };
+
+        function getFiscalizacionesDB() {
+            if (Array.isArray(window._cencoFiscalizacionesMemCache)) return window._cencoFiscalizacionesMemCache;
+            try {
+                const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_FISCALIZACIONES) || '[]');
+                window._cencoFiscalizacionesMemCache = Array.isArray(parsed) ? parsed : [];
+                return window._cencoFiscalizacionesMemCache;
+            } catch (e) { return []; }
+        }
+
+        function saveFiscalizacionesDB(list) {
+            const arr = Array.isArray(list) ? list : [];
+            window._cencoFiscalizacionesMemCache = arr;
+            try {
+                localStorage.setItem(STORAGE_KEYS.CENCO_FISCALIZACIONES, JSON.stringify(arr));
+            } catch (e) {
+                try {
+                    const slim = arr.map((r, i) => i >= 50 ? Object.assign({}, r, { firmaDataUrl: '' }) : r);
+                    localStorage.setItem(STORAGE_KEYS.CENCO_FISCALIZACIONES, JSON.stringify(slim));
+                } catch (ignore) {}
+            }
+        }
+
+        function mergeFiscalizacionesFromCloud(cloudList) {
+            if (!Array.isArray(cloudList)) return;
+            const localList = getFiscalizacionesDB();
+            const map = new Map();
+            cloudList.forEach(item => { if (item && item.id) map.set(String(item.id), item); });
+            localList.forEach(item => {
+                if (!item || !item.id) return;
+                const k = String(item.id);
+                if (!map.has(k)) map.set(k, item);
+            });
+            saveFiscalizacionesDB(Array.from(map.values()));
+            if (typeof renderFiscalizacionModule === 'function') renderFiscalizacionModule();
+        }
+
+        function fiscEsc(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function fiscFormatDateLongEs(isoDate) {
+            const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return String(isoDate || '-');
+            const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+            const idx = Math.max(0, Math.min(11, Number(m[2]) - 1));
+            return `${m[3]} de ${months[idx]} de ${m[1]}`;
+        }
+
+        function fiscFormatDateCl(isoDate) {
+            const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return String(isoDate || '-');
+            return `${m[3]}-${m[2]}-${m[1]}`;
+        }
+
+        function fiscCitationCountdown(isoDate) {
+            const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return { label: '-', cls: 'bg-slate-700/60 text-slate-300' };
+            const target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const diffDays = Math.round((target - today) / 86400000);
+            if (diffDays === 0) return { label: 'Hoy', cls: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' };
+            if (diffDays === 1) return { label: 'En 1 día', cls: 'bg-blue-500/20 text-blue-300 border border-blue-500/40' };
+            if (diffDays > 1) return { label: `En ${diffDays} días`, cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' };
+            return { label: 'Pasada', cls: 'bg-slate-700/60 text-slate-400 border border-slate-600/40' };
+        }
+
+        function populateFiscalizacionInspectorDatalist() {
+            const dl = document.getElementById('fisc-inspectores-datalist');
+            if (!dl) return;
+            const names = new Set();
+            if (typeof getStaffDirectoryDB === 'function') {
+                (getStaffDirectoryDB() || []).forEach(s => { if (s && s.nombre) names.add(String(s.nombre).trim()); });
+            }
+            if (typeof getUsersDB === 'function') {
+                (getUsersDB() || []).forEach(u => { if (u && u.nombre) names.add(String(u.nombre).trim()); });
+            }
+            if (AppState && AppState.userName) names.add(String(AppState.userName).trim());
+            dl.innerHTML = Array.from(names).sort((a, b) => a.localeCompare(b, 'es')).map(n => `<option value="${fiscEsc(n)}"></option>`).join('');
+        }
+
+        function populateFiscalizacionFilterCategories() {
+            const sel = document.getElementById('fisc-filter-categoria');
+            if (!sel) return;
+            const cats = window._fiscState.subtab === 'Comercial' ? FISC_CATEGORIES_COMERCIAL : FISC_CATEGORIES_VEHICULAR;
+            const prev = sel.value;
+            sel.innerHTML = `<option value="ALL">Categoría: Todas</option>` + cats.map(c => `<option value="${fiscEsc(c)}">${fiscEsc(c)}</option>`).join('');
+            if (cats.includes(prev)) sel.value = prev;
+        }
+
+        function populateFiscalizacionFormCategories(modulo, selectedVal = '') {
+            const sel = document.getElementById('fisc-tipificacion');
+            if (!sel) return;
+            const cats = modulo === 'Comercial' ? FISC_CATEGORIES_COMERCIAL : FISC_CATEGORIES_VEHICULAR;
+            sel.innerHTML = `<option value="">Seleccione categoría...</option>` + cats.map(c => `<option value="${fiscEsc(c)}">${fiscEsc(c)}</option>`).join('');
+            if (selectedVal) {
+                if (!cats.includes(selectedVal)) {
+                    sel.innerHTML += `<option value="${fiscEsc(selectedVal)}">${fiscEsc(selectedVal)}</option>`;
+                }
+                sel.value = selectedVal;
+            }
+        }
+
+        function switchFiscalizacionSubtab(tab) {
+            window._fiscState.subtab = tab === 'Comercial' ? 'Comercial' : 'Vehicular';
+            window._fiscState.page = 1;
+            const btnV = document.getElementById('fisc-tab-vehicular');
+            const btnC = document.getElementById('fisc-tab-comercial');
+            const badge = document.getElementById('fisc-subtab-badge');
+            const patFilter = document.getElementById('fisc-filter-patente');
+            if (btnV) btnV.className = window._fiscState.subtab === 'Vehicular'
+                ? 'px-3.5 py-1.5 rounded-md text-xs font-bold bg-blue-600 text-white shadow transition'
+                : 'px-3.5 py-1.5 rounded-md text-xs font-bold cad-muted hover:cad-text transition';
+            if (btnC) btnC.className = window._fiscState.subtab === 'Comercial'
+                ? 'px-3.5 py-1.5 rounded-md text-xs font-bold bg-blue-600 text-white shadow transition'
+                : 'px-3.5 py-1.5 rounded-md text-xs font-bold cad-muted hover:cad-text transition';
+            if (badge) badge.innerText = window._fiscState.subtab;
+            if (patFilter) patFilter.classList.toggle('hidden', window._fiscState.subtab === 'Comercial');
+            populateFiscalizacionFilterCategories();
+            renderFiscalizacionModule();
+        }
+
+        function toggleFiscalizacionFilters() {
+            const bar = document.getElementById('fisc-filters-bar');
+            if (bar) bar.classList.toggle('hidden');
+        }
+
+        function renderFiscalizacionModule() {
+            const all = getFiscalizacionesDB();
+            const navBadge = document.getElementById('cad-badge-fiscalizacion');
+            const pendingAll = all.filter(r => {
+                const cd = fiscCitationCountdown(r.fechaCitacion);
+                return cd.label !== 'Pasada' && cd.label !== '-';
+            }).length;
+            if (navBadge) {
+                navBadge.innerText = pendingAll;
+                navBadge.classList.toggle('hidden', pendingAll === 0);
+            }
+            populateFiscalizacionFilterCategories();
+            renderFiscalizacionKPIs();
+            renderFiscalizacionTable(false);
+        }
+
+        function renderFiscalizacionKPIs() {
+            const sub = window._fiscState.subtab;
+            const list = getFiscalizacionesDB().filter(r => (r.modulo || 'Vehicular') === sub);
+            const now = new Date();
+            const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const monthIso = todayIso.slice(0, 7);
+            const hoy = list.filter(r => String(r.fechaInfraccion || '').startsWith(todayIso)).length;
+            const mes = list.filter(r => String(r.fechaInfraccion || '').startsWith(monthIso)).length;
+            const pendientes = list.filter(r => {
+                const cd = fiscCitationCountdown(r.fechaCitacion);
+                return cd.label !== 'Pasada' && cd.label !== '-';
+            }).length;
+            const borradores = list.filter(r => String(r.estado || 'Borrador') === 'Borrador').length;
+            const elH = document.getElementById('fisc-kpi-hoy');
+            const elM = document.getElementById('fisc-kpi-mes');
+            const elP = document.getElementById('fisc-kpi-pendientes');
+            const elB = document.getElementById('fisc-kpi-borradores');
+            if (elH) elH.innerText = hoy;
+            if (elM) elM.innerText = mes;
+            if (elP) elP.innerText = pendientes;
+            if (elB) elB.innerText = borradores;
+        }
+
+        function setFiscalizacionPage(pageNum) {
+            window._fiscState.page = Math.max(1, Number(pageNum) || 1);
+            renderFiscalizacionTable(false);
+            const mod = document.getElementById('cad-mod-fiscalizacion');
+            if (mod) mod.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderFiscalizacionTable(resetPage = false) {
+            const thead = document.getElementById('fisc-table-thead');
+            const tbody = document.getElementById('fisc-table-tbody');
+            const lbl = document.getElementById('fisc-count-label');
+            const pagEl = document.getElementById('fisc-pagination');
+            if (!thead || !tbody) return;
+            if (resetPage) window._fiscState.page = 1;
+
+            const isCom = window._fiscState.subtab === 'Comercial';
+            thead.innerHTML = isCom
+                ? `<tr class="cad-elevated border-b cad-border cad-muted uppercase text-[11px]">
+                    <th class="py-2.5 px-3 w-8"></th>
+                    <th class="py-2.5 px-3">Folio</th>
+                    <th class="py-2.5 px-3">Fecha</th>
+                    <th class="py-2.5 px-3">Local</th>
+                    <th class="py-2.5 px-3">Giro</th>
+                    <th class="py-2.5 px-3">Infractor</th>
+                    <th class="py-2.5 px-3">Tipificación</th>
+                    <th class="py-2.5 px-3">Inspector</th>
+                    <th class="py-2.5 px-3">Citación</th>
+                    <th class="py-2.5 px-3">Documentos</th>
+                    <th class="py-2.5 px-3 text-right">Acciones</th>
+                   </tr>`
+                : `<tr class="cad-elevated border-b cad-border cad-muted uppercase text-[11px]">
+                    <th class="py-2.5 px-3 w-8"></th>
+                    <th class="py-2.5 px-3">Folio</th>
+                    <th class="py-2.5 px-3">Fecha</th>
+                    <th class="py-2.5 px-3">Patente / Vehículo</th>
+                    <th class="py-2.5 px-3">Infractor</th>
+                    <th class="py-2.5 px-3">Tipificación</th>
+                    <th class="py-2.5 px-3">Inspector</th>
+                    <th class="py-2.5 px-3">Citación</th>
+                    <th class="py-2.5 px-3">Documentos</th>
+                    <th class="py-2.5 px-3 text-right">Acciones</th>
+                   </tr>`;
+
+            const q = String(document.getElementById('fisc-search-q')?.value || '').trim().toLowerCase();
+            const fEst = document.getElementById('fisc-filter-estado')?.value || 'ALL';
+            const fFec = document.getElementById('fisc-filter-fecha')?.value || '';
+            const fInf = String(document.getElementById('fisc-filter-infractor')?.value || '').trim().toLowerCase();
+            const fPat = String(document.getElementById('fisc-filter-patente')?.value || '').trim().toLowerCase();
+            const fFol = String(document.getElementById('fisc-filter-folio')?.value || '').trim().toLowerCase();
+            const fCat = document.getElementById('fisc-filter-categoria')?.value || 'ALL';
+
+            const filtered = getFiscalizacionesDB().filter(r => {
+                if ((r.modulo || 'Vehicular') !== window._fiscState.subtab) return false;
+                if (fEst !== 'ALL' && (r.estado || 'Borrador') !== fEst) return false;
+                if (fFec && String(r.fechaInfraccion || '') !== fFec) return false;
+                const infStr = (isCom ? (r.personaNombre || r.razonSocial || '') : (r.infractorTipo === 'Individualizado' ? (r.infractorNombre || '') : 'Empadronado')).toLowerCase();
+                if (fInf && !infStr.includes(fInf)) return false;
+                if (!isCom && fPat && !String(r.patente || '').toLowerCase().includes(fPat)) return false;
+                if (fFol && !String(r.folio || '').toLowerCase().includes(fFol)) return false;
+                if (fCat !== 'ALL' && String(r.tipificacion || '') !== fCat) return false;
+                if (q) {
+                    const hay = `${r.folio} ${r.patente} ${r.nombreFantasia} ${r.razonSocial} ${r.giro} ${infStr} ${r.tipificacion} ${r.inspector} ${r.direccion}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            const pageSize = Math.max(10, Number(document.getElementById('fisc-page-size')?.value || 20));
+            const total = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (window._fiscState.page > totalPages) window._fiscState.page = totalPages;
+            const currentPage = window._fiscState.page;
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, total);
+            const pageItems = filtered.slice(startIdx, endIdx);
+
+            if (lbl) {
+                lbl.innerText = total === 0
+                    ? '0 registros'
+                    : `${startIdx + 1}–${endIdx} de ${total.toLocaleString('es-CL')} ítems (Página ${currentPage} de ${totalPages})`;
+            }
+            if (pagEl) {
+                if (totalPages <= 1) {
+                    pagEl.innerHTML = '';
+                } else {
+                    const btns = [];
+                    btns.push(`<button type="button" onclick="setFiscalizacionPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${currentPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">« Ant.</button>`);
+                    for (let p = 1; p <= totalPages; p++) {
+                        const isCur = p === currentPage;
+                        btns.push(`<button type="button" onclick="setFiscalizacionPage(${p})" class="px-2.5 py-1 rounded border text-[11px] font-bold transition ${isCur ? 'bg-blue-600 border-blue-500 text-white shadow' : 'cad-surface cad-border cad-text hover:border-blue-400'}">Pág. ${p}</button>`);
+                    }
+                    btns.push(`<button type="button" onclick="setFiscalizacionPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2.5 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${currentPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">Sig. »</button>`);
+                    pagEl.innerHTML = btns.join('');
+                }
+            }
+
+            if (total === 0) {
+                tbody.innerHTML = `<tr><td colspan="${isCom ? 11 : 10}" class="py-10 text-center cad-muted">No hay registros de fiscalización ${isCom ? 'comercial' : 'vehicular'} con los filtros seleccionados. Usa <strong>+ Crear fiscalización</strong> para ingresar el primero.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = pageItems.map(r => {
+                const isPub = String(r.estado || 'Borrador') === 'Publicado';
+                const safeId = String(r.id || '').replace(/'/g, "\\'");
+                const lockHtml = isPub
+                    ? '<i class="fa-solid fa-lock text-emerald-400" title="Publicado"></i>'
+                    : '<i class="fa-solid fa-lock-open text-amber-400" title="Borrador"></i>';
+                const cit = fiscCitationCountdown(r.fechaCitacion);
+                const infCell = isCom
+                    ? `<div class="font-semibold cad-text">${fiscEsc(r.personaNombre || r.razonSocial || '-')}</div><div class="text-[10px] cad-muted">${fiscEsc(r.personaCalidad || '')}</div>`
+                    : (r.infractorTipo === 'Individualizado'
+                        ? `<div class="font-semibold cad-text">${fiscEsc(r.infractorNombre || 'Individualizado')}</div><div class="text-[10px] cad-muted">${fiscEsc(r.infractorRut || '')}</div>`
+                        : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-700/70 text-slate-200 border border-slate-600/50">Empadronado</span>`);
+                const subjectCols = isCom
+                    ? `<td class="py-2.5 px-3"><div class="font-bold cad-text">${fiscEsc(r.nombreFantasia || '-')}</div><div class="text-[10px] cad-muted">${fiscEsc(r.razonSocial || '')}</div></td>
+                       <td class="py-2.5 px-3 cad-text max-w-[160px] truncate" title="${fiscEsc(r.giro || '')}">${fiscEsc(r.giro || '-')}</td>`
+                    : `<td class="py-2.5 px-3"><div class="font-mono font-black text-blue-300">${fiscEsc(r.patente || 'S/P')}</div><div class="text-[10px] cad-muted">${fiscEsc(r.tipoVehiculo || '-')}</div></td>`;
+                const actaBtn = isPub
+                    ? `<button type="button" onclick="event.stopPropagation(); downloadFiscalizacionPDFById('${safeId}', 'acta')" class="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold shadow-sm"><i class="fa-solid fa-file-pdf mr-0.5"></i> Acta</button>`
+                    : `<button type="button" disabled title="Publique el registro para emitir el Acta oficial" class="px-2 py-1 rounded bg-slate-700/50 text-slate-500 text-[10px] font-bold cursor-not-allowed"><i class="fa-solid fa-file-pdf mr-0.5"></i> Acta</button>`;
+                const oficioBtn = `<button type="button" onclick="event.stopPropagation(); downloadFiscalizacionPDFById('${safeId}', 'oficio')" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold shadow-sm"><i class="fa-solid fa-scale-balanced mr-0.5"></i> Oficio</button>`;
+
+                return `
+                    <tr class="hover:bg-blue-500/5 transition cursor-pointer" onclick="openFiscalizacionModal('${safeId}')">
+                        <td class="py-2.5 px-3 text-center">${lockHtml}</td>
+                        <td class="py-2.5 px-3 font-mono font-bold text-blue-400 whitespace-nowrap">${fiscEsc(r.folio || '-')}</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <div class="cad-text font-semibold">${fiscEsc(fiscFormatDateCl(r.fechaInfraccion))}</div>
+                            <div class="text-[10px] cad-muted">${fiscEsc(r.horaInfraccion || '')} hrs</div>
+                        </td>
+                        ${subjectCols}
+                        <td class="py-2.5 px-3">${infCell}</td>
+                        <td class="py-2.5 px-3 max-w-[180px] truncate" title="${fiscEsc(r.tipificacion || '')}">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">${fiscEsc(r.tipificacion || '-')}</span>
+                        </td>
+                        <td class="py-2.5 px-3 cad-text whitespace-nowrap">${fiscEsc(r.inspector || '-')}</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <div class="text-[11px] cad-text font-semibold">${fiscEsc(fiscFormatDateCl(r.fechaCitacion))}</div>
+                            <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold ${cit.cls}">${cit.label}</span>
+                        </td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">${actaBtn}${oficioBtn}</div>
+                        </td>
+                        <td class="py-2.5 px-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                            <button type="button" onclick="openFiscalizacionModal('${safeId}')" class="px-2 py-1 rounded cad-elevated border cad-border text-[10px] font-bold text-blue-400 hover:border-blue-400 mr-1" title="Ver / Editar"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button type="button" onclick="deleteFiscalizacionById('${safeId}')" class="px-2 py-1 rounded cad-elevated border cad-border text-[10px] font-bold text-red-400 hover:border-red-400" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function initFiscalizacionSignatureCanvas() {
+            const canvas = document.getElementById('fisc-signature-canvas');
+            if (!canvas || window._fiscState.sigInitialized) return;
+            window._fiscState.sigInitialized = true;
+            const ctx = canvas.getContext('2d');
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const getPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const touch = e.touches && e.touches[0];
+                const clientX = touch ? touch.clientX : e.clientX;
+                const clientY = touch ? touch.clientY : e.clientY;
+                return {
+                    x: (clientX - rect.left) * (canvas.width / rect.width),
+                    y: (clientY - rect.top) * (canvas.height / rect.height)
+                };
+            };
+            const start = (e) => {
+                e.preventDefault();
+                window._fiscState.sigDrawing = true;
+                const p = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+            };
+            const move = (e) => {
+                if (!window._fiscState.sigDrawing) return;
+                e.preventDefault();
+                const p = getPos(e);
+                ctx.lineTo(p.x, p.y);
+                ctx.stroke();
+            };
+            const end = () => {
+                if (!window._fiscState.sigDrawing) return;
+                window._fiscState.sigDrawing = false;
+                window._fiscState.signatureDataUrl = canvas.toDataURL('image/png');
+            };
+            canvas.addEventListener('mousedown', start);
+            canvas.addEventListener('mousemove', move);
+            window.addEventListener('mouseup', end);
+            canvas.addEventListener('touchstart', start, { passive: false });
+            canvas.addEventListener('touchmove', move, { passive: false });
+            window.addEventListener('touchend', end);
+        }
+
+        function clearFiscalizacionSignature() {
+            const canvas = document.getElementById('fisc-signature-canvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            window._fiscState.signatureDataUrl = '';
+            const fileIn = document.getElementById('fisc-signature-file');
+            if (fileIn) fileIn.value = '';
+            const prevWrap = document.getElementById('fisc-signature-preview-wrap');
+            if (prevWrap) prevWrap.classList.add('hidden');
+        }
+
+        function handleFiscalizacionSignatureUpload(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                window._fiscState.signatureDataUrl = String(ev.target.result || '');
+                const prev = document.getElementById('fisc-signature-preview');
+                const wrap = document.getElementById('fisc-signature-preview-wrap');
+                if (prev) prev.src = window._fiscState.signatureDataUrl;
+                if (wrap) wrap.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function onFiscalizacionModuloChange() {
+            const mod = document.getElementById('fisc-modulo')?.value || 'Vehicular';
+            const isCom = mod === 'Comercial';
+            document.getElementById('fisc-sec-vehiculo')?.classList.toggle('hidden', isCom);
+            document.getElementById('fisc-sec-infractor-veh')?.classList.toggle('hidden', isCom);
+            document.getElementById('fisc-sec-comercio')?.classList.toggle('hidden', !isCom);
+            document.getElementById('fisc-sec-persona-com')?.classList.toggle('hidden', !isCom);
+            const dirLbl = document.getElementById('fisc-dir-label');
+            if (dirLbl) dirLbl.innerHTML = (isCom ? 'Dirección del establecimiento' : 'Lugar exacto / intersección') + ' <span class="text-red-400">*</span>';
+            populateFiscalizacionFormCategories(mod);
+        }
+
+        function onFiscalizacionInfractorTipoChange() {
+            const tipo = document.getElementById('fisc-infractor-tipo')?.value || 'Empadronado';
+            const show = tipo === 'Individualizado';
+            document.getElementById('fisc-indiv-nombre-wrap')?.classList.toggle('hidden', !show);
+            document.getElementById('fisc-indiv-rut-wrap')?.classList.toggle('hidden', !show);
+        }
+
+        function onFiscalizacionTestigoTipoChange() {
+            const tipo = document.getElementById('fisc-testigo-tipo')?.value || '';
+            const has = Boolean(tipo);
+            const isInsp = tipo === 'Inspector de apoyo municipal';
+            document.getElementById('fisc-testigo-nombre-wrap')?.classList.toggle('hidden', !has);
+            document.getElementById('fisc-testigo-run-wrap')?.classList.toggle('hidden', !has || isInsp);
+            document.getElementById('fisc-testigo-tel-wrap')?.classList.toggle('hidden', !has || isInsp);
+        }
+
+        function generateNextFiscalizacionFolio() {
+            const list = getFiscalizacionesDB();
+            const year = new Date().getFullYear();
+            let maxN = 0;
+            list.forEach(r => {
+                const m = String(r.folio || '').match(/(\d+)\s*$/);
+                if (m) maxN = Math.max(maxN, Number(m[1]));
+            });
+            return `PFL-${year}-${String(maxN + 1).padStart(4, '0')}`;
+        }
+
+        function useCurrentGpsForFiscalizacion() {
+            if (!navigator.geolocation) {
+                showToast('Geolocalización no disponible en este navegador', 'bg-amber-600');
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const inp = document.getElementById('fisc-direccion');
+                    if (inp) inp.value = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (Peñaflor)`;
+                    showToast('Ubicación GPS capturada', 'bg-emerald-600');
+                },
+                () => showToast('No se pudo obtener la ubicación GPS', 'bg-amber-600'),
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        }
+
+        function fillFiscalizacionFormFromRecord(rec) {
+            const mod = rec.modulo === 'Comercial' ? 'Comercial' : 'Vehicular';
+            document.getElementById('fisc-edit-id').value = rec.id || '';
+            document.getElementById('fisc-modulo').value = mod;
+            onFiscalizacionModuloChange();
+            document.getElementById('fisc-folio').value = rec.folio || generateNextFiscalizacionFolio();
+            document.getElementById('fisc-fecha').value = rec.fechaInfraccion || '';
+            document.getElementById('fisc-hora').value = rec.horaInfraccion || '';
+            document.getElementById('fisc-inspector').value = rec.inspector || (AppState.userName || '');
+            document.getElementById('fisc-cuadrante').value = rec.cuadrante || '';
+            document.getElementById('fisc-direccion').value = rec.direccion || '';
+            // Vehicular
+            document.getElementById('fisc-patente').value = rec.patente || '';
+            document.getElementById('fisc-tipo-vehiculo').value = rec.tipoVehiculo || '';
+            document.getElementById('fisc-revision-tecnica').value = rec.revisionTecnica || '';
+            document.getElementById('fisc-marca').value = rec.marca || '';
+            document.getElementById('fisc-modelo').value = rec.modelo || '';
+            document.getElementById('fisc-color').value = rec.color || '';
+            document.getElementById('fisc-infractor-tipo').value = rec.infractorTipo || 'Empadronado';
+            onFiscalizacionInfractorTipoChange();
+            document.getElementById('fisc-infractor-nombre').value = rec.infractorNombre || '';
+            document.getElementById('fisc-infractor-rut').value = rec.infractorRut || '';
+            document.getElementById('fisc-infractor-extranjero').checked = Boolean(rec.infractorExtranjero);
+            document.getElementById('fisc-infractor-domicilio').value = rec.infractorDomicilio || '';
+            document.getElementById('fisc-licencia-clase').value = rec.licenciaClase || '';
+            document.getElementById('fisc-licencia-estado').value = rec.licenciaEstado || '';
+            // Comercial
+            document.getElementById('fisc-giro').value = rec.giro || '';
+            document.getElementById('fisc-estado-patente').value = rec.estadoPatente || '';
+            document.getElementById('fisc-rol-patente').value = rec.rolPatente || '';
+            document.getElementById('fisc-razon-social').value = rec.razonSocial || '';
+            document.getElementById('fisc-nombre-fantasia').value = rec.nombreFantasia || '';
+            document.getElementById('fisc-rut-empresa').value = rec.rutEmpresa || '';
+            document.getElementById('fisc-persona-calidad').value = rec.personaCalidad || '';
+            document.getElementById('fisc-persona-nombre').value = rec.personaNombre || '';
+            document.getElementById('fisc-persona-rut').value = rec.personaRut || '';
+            document.getElementById('fisc-persona-extranjero').checked = Boolean(rec.personaExtranjero);
+            // Tipificación, testigo, citación
+            populateFiscalizacionFormCategories(mod, rec.tipificacion || '');
+            document.getElementById('fisc-hechos').value = rec.hechos || '';
+            document.getElementById('fisc-testigo-tipo').value = rec.testigoTipo || '';
+            onFiscalizacionTestigoTipoChange();
+            document.getElementById('fisc-testigo-nombre').value = rec.testigoNombre || '';
+            document.getElementById('fisc-testigo-run').value = rec.testigoRun || '';
+            document.getElementById('fisc-testigo-tel').value = rec.testigoTel || '';
+            document.getElementById('fisc-citacion-fecha').value = rec.fechaCitacion || '';
+            // Firma
+            clearFiscalizacionSignature();
+            if (rec.firmaDataUrl) {
+                window._fiscState.signatureDataUrl = rec.firmaDataUrl;
+                const prev = document.getElementById('fisc-signature-preview');
+                const wrap = document.getElementById('fisc-signature-preview-wrap');
+                if (prev) prev.src = rec.firmaDataUrl;
+                if (wrap) wrap.classList.remove('hidden');
+            }
+        }
+
+        function collectFiscalizacionFormData(estadoOverride) {
+            const now = new Date();
+            const existingId = document.getElementById('fisc-edit-id')?.value || '';
+            const existing = existingId ? getFiscalizacionesDB().find(r => r.id === existingId) : null;
+            const mod = document.getElementById('fisc-modulo')?.value || 'Vehicular';
+            const estado = estadoOverride || existing?.estado || 'Borrador';
+            const hist = Array.isArray(existing?.historial) ? existing.historial.slice() : [];
+            hist.unshift({
+                fecha: now.toLocaleString('es-CL'),
+                usuario: AppState.userName || 'Operador',
+                accion: existing ? `Actualizado (${estado})` : `Creado (${estado})`
+            });
+
+            return {
+                id: existingId || `FISC-${Date.now()}`,
+                modulo: mod,
+                estado: estado,
+                folio: String(document.getElementById('fisc-folio')?.value || '').trim(),
+                fechaInfraccion: String(document.getElementById('fisc-fecha')?.value || '').trim(),
+                horaInfraccion: String(document.getElementById('fisc-hora')?.value || '').trim(),
+                inspector: String(document.getElementById('fisc-inspector')?.value || '').trim(),
+                cuadrante: String(document.getElementById('fisc-cuadrante')?.value || '').trim(),
+                direccion: String(document.getElementById('fisc-direccion')?.value || '').trim(),
+                // Vehicular
+                patente: String(document.getElementById('fisc-patente')?.value || '').trim().toUpperCase(),
+                tipoVehiculo: String(document.getElementById('fisc-tipo-vehiculo')?.value || '').trim(),
+                revisionTecnica: String(document.getElementById('fisc-revision-tecnica')?.value || '').trim(),
+                marca: String(document.getElementById('fisc-marca')?.value || '').trim().toUpperCase(),
+                modelo: String(document.getElementById('fisc-modelo')?.value || '').trim().toUpperCase(),
+                color: String(document.getElementById('fisc-color')?.value || '').trim().toUpperCase(),
+                infractorTipo: String(document.getElementById('fisc-infractor-tipo')?.value || 'Empadronado').trim(),
+                infractorNombre: String(document.getElementById('fisc-infractor-nombre')?.value || '').trim(),
+                infractorRut: String(document.getElementById('fisc-infractor-rut')?.value || '').trim(),
+                infractorExtranjero: Boolean(document.getElementById('fisc-infractor-extranjero')?.checked),
+                infractorDomicilio: String(document.getElementById('fisc-infractor-domicilio')?.value || '').trim(),
+                licenciaClase: String(document.getElementById('fisc-licencia-clase')?.value || '').trim(),
+                licenciaEstado: String(document.getElementById('fisc-licencia-estado')?.value || '').trim(),
+                // Comercial
+                giro: String(document.getElementById('fisc-giro')?.value || '').trim(),
+                estadoPatente: String(document.getElementById('fisc-estado-patente')?.value || '').trim(),
+                rolPatente: String(document.getElementById('fisc-rol-patente')?.value || '').trim(),
+                razonSocial: String(document.getElementById('fisc-razon-social')?.value || '').trim(),
+                nombreFantasia: String(document.getElementById('fisc-nombre-fantasia')?.value || '').trim(),
+                rutEmpresa: String(document.getElementById('fisc-rut-empresa')?.value || '').trim(),
+                personaCalidad: String(document.getElementById('fisc-persona-calidad')?.value || '').trim(),
+                personaNombre: String(document.getElementById('fisc-persona-nombre')?.value || '').trim(),
+                personaRut: String(document.getElementById('fisc-persona-rut')?.value || '').trim(),
+                personaExtranjero: Boolean(document.getElementById('fisc-persona-extranjero')?.checked),
+                // Tipificación, Testigo, Citación, Firma
+                tipificacion: String(document.getElementById('fisc-tipificacion')?.value || '').trim(),
+                hechos: String(document.getElementById('fisc-hechos')?.value || '').trim(),
+                testigoTipo: String(document.getElementById('fisc-testigo-tipo')?.value || '').trim(),
+                testigoNombre: String(document.getElementById('fisc-testigo-nombre')?.value || '').trim(),
+                testigoRun: String(document.getElementById('fisc-testigo-run')?.value || '').trim(),
+                testigoTel: String(document.getElementById('fisc-testigo-tel')?.value || '').trim(),
+                citacionLugar: 'Primer',
+                citacionJuzgado: 'Peñaflor',
+                fechaCitacion: String(document.getElementById('fisc-citacion-fecha')?.value || '').trim(),
+                firmaDataUrl: window._fiscState.signatureDataUrl || '',
+                historial: hist.slice(0, 40),
+                actualizadoEn: now.toLocaleString('es-CL')
+            };
+        }
+
+        function openFiscalizacionModal(editId = '') {
+            populateFiscalizacionInspectorDatalist();
+            initFiscalizacionSignatureCanvas();
+            const modal = document.getElementById('cenco-fiscalizacion-modal');
+            const title = document.getElementById('fisc-modal-title');
+            const btnActa = document.getElementById('fisc-modal-btn-acta');
+            const btnOficio = document.getElementById('fisc-modal-btn-oficio');
+            const draftBanner = document.getElementById('fisc-draft-banner');
+            const histWrap = document.getElementById('fisc-history-wrap');
+            const histList = document.getElementById('fisc-history-list');
+            if (!modal) return;
+
+            if (editId) {
+                const rec = getFiscalizacionesDB().find(r => r.id === editId);
+                if (!rec) return;
+                fillFiscalizacionFormFromRecord(rec);
+                if (title) title.innerHTML = `<i class="fa-solid fa-file-signature text-amber-400"></i> Editando Fiscalización ${fiscEsc(rec.folio)} <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${rec.estado === 'Publicado' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${fiscEsc(rec.estado || 'Borrador')}</span>`;
+                if (btnActa) btnActa.classList.toggle('hidden', rec.estado !== 'Publicado');
+                if (btnOficio) btnOficio.classList.remove('hidden');
+                if (draftBanner) draftBanner.classList.add('hidden');
+                if (histWrap && histList && Array.isArray(rec.historial) && rec.historial.length > 0) {
+                    histWrap.classList.remove('hidden');
+                    histList.innerHTML = rec.historial.map(h => `<div>• <strong>${fiscEsc(h.fecha)}</strong> — ${fiscEsc(h.accion)} (${fiscEsc(h.usuario)})</div>`).join('');
+                } else if (histWrap) {
+                    histWrap.classList.add('hidden');
+                }
+            } else {
+                const now = new Date();
+                const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const citDate = new Date(now.getTime() + 15 * 86400000);
+                const citIso = `${citDate.getFullYear()}-${String(citDate.getMonth() + 1).padStart(2, '0')}-${String(citDate.getDate()).padStart(2, '0')}`;
+                let draft = null;
+                try { draft = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_FISCALIZACIONES_DRAFT) || 'null'); } catch (e) { draft = null; }
+                if (draft && (draft.direccion || draft.hechos || draft.patente || draft.nombreFantasia)) {
+                    fillFiscalizacionFormFromRecord(draft);
+                    if (draftBanner) draftBanner.classList.remove('hidden');
+                } else {
+                    fillFiscalizacionFormFromRecord({
+                        modulo: window._fiscState.subtab,
+                        folio: generateNextFiscalizacionFolio(),
+                        fechaInfraccion: todayIso,
+                        horaInfraccion: nowTime,
+                        inspector: AppState.userName || '',
+                        fechaCitacion: citIso
+                    });
+                    if (draftBanner) draftBanner.classList.add('hidden');
+                }
+                if (title) title.innerHTML = `<i class="fa-solid fa-file-signature text-amber-400"></i> Crear Fiscalización (${window._fiscState.subtab})`;
+                if (btnActa) btnActa.classList.add('hidden');
+                if (btnOficio) btnOficio.classList.add('hidden');
+                if (histWrap) histWrap.classList.add('hidden');
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeFiscalizacionModal() {
+            const editId = document.getElementById('fisc-edit-id')?.value || '';
+            if (!editId) {
+                try {
+                    const draft = collectFiscalizacionFormData('Borrador');
+                    draft.id = '';
+                    if (draft.direccion || draft.hechos || draft.patente || draft.nombreFantasia) {
+                        localStorage.setItem(STORAGE_KEYS.CENCO_FISCALIZACIONES_DRAFT, JSON.stringify(draft));
+                    }
+                } catch (ignore) {}
+            }
+            document.getElementById('cenco-fiscalizacion-modal')?.classList.add('hidden');
+        }
+
+        function discardFiscalizacionLocalDraft() {
+            localStorage.removeItem(STORAGE_KEYS.CENCO_FISCALIZACIONES_DRAFT);
+            document.getElementById('fisc-draft-banner')?.classList.add('hidden');
+            openFiscalizacionModal('');
+        }
+
+        async function saveFiscalizacionForm(event, estadoTarget) {
+            if (event && event.preventDefault) event.preventDefault();
+            const rec = collectFiscalizacionFormData(estadoTarget || 'Borrador');
+            if (!rec.folio || !rec.fechaInfraccion || !rec.horaInfraccion || !rec.inspector || !rec.direccion || !rec.tipificacion || !rec.hechos || !rec.fechaCitacion) {
+                showToast('Complete todos los campos obligatorios marcados con *', 'bg-amber-600');
+                return;
+            }
+            if (rec.modulo === 'Vehicular' && rec.infractorTipo === 'Individualizado' && !rec.infractorNombre) {
+                showToast('Ingrese el nombre completo del infractor individualizado', 'bg-amber-600');
+                return;
+            }
+            if (rec.modulo === 'Comercial' && (!rec.giro || !rec.estadoPatente || !rec.razonSocial || !rec.nombreFantasia || !rec.rutEmpresa || !rec.personaCalidad || !rec.personaNombre || !rec.personaRut)) {
+                showToast('Complete los datos obligatorios del comercio y persona atendiendo', 'bg-amber-600');
+                return;
+            }
+
+            const list = getFiscalizacionesDB();
+            const idx = list.findIndex(r => r.id === rec.id);
+            if (idx >= 0) list[idx] = rec;
+            else list.unshift(rec);
+            saveFiscalizacionesDB(list);
+            localStorage.removeItem(STORAGE_KEYS.CENCO_FISCALIZACIONES_DRAFT);
+
+            window._fiscState.subtab = rec.modulo;
+            switchFiscalizacionSubtab(rec.modulo);
+            document.getElementById('fisc-edit-id').value = rec.id;
+            document.getElementById('fisc-modal-btn-oficio')?.classList.remove('hidden');
+            document.getElementById('fisc-modal-btn-acta')?.classList.toggle('hidden', rec.estado !== 'Publicado');
+
+            showToast(
+                rec.estado === 'Publicado'
+                    ? `Fiscalización ${rec.folio} publicada — Acta y Oficio habilitados`
+                    : `Borrador ${rec.folio} guardado`,
+                rec.estado === 'Publicado' ? 'bg-emerald-600' : 'bg-blue-600'
+            );
+
+            sendPayloadToGoogleSheets({ action: 'CENCO_GUARDAR_FISCALIZACION', registro: rec });
+            if (rec.estado === 'Publicado') {
+                document.getElementById('cenco-fiscalizacion-modal')?.classList.add('hidden');
+            }
+        }
+
+        async function deleteFiscalizacionById(id) {
+            const list = getFiscalizacionesDB();
+            const rec = list.find(r => r.id === id);
+            if (!rec) return;
+            if (!confirm(`¿Eliminar la fiscalización folio ${rec.folio}?`)) return;
+            saveFiscalizacionesDB(list.filter(r => r.id !== id));
+            renderFiscalizacionModule();
+            showToast(`Fiscalización ${rec.folio} eliminada`, 'bg-slate-700');
+            sendPayloadToGoogleSheets({ action: 'CENCO_ELIMINAR_FISCALIZACION', id: id });
+        }
+
+        function copyFiscalizacionSummary() {
+            const rec = collectFiscalizacionFormData();
+            const lines = [
+                `FISCALIZACIÓN ${rec.modulo.toUpperCase()} — FOLIO ${rec.folio}`,
+                `Fecha: ${fiscFormatDateCl(rec.fechaInfraccion)} ${rec.horaInfraccion} hrs | Cuadrante: ${rec.cuadrante || '-'}`,
+                `Inspector: ${rec.inspector || '-'}`,
+                `Lugar: ${rec.direccion || '-'}, Peñaflor`,
+                rec.modulo === 'Comercial'
+                    ? `Local: ${rec.nombreFantasia || '-'} (${rec.razonSocial || '-'}) | Giro: ${rec.giro || '-'}`
+                    : `Vehículo: ${rec.patente || 'S/P'} | ${rec.tipoVehiculo || '-'} | ${rec.marca || '-'} ${rec.modelo || ''} ${rec.color || ''}`,
+                `Tipificación: ${rec.tipificacion || '-'}`,
+                `Hechos: ${rec.hechos || '-'}`,
+                `Citación JPL Peñaflor: ${fiscFormatDateCl(rec.fechaCitacion)} 10:00 hrs`
+            ];
+            navigator.clipboard?.writeText(lines.join('\n')).then(
+                () => showToast('Resumen copiado al portapapeles', 'bg-emerald-600'),
+                () => showToast('No se pudo copiar el resumen', 'bg-amber-600')
+            );
+        }
+
+        function downloadCurrentFiscalizacionPDF(kind) {
+            const rec = collectFiscalizacionFormData();
+            if (kind === 'oficio') generateFiscalizacionOficioPDF(rec);
+            else generateFiscalizacionActaPDF(rec);
+        }
+
+        function downloadFiscalizacionPDFById(id, kind) {
+            const rec = getFiscalizacionesDB().find(r => r.id === id);
+            if (!rec) return;
+            if (kind === 'oficio') generateFiscalizacionOficioPDF(rec);
+            else generateFiscalizacionActaPDF(rec);
+        }
+
+        // ====================================================================
+        // GENERADOR PDF 1: ACTA DE CITACIÓN VEHICULAR / COMERCIAL (RÉPLICA EXACTA)
+        // Márgenes estrictos 16mm, ajuste dinámico sin deformación ni solapamiento
+        // ====================================================================
+        async function generateFiscalizacionActaPDF(rec) {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showToast('Librería PDF aún cargando, intente nuevamente', 'bg-amber-600');
+                return;
+            }
+            if (typeof preloadPdfBrandAssets === 'function') {
+                try { await preloadPdfBrandAssets(); } catch (ignore) {}
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+            const pageW = doc.internal.pageSize.getWidth();   // 215.9 mm
+            const pageH = doc.internal.pageSize.getHeight();  // 279.4 mm
+            const marginX = 16;
+            const marginTop = 15;
+            const marginBottom = 16;
+            const contentW = pageW - marginX * 2;             // 183.9 mm
+            const colGap = 6;
+            const colW = (contentW - colGap) / 2;             // 88.95 mm
+            const isCom = rec.modulo === 'Comercial';
+            let y = marginTop;
+
+            const ensureSpace = (neededMm) => {
+                if (y + neededMm > pageH - marginBottom) {
+                    doc.addPage();
+                    y = marginTop;
+                }
+            };
+
+            const drawOfficialHeader = (boxTitle) => {
+                const logo = window.__PDF_BRAND_ASSETS?.logoDataUrl;
+                let textX = marginX;
+                if (logo && logo.dataUrl) {
+                    const logoH = 12.5;
+                    const logoW = Math.min(26, logoH * (logo.w / Math.max(1, logo.h)));
+                    try {
+                        doc.addImage(logo.dataUrl, 'PNG', marginX, y, logoW, logoH, undefined, 'FAST');
+                        textX = marginX + logoW + 4;
+                    } catch (ignore) {}
+                } else {
+                    doc.setFillColor(29, 78, 216);
+                    doc.roundedRect(marginX, y + 1, 22, 10, 1.5, 1.5, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(8.5);
+                    doc.text('1410', marginX + 11, y + 7.5, { align: 'center' });
+                    textX = marginX + 26;
+                }
+
+                // Título municipal izquierdo
+                doc.setTextColor(15, 23, 42);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(11);
+                doc.text('ILUSTRE MUNICIPALIDAD DE PEÑAFLOR', textX, y + 4.5);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8);
+                doc.setTextColor(71, 85, 105);
+                doc.text('Dirección de Inspección General y Seguridad Ciudadana', textX, y + 8.8);
+                doc.text('Peña Seguro 1410', textX, y + 12.4);
+
+                // Recuadro derecho con título del documento + FOLIO
+                const boxW = 60;
+                const boxH = 8.2;
+                const boxX = pageW - marginX - boxW;
+                doc.setDrawColor(15, 23, 42);
+                doc.setLineWidth(0.45);
+                doc.rect(boxX, y + 0.5, boxW, boxH);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(8.8);
+                doc.setTextColor(15, 23, 42);
+                doc.text(boxTitle, boxX + boxW / 2, y + 5.8, { align: 'center' });
+
+                doc.setFont('courier', 'bold');
+                doc.setFontSize(8.5);
+                doc.setTextColor(30, 41, 59);
+                doc.text(`FOLIO: ${String(rec.folio || '-')}`, pageW - marginX, y + 12.6, { align: 'right' });
+
+                y += 16;
+                doc.setDrawColor(15, 23, 42);
+                doc.setLineWidth(0.5);
+                doc.line(marginX, y, pageW - marginX, y);
+                y += 4.5;
+            };
+
+            const drawSectionTitle = (titleText) => {
+                ensureSpace(12);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(9.2);
+                doc.setTextColor(15, 23, 42);
+                doc.text(titleText, marginX, y);
+                y += 1.8;
+                doc.setDrawColor(148, 163, 184);
+                doc.setLineWidth(0.35);
+                doc.line(marginX, y, pageW - marginX, y);
+                y += 4.5;
+            };
+
+            const drawTwoColRow = (label1, val1, label2, val2, customFontSize = 8.8) => {
+                const lineH = 4.3;
+                doc.setFontSize(customFontSize);
+                const v1Str = String(val1 || '-').trim() || '-';
+                const v2Str = String(val2 || '-').trim() || '-';
+
+                doc.setFont('helvetica', 'bold');
+                const l1W = doc.getTextWidth(label1 + ' ');
+                const l2W = label2 ? doc.getTextWidth(label2 + ' ') : 0;
+
+                doc.setFont('helvetica', 'normal');
+                const avail1 = Math.max(22, colW - l1W);
+                const avail2 = label2 ? Math.max(22, colW - l2W) : colW;
+                const lines1 = doc.splitTextToSize(v1Str, avail1);
+                const lines2 = label2 ? doc.splitTextToSize(v2Str, avail2) : [];
+                const maxLines = Math.max(1, lines1.length, lines2.length);
+                const rowH = maxLines * lineH + 1.4;
+                ensureSpace(rowH);
+
+                // Columna izquierda
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                doc.text(label1, marginX, y);
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(30, 41, 59);
+                lines1.forEach((ln, i) => {
+                    doc.text(ln, i === 0 ? marginX + l1W : marginX + l1W, y + i * lineH);
+                });
+
+                // Columna derecha
+                if (label2) {
+                    const col2X = marginX + colW + colGap;
+                    doc.setFont('helvetica', 'bold');
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(label2, col2X, y);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setTextColor(30, 41, 59);
+                    lines2.forEach((ln, i) => {
+                        doc.text(ln, col2X + l2W, y + i * lineH);
+                    });
+                }
+                y += rowH;
+            };
+
+            const drawFullRow = (label, val, customFontSize = 8.8) => {
+                const lineH = 4.3;
+                doc.setFontSize(customFontSize);
+                const vStr = String(val || '-').trim() || '-';
+                doc.setFont('helvetica', 'bold');
+                const lW = doc.getTextWidth(label + ' ');
+                doc.setFont('helvetica', 'normal');
+                const avail = Math.max(40, contentW - lW);
+                const lines = doc.splitTextToSize(vStr, avail);
+                const rowH = Math.max(1, lines.length) * lineH + 1.4;
+                ensureSpace(rowH);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                doc.text(label, marginX, y);
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(30, 41, 59);
+                lines.forEach((ln, i) => doc.text(ln, marginX + lW, y + i * lineH));
+                y += rowH;
+            };
+
+            // 1. Encabezado Oficial
+            drawOfficialHeader(isCom ? 'ACTA DE CITACIÓN COMERCIAL' : 'ACTA DE CITACIÓN VEHICULAR');
+
+            // 2. Franja Gris de Metadatos (2x2 con altura dinámica)
+            const metaStartY = y;
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.3);
+            doc.rect(marginX, metaStartY, contentW, 14.5, 'FD');
+            y = metaStartY + 5.2;
+            const origMarginX = marginX;
+            // Dibujar dentro de la franja con padding interno de 3mm
+            const drawMetaPair = (l1, v1, l2, v2, py) => {
+                doc.setFontSize(8.6);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                doc.text(l1, marginX + 3, py);
+                const w1 = doc.getTextWidth(l1 + ' ');
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(30, 41, 59);
+                doc.text(doc.splitTextToSize(String(v1 || '-'), colW - w1 - 4)[0] || '-', marginX + 3 + w1, py);
+
+                const c2 = marginX + colW + colGap;
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                doc.text(l2, c2, py);
+                const w2 = doc.getTextWidth(l2 + ' ');
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(30, 41, 59);
+                doc.text(doc.splitTextToSize(String(v2 || '-'), colW - w2 - 4)[0] || '-', c2 + w2, py);
+            };
+            drawMetaPair('Fecha fiscalización:', fiscFormatDateLongEs(rec.fechaInfraccion), 'Hora:', `${rec.horaInfraccion || '-'} hrs.`, metaStartY + 5.3);
+            drawMetaPair('Cuadrante comunal:', rec.cuadrante || '-', 'Inspector registro:', rec.inspector || '-', metaStartY + 11.2);
+            y = metaStartY + 20.5;
+
+            // 3. Sección 1 (Vehículo o Comercio)
+            if (isCom) {
+                drawSectionTitle('1. IDENTIFICACIÓN DEL COMERCIO FISCALIZADO');
+                drawTwoColRow('Nombre de fantasía:', rec.nombreFantasia || '-', 'Giro / rubro:', rec.giro || '-');
+                drawTwoColRow('Razón social:', rec.razonSocial || '-', 'RUT empresa:', rec.rutEmpresa || '-');
+                drawTwoColRow('Estado patente:', rec.estadoPatente || '-', 'N° rol patente:', rec.rolPatente || '-');
+                drawFullRow('Dirección establecimiento:', `${rec.direccion || '-'}${rec.direccion && !String(rec.direccion).toLowerCase().includes('peñaflor') ? ', Peñaflor' : ''}`);
+                y += 3;
+
+                drawSectionTitle('2. DATOS DE LA PERSONA ATENDIENDO / NOTIFICADO');
+                drawTwoColRow('Nombre completo:', rec.personaNombre || '-', rec.personaExtranjero ? 'N° documento:' : 'Cédula identidad:', rec.personaRut || '-');
+                drawFullRow('Calidad del intervenido:', rec.personaCalidad || '-');
+                y += 3;
+            } else {
+                drawSectionTitle('1. IDENTIFICACIÓN DEL VEHÍCULO FISCALIZADO');
+                drawTwoColRow('Patente vehicular:', rec.patente || '-', 'Tipo vehículo:', rec.tipoVehiculo || '-');
+                drawTwoColRow('Marca / Modelo:', `${rec.marca || '-'} / ${rec.modelo || '-'}`, 'Color:', rec.color || '-');
+                drawTwoColRow('Revisión técnica:', rec.revisionTecnica || '-', '', '');
+                drawFullRow('Ubicación infracción:', String(rec.direccion || '-').toUpperCase());
+                y += 3;
+
+                drawSectionTitle('2. DATOS DEL INFRACTOR NOTIFICADO');
+                const infName = rec.infractorTipo === 'Individualizado' ? (rec.infractorNombre || 'Individualizado') : 'Empadronado';
+                const infRut = rec.infractorTipo === 'Individualizado' ? (rec.infractorRut || '-') : '-';
+                drawTwoColRow('Nombre infractor:', infName, rec.infractorExtranjero ? 'N° documento:' : 'Cédula identidad:', infRut);
+                drawTwoColRow('Licencia:', `${rec.licenciaClase || '-'} / ${rec.licenciaEstado || '-'}`, 'Domicilio:', rec.infractorDomicilio || '-');
+                y += 3;
+            }
+
+            // 4. Sección 3: Testigo
+            drawSectionTitle('3. REGISTRO DE TESTIGO / FUNCIONARIO DE APOYO');
+            drawTwoColRow('Calidad testigo:', rec.testigoTipo || '-', 'Nombre completo:', rec.testigoNombre || '-');
+            drawTwoColRow('RUN / Placa:', rec.testigoRun || '-', 'Teléfono / Contacto:', rec.testigoTel || '-');
+            y += 3;
+
+            // 5. Sección 4: Tipificación y Hechos (caja con ajuste automático sin desbordes)
+            drawSectionTitle('4. TIPIFICACIÓN Y BASE NORMATIVA DE LA INFRACCIÓN');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9);
+            doc.setTextColor(15, 23, 42);
+            const catLines = doc.splitTextToSize(String(rec.tipificacion || '-'), contentW);
+            ensureSpace(catLines.length * 4.5 + 4);
+            catLines.forEach(ln => { doc.text(ln, marginX, y); y += 4.5; });
+            y += 1.5;
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.8);
+            const hechosLines = doc.splitTextToSize(String(rec.hechos || '-').toUpperCase(), contentW - 8);
+            const hechosLineH = 4.4;
+            let hIdx = 0;
+            while (hIdx < hechosLines.length) {
+                const availH = pageH - marginBottom - y - 6;
+                const maxFit = Math.max(1, Math.floor((availH - 6) / hechosLineH));
+                const chunk = hechosLines.slice(hIdx, hIdx + maxFit);
+                const boxH = chunk.length * hechosLineH + 6.5;
+                if (y + boxH > pageH - marginBottom) {
+                    doc.addPage();
+                    y = marginTop;
+                    continue;
+                }
+                doc.setFillColor(248, 250, 252);
+                doc.setDrawColor(203, 213, 225);
+                doc.setLineWidth(0.35);
+                doc.rect(marginX, y, contentW, boxH, 'FD');
+                doc.setTextColor(30, 41, 59);
+                chunk.forEach((ln, i) => doc.text(ln, marginX + 4, y + 5 + i * hechosLineH));
+                y += boxH + 4;
+                hIdx += chunk.length;
+                if (hIdx < hechosLines.length) {
+                    doc.addPage();
+                    y = marginTop;
+                }
+            }
+
+            // 6. Bloque Legal de Citación Obligatoria (Caja crema/ámbar exacta)
+            y += 2;
+            const citFechaTxt = fiscFormatDateLongEs(rec.fechaCitacion);
+            const citBody = `Se cita al infractor precedentemente individualizado a comparecer al Juzgado de Policía Local de Peñaflor, ubicado en Dr. Federico Errázuriz N° 412, Peñaflor, el día ${citFechaTxt} a las 10:00 horas.`;
+            const citWarn = `* Deberá concurrir portando Cédula de Identidad, esta citación y la documentación requerida. La no comparecencia injustificada autoriza al Tribunal a despachar orden de aprehensión en su contra.`;
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.8);
+            const citBodyLines = doc.splitTextToSize(citBody, contentW - 10);
+            doc.setFont('helvetica', 'italic');
+            doc.setFontSize(7.6);
+            const citWarnLines = doc.splitTextToSize(citWarn, contentW - 10);
+            const citBoxH = 11 + citBodyLines.length * 4.5 + 3 + citWarnLines.length * 3.6 + 5;
+            ensureSpace(citBoxH + 8);
+
+            doc.setFillColor(254, 247, 236);
+            doc.setDrawColor(194, 120, 48);
+            doc.setLineWidth(0.45);
+            doc.rect(marginX, y, contentW, citBoxH, 'FD');
+
+            let cy = y + 6.5;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.2);
+            doc.setTextColor(124, 63, 10);
+            doc.text('CITACIÓN OBLIGATORIA A TRIBUNAL MUNICIPAL', marginX + 5, cy);
+            cy += 5.5;
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.8);
+            doc.setTextColor(30, 41, 59);
+            citBodyLines.forEach(ln => { doc.text(ln, marginX + 5, cy); cy += 4.5; });
+            cy += 2;
+
+            doc.setFont('helvetica', 'italic');
+            doc.setFontSize(7.6);
+            doc.setTextColor(120, 75, 30);
+            citWarnLines.forEach(ln => { doc.text(ln, marginX + 5, cy); cy += 3.6; });
+
+            y += citBoxH + 14;
+
+            // 7. Bloques de Firma Simétricos (nunca partidos entre páginas)
+            ensureSpace(34);
+            const sigY = Math.max(y + 14, pageH - marginBottom - 16);
+            const sigLineW = 74;
+            const leftSigX = marginX + 6;
+            const rightSigX = pageW - marginX - sigLineW - 6;
+
+            if (rec.firmaDataUrl) {
+                try {
+                    const fmt = rec.firmaDataUrl.includes('image/jpeg') ? 'JPEG' : 'PNG';
+                    doc.addImage(rec.firmaDataUrl, fmt, rightSigX + 14, sigY - 16, 46, 14, undefined, 'FAST');
+                } catch (ignore) {}
+            }
+
+            doc.setDrawColor(30, 41, 59);
+            doc.setLineWidth(0.4);
+            doc.line(leftSigX, sigY, leftSigX + sigLineW, sigY);
+            doc.line(rightSigX, sigY, rightSigX + sigLineW, sigY);
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.8);
+            doc.setTextColor(15, 23, 42);
+            doc.text('Firma infractor / notificado', leftSigX + sigLineW / 2, sigY + 4.5, { align: 'center' });
+            doc.text('Firma inspector municipal', rightSigX + sigLineW / 2, sigY + 4.5, { align: 'center' });
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text('Recibió copia notificación', leftSigX + sigLineW / 2, sigY + 8.5, { align: 'center' });
+            doc.text('Dirección Inspección Peñaflor', rightSigX + sigLineW / 2, sigY + 8.5, { align: 'center' });
+
+            const safeFolio = String(rec.folio || 'SIN_FOLIO').replace(/[^a-zA-Z0-9_-]/g, '_');
+            doc.save(`Acta_${isCom ? 'Comercial' : 'Vehicular'}_${safeFolio}.pdf`);
+        }
+
+        // ====================================================================
+        // GENERADOR PDF 2: OFICIO AL JUZGADO DE POLICÍA LOCAL DE PEÑAFLOR
+        // Márgenes estrictos 16mm, tabla de antecedentes y cierre formal
+        // ====================================================================
+        async function generateFiscalizacionOficioPDF(rec) {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showToast('Librería PDF aún cargando, intente nuevamente', 'bg-amber-600');
+                return;
+            }
+            if (typeof preloadPdfBrandAssets === 'function') {
+                try { await preloadPdfBrandAssets(); } catch (ignore) {}
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const marginX = 16;
+            const marginTop = 15;
+            const marginBottom = 16;
+            const contentW = pageW - marginX * 2;
+            const isCom = rec.modulo === 'Comercial';
+            let y = marginTop;
+
+            const ensureSpace = (neededMm) => {
+                if (y + neededMm > pageH - marginBottom) {
+                    doc.addPage();
+                    y = marginTop;
+                }
+            };
+
+            // Encabezado Institucional
+            const logo = window.__PDF_BRAND_ASSETS?.logoDataUrl;
+            let textX = marginX;
+            if (logo && logo.dataUrl) {
+                const logoH = 12.5;
+                const logoW = Math.min(26, logoH * (logo.w / Math.max(1, logo.h)));
+                try {
+                    doc.addImage(logo.dataUrl, 'PNG', marginX, y, logoW, logoH, undefined, 'FAST');
+                    textX = marginX + logoW + 4;
+                } catch (ignore) {}
+            }
+            doc.setTextColor(15, 23, 42);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(11);
+            doc.text('ILUSTRE MUNICIPALIDAD DE PEÑAFLOR', textX, y + 4.5);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(71, 85, 105);
+            doc.text('Dirección de Inspección General y Seguridad Ciudadana', textX, y + 8.8);
+            doc.text('Peña Seguro 1410', textX, y + 12.4);
+
+            const boxW = 58;
+            const boxX = pageW - marginX - boxW;
+            doc.setDrawColor(15, 23, 42);
+            doc.setLineWidth(0.45);
+            doc.rect(boxX, y + 0.5, boxW, 8.2);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.8);
+            doc.setTextColor(15, 23, 42);
+            doc.text('OFICIO AL TRIBUNAL', boxX + boxW / 2, y + 5.8, { align: 'center' });
+            doc.setFont('courier', 'bold');
+            doc.setFontSize(8.5);
+            doc.text(`FOLIO: ${String(rec.folio || '-')}`, pageW - marginX, y + 12.6, { align: 'right' });
+
+            y += 16;
+            doc.setDrawColor(15, 23, 42);
+            doc.setLineWidth(0.5);
+            doc.line(marginX, y, pageW - marginX, y);
+            y += 7;
+
+            // Bloque formal de Oficio Ordinario
+            const todayNow = new Date();
+            const todayIso = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
+            const drawOficioMeta = (lbl, val) => {
+                doc.setFontSize(9);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                doc.text(lbl, marginX, y);
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(30, 41, 59);
+                const lines = doc.splitTextToSize(String(val || '-'), contentW - 34);
+                lines.forEach((ln, i) => doc.text(ln, marginX + 34, y + i * 4.5));
+                y += Math.max(1, lines.length) * 4.5 + 1.5;
+            };
+            drawOficioMeta('OFICIO ORD. N°:', `${rec.folio || '-'}`);
+            drawOficioMeta('ANT.:', `Acta de Citación ${isCom ? 'Comercial' : 'Vehicular'} Folio ${rec.folio || '-'}`);
+            drawOficioMeta('MAT.:', `Remite denuncia por infracción (${rec.tipificacion || 'Normativa Municipal / Tránsito'})`);
+            drawOficioMeta('PEÑAFLOR,', fiscFormatDateLongEs(todayIso));
+            y += 3;
+            drawOficioMeta('DE:', 'DIRECCIÓN DE INSPECCIÓN GENERAL Y SEGURIDAD CIUDADANA');
+            drawOficioMeta('A:', 'SR. JUEZ DEL PRIMER JUZGADO DE POLICÍA LOCAL DE PEÑAFLOR (Dr. Federico Errázuriz N° 412, Peñaflor)');
+            y += 3;
+
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.35);
+            doc.line(marginX, y, pageW - marginX, y);
+            y += 6;
+
+            // Párrafo de remisión formal
+            const introTxt = `Por medio del presente oficio, y en cumplimiento de las facultades de fiscalización municipal conferidas por la ley, remito a US. los antecedentes correspondientes a la infracción constatada el día ${fiscFormatDateLongEs(rec.fechaInfraccion)} a las ${rec.horaInfraccion || '-'} horas, en ${rec.direccion || '-'}, comuna de Peñaflor, por el inspector municipal ${rec.inspector || '-'}:`;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.2);
+            doc.setTextColor(30, 41, 59);
+            const introLines = doc.splitTextToSize(introTxt, contentW);
+            ensureSpace(introLines.length * 4.8 + 4);
+            introLines.forEach(ln => { doc.text(ln, marginX, y); y += 4.8; });
+            y += 4;
+
+            // Tabla estructurada de antecedentes (autoTable con márgenes exactos 16mm)
+            const tableRows = isCom
+                ? [
+                    ['Folio / Parte', rec.folio || '-'],
+                    ['Fecha y Hora', `${fiscFormatDateLongEs(rec.fechaInfraccion)} — ${rec.horaInfraccion || '-'} hrs.`],
+                    ['Cuadrante / Dirección', `${rec.cuadrante || '-'} | ${rec.direccion || '-'}`],
+                    ['Establecimiento', `${rec.nombreFantasia || '-'} (${rec.razonSocial || '-'})`],
+                    ['RUT / Giro / Patente', `RUT: ${rec.rutEmpresa || '-'} | Giro: ${rec.giro || '-'} | Patente: ${rec.estadoPatente || '-'} (Rol: ${rec.rolPatente || '-'})`],
+                    ['Persona Notificada', `${rec.personaNombre || '-'} (${rec.personaCalidad || '-'}) — ${rec.personaRut || '-'}`],
+                    ['Testigo / Apoyo', rec.testigoTipo ? `${rec.testigoTipo}: ${rec.testigoNombre || '-'} ${rec.testigoRun ? '(' + rec.testigoRun + ')' : ''}` : 'Sin testigo registrado'],
+                    ['Tipificación', rec.tipificacion || '-'],
+                    ['Hechos Constatados', String(rec.hechos || '-').toUpperCase()],
+                    ['Fecha Citación JPL', `${fiscFormatDateLongEs(rec.fechaCitacion)} a las 10:00 horas`]
+                ]
+                : [
+                    ['Folio / Parte', rec.folio || '-'],
+                    ['Fecha y Hora', `${fiscFormatDateLongEs(rec.fechaInfraccion)} — ${rec.horaInfraccion || '-'} hrs.`],
+                    ['Cuadrante / Ubicación', `${rec.cuadrante || '-'} | ${String(rec.direccion || '-').toUpperCase()}`],
+                    ['Vehículo Fiscalizado', `Patente: ${rec.patente || '-'} | Tipo: ${rec.tipoVehiculo || '-'} | ${rec.marca || '-'} ${rec.modelo || ''} (${rec.color || '-'}) | Rev. Técnica: ${rec.revisionTecnica || '-'}`],
+                    ['Infractor / Conductor', rec.infractorTipo === 'Individualizado' ? `${rec.infractorNombre || '-'} (${rec.infractorRut || '-'}) | Domicilio: ${rec.infractorDomicilio || '-'}` : `Empadronado | Domicilio: ${rec.infractorDomicilio || '-'}`],
+                    ['Licencia', `${rec.licenciaClase || '-'} / ${rec.licenciaEstado || '-'}`],
+                    ['Testigo / Apoyo', rec.testigoTipo ? `${rec.testigoTipo}: ${rec.testigoNombre || '-'} ${rec.testigoRun ? '(' + rec.testigoRun + ')' : ''}` : 'Sin testigo registrado'],
+                    ['Tipificación', rec.tipificacion || '-'],
+                    ['Hechos Constatados', String(rec.hechos || '-').toUpperCase()],
+                    ['Fecha Citación JPL', `${fiscFormatDateLongEs(rec.fechaCitacion)} a las 10:00 horas`]
+                ];
+
+            if (typeof doc.autoTable === 'function') {
+                doc.autoTable({
+                    startY: y,
+                    margin: { left: marginX, right: marginX, top: marginTop, bottom: marginBottom },
+                    theme: 'grid',
+                    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.5, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.25, overflow: 'linebreak' },
+                    columnStyles: {
+                        0: { cellWidth: 44, fontStyle: 'bold', fillColor: [248, 250, 252], textColor: [15, 23, 42] },
+                        1: { cellWidth: contentW - 44 }
+                    },
+                    body: tableRows
+                });
+                y = doc.lastAutoTable.finalY + 7;
+            }
+
+            // Cierre formal
+            const closeTxt = `Se adjunta la presente denuncia para conocimiento y resolución de US., quedando el inspector denunciante a disposición del Tribunal para lo que estime pertinente. Sin otro particular, saluda atentamente a US.,`;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.2);
+            doc.setTextColor(30, 41, 59);
+            const closeLines = doc.splitTextToSize(closeTxt, contentW);
+            ensureSpace(closeLines.length * 4.8 + 38);
+            closeLines.forEach(ln => { doc.text(ln, marginX, y); y += 4.8; });
+
+            const sigY = Math.max(y + 22, pageH - marginBottom - 16);
+            const sigW = 78;
+            const sigX = (pageW - sigW) / 2;
+            if (rec.firmaDataUrl) {
+                try {
+                    const fmt = rec.firmaDataUrl.includes('image/jpeg') ? 'JPEG' : 'PNG';
+                    doc.addImage(rec.firmaDataUrl, fmt, sigX + 16, sigY - 16, 46, 14, undefined, 'FAST');
+                } catch (ignore) {}
+            }
+            doc.setDrawColor(30, 41, 59);
+            doc.setLineWidth(0.4);
+            doc.line(sigX, sigY, sigX + sigW, sigY);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9);
+            doc.setTextColor(15, 23, 42);
+            doc.text(rec.inspector || 'Inspector Municipal', pageW / 2, sigY + 4.8, { align: 'center' });
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.8);
+            doc.setTextColor(100, 116, 139);
+            doc.text('Dirección de Inspección General y Seguridad Ciudadana — I. Municipalidad de Peñaflor', pageW / 2, sigY + 9, { align: 'center' });
+
+            const safeFolio = String(rec.folio || 'SIN_FOLIO').replace(/[^a-zA-Z0-9_-]/g, '_');
+            doc.save(`Oficio_Tribunal_${safeFolio}.pdf`);
+        }
+    </script>
 </body>
 </html>

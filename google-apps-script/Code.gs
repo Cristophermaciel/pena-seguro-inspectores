@@ -51,7 +51,9 @@ const SHEETS = {
   // --- Analítica IA CCTV + Lectura de Patentes LPR (v131) ---
   IA_ANALITICA: "IA_Analitica_Eventos",
   // --- Calendario Anual Dotación 6x2 Sincronizado (v132) ---
-  CALENDARIO_DOTACION: "Calendario_Dotacion_6x2"
+  CALENDARIO_DOTACION: "Calendario_Dotacion_6x2",
+  // --- Fiscalización Vehicular y Comercial (Actas + Oficios JPL) ---
+  CENCO_FISCALIZACIONES: "CENCO_Fiscalizaciones"
 };
 
 /**
@@ -173,6 +175,16 @@ function inicializarHojas() {
       headers: [
         "ID Cámara", "Nombre / Intersección", "Cuadrante", "Sector / Villa",
         "Tipo Cámara", "Estado", "Coordenadas GPS", "Observaciones"
+      ]
+    },
+    {
+      name: SHEETS.CENCO_FISCALIZACIONES,
+      headers: [
+        "ID Registro", "Folio", "Módulo", "Estado", "Fecha Infracción",
+        "Hora Infracción", "Inspector", "Cuadrante", "Dirección",
+        "Patente / Local", "Tipo Vehículo / Giro", "Infractor",
+        "Tipificación", "Fecha Citación", "Datos JSON", "Historial JSON",
+        "Actualizado En"
       ]
     },
     {
@@ -1651,6 +1663,39 @@ function apiGetBootstrapData(forceRefresh) {
     });
   }
 
+  const shFisc = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
+  const cencoFiscalizaciones = [];
+  if (shFisc && shFisc.getLastRow() > 1) {
+    const numColsF = Math.min(17, Math.max(15, shFisc.getLastColumn()));
+    const rowsF = shFisc.getRange(2, 1, shFisc.getLastRow() - 1, numColsF).getValues();
+    rowsF.reverse().forEach(r => {
+      const id = String(r[0] || "").trim();
+      if (!id) return;
+      let datosObj = {};
+      let histArr = [];
+      try { datosObj = r[14] ? JSON.parse(String(r[14])) : {}; } catch (ignore) { datosObj = {}; }
+      try { histArr = r[15] ? JSON.parse(String(r[15])) : []; } catch (ignore) { histArr = []; }
+      cencoFiscalizaciones.push(Object.assign({}, datosObj, {
+        id: id,
+        folio: String(r[1] || datosObj.folio || "").trim(),
+        modulo: String(r[2] || datosObj.modulo || "Vehicular").trim(),
+        estado: String(r[3] || datosObj.estado || "Borrador").trim(),
+        fechaInfraccion: String(r[4] || datosObj.fechaInfraccion || "").trim(),
+        horaInfraccion: String(r[5] || datosObj.horaInfraccion || "").trim(),
+        inspector: String(r[6] || datosObj.inspector || "").trim(),
+        cuadrante: String(r[7] || datosObj.cuadrante || "").trim(),
+        direccion: String(r[8] || datosObj.direccion || "").trim(),
+        patenteOLocal: String(r[9] || datosObj.patenteOLocal || "").trim(),
+        tipoOGiro: String(r[10] || datosObj.tipoOGiro || "").trim(),
+        infractorResumen: String(r[11] || datosObj.infractorResumen || "").trim(),
+        tipificacion: String(r[12] || datosObj.tipificacion || "").trim(),
+        fechaCitacion: String(r[13] || datosObj.fechaCitacion || "").trim(),
+        historial: Array.isArray(histArr) ? histArr : [],
+        actualizadoEn: String(r[16] || datosObj.actualizadoEn || "").trim()
+      }));
+    });
+  }
+
   const bootstrapPayload = {
     ok: true,
     date: todayStr,
@@ -1679,6 +1724,7 @@ function apiGetBootstrapData(forceRefresh) {
     cencoCctvAlerts: cencoCctvAlerts,
     cencoCameras: cencoCameras,
     cencoDispatches: cencoDispatches,
+    cencoFiscalizaciones: cencoFiscalizaciones,
     cencoGeofenceAuths: getCloudGeofenceAuths(),
     customCategories: getCloudCustomCategories(),
     calendarioDotacion: getCloudCalendarioDotacion(ss),
@@ -4324,6 +4370,73 @@ function apiHandleAction(payload) {
       }, true);
       invalidateBootstrapCache();
       return { ok: Boolean(testRes && testRes.ok), action: action, camara: camara, configured: Boolean(testRes && testRes.ok), error: (testRes && testRes.error) || "" };
+    }
+
+    if (action === "CENCO_GUARDAR_FISCALIZACION") {
+      let shF = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
+      if (!shF) {
+        shF = ss.insertSheet(SHEETS.CENCO_FISCALIZACIONES);
+        shF.appendRow([
+          "ID Registro", "Folio", "Módulo", "Estado", "Fecha Infracción",
+          "Hora Infracción", "Inspector", "Cuadrante", "Dirección",
+          "Patente / Local", "Tipo Vehículo / Giro", "Infractor",
+          "Tipificación", "Fecha Citación", "Datos JSON", "Historial JSON",
+          "Actualizado En"
+        ]);
+      }
+      const rec = payload.registro || payload;
+      const recId = String(rec.id || ("FISC-" + Date.now())).trim();
+      const modulo = String(rec.modulo || "Vehicular").trim();
+      const patenteOLocal = modulo === "Comercial"
+        ? String(rec.nombreFantasia || rec.razonSocial || "").trim()
+        : String(rec.patente || "").trim().toUpperCase();
+      const tipoOGiro = modulo === "Comercial"
+        ? String(rec.giro || "").trim()
+        : String(rec.tipoVehiculo || "").trim();
+      const infractorResumen = modulo === "Comercial"
+        ? String(rec.personaNombre || rec.razonSocial || "").trim()
+        : (String(rec.infractorTipo || "Empadronado") === "Individualizado" ? String(rec.infractorNombre || "Individualizado").trim() : "Empadronado");
+      const cleanDatos = Object.assign({}, rec, { id: recId, actualizadoEn: nowFormatted });
+      delete cleanDatos.historial;
+      // Limitar tamaño de fotos en JSON si excede límite de celda de Google Sheets (50k chars)
+      let datosJson = JSON.stringify(cleanDatos);
+      if (datosJson.length > 45000) {
+        const slimDatos = Object.assign({}, cleanDatos, { fotos: [], copiaTalonario: [] });
+        datosJson = JSON.stringify(slimDatos);
+      }
+      const histJson = JSON.stringify(Array.isArray(rec.historial) ? rec.historial.slice(0, 50) : []);
+      const rowVals = [
+        recId,
+        String(rec.folio || "").trim(),
+        modulo,
+        String(rec.estado || "Borrador").trim(),
+        String(rec.fechaInfraccion || "").trim(),
+        String(rec.horaInfraccion || "").trim(),
+        String(rec.inspector || "").trim(),
+        String(rec.cuadrante || "").trim(),
+        String(rec.direccion || "").trim(),
+        patenteOLocal,
+        tipoOGiro,
+        infractorResumen,
+        String(rec.tipificacion || "").trim(),
+        String(rec.fechaCitacion || "").trim(),
+        datosJson,
+        histJson,
+        nowFormatted
+      ];
+      upsertRowById(shF, recId, rowVals);
+      invalidateBootstrapCache();
+      return { ok: true, action: action, id: recId };
+    }
+
+    if (action === "CENCO_ELIMINAR_FISCALIZACION") {
+      const shF = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
+      const recId = String(payload.id || "").trim();
+      if (shF && recId) {
+        deleteRowById(shF, recId);
+        invalidateBootstrapCache();
+      }
+      return { ok: true, action: action, id: recId };
     }
 
     return { ok: false, error: "Acción no reconocida: " + action };
