@@ -4120,14 +4120,15 @@
                                         <div>
                                             <label class="block text-[11px] font-bold cad-muted mb-1">Cuadrante</label>
                                             <select id="cc-cuadrante" class="w-full px-3 py-2 rounded-lg cad-elevated border cad-border cad-text outline-none focus:border-blue-500">
-                                                <option value="252A">252A</option>
-                                                <option value="252B">252B</option>
-                                                <option value="253A">253A</option>
-                                                <option value="253B">253B</option>
-                                                <option value="254A">254A</option>
-                                                <option value="254B">254B</option>
-                                                <option value="255A">255A</option>
-                                                <option value="255B">255B</option>
+                                                <option value="252A">252A — Peñaflor Centro</option>
+                                                <option value="252B">252B — Malloquito / Sur</option>
+                                                <option value="252C">252C — El Trapiche</option>
+                                                <option value="253A">253A — Malloco Norte</option>
+                                                <option value="253B">253B — Malloco Sur / Praderas</option>
+                                                <option value="SRA">SRA — Rural Pelvín</option>
+                                                <option value="SRB">SRB — Rural Peñaflor Alto</option>
+                                                <option value="SRC">SRC — Rural C. Valparaíso</option>
+                                                <option value="SRA1">SRA1 — Mallarauco</option>
                                                 <option value="VOLANTE / TODA LA COMUNA">Volante / Comuna</option>
                                             </select>
                                         </div>
@@ -4730,6 +4731,11 @@
                                     </thead>
                                     <tbody id="cenco-shifts-tbody" class="divide-y divide-slate-800/70"></tbody>
                                 </table>
+                            </div>
+                            <div id="cenco-shifts-footer" class="px-4 py-3 cad-elevated border-t cad-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs cad-muted">
+                                <span id="cenco-shifts-count-label">0 turnos</span>
+                                <div id="cenco-shifts-pagination" class="flex flex-wrap items-center gap-1"></div>
+                                <span class="text-[11px] opacity-80">Sincronizado con CENCO_Turnos</span>
                             </div>
                         </div>
                     </div>
@@ -12154,34 +12160,46 @@
         async function loadFullCadHistoryOnDemand(force = false) {
             if (!force && window._cadFullHistoryLoaded) return true;
             if (window._cadFullHistoryPromise) return window._cadFullHistoryPromise;
-            const url = (typeof getCloudApiUrl === 'function' ? getCloudApiUrl() : '') || (typeof CLOUD_CONFIG !== 'undefined' ? CLOUD_CONFIG.API_URL : '');
-            if (!url) return false;
+
+            const applyCadHistoryPayload = (data) => {
+                if (!data || !data.ok) return false;
+                window._cadFullHistoryLoaded = true;
+                if (Array.isArray(data.cencoIncidents)) {
+                    mergeCencoIncidentsFromCloud(data.cencoIncidents, true);
+                }
+                if (Array.isArray(data.cencoShifts)) {
+                    syncActiveCencoShiftFromCloud(data.cencoShifts, true);
+                }
+                if (Array.isArray(data.recentShifts)) {
+                    const sMap = new Map();
+                    data.recentShifts.forEach(s => { if (s && s.turnoId) sMap.set(s.turnoId, s); });
+                    (AppState.cloudRecentShifts || []).forEach(s => { if (s && s.turnoId && !sMap.has(s.turnoId)) sMap.set(s.turnoId, s); });
+                    AppState.cloudRecentShifts = Array.from(sMap.values());
+                }
+                if (typeof renderAllCencoPanels === 'function') renderAllCencoPanels();
+                if (typeof populateCencoReportCategories === 'function') populateCencoReportCategories();
+                if (typeof updateCencoReportPreview === 'function') updateCencoReportPreview();
+                return true;
+            };
 
             window._cadFullHistoryPromise = (async () => {
                 try {
+                    if (typeof isRunningInsideGoogleAppsScript === 'function' && isRunningInsideGoogleAppsScript()) {
+                        const data = await new Promise((resolve, reject) => {
+                            google.script.run
+                                .withSuccessHandler(resolve)
+                                .withFailureHandler(reject)
+                                .apiGetCadHistory();
+                        });
+                        return applyCadHistoryPayload(data);
+                    }
+                    const url = (typeof getGoogleScriptUrl === 'function' ? getGoogleScriptUrl() : '') || (typeof DEFAULT_GOOGLE_SCRIPT_URL !== 'undefined' ? DEFAULT_GOOGLE_SCRIPT_URL : '');
+                    if (!url) return false;
                     const sep = url.includes('?') ? '&' : '?';
-                    const res = await fetch(`${url}${sep}action=cadHistory`, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+                    const res = await fetch(`${url}${sep}action=cadHistory&t=${Date.now()}`, { method: 'GET', mode: 'cors', credentials: 'omit', redirect: 'follow', cache: 'no-store' });
                     if (!res.ok) return false;
                     const data = await res.json();
-                    if (!data || !data.ok) return false;
-
-                    window._cadFullHistoryLoaded = true;
-                    if (Array.isArray(data.cencoIncidents)) {
-                        mergeCencoIncidentsFromCloud(data.cencoIncidents, true);
-                    }
-                    if (Array.isArray(data.cencoShifts)) {
-                        syncActiveCencoShiftFromCloud(data.cencoShifts, true);
-                    }
-                    if (Array.isArray(data.recentShifts)) {
-                        const sMap = new Map();
-                        data.recentShifts.forEach(s => { if (s && s.turnoId) sMap.set(s.turnoId, s); });
-                        (AppState.cloudRecentShifts || []).forEach(s => { if (s && s.turnoId && !sMap.has(s.turnoId)) sMap.set(s.turnoId, s); });
-                        AppState.cloudRecentShifts = Array.from(sMap.values());
-                    }
-                    if (typeof renderAllCencoPanels === 'function') renderAllCencoPanels();
-                    if (typeof populateCencoReportCategories === 'function') populateCencoReportCategories();
-                    if (typeof updateCencoReportPreview === 'function') updateCencoReportPreview();
-                    return true;
+                    return applyCadHistoryPayload(data);
                 } catch (err) {
                     console.warn('Error cargando historial CAD completo:', err);
                     return false;
@@ -17298,16 +17316,59 @@
         }
 
         // --- Render Módulo 4: Turnos ---
-        function renderCencoShiftsHistory() {
+        const CENCO_SHIFTS_PAGE_SIZE = 20;
+        window._cencoShiftsPage = window._cencoShiftsPage || 1;
+
+        function setCencoShiftsPage(pageNum) {
+            window._cencoShiftsPage = Math.max(1, Number(pageNum) || 1);
+            renderCencoShiftsHistory(false);
+            const mod = document.getElementById('cad-mod-turnos');
+            if (mod) mod.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderCencoShiftsHistory(resetPage = false) {
             const tbody = document.getElementById('cenco-shifts-tbody');
+            const lbl = document.getElementById('cenco-shifts-count-label');
+            const pagEl = document.getElementById('cenco-shifts-pagination');
             if (!tbody) return;
+            if (resetPage) window._cencoShiftsPage = 1;
             const allShifts = getCencoShiftsDB();
 
             // Separar turnos oficiales del Despachador de salidas complementarias OP-FIN- (Call Center, CCTV, Malloquito)
             const officialShifts = allShifts.filter(s => s && !String(s.turnoCencoId || '').toUpperCase().startsWith('OP-FIN-'));
             const opLogs = allShifts.filter(s => s && String(s.turnoCencoId || '').toUpperCase().startsWith('OP-FIN-'));
 
-            if (officialShifts.length === 0) {
+            const total = officialShifts.length;
+            const totalPages = Math.max(1, Math.ceil(total / CENCO_SHIFTS_PAGE_SIZE));
+            if (window._cencoShiftsPage > totalPages) window._cencoShiftsPage = totalPages;
+            const currentPage = window._cencoShiftsPage;
+            const startIdx = (currentPage - 1) * CENCO_SHIFTS_PAGE_SIZE;
+            const endIdx = Math.min(startIdx + CENCO_SHIFTS_PAGE_SIZE, total);
+            const pageItems = officialShifts.slice(startIdx, endIdx);
+
+            if (lbl) {
+                lbl.innerText = total === 0
+                    ? 'Mostrando 0 turnos'
+                    : `Mostrando ${startIdx + 1}–${endIdx} de ${total.toLocaleString('es-CL')} turnos (Página ${currentPage} de ${totalPages})`;
+            }
+            if (pagEl) {
+                if (totalPages <= 1) {
+                    pagEl.innerHTML = '';
+                } else {
+                    const btns = [];
+                    btns.push(`<button type="button" onclick="setCencoShiftsPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${currentPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">« Ant.</button>`);
+                    for (let p = 1; p <= totalPages; p++) {
+                        const isCur = p === currentPage;
+                        const rangeStart = (p - 1) * CENCO_SHIFTS_PAGE_SIZE + 1;
+                        const rangeEnd = Math.min(p * CENCO_SHIFTS_PAGE_SIZE, total);
+                        btns.push(`<button type="button" onclick="setCencoShiftsPage(${p})" title="Turnos ${rangeStart} a ${rangeEnd}" class="px-2.5 py-1 rounded border text-[11px] font-bold transition ${isCur ? 'bg-blue-600 border-blue-500 text-white shadow' : 'cad-surface cad-border cad-text hover:border-blue-400'}">Pág. ${p}</button>`);
+                    }
+                    btns.push(`<button type="button" onclick="setCencoShiftsPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''} class="px-2.5 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${currentPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">Sig. »</button>`);
+                    pagEl.innerHTML = btns.join('');
+                }
+            }
+
+            if (total === 0) {
                 tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center cad-muted">Aún no hay turnos oficiales CENCO registrados por el Despachador.</td></tr>';
                 return;
             }
@@ -17338,7 +17399,7 @@
                 return rango || '-';
             };
 
-            tbody.innerHTML = officialShifts.map(s => {
+            tbody.innerHTML = pageItems.map(s => {
                 const isOpen = String(s.estado || '').toUpperCase() === 'ACTIVO';
                 const dayStr = extractDateDay(s.fechaInicio);
                 const rangoUp = String(s.rangoHorario || '').toUpperCase();
