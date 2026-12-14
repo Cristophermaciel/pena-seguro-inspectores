@@ -5187,13 +5187,31 @@
                                     </div>
                                 </div>
 
-                                <!-- 7. EVIDENCIA Y FIRMA DEL INSPECTOR -->
+                                <!-- 7. EVIDENCIA FOTOGRÁFICA, COPIA TALONARIO Y FIRMA -->
                                 <div class="space-y-3">
-                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">7. Firma del inspector (opcional)</h4>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                                    <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">7. Evidencia fotográfica, talonario y firma</h4>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div class="cad-elevated border cad-border rounded-xl p-3 space-y-2">
+                                            <div class="flex items-center justify-between">
+                                                <label class="text-[11px] font-bold cad-text"><i class="fa-solid fa-camera text-blue-400 mr-1"></i> Fotos de evidencia</label>
+                                                <span id="fisc-fotos-count" class="text-[10px] cad-muted">0 foto(s)</span>
+                                            </div>
+                                            <input type="file" id="fisc-fotos-input" accept="image/*" multiple onchange="handleFiscalizacionPhotosUpload(event, 'fotos')" class="cad-input w-full text-[11px]">
+                                            <div id="fisc-fotos-gallery" class="grid grid-cols-3 gap-2"></div>
+                                        </div>
+                                        <div class="cad-elevated border cad-border rounded-xl p-3 space-y-2">
+                                            <div class="flex items-center justify-between">
+                                                <label class="text-[11px] font-bold cad-text"><i class="fa-solid fa-receipt text-amber-400 mr-1"></i> Copia de infracción (talonario)</label>
+                                                <span id="fisc-copia-count" class="text-[10px] cad-muted">0 archivo(s)</span>
+                                            </div>
+                                            <input type="file" id="fisc-copia-input" accept="image/*,application/pdf" multiple onchange="handleFiscalizacionPhotosUpload(event, 'copia')" class="cad-input w-full text-[11px]">
+                                            <div id="fisc-copia-gallery" class="grid grid-cols-3 gap-2"></div>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start pt-1">
                                         <div>
                                             <div class="flex items-center justify-between mb-1">
-                                                <span class="text-[11px] font-bold cad-muted">Firmar en pantalla</span>
+                                                <span class="text-[11px] font-bold cad-muted">Firma del inspector (opcional) — Firmar en pantalla</span>
                                                 <button type="button" onclick="clearFiscalizacionSignature()" class="text-[10px] font-bold text-amber-400 hover:underline">Limpiar firma</button>
                                             </div>
                                             <canvas id="fisc-signature-canvas" width="380" height="110" class="w-full h-[110px] rounded-lg bg-white border border-slate-400 cursor-crosshair touch-none"></canvas>
@@ -15612,6 +15630,9 @@
                 renderMalloquitoModule();
             } else if (modName === 'fiscalizacion') {
                 if (typeof renderFiscalizacionModule === 'function') renderFiscalizacionModule();
+                if (typeof loadFullFiscalizacionesHistoryOnDemand === 'function' && !window._fiscFullHistoryLoaded) {
+                    loadFullFiscalizacionesHistoryOnDemand(false);
+                }
             } else if (modName === 'reportes') {
                 populateCencoReportCategories();
                 updateCencoReportPreview();
@@ -25910,8 +25931,108 @@
             sortDir: 'desc',
             signatureDataUrl: '',
             sigInitialized: false,
-            sigDrawing: false
+            sigDrawing: false,
+            fotos: [],
+            copiaTalonario: [],
+            fotosBase64: [],
+            copiaBase64: []
         };
+
+        async function loadFullFiscalizacionesHistoryOnDemand(force = false) {
+            if (!force && window._fiscFullHistoryLoaded) return true;
+            if (window._fiscFullHistoryPromise) return window._fiscFullHistoryPromise;
+            const applyData = (data) => {
+                if (!data || !data.ok || !Array.isArray(data.cencoFiscalizaciones)) return false;
+                window._fiscFullHistoryLoaded = true;
+                mergeFiscalizacionesFromCloud(data.cencoFiscalizaciones);
+                return true;
+            };
+            window._fiscFullHistoryPromise = (async () => {
+                try {
+                    if (typeof isRunningInsideGoogleAppsScript === 'function' && isRunningInsideGoogleAppsScript()) {
+                        const data = await new Promise((resolve, reject) => {
+                            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).apiGetFiscalizacionesHistory();
+                        });
+                        return applyData(data);
+                    }
+                    const url = (typeof getGoogleScriptUrl === 'function' ? getGoogleScriptUrl() : '') || (typeof DEFAULT_GOOGLE_SCRIPT_URL !== 'undefined' ? DEFAULT_GOOGLE_SCRIPT_URL : '');
+                    if (!url) return false;
+                    const sep = url.includes('?') ? '&' : '?';
+                    const res = await fetch(`${url}${sep}action=fiscalizacionesHistory&t=${Date.now()}`, { method: 'GET', mode: 'cors', credentials: 'omit', redirect: 'follow', cache: 'no-store' });
+                    if (!res.ok) return false;
+                    const data = await res.json();
+                    return applyData(data);
+                } catch (err) {
+                    console.warn('Error cargando historial completo de fiscalizaciones:', err);
+                    return false;
+                } finally {
+                    window._fiscFullHistoryPromise = null;
+                }
+            })();
+            return window._fiscFullHistoryPromise;
+        }
+
+        function renderFiscalizacionPhotoGallery(kind) {
+            const isCopia = kind === 'copia';
+            const existing = isCopia ? (window._fiscState.copiaTalonario || []) : (window._fiscState.fotos || []);
+            const pending = isCopia ? (window._fiscState.copiaBase64 || []) : (window._fiscState.fotosBase64 || []);
+            const wrap = document.getElementById(isCopia ? 'fisc-copia-gallery' : 'fisc-fotos-gallery');
+            const cnt = document.getElementById(isCopia ? 'fisc-copia-count' : 'fisc-fotos-count');
+            const total = existing.length + pending.length;
+            if (cnt) cnt.innerText = isCopia ? `${total} archivo(s)` : `${total} foto(s)`;
+            if (!wrap) return;
+            const cards = [];
+            existing.forEach((item, idx) => {
+                const url = typeof item === 'string' ? item : (item.url || '');
+                const thumb = typeof item === 'string'
+                    ? (item.match(/\/d\/([a-zA-Z0-9_-]+)/) ? `https://drive.google.com/thumbnail?id=${item.match(/\/d\/([a-zA-Z0-9_-]+)/)[1]}&sz=w400` : item)
+                    : (item.thumbUrl || url);
+                const name = (typeof item === 'object' && item.name) ? item.name : `Archivo ${idx + 1}`;
+                cards.push(`
+                    <div class="relative group rounded-lg overflow-hidden border cad-border bg-slate-900">
+                        <a href="${fiscEsc(url)}" target="_blank" rel="noopener" title="Abrir ${fiscEsc(name)}">
+                            <img src="${fiscEsc(thumb)}" alt="${fiscEsc(name)}" class="w-full h-16 object-cover hover:opacity-85 transition" onerror="this.src='./logo-pena-seguro-1410.png'">
+                        </a>
+                        <button type="button" onclick="removeFiscalizacionPhoto('${kind}', 'existing', ${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600/90 text-white text-[10px] font-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition" title="Quitar">✕</button>
+                    </div>
+                `);
+            });
+            pending.forEach((item, idx) => {
+                cards.push(`
+                    <div class="relative group rounded-lg overflow-hidden border border-blue-500/60 bg-slate-900">
+                        <img src="${fiscEsc(item.dataUrl)}" alt="${fiscEsc(item.name)}" class="w-full h-16 object-cover">
+                        <span class="absolute bottom-0 inset-x-0 bg-blue-600/85 text-white text-[9px] text-center font-bold">Nueva</span>
+                        <button type="button" onclick="removeFiscalizacionPhoto('${kind}', 'pending', ${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600/90 text-white text-[10px] font-black flex items-center justify-center" title="Quitar">✕</button>
+                    </div>
+                `);
+            });
+            wrap.innerHTML = cards.join('');
+        }
+
+        function removeFiscalizacionPhoto(kind, bucket, idx) {
+            const key = kind === 'copia'
+                ? (bucket === 'pending' ? 'copiaBase64' : 'copiaTalonario')
+                : (bucket === 'pending' ? 'fotosBase64' : 'fotos');
+            if (Array.isArray(window._fiscState[key])) {
+                window._fiscState[key].splice(idx, 1);
+            }
+            renderFiscalizacionPhotoGallery(kind);
+        }
+
+        function handleFiscalizacionPhotosUpload(e, kind) {
+            const files = Array.from(e.target.files || []);
+            if (files.length === 0) return;
+            const key = kind === 'copia' ? 'copiaBase64' : 'fotosBase64';
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    window._fiscState[key].push({ name: file.name, dataUrl: String(ev.target.result || '') });
+                    renderFiscalizacionPhotoGallery(kind);
+                };
+                reader.readAsDataURL(file);
+            });
+            e.target.value = '';
+        }
 
         function getFiscalizacionesDB() {
             if (Array.isArray(window._cencoFiscalizacionesMemCache)) return window._cencoFiscalizacionesMemCache;
@@ -26199,6 +26320,10 @@
                 const actaBtn = isPub
                     ? `<button type="button" onclick="event.stopPropagation(); downloadFiscalizacionPDFById('${safeId}', 'acta')" class="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold shadow-sm"><i class="fa-solid fa-file-pdf mr-0.5"></i> Acta</button>`
                     : `<button type="button" disabled title="Publique el registro para emitir el Acta oficial" class="px-2 py-1 rounded bg-slate-700/50 text-slate-500 text-[10px] font-bold cursor-not-allowed"><i class="fa-solid fa-file-pdf mr-0.5"></i> Acta</button>`;
+                const fotoCount = (Array.isArray(r.fotos) ? r.fotos.length : 0) + (Array.isArray(r.copiaTalonario) ? r.copiaTalonario.length : 0);
+                const fotoPill = fotoCount > 0
+                    ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold" title="${fotoCount} archivo(s) fotográfico(s)"><i class="fa-solid fa-camera mr-0.5"></i>${fotoCount}</span>`
+                    : '';
                 const oficioBtn = `<button type="button" onclick="event.stopPropagation(); downloadFiscalizacionPDFById('${safeId}', 'oficio')" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold shadow-sm"><i class="fa-solid fa-scale-balanced mr-0.5"></i> Oficio</button>`;
 
                 return `
@@ -26220,7 +26345,7 @@
                             <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold ${cit.cls}">${cit.label}</span>
                         </td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1">${actaBtn}${oficioBtn}</div>
+                            <div class="inline-flex items-center gap-1">${actaBtn}${oficioBtn}${fotoPill}</div>
                         </td>
                         <td class="py-2.5 px-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                             <button type="button" onclick="openFiscalizacionModal('${safeId}')" class="px-2 py-1 rounded cad-elevated border cad-border text-[10px] font-bold text-blue-400 hover:border-blue-400 mr-1" title="Ver / Editar"><i class="fa-solid fa-pen-to-square"></i></button>
@@ -26405,6 +26530,13 @@
             document.getElementById('fisc-testigo-run').value = rec.testigoRun || '';
             document.getElementById('fisc-testigo-tel').value = rec.testigoTel || '';
             document.getElementById('fisc-citacion-fecha').value = rec.fechaCitacion || '';
+            // Fotos y Copia de talonario
+            window._fiscState.fotos = Array.isArray(rec.fotos) ? rec.fotos.slice() : [];
+            window._fiscState.copiaTalonario = Array.isArray(rec.copiaTalonario) ? rec.copiaTalonario.slice() : [];
+            window._fiscState.fotosBase64 = [];
+            window._fiscState.copiaBase64 = [];
+            renderFiscalizacionPhotoGallery('fotos');
+            renderFiscalizacionPhotoGallery('copia');
             // Firma
             clearFiscalizacionSignature();
             if (rec.firmaDataUrl) {
@@ -26474,6 +26606,10 @@
                 citacionLugar: 'Primer',
                 citacionJuzgado: 'Peñaflor',
                 fechaCitacion: String(document.getElementById('fisc-citacion-fecha')?.value || '').trim(),
+                fotos: Array.isArray(window._fiscState.fotos) ? window._fiscState.fotos.slice() : [],
+                copiaTalonario: Array.isArray(window._fiscState.copiaTalonario) ? window._fiscState.copiaTalonario.slice() : [],
+                fotosBase64: Array.isArray(window._fiscState.fotosBase64) ? window._fiscState.fotosBase64.slice() : [],
+                copiaBase64: Array.isArray(window._fiscState.copiaBase64) ? window._fiscState.copiaBase64.slice() : [],
                 firmaDataUrl: window._fiscState.signatureDataUrl || '',
                 historial: hist.slice(0, 40),
                 actualizadoEn: now.toLocaleString('es-CL')

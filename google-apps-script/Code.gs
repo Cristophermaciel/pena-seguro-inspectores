@@ -558,6 +558,10 @@ function doGet(e) {
       return respuestaJSON(apiGetCadHistory());
     }
 
+    if (action === "fiscalizacionesHistory") {
+      return respuestaJSON(apiGetFiscalizacionesHistory());
+    }
+
     if (action === "lprWatchlist") {
       const freshL = Boolean(e && e.parameter && e.parameter.fresh === "1");
       return respuestaJSON(apiGetLprWatchlist(freshL));
@@ -1665,9 +1669,13 @@ function apiGetBootstrapData(forceRefresh) {
 
   const shFisc = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
   const cencoFiscalizaciones = [];
+  let cencoFiscalizacionesTotal = 0;
   if (shFisc && shFisc.getLastRow() > 1) {
+    cencoFiscalizacionesTotal = shFisc.getLastRow() - 1;
+    const countF = Math.min(80, cencoFiscalizacionesTotal);
+    const startRowF = shFisc.getLastRow() - countF + 1;
     const numColsF = Math.min(17, Math.max(15, shFisc.getLastColumn()));
-    const rowsF = shFisc.getRange(2, 1, shFisc.getLastRow() - 1, numColsF).getValues();
+    const rowsF = shFisc.getRange(startRowF, 1, countF, numColsF).getValues();
     rowsF.reverse().forEach(r => {
       const id = String(r[0] || "").trim();
       if (!id) return;
@@ -1725,6 +1733,7 @@ function apiGetBootstrapData(forceRefresh) {
     cencoCameras: cencoCameras,
     cencoDispatches: cencoDispatches,
     cencoFiscalizaciones: cencoFiscalizaciones,
+    cencoFiscalizacionesTotal: cencoFiscalizacionesTotal,
     cencoGeofenceAuths: getCloudGeofenceAuths(),
     customCategories: getCloudCustomCategories(),
     calendarioDotacion: getCloudCalendarioDotacion(ss),
@@ -4384,8 +4393,33 @@ function apiHandleAction(payload) {
           "Actualizado En"
         ]);
       }
-      const rec = payload.registro || payload;
+      const rec = Object.assign({}, payload.registro || payload);
       const recId = String(rec.id || ("FISC-" + Date.now())).trim();
+      const folioSafe = String(rec.folio || recId).replace(/[^a-zA-Z0-9_-]/g, "_");
+      // Subir fotos nuevas a Drive si vienen en base64
+      const fotosArr = Array.isArray(rec.fotos) ? rec.fotos.slice() : [];
+      if (Array.isArray(rec.fotosBase64)) {
+        rec.fotosBase64.forEach((fItem, idx) => {
+          const dataStr = typeof fItem === "string" ? fItem : (fItem && fItem.dataUrl);
+          const fName = (fItem && fItem.name) || ("FISC_" + folioSafe + "_foto_" + (idx + 1) + ".jpg");
+          const saved = guardarFotoFiscalizacionEnDrive(dataStr, fName);
+          if (saved && saved.ok) fotosArr.push({ url: saved.url, thumbUrl: saved.thumbUrl, fileId: saved.fileId, name: fName });
+        });
+      }
+      const copiaArr = Array.isArray(rec.copiaTalonario) ? rec.copiaTalonario.slice() : [];
+      if (Array.isArray(rec.copiaBase64)) {
+        rec.copiaBase64.forEach((cItem, idx) => {
+          const dataStr = typeof cItem === "string" ? cItem : (cItem && cItem.dataUrl);
+          const fName = (cItem && cItem.name) || ("FISC_" + folioSafe + "_copia_" + (idx + 1) + ".jpg");
+          const saved = guardarFotoFiscalizacionEnDrive(dataStr, fName);
+          if (saved && saved.ok) copiaArr.push({ url: saved.url, thumbUrl: saved.thumbUrl, fileId: saved.fileId, name: fName });
+        });
+      }
+      rec.fotos = fotosArr;
+      rec.copiaTalonario = copiaArr;
+      delete rec.fotosBase64;
+      delete rec.copiaBase64;
+
       const modulo = String(rec.modulo || "Vehicular").trim();
       const patenteOLocal = modulo === "Comercial"
         ? String(rec.nombreFantasia || rec.razonSocial || "").trim()
@@ -4398,10 +4432,9 @@ function apiHandleAction(payload) {
         : (String(rec.infractorTipo || "Empadronado") === "Individualizado" ? String(rec.infractorNombre || "Individualizado").trim() : "Empadronado");
       const cleanDatos = Object.assign({}, rec, { id: recId, actualizadoEn: nowFormatted });
       delete cleanDatos.historial;
-      // Limitar tamaño de fotos en JSON si excede límite de celda de Google Sheets (50k chars)
       let datosJson = JSON.stringify(cleanDatos);
-      if (datosJson.length > 45000) {
-        const slimDatos = Object.assign({}, cleanDatos, { fotos: [], copiaTalonario: [] });
+      if (datosJson.length > 48000) {
+        const slimDatos = Object.assign({}, cleanDatos, { firmaDataUrl: "" });
         datosJson = JSON.stringify(slimDatos);
       }
       const histJson = JSON.stringify(Array.isArray(rec.historial) ? rec.historial.slice(0, 50) : []);
@@ -4426,7 +4459,101 @@ function apiHandleAction(payload) {
       ];
       upsertRowById(shF, recId, rowVals);
       invalidateBootstrapCache();
-      return { ok: true, action: action, id: recId };
+      return { ok: true, action: action, id: recId, fotos: fotosArr, copiaTalonario: copiaArr };
+    }
+
+    if (action === "CENCO_SUBIR_FOTO_FISCALIZACION") {
+      const fName = String(payload.fileName || ("FISC_" + Date.now() + ".jpg")).trim();
+      const dataStr = String(payload.base64 || payload.dataUrl || "");
+      const mimeType = String(payload.mimeType || "");
+      const resUp = guardarFotoFiscalizacionEnDrive(dataStr, fName, mimeType);
+      return Object.assign({ action: action }, resUp);
+    }
+
+    if (action === "CENCO_IMPORTAR_FISCALIZACIONES_LOTE") {
+      let shF = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
+      if (!shF) {
+        shF = ss.insertSheet(SHEETS.CENCO_FISCALIZACIONES);
+        shF.appendRow([
+          "ID Registro", "Folio", "Módulo", "Estado", "Fecha Infracción",
+          "Hora Infracción", "Inspector", "Cuadrante", "Dirección",
+          "Patente / Local", "Tipo Vehículo / Giro", "Infractor",
+          "Tipificación", "Fecha Citación", "Datos JSON", "Historial JSON",
+          "Actualizado En"
+        ]);
+      }
+      const registros = Array.isArray(payload.registros) ? payload.registros : [];
+      const overwrite = Boolean(payload.overwrite);
+      const existingMap = {};
+      const lastRow = shF.getLastRow();
+      if (lastRow > 1) {
+        const existingIds = shF.getRange(2, 1, lastRow - 1, 1).getValues();
+        for (let i = 0; i < existingIds.length; i++) {
+          const eid = String(existingIds[i][0] || "").trim();
+          if (eid) existingMap[eid] = i + 2;
+        }
+      }
+      const rowsToAppend = [];
+      let updated = 0;
+      let skipped = 0;
+      for (let i = 0; i < registros.length; i++) {
+        const rec = registros[i];
+        if (!rec || !rec.id) continue;
+        const recId = String(rec.id).trim();
+        const modulo = String(rec.modulo || "Vehicular").trim();
+        const patenteOLocal = modulo === "Comercial"
+          ? String(rec.nombreFantasia || rec.razonSocial || "").trim()
+          : String(rec.patente || "").trim().toUpperCase();
+        const tipoOGiro = modulo === "Comercial"
+          ? String(rec.giro || "").trim()
+          : String(rec.tipoVehiculo || "").trim();
+        const infractorResumen = modulo === "Comercial"
+          ? String(rec.personaNombre || rec.razonSocial || "").trim()
+          : (String(rec.infractorTipo || "Empadronado") === "Individualizado" ? String(rec.infractorNombre || "Individualizado").trim() : "Empadronado");
+        const cleanDatos = Object.assign({}, rec, { id: recId });
+        delete cleanDatos.historial;
+        let datosJson = JSON.stringify(cleanDatos);
+        if (datosJson.length > 48000) {
+          const slimDatos = Object.assign({}, cleanDatos, { firmaDataUrl: "" });
+          datosJson = JSON.stringify(slimDatos);
+        }
+        const histJson = JSON.stringify(Array.isArray(rec.historial) ? rec.historial.slice(0, 25) : []);
+        const rowVals = [
+          recId,
+          String(rec.folio || "").trim(),
+          modulo,
+          String(rec.estado || "Borrador").trim(),
+          String(rec.fechaInfraccion || "").trim(),
+          String(rec.horaInfraccion || "").trim(),
+          String(rec.inspector || "").trim(),
+          String(rec.cuadrante || "").trim(),
+          String(rec.direccion || "").trim(),
+          patenteOLocal,
+          tipoOGiro,
+          infractorResumen,
+          String(rec.tipificacion || "").trim(),
+          String(rec.fechaCitacion || "").trim(),
+          datosJson,
+          histJson,
+          String(rec.actualizadoEn || nowFormatted)
+        ];
+        if (existingMap[recId]) {
+          if (overwrite) {
+            shF.getRange(existingMap[recId], 1, 1, rowVals.length).setValues([rowVals]);
+            updated++;
+          } else {
+            skipped++;
+          }
+        } else {
+          rowsToAppend.push(rowVals);
+          existingMap[recId] = lastRow + rowsToAppend.length;
+        }
+      }
+      if (rowsToAppend.length > 0) {
+        shF.getRange(shF.getLastRow() + 1, 1, rowsToAppend.length, rowsToAppend[0].length).setValues(rowsToAppend);
+      }
+      invalidateBootstrapCache();
+      return { ok: true, action: action, inserted: rowsToAppend.length, updated: updated, skipped: skipped, totalSheetRows: shF.getLastRow() - 1 };
     }
 
     if (action === "CENCO_ELIMINAR_FISCALIZACION") {
@@ -5631,4 +5758,102 @@ function apiGetIaEventos(params) {
       hourly: hourly
     }
   };
+}
+
+/**
+ * Endpoint bajo demanda para cargar el histórico completo de Fiscalizaciones (2,900+ registros).
+ */
+function apiGetFiscalizacionesHistory() {
+  const ss = obtenerSpreadsheet();
+  const shFisc = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
+  const cencoFiscalizaciones = [];
+  if (shFisc && shFisc.getLastRow() > 1) {
+    const numColsF = Math.min(17, Math.max(15, shFisc.getLastColumn()));
+    const rowsF = shFisc.getRange(2, 1, shFisc.getLastRow() - 1, numColsF).getValues();
+    rowsF.reverse().forEach(r => {
+      const id = String(r[0] || "").trim();
+      if (!id) return;
+      let datosObj = {};
+      let histArr = [];
+      try { datosObj = r[14] ? JSON.parse(String(r[14])) : {}; } catch (ignore) { datosObj = {}; }
+      try { histArr = r[15] ? JSON.parse(String(r[15])) : []; } catch (ignore) { histArr = []; }
+      cencoFiscalizaciones.push(Object.assign({}, datosObj, {
+        id: id,
+        folio: String(r[1] || datosObj.folio || "").trim(),
+        modulo: String(r[2] || datosObj.modulo || "Vehicular").trim(),
+        estado: String(r[3] || datosObj.estado || "Borrador").trim(),
+        fechaInfraccion: String(r[4] || datosObj.fechaInfraccion || "").trim(),
+        horaInfraccion: String(r[5] || datosObj.horaInfraccion || "").trim(),
+        inspector: String(r[6] || datosObj.inspector || "").trim(),
+        cuadrante: String(r[7] || datosObj.cuadrante || "").trim(),
+        direccion: String(r[8] || datosObj.direccion || "").trim(),
+        patenteOLocal: String(r[9] || datosObj.patenteOLocal || "").trim(),
+        tipoOGiro: String(r[10] || datosObj.tipoOGiro || "").trim(),
+        infractorResumen: String(r[11] || datosObj.infractorResumen || "").trim(),
+        tipificacion: String(r[12] || datosObj.tipificacion || "").trim(),
+        fechaCitacion: String(r[13] || datosObj.fechaCitacion || "").trim(),
+        historial: Array.isArray(histArr) ? histArr : [],
+        actualizadoEn: String(r[16] || datosObj.actualizadoEn || "").trim()
+      }));
+    });
+  }
+  return { ok: true, fullHistory: true, total: cencoFiscalizaciones.length, cencoFiscalizaciones: cencoFiscalizaciones };
+}
+
+function obtenerCarpetaEvidenciasFiscalizaciones() {
+  const folderName = "Evidencias_Fiscalizaciones_PeñaSeguro1410";
+  const it = DriveApp.getFoldersByName(folderName);
+  if (it.hasNext()) return it.next();
+  const folder = DriveApp.createFolder(folderName);
+  try {
+    folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (ignore) {}
+  return folder;
+}
+
+function guardarFotoFiscalizacionEnDrive(base64OrDataUrl, fileName, explicitMime) {
+  try {
+    const raw = String(base64OrDataUrl || "").trim();
+    if (!raw) return { ok: false, error: "Sin contenido" };
+    let mimeType = explicitMime || "image/jpeg";
+    let b64 = raw;
+    const match = raw.match(/^data:([^;]+);base64,(.+)$/);
+    if (match) {
+      mimeType = match[1];
+      b64 = match[2];
+    }
+    const safeName = String(fileName || ("FISC_" + Date.now() + ".jpg")).replace(/[\\/:*?"<>|]/g, "_");
+    const folder = obtenerCarpetaEvidenciasFiscalizaciones();
+    // Evitar duplicados si ya existe un archivo con el mismo nombre exacto
+    const existingIt = folder.getFilesByName(safeName);
+    if (existingIt.hasNext()) {
+      const exFile = existingIt.next();
+      const exId = exFile.getId();
+      return {
+        ok: true,
+        reused: true,
+        fileId: exId,
+        url: exFile.getUrl(),
+        thumbUrl: "https://drive.google.com/thumbnail?id=" + exId + "&sz=w800",
+        name: safeName
+      };
+    }
+    const bytes = Utilities.base64Decode(b64);
+    const blob = Utilities.newBlob(bytes, mimeType, safeName);
+    const file = folder.createFile(blob);
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (ignore) {}
+    const fid = file.getId();
+    return {
+      ok: true,
+      reused: false,
+      fileId: fid,
+      url: file.getUrl(),
+      thumbUrl: "https://drive.google.com/thumbnail?id=" + fid + "&sz=w800",
+      name: safeName
+    };
+  } catch (err) {
+    return { ok: false, error: err.toString() };
+  }
 }

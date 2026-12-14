@@ -18,3 +18,6 @@ cctv-ia-local/models/*.pt
 cctv-ia-local/models/*.onnx
 cctv-ia-local/p2p-bridge/node_modules/
 cctv-go2rtc-local/go2rtc.yaml
+
+# Respaldo local de migración Governa (ya subido a Google Drive y Google Sheets)
+migracion_governa/
