@@ -26074,8 +26074,37 @@
             return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
+        function fiscNormalizeIsoDate(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+            const cl = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (cl) return `${cl[3]}-${String(cl[2]).padStart(2, '0')}-${String(cl[1]).padStart(2, '0')}`;
+            const d = new Date(s);
+            if (!isNaN(d.getTime())) {
+                // Google Sheets almacena fechas sin hora como 00:00 UTC -> al convertir a Chile queda 20:00/21:00 del día anterior
+                const adj = (d.getHours() >= 20 && d.getMinutes() === 0 && d.getSeconds() === 0)
+                    ? new Date(d.getTime() + 5 * 3600000)
+                    : d;
+                return `${adj.getFullYear()}-${String(adj.getMonth() + 1).padStart(2, '0')}-${String(adj.getDate()).padStart(2, '0')}`;
+            }
+            return '';
+        }
+
+        function fiscNormalizeHHMM(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            const direct = s.match(/^(\d{1,2}):(\d{2})/);
+            if (direct) return `${String(direct[1]).padStart(2, '0')}:${direct[2]}`;
+            const gmtTime = s.match(/\b(\d{2}):(\d{2}):\d{2}\b/);
+            if (gmtTime) return `${gmtTime[1]}:${gmtTime[2]}`;
+            return s.slice(0, 5);
+        }
+
         function fiscFormatDateLongEs(isoDate) {
-            const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            const norm = fiscNormalizeIsoDate(isoDate);
+            const m = norm.match(/^(\d{4})-(\d{2})-(\d{2})/);
             if (!m) return String(isoDate || '-');
             const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
             const idx = Math.max(0, Math.min(11, Number(m[2]) - 1));
@@ -26083,13 +26112,15 @@
         }
 
         function fiscFormatDateCl(isoDate) {
-            const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-            if (!m) return String(isoDate || '-');
+            const norm = fiscNormalizeIsoDate(isoDate);
+            const m = norm.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return '-';
             return `${m[3]}-${m[2]}-${m[1]}`;
         }
 
         function fiscCitationCountdown(isoDate) {
-            const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            const norm = fiscNormalizeIsoDate(isoDate);
+            const m = norm.match(/^(\d{4})-(\d{2})-(\d{2})/);
             if (!m) return { label: '-', cls: 'bg-slate-700/60 text-slate-300' };
             const target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
             const now = new Date();
@@ -26183,8 +26214,8 @@
             const now = new Date();
             const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             const monthIso = todayIso.slice(0, 7);
-            const hoy = list.filter(r => String(r.fechaInfraccion || '').startsWith(todayIso)).length;
-            const mes = list.filter(r => String(r.fechaInfraccion || '').startsWith(monthIso)).length;
+            const hoy = list.filter(r => fiscNormalizeIsoDate(r.fechaInfraccion) === todayIso).length;
+            const mes = list.filter(r => fiscNormalizeIsoDate(r.fechaInfraccion).startsWith(monthIso)).length;
             const pendientes = list.filter(r => {
                 const cd = fiscCitationCountdown(r.fechaCitacion);
                 return cd.label !== 'Pasada' && cd.label !== '-';
@@ -26254,7 +26285,7 @@
             const filtered = getFiscalizacionesDB().filter(r => {
                 if ((r.modulo || 'Vehicular') !== window._fiscState.subtab) return false;
                 if (fEst !== 'ALL' && (r.estado || 'Borrador') !== fEst) return false;
-                if (fFec && String(r.fechaInfraccion || '') !== fFec) return false;
+                if (fFec && fiscNormalizeIsoDate(r.fechaInfraccion) !== fFec) return false;
                 const infStr = (isCom ? (r.personaNombre || r.razonSocial || '') : (r.infractorTipo === 'Individualizado' ? (r.infractorNombre || '') : 'Empadronado')).toLowerCase();
                 if (fInf && !infStr.includes(fInf)) return false;
                 if (!isCom && fPat && !String(r.patente || '').toLowerCase().includes(fPat)) return false;
@@ -26332,7 +26363,7 @@
                         <td class="py-2.5 px-3 font-mono font-bold text-blue-400 whitespace-nowrap">${fiscEsc(r.folio || '-')}</td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <div class="cad-text font-semibold">${fiscEsc(fiscFormatDateCl(r.fechaInfraccion))}</div>
-                            <div class="text-[10px] cad-muted">${fiscEsc(r.horaInfraccion || '')} hrs</div>
+                            <div class="text-[10px] cad-muted">${fiscEsc(fiscNormalizeHHMM(r.horaInfraccion) || '--:--')} hrs</div>
                         </td>
                         ${subjectCols}
                         <td class="py-2.5 px-3">${infCell}</td>
@@ -26490,8 +26521,8 @@
             document.getElementById('fisc-modulo').value = mod;
             onFiscalizacionModuloChange();
             document.getElementById('fisc-folio').value = rec.folio || generateNextFiscalizacionFolio();
-            document.getElementById('fisc-fecha').value = rec.fechaInfraccion || '';
-            document.getElementById('fisc-hora').value = rec.horaInfraccion || '';
+            document.getElementById('fisc-fecha').value = fiscNormalizeIsoDate(rec.fechaInfraccion);
+            document.getElementById('fisc-hora').value = fiscNormalizeHHMM(rec.horaInfraccion);
             document.getElementById('fisc-inspector').value = rec.inspector || (AppState.userName || '');
             document.getElementById('fisc-cuadrante').value = rec.cuadrante || '';
             document.getElementById('fisc-direccion').value = rec.direccion || '';
@@ -26529,7 +26560,7 @@
             document.getElementById('fisc-testigo-nombre').value = rec.testigoNombre || '';
             document.getElementById('fisc-testigo-run').value = rec.testigoRun || '';
             document.getElementById('fisc-testigo-tel').value = rec.testigoTel || '';
-            document.getElementById('fisc-citacion-fecha').value = rec.fechaCitacion || '';
+            document.getElementById('fisc-citacion-fecha').value = fiscNormalizeIsoDate(rec.fechaCitacion);
             // Fotos y Copia de talonario
             window._fiscState.fotos = Array.isArray(rec.fotos) ? rec.fotos.slice() : [];
             window._fiscState.copiaTalonario = Array.isArray(rec.copiaTalonario) ? rec.copiaTalonario.slice() : [];
@@ -26973,7 +27004,7 @@
                 doc.setTextColor(30, 41, 59);
                 doc.text(doc.splitTextToSize(String(v2 || '-'), colW - w2 - 4)[0] || '-', c2 + w2, py);
             };
-            drawMetaPair('Fecha fiscalización:', fiscFormatDateLongEs(rec.fechaInfraccion), 'Hora:', `${rec.horaInfraccion || '-'} hrs.`, metaStartY + 5.3);
+            drawMetaPair('Fecha fiscalización:', fiscFormatDateLongEs(rec.fechaInfraccion), 'Hora:', `${fiscNormalizeHHMM(rec.horaInfraccion) || '-'} hrs.`, metaStartY + 5.3);
             drawMetaPair('Cuadrante comunal:', rec.cuadrante || '-', 'Inspector registro:', rec.inspector || '-', metaStartY + 11.2);
             y = metaStartY + 20.5;
 
@@ -27148,7 +27179,8 @@
             const isCom = rec.modulo === 'Comercial';
 
             const fmtDateDel = (isoDate) => {
-                const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+                const norm = fiscNormalizeIsoDate(isoDate);
+                const m = norm.match(/^(\d{4})-(\d{2})-(\d{2})/);
                 if (!m) return String(isoDate || '-');
                 const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
                 const idx = Math.max(0, Math.min(11, Number(m[2]) - 1));
@@ -27207,7 +27239,7 @@
             // 4. Párrafo de cuenta (sangría en primera línea + hechos en negrita mayúscula)
             y += 7.5;
             const fechaInfTxt = fmtDateDel(rec.fechaInfraccion);
-            const horaInfTxt = rec.horaInfraccion || '--:--';
+            const horaInfTxt = fiscNormalizeHHMM(rec.horaInfraccion) || '--:--';
             const dirUpper = String(rec.direccion || '-').trim().toUpperCase();
             const dirWithComuna = dirUpper.includes('PEÑAFLOR') ? dirUpper : `${dirUpper}, PEÑAFLOR`;
             const indentX = marginX + 76;

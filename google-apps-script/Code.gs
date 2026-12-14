@@ -1685,21 +1685,21 @@ function apiGetBootstrapData(forceRefresh) {
       try { histArr = r[15] ? JSON.parse(String(r[15])) : []; } catch (ignore) { histArr = []; }
       cencoFiscalizaciones.push(Object.assign({}, datosObj, {
         id: id,
-        folio: String(r[1] || datosObj.folio || "").trim(),
-        modulo: String(r[2] || datosObj.modulo || "Vehicular").trim(),
-        estado: String(r[3] || datosObj.estado || "Borrador").trim(),
-        fechaInfraccion: String(r[4] || datosObj.fechaInfraccion || "").trim(),
-        horaInfraccion: String(r[5] || datosObj.horaInfraccion || "").trim(),
-        inspector: String(r[6] || datosObj.inspector || "").trim(),
-        cuadrante: String(r[7] || datosObj.cuadrante || "").trim(),
-        direccion: String(r[8] || datosObj.direccion || "").trim(),
+        folio: String(datosObj.folio || r[1] || "").trim(),
+        modulo: String(datosObj.modulo || r[2] || "Vehicular").trim(),
+        estado: String(datosObj.estado || r[3] || "Borrador").trim(),
+        fechaInfraccion: String(datosObj.fechaInfraccion || (r[4] instanceof Date ? Utilities.formatDate(r[4], "America/Santiago", "yyyy-MM-dd") : (r[4] || ""))).trim(),
+        horaInfraccion: String(datosObj.horaInfraccion || (r[5] instanceof Date ? Utilities.formatDate(r[5], "America/Santiago", "HH:mm") : (r[5] || ""))).trim(),
+        inspector: String(datosObj.inspector || r[6] || "").trim(),
+        cuadrante: String(datosObj.cuadrante || r[7] || "").trim(),
+        direccion: String(datosObj.direccion || r[8] || "").trim(),
         patenteOLocal: String(r[9] || datosObj.patenteOLocal || "").trim(),
         tipoOGiro: String(r[10] || datosObj.tipoOGiro || "").trim(),
         infractorResumen: String(r[11] || datosObj.infractorResumen || "").trim(),
-        tipificacion: String(r[12] || datosObj.tipificacion || "").trim(),
-        fechaCitacion: String(r[13] || datosObj.fechaCitacion || "").trim(),
+        tipificacion: String(datosObj.tipificacion || r[12] || "").trim(),
+        fechaCitacion: String(datosObj.fechaCitacion || (r[13] instanceof Date ? Utilities.formatDate(r[13], "America/Santiago", "yyyy-MM-dd") : (r[13] || ""))).trim(),
         historial: Array.isArray(histArr) ? histArr : [],
-        actualizadoEn: String(r[16] || datosObj.actualizadoEn || "").trim()
+        actualizadoEn: String(datosObj.actualizadoEn || (r[16] instanceof Date ? Utilities.formatDate(r[16], "America/Santiago", "dd-MM-yyyy HH:mm") : (r[16] || ""))).trim()
       }));
     });
   }
@@ -5779,21 +5779,21 @@ function apiGetFiscalizacionesHistory() {
       try { histArr = r[15] ? JSON.parse(String(r[15])) : []; } catch (ignore) { histArr = []; }
       cencoFiscalizaciones.push(Object.assign({}, datosObj, {
         id: id,
-        folio: String(r[1] || datosObj.folio || "").trim(),
-        modulo: String(r[2] || datosObj.modulo || "Vehicular").trim(),
-        estado: String(r[3] || datosObj.estado || "Borrador").trim(),
-        fechaInfraccion: String(r[4] || datosObj.fechaInfraccion || "").trim(),
-        horaInfraccion: String(r[5] || datosObj.horaInfraccion || "").trim(),
-        inspector: String(r[6] || datosObj.inspector || "").trim(),
-        cuadrante: String(r[7] || datosObj.cuadrante || "").trim(),
-        direccion: String(r[8] || datosObj.direccion || "").trim(),
+        folio: String(datosObj.folio || r[1] || "").trim(),
+        modulo: String(datosObj.modulo || r[2] || "Vehicular").trim(),
+        estado: String(datosObj.estado || r[3] || "Borrador").trim(),
+        fechaInfraccion: String(datosObj.fechaInfraccion || (r[4] instanceof Date ? Utilities.formatDate(r[4], "America/Santiago", "yyyy-MM-dd") : (r[4] || ""))).trim(),
+        horaInfraccion: String(datosObj.horaInfraccion || (r[5] instanceof Date ? Utilities.formatDate(r[5], "America/Santiago", "HH:mm") : (r[5] || ""))).trim(),
+        inspector: String(datosObj.inspector || r[6] || "").trim(),
+        cuadrante: String(datosObj.cuadrante || r[7] || "").trim(),
+        direccion: String(datosObj.direccion || r[8] || "").trim(),
         patenteOLocal: String(r[9] || datosObj.patenteOLocal || "").trim(),
         tipoOGiro: String(r[10] || datosObj.tipoOGiro || "").trim(),
         infractorResumen: String(r[11] || datosObj.infractorResumen || "").trim(),
-        tipificacion: String(r[12] || datosObj.tipificacion || "").trim(),
-        fechaCitacion: String(r[13] || datosObj.fechaCitacion || "").trim(),
+        tipificacion: String(datosObj.tipificacion || r[12] || "").trim(),
+        fechaCitacion: String(datosObj.fechaCitacion || (r[13] instanceof Date ? Utilities.formatDate(r[13], "America/Santiago", "yyyy-MM-dd") : (r[13] || ""))).trim(),
         historial: Array.isArray(histArr) ? histArr : [],
-        actualizadoEn: String(r[16] || datosObj.actualizadoEn || "").trim()
+        actualizadoEn: String(datosObj.actualizadoEn || (r[16] instanceof Date ? Utilities.formatDate(r[16], "America/Santiago", "dd-MM-yyyy HH:mm") : (r[16] || ""))).trim()
       }));
     });
   }
