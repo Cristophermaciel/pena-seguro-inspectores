@@ -27128,186 +27128,284 @@
 
         // ====================================================================
         // GENERADOR PDF 2: OFICIO AL JUZGADO DE POLICÍA LOCAL DE PEÑAFLOR
-        // Márgenes estrictos 16mm, tabla de antecedentes y cierre formal
+        // Réplica exacta del formato oficial judicial (DENUNCIA + SENTENCIA)
+        // Líneas vectoriales limpias, márgenes estrictos 18mm, sin hoja en blanco
         // ====================================================================
         async function generateFiscalizacionOficioPDF(rec) {
             if (!window.jspdf || !window.jspdf.jsPDF) {
                 showToast('Librería PDF aún cargando, intente nuevamente', 'bg-amber-600');
                 return;
             }
-            if (typeof preloadPdfBrandAssets === 'function') {
-                try { await preloadPdfBrandAssets(); } catch (ignore) {}
-            }
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const marginX = 16;
-            const marginTop = 15;
-            const marginBottom = 16;
-            const contentW = pageW - marginX * 2;
+            const pageW = doc.internal.pageSize.getWidth();   // 215.9 mm
+            const pageH = doc.internal.pageSize.getHeight();  // 279.4 mm
+            const marginX = 18;
+            const marginTop = 14;
+            const marginBottom = 14;
+            const rightX = pageW - marginX;                   // 197.9 mm
+            const contentW = rightX - marginX;                // 179.9 mm
             const isCom = rec.modulo === 'Comercial';
+
+            const fmtDateDel = (isoDate) => {
+                const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (!m) return String(isoDate || '-');
+                const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+                const idx = Math.max(0, Math.min(11, Number(m[2]) - 1));
+                return `${Number(m[3])} de ${months[idx]} del ${m[1]}`;
+            };
+
+            const drawRule = (x1, yPos, x2) => {
+                doc.setDrawColor(15, 23, 42);
+                doc.setLineWidth(0.32);
+                doc.line(x1, yPos, x2, yPos);
+            };
+
+            const now = new Date();
+            const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const curYear = String(now.getFullYear());
+            const folioStr = String(rec.folio || 'S/N').trim();
+            const parteNum = folioStr.includes('/') ? folioStr : `${folioStr}/${curYear}`;
+
             let y = marginTop;
+            doc.setTextColor(0, 0, 0);
 
-            const ensureSpace = (neededMm) => {
-                if (y + neededMm > pageH - marginBottom) {
-                    doc.addPage();
-                    y = marginTop;
-                }
-            };
-
-            // Encabezado Institucional
-            const logo = window.__PDF_BRAND_ASSETS?.logoDataUrl;
-            let textX = marginX;
-            if (logo && logo.dataUrl) {
-                const logoH = 12.5;
-                const logoW = Math.min(26, logoH * (logo.w / Math.max(1, logo.h)));
-                try {
-                    doc.addImage(logo.dataUrl, 'PNG', marginX, y, logoW, logoH, undefined, 'FAST');
-                    textX = marginX + logoW + 4;
-                } catch (ignore) {}
-            }
-            doc.setTextColor(15, 23, 42);
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(11);
-            doc.text('ILUSTRE MUNICIPALIDAD DE PEÑAFLOR', textX, y + 4.5);
+            // 1. Encabezado superior (PROCEDENCIA / PARTE / DENUNCIA | PROCESO JUZGADO)
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
-            doc.setTextColor(71, 85, 105);
-            doc.text('Dirección de Inspección General y Seguridad Ciudadana', textX, y + 8.8);
-            doc.text('Peña Seguro 1410', textX, y + 12.4);
+            doc.setFontSize(8.2);
+            doc.text('PROCEDENCIA:', marginX, y);
+            doc.text('DIRECCION DE SEGURIDAD', marginX + 31, y);
+            doc.text('PÚBLICA', marginX + 31, y + 3.6);
+            doc.text('DEPARTAMENTO DE OPERACIONES', marginX + 31, y + 7.2);
 
-            const boxW = 58;
-            const boxX = pageW - marginX - boxW;
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.45);
-            doc.rect(boxX, y + 0.5, boxW, 8.2);
+            y += 10.6;
+            doc.setFont('helvetica', 'normal');
+            doc.text('PARTE N.º ', marginX, y);
+            const parteLblW = doc.getTextWidth('PARTE N.º ');
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8.8);
-            doc.setTextColor(15, 23, 42);
-            doc.text('OFICIO AL TRIBUNAL', boxX + boxW / 2, y + 5.8, { align: 'center' });
-            doc.setFont('courier', 'bold');
-            doc.setFontSize(8.5);
-            doc.text(`FOLIO: ${String(rec.folio || '-')}`, pageW - marginX, y + 12.6, { align: 'right' });
+            doc.text(parteNum, marginX + parteLblW, y);
 
-            y += 16;
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.5);
-            doc.line(marginX, y, pageW - marginX, y);
-            y += 7;
+            y += 4.2;
+            doc.setFont('helvetica', 'normal');
+            doc.text('DENUNCIA CONTRAVENSION Y FALTA', marginX, y);
+            doc.text('PROCESO JUZGADO', rightX - 50, y);
+            doc.text('N°', rightX - 50, y + 3.8);
+            drawRule(rightX - 44.5, y + 4.0, rightX - 8);
 
-            // Bloque formal de Oficio Ordinario
-            const todayNow = new Date();
-            const todayIso = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
-            const drawOficioMeta = (lbl, val) => {
-                doc.setFontSize(9);
+            // 2. Título centrado
+            y += 12.5;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11.5);
+            doc.text('AL JUZGADO DE POLICIA LOCAL DE PEÑAFLOR', pageW / 2, y, { align: 'center' });
+
+            // 3. Fecha de emisión
+            y += 7.5;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.5);
+            doc.text(`PEÑAFLOR, ${fmtDateDel(todayIso)}.-`, marginX, y);
+
+            // 4. Párrafo de cuenta (sangría en primera línea + hechos en negrita mayúscula)
+            y += 7.5;
+            const fechaInfTxt = fmtDateDel(rec.fechaInfraccion);
+            const horaInfTxt = rec.horaInfraccion || '--:--';
+            const dirUpper = String(rec.direccion || '-').trim().toUpperCase();
+            const dirWithComuna = dirUpper.includes('PEÑAFLOR') ? dirUpper : `${dirUpper}, PEÑAFLOR`;
+            const indentX = marginX + 76;
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.4);
+            const firstLineLead = `Doy cuenta a US., que el día ${fechaInfTxt}`;
+            const leadFit = doc.splitTextToSize(firstLineLead, rightX - indentX);
+            doc.text(leadFit[0] || firstLineLead, indentX, y);
+            y += 4.3;
+
+            const restLeadPrefix = leadFit.length > 1 ? `${leadFit.slice(1).join(' ')} ` : '';
+            const secondPart = `${restLeadPrefix}a las ${horaInfTxt} horas, en ${dirWithComuna}, se sorprendió la siguiente infracción:`;
+            const secondLines = doc.splitTextToSize(secondPart, contentW);
+            secondLines.forEach(ln => { doc.text(ln, marginX, y); y += 4.3; });
+
+            const hechosStr = `${String(rec.hechos || rec.tipificacion || '-').trim().toUpperCase()}. -`;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.4);
+            const hechosLines = doc.splitTextToSize(hechosStr, contentW);
+            hechosLines.forEach(ln => {
+                if (y > pageH - marginBottom - 10) { doc.addPage(); y = marginTop; }
+                doc.text(ln, marginX, y);
+                y += 4.3;
+            });
+
+            // 5. Bloque de 5 datos clave (ACTA, INFRACTOR, PATENTE/LOCAL, DOMICILIO, CED. IDENT.)
+            y += 4.2;
+            const valX = marginX + 31;
+            const valMaxW = rightX - valX;
+            const drawDataPair = (lbl, val) => {
                 doc.setFont('helvetica', 'bold');
-                doc.setTextColor(15, 23, 42);
+                doc.setFontSize(9.3);
+                const vLines = doc.splitTextToSize(String(val || '-').trim() || '-', valMaxW);
                 doc.text(lbl, marginX, y);
-                doc.setFont('helvetica', 'normal');
-                doc.setTextColor(30, 41, 59);
-                const lines = doc.splitTextToSize(String(val || '-'), contentW - 34);
-                lines.forEach((ln, i) => doc.text(ln, marginX + 34, y + i * 4.5));
-                y += Math.max(1, lines.length) * 4.5 + 1.5;
+                vLines.forEach((ln, idx) => doc.text(ln, valX, y + idx * 4.2));
+                y += Math.max(1, vLines.length) * 4.2 + 0.5;
             };
-            drawOficioMeta('OFICIO ORD. N°:', `${rec.folio || '-'}`);
-            drawOficioMeta('ANT.:', `Acta de Citación ${isCom ? 'Comercial' : 'Vehicular'} Folio ${rec.folio || '-'}`);
-            drawOficioMeta('MAT.:', `Remite denuncia por infracción (${rec.tipificacion || 'Normativa Municipal / Tránsito'})`);
-            drawOficioMeta('PEÑAFLOR,', fiscFormatDateLongEs(todayIso));
-            y += 3;
-            drawOficioMeta('DE:', 'DIRECCIÓN DE INSPECCIÓN GENERAL Y SEGURIDAD CIUDADANA');
-            drawOficioMeta('A:', 'SR. JUEZ DEL PRIMER JUZGADO DE POLICÍA LOCAL DE PEÑAFLOR (Dr. Federico Errázuriz N° 412, Peñaflor)');
-            y += 3;
 
-            doc.setDrawColor(203, 213, 225);
-            doc.setLineWidth(0.35);
-            doc.line(marginX, y, pageW - marginX, y);
-            y += 6;
-
-            // Párrafo de remisión formal
-            const introTxt = `Por medio del presente oficio, y en cumplimiento de las facultades de fiscalización municipal conferidas por la ley, remito a US. los antecedentes correspondientes a la infracción constatada el día ${fiscFormatDateLongEs(rec.fechaInfraccion)} a las ${rec.horaInfraccion || '-'} horas, en ${rec.direccion || '-'}, comuna de Peñaflor, por el inspector municipal ${rec.inspector || '-'}:`;
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(9.2);
-            doc.setTextColor(30, 41, 59);
-            const introLines = doc.splitTextToSize(introTxt, contentW);
-            ensureSpace(introLines.length * 4.8 + 4);
-            introLines.forEach(ln => { doc.text(ln, marginX, y); y += 4.8; });
-            y += 4;
-
-            // Tabla estructurada de antecedentes (autoTable con márgenes exactos 16mm)
-            const tableRows = isCom
-                ? [
-                    ['Folio / Parte', rec.folio || '-'],
-                    ['Fecha y Hora', `${fiscFormatDateLongEs(rec.fechaInfraccion)} — ${rec.horaInfraccion || '-'} hrs.`],
-                    ['Cuadrante / Dirección', `${rec.cuadrante || '-'} | ${rec.direccion || '-'}`],
-                    ['Establecimiento', `${rec.nombreFantasia || '-'} (${rec.razonSocial || '-'})`],
-                    ['RUT / Giro / Patente', `RUT: ${rec.rutEmpresa || '-'} | Giro: ${rec.giro || '-'} | Patente: ${rec.estadoPatente || '-'} (Rol: ${rec.rolPatente || '-'})`],
-                    ['Persona Notificada', `${rec.personaNombre || '-'} (${rec.personaCalidad || '-'}) — ${rec.personaRut || '-'}`],
-                    ['Testigo / Apoyo', rec.testigoTipo ? `${rec.testigoTipo}: ${rec.testigoNombre || '-'} ${rec.testigoRun ? '(' + rec.testigoRun + ')' : ''}` : 'Sin testigo registrado'],
-                    ['Tipificación', rec.tipificacion || '-'],
-                    ['Hechos Constatados', String(rec.hechos || '-').toUpperCase()],
-                    ['Fecha Citación JPL', `${fiscFormatDateLongEs(rec.fechaCitacion)} a las 10:00 horas`]
-                ]
-                : [
-                    ['Folio / Parte', rec.folio || '-'],
-                    ['Fecha y Hora', `${fiscFormatDateLongEs(rec.fechaInfraccion)} — ${rec.horaInfraccion || '-'} hrs.`],
-                    ['Cuadrante / Ubicación', `${rec.cuadrante || '-'} | ${String(rec.direccion || '-').toUpperCase()}`],
-                    ['Vehículo Fiscalizado', `Patente: ${rec.patente || '-'} | Tipo: ${rec.tipoVehiculo || '-'} | ${rec.marca || '-'} ${rec.modelo || ''} (${rec.color || '-'}) | Rev. Técnica: ${rec.revisionTecnica || '-'}`],
-                    ['Infractor / Conductor', rec.infractorTipo === 'Individualizado' ? `${rec.infractorNombre || '-'} (${rec.infractorRut || '-'}) | Domicilio: ${rec.infractorDomicilio || '-'}` : `Empadronado | Domicilio: ${rec.infractorDomicilio || '-'}`],
-                    ['Licencia', `${rec.licenciaClase || '-'} / ${rec.licenciaEstado || '-'}`],
-                    ['Testigo / Apoyo', rec.testigoTipo ? `${rec.testigoTipo}: ${rec.testigoNombre || '-'} ${rec.testigoRun ? '(' + rec.testigoRun + ')' : ''}` : 'Sin testigo registrado'],
-                    ['Tipificación', rec.tipificacion || '-'],
-                    ['Hechos Constatados', String(rec.hechos || '-').toUpperCase()],
-                    ['Fecha Citación JPL', `${fiscFormatDateLongEs(rec.fechaCitacion)} a las 10:00 horas`]
-                ];
-
-            if (typeof doc.autoTable === 'function') {
-                doc.autoTable({
-                    startY: y,
-                    margin: { left: marginX, right: marginX, top: marginTop, bottom: marginBottom },
-                    theme: 'grid',
-                    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.5, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.25, overflow: 'linebreak' },
-                    columnStyles: {
-                        0: { cellWidth: 44, fontStyle: 'bold', fillColor: [248, 250, 252], textColor: [15, 23, 42] },
-                        1: { cellWidth: contentW - 44 }
-                    },
-                    body: tableRows
-                });
-                y = doc.lastAutoTable.finalY + 7;
+            if (isCom) {
+                drawDataPair('ACTA:', '-');
+                drawDataPair('INFRACTOR:', rec.personaNombre || rec.razonSocial || '-');
+                drawDataPair('LOCAL / GIRO:', `${rec.nombreFantasia || '-'} (${rec.giro || '-'})`);
+                drawDataPair('DOMICILIO:', rec.direccion || '-');
+                drawDataPair('CED. IDENT.:', rec.personaRut || rec.rutEmpresa || '-');
+            } else {
+                const infName = rec.infractorTipo === 'Individualizado' ? (rec.infractorNombre || 'Individualizado') : 'Empadronado';
+                const infRut = rec.infractorTipo === 'Individualizado' ? (rec.infractorRut || '-') : '-';
+                drawDataPair('ACTA:', '-');
+                drawDataPair('INFRACTOR:', infName);
+                drawDataPair('PATENTE:', rec.patente || '-');
+                drawDataPair('DOMICILIO:', rec.infractorDomicilio || '-');
+                drawDataPair('CED. IDENT.:', infRut);
             }
 
-            // Cierre formal
-            const closeTxt = `Se adjunta la presente denuncia para conocimiento y resolución de US., quedando el inspector denunciante a disposición del Tribunal para lo que estime pertinente. Sin otro particular, saluda atentamente a US.,`;
+            // 6. Párrafo de citación (con sangría primera línea)
+            y += 4.5;
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(9.2);
-            doc.setTextColor(30, 41, 59);
-            const closeLines = doc.splitTextToSize(closeTxt, contentW);
-            ensureSpace(closeLines.length * 4.8 + 38);
-            closeLines.forEach(ln => { doc.text(ln, marginX, y); y += 4.8; });
+            doc.setFontSize(9.4);
+            const citFull = `El Infractor quedó citado para la audiencia del ${fmtDateDel(rec.fechaCitacion)} a las 10:00 horas.`;
+            const citFirstMaxW = rightX - indentX;
+            const citWords = citFull.split(' ');
+            let citL1 = '';
+            let wIdx = 0;
+            while (wIdx < citWords.length) {
+                const cand = citL1 ? `${citL1} ${citWords[wIdx]}` : citWords[wIdx];
+                if (doc.getTextWidth(cand) <= citFirstMaxW) {
+                    citL1 = cand;
+                    wIdx++;
+                } else {
+                    break;
+                }
+            }
+            doc.text(citL1, indentX, y);
+            y += 4.3;
+            const citRest = citWords.slice(wIdx).join(' ');
+            if (citRest) {
+                doc.splitTextToSize(citRest, contentW).forEach(ln => { doc.text(ln, marginX, y); y += 4.3; });
+            }
 
-            const sigY = Math.max(y + 22, pageH - marginBottom - 16);
-            const sigW = 78;
-            const sigX = (pageW - sigW) / 2;
+            // 7. Testigo e Inspector Denunciante (simétricos)
+            y += 7.5;
+            const leftCenterX = marginX + 36;
+            const rightCenterX = rightX - 36;
             if (rec.firmaDataUrl) {
                 try {
                     const fmt = rec.firmaDataUrl.includes('image/jpeg') ? 'JPEG' : 'PNG';
-                    doc.addImage(rec.firmaDataUrl, fmt, sigX + 16, sigY - 16, 46, 14, undefined, 'FAST');
+                    doc.addImage(rec.firmaDataUrl, fmt, rightCenterX - 18, y - 11, 36, 10, undefined, 'FAST');
                 } catch (ignore) {}
             }
-            doc.setDrawColor(30, 41, 59);
-            doc.setLineWidth(0.4);
-            doc.line(sigX, sigY, sigX + sigW, sigY);
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(9);
-            doc.setTextColor(15, 23, 42);
-            doc.text(rec.inspector || 'Inspector Municipal', pageW / 2, sigY + 4.8, { align: 'center' });
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.8);
-            doc.setTextColor(100, 116, 139);
-            doc.text('Dirección de Inspección General y Seguridad Ciudadana — I. Municipalidad de Peñaflor', pageW / 2, sigY + 9, { align: 'center' });
+            doc.setFontSize(9.4);
+            if (rec.testigoNombre) {
+                doc.text(String(rec.testigoNombre).trim(), leftCenterX, y, { align: 'center' });
+            }
+            doc.text(String(rec.inspector || '-').trim(), rightCenterX, y, { align: 'center' });
+            y += 4.2;
+            doc.text('TESTIGO', leftCenterX, y, { align: 'center' });
+            doc.text('INSPECTOR DENUNCIANTE', rightCenterX, y, { align: 'center' });
 
-            const safeFolio = String(rec.folio || 'SIN_FOLIO').replace(/[^a-zA-Z0-9_-]/g, '_');
-            doc.save(`Oficio_Tribunal_${safeFolio}.pdf`);
+            // 8. Recuadro BOLETA + ROL
+            y += 6.5;
+            doc.setDrawColor(0, 0, 0);
+            doc.setLineWidth(0.45);
+            doc.rect(marginX, y - 4.4, 43, 6.2);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.2);
+            doc.text(`BOLETA: ${folioStr}`, marginX + 2.5, y);
+            doc.text(`ROL: ${rec.rolPatente || 'S/N'}`, marginX + 64, y);
+
+            // Si el bloque de SENTENCIA no cabe en lo que queda de página, pasar a nueva página limpiamente
+            if (y + 108 > pageH - marginBottom) {
+                doc.addPage();
+                y = marginTop + 4;
+            } else {
+                y += 10.5;
+            }
+
+            // 9. Sección SENTENCIA (formato judicial exacto con líneas vectoriales limpias)
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            doc.text('SENTENCIA', pageW / 2, y, { align: 'center' });
+
+            y += 8.2;
+            doc.setFontSize(9.4);
+            const sentDateX = marginX + 76;
+            doc.text('PEÑAFLOR,', sentDateX, y);
+            drawRule(sentDateX + 21, y + 0.5, sentDateX + 35);
+            doc.text('de', sentDateX + 36.5, y);
+            drawRule(sentDateX + 42, y + 0.5, rightX - 18);
+            doc.text(`del ${curYear}`, rightX - 16.5, y);
+
+            y += 5.2;
+            doc.text('VISTOS: teniendo presente el denuncio que antecede y', marginX, y);
+
+            y += 5.4;
+            drawRule(marginX, y + 0.5, marginX + 114);
+            doc.text('del infractor', marginX + 116, y);
+
+            // 4 líneas limpias para resolución manuscrita del tribunal
+            for (let r = 0; r < 4; r++) {
+                y += 6.2;
+                drawRule(marginX, y, rightX);
+            }
+
+            y += 7.5;
+            doc.text('Y VISTO, además. Lo dispuesto en los arts., 1, 12, 13 y 14 de la Ley 15.231; y', marginX, y);
+            const leyW = doc.getTextWidth('Y VISTO, además. Lo dispuesto en los arts., 1, 12, 13 y 14 de la Ley 15.231; y ');
+            drawRule(marginX + leyW, y + 0.5, rightX - 12);
+            doc.text('14 de', rightX - 10.5, y);
+
+            y += 4.6;
+            doc.text('la Ley 18.287 y', marginX, y);
+            drawRule(marginX + doc.getTextWidth('la Ley 18.287 y '), y + 0.5, rightX);
+
+            y += 7.5;
+            doc.text('Se declara:', marginX, y);
+
+            y += 5.0;
+            const condPrefix = 'Que se condena a ';
+            doc.text(condPrefix, marginX + 7, y);
+            drawRule(marginX + 7 + doc.getTextWidth(condPrefix), y + 0.5, rightX);
+
+            y += 7.0;
+            const penaPrefix = 'a la pena ';
+            doc.text(penaPrefix, marginX + 7, y);
+            drawRule(marginX + 7 + doc.getTextWidth(penaPrefix), y + 0.5, rightX);
+
+            y += 7.5;
+            doc.text('Si no pagare del 5° día de ejecutoriado el fallo a la multa impuesta, sufrirá por vía de sustitución', marginX, y);
+            y += 4.6;
+            doc.text('y apremio', marginX, y);
+            const aprW = doc.getTextWidth('y apremio ');
+            drawRule(marginX + aprW, y + 0.5, marginX + aprW + 24);
+            doc.text('noche de reclusión nocturna. Despachándose en su contra la orden', marginX + aprW + 25.5, y);
+            y += 4.6;
+            doc.text('correspondiente.', marginX, y);
+
+            y += 7.5;
+            doc.text('Queda notificado el infractor', marginX, y);
+
+            // 10. Bloques de firma inferiores (INFRACTOR | JUEZ | SECRETARIO)
+            const sigBottomY = Math.max(y + 18, pageH - marginBottom - 14);
+            const lineW = 58;
+            drawRule(marginX, sigBottomY, marginX + lineW);
+            drawRule(rightX - lineW, sigBottomY, rightX);
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.2);
+            doc.text('INFRACTOR', marginX + lineW / 2, sigBottomY + 4, { align: 'center' });
+            doc.text('JUEZ', rightX - lineW / 2, sigBottomY + 4, { align: 'center' });
+
+            const secY = sigBottomY + 9.5;
+            drawRule(pageW / 2 - lineW / 2, secY, pageW / 2 + lineW / 2);
+            doc.text('SECRETARIO', pageW / 2, secY + 4, { align: 'center' });
+
+            const safeFolio = folioStr.replace(/[^a-zA-Z0-9_-]/g, '_');
+            doc.save(`Oficio_Tribunal_N_${safeFolio}.pdf`);
         }
     </script>
 </body>
