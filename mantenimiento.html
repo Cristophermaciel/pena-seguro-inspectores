@@ -1172,16 +1172,33 @@
             }
             grid.innerHTML = filtered.map(u => {
                 const st = String(u.estado || 'OPERATIVO').toUpperCase();
+                const isBlocked = st !== 'OPERATIVO';
                 const m = calcMaintStatus(u);
                 const bp = getUnitBlueprint(u);
                 const unitPendAlerts = State.alerts.filter(a => !isAlertResolved(a) && String(a.movil || '').trim().toUpperCase() === String(u.nombre || '').trim().toUpperCase()).length;
-                const stBadge = st === 'OPERATIVO' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : (st === 'EN TALLER' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-red-500/20 text-red-300 border-red-500/40');
+                const stBadge = st === 'OPERATIVO' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : (st === 'EN TALLER' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-red-600/90 text-white border-red-300/70');
                 const barCls = m.level === 'VENCIDA' ? 'bg-red-500' : (m.level === 'PROXIMA' ? 'bg-amber-400' : 'bg-emerald-500');
+                const normU = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                const curUser = State.session?.nombre || 'Encargado Flota';
+                const blockedBy = String(u.bloqueadoPor || '').trim();
+                const canUnblock = !blockedBy || normU(curUser) === normU(blockedBy);
+                const blockReasonBox = isBlocked ? `
+                    <div class="rounded-xl p-2.5 bg-red-950/90 border border-red-500/70 text-[10px] space-y-1">
+                        <div class="font-black text-red-300 uppercase flex items-center gap-1"><i class="fa-solid fa-ban"></i> Unidad Deshabilitada (No Seleccionable)</div>
+                        <div class="text-red-100"><strong>Motivo:</strong> ${esc(u.motivoBloqueo || 'En mantención / fuera de servicio')}</div>
+                        <div class="text-[9px] text-red-200/85"><strong>Deshabilitado por:</strong> ${esc(blockedBy || 'Encargado Flota')}${u.fechaBloqueo ? ` • ${esc(u.fechaBloqueo)}` : ''}</div>
+                    </div>
+                ` : '';
+                const toggleBtnHtml = !isBlocked
+                    ? `<button type="button" onclick="openFleetBlockModal('${esc(u.id)}')" class="w-full py-1.5 rounded-lg bg-red-600/25 hover:bg-red-600 border border-red-500/50 text-red-200 hover:text-white font-black text-[10px] transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-power-off"></i> Desactivar (No Operativo)</button>`
+                    : (canUnblock
+                        ? `<button type="button" onclick="enableFleetUnit('${esc(u.id)}')" class="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] shadow transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-circle-check"></i> Habilitar Unidad (Dejar Operativo)</button>`
+                        : `<button type="button" onclick="showToast('Solo ${esc(blockedBy)} (quien deshabilitó esta unidad) puede volver a habilitarla.', 'bg-red-700')" class="w-full py-1.5 rounded-lg bg-slate-800/90 border border-red-500/40 text-red-300/90 font-bold text-[10px] cursor-not-allowed flex items-center justify-center gap-1.5"><i class="fa-solid fa-lock"></i> Solo ${esc(blockedBy)} puede habilitar</button>`);
                 return `
-                    <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
+                    <div class="glass-card rounded-2xl overflow-hidden flex flex-col ${isBlocked ? 'ring-2 ring-red-500/75' : ''}">
                         <div class="relative h-32 bg-slate-950">
-                            <img src="${bp}" alt="${esc(u.nombre)}" class="w-full h-full object-cover opacity-90">
-                            <span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full border text-[10px] font-black backdrop-blur-md ${stBadge}">${esc(st)}</span>
+                            <img src="${bp}" alt="${esc(u.nombre)}" class="w-full h-full object-cover ${isBlocked ? 'opacity-45 grayscale' : 'opacity-90'}">
+                            <span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full border text-[10px] font-black backdrop-blur-md ${stBadge}">${isBlocked ? '⛔ ' : ''}${esc(st)}</span>
                             ${unitPendAlerts > 0 ? `<button type="button" onclick="openAlertsForUnit('${esc(u.nombre)}')" class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-red-600/95 hover:bg-red-500 text-white text-[10px] font-black shadow-lg border border-red-300/60">🔴 ${unitPendAlerts} ${unitPendAlerts === 1 ? 'alerta' : 'alertas'}</button>` : ''}
                             <span class="absolute bottom-2 left-2.5 px-2 py-0.5 rounded-md bg-slate-950/85 border border-slate-700 text-[10px] font-mono font-black text-amber-300">${esc(u.patente || 'SIN PATENTE')}</span>
                         </div>
@@ -1191,6 +1208,7 @@
                                     <h4 class="text-sm font-black text-white">${esc(u.nombre)}</h4>
                                     <span class="text-[10px] text-cyan-300 font-bold">${esc(u.tipo || 'Móvil')} • ${esc(u.cuadranteBase || '-')}</span>
                                 </div>
+                                ${blockReasonBox}
                                 <div class="grid grid-cols-2 gap-2 text-[11px]">
                                     <div class="rounded-lg bg-slate-900/75 p-2"><span class="text-slate-400 block text-[9px] uppercase">Km Actual</span><strong class="font-mono text-white">${m.kmActual.toLocaleString('es-CL')} km</strong></div>
                                     <div class="rounded-lg bg-slate-900/75 p-2"><span class="text-slate-400 block text-[9px] uppercase">Próxima Mant.</span><strong class="font-mono ${m.level === 'VENCIDA' ? 'text-red-400' : 'text-emerald-300'}">${m.nextKm.toLocaleString('es-CL')} km</strong></div>
@@ -1203,10 +1221,13 @@
                                     <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full rounded-full ${barCls}" style="width:${m.usedPct}%"></div></div>
                                 </div>
                             </div>
-                            <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-700/60">
-                                <button type="button" onclick="quickOpenMaint('${esc(u.id)}')" class="py-1.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200 hover:text-white font-black text-[10px]">🔧 Mant.</button>
-                                <button type="button" onclick="editUnit('${esc(u.id)}')" class="py-1.5 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-white font-bold text-[10px]">⚙️ Editar</button>
-                                <button type="button" onclick="quickOpenFicha('${esc(u.id)}')" class="py-1.5 rounded-lg bg-sky-600/30 hover:bg-sky-600 text-sky-200 hover:text-white font-black text-[10px]">📄 Ficha</button>
+                            <div class="space-y-1.5 pt-2 border-t border-slate-700/60">
+                                <div class="grid grid-cols-3 gap-1.5">
+                                    <button type="button" onclick="quickOpenMaint('${esc(u.id)}')" class="py-1.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200 hover:text-white font-black text-[10px]">🔧 Mant.</button>
+                                    <button type="button" onclick="editUnit('${esc(u.id)}')" class="py-1.5 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-white font-bold text-[10px]">⚙️ Editar</button>
+                                    <button type="button" onclick="quickOpenFicha('${esc(u.id)}')" class="py-1.5 rounded-lg bg-sky-600/30 hover:bg-sky-600 text-sky-200 hover:text-white font-black text-[10px]">📄 Ficha</button>
+                                </div>
+                                ${toggleBtnHtml}
                             </div>
                         </div>
                     </div>
@@ -2130,6 +2151,112 @@
                 }
             }, 45000);
         })();
+    </script>
+    <!-- Modal Desactivar / Bloquear Unidad Vehicular (Flota -> Terreno y CENCO) -->
+    <div id="modal-fleet-block" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-card border border-red-500/50 rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <div>
+                    <h3 class="text-sm font-black text-red-400 uppercase flex items-center gap-2"><i class="fa-solid fa-ban"></i> Desactivar Unidad</h3>
+                    <p id="block-unit-title" class="text-xs text-slate-300 font-bold mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeFleetBlockModal()" class="text-slate-400 hover:text-white text-xl px-2">&times;</button>
+            </div>
+            <input type="hidden" id="block-unit-id" value="">
+            <div class="space-y-2 text-xs">
+                <p class="text-[11px] text-amber-200 bg-amber-950/60 border border-amber-500/40 rounded-lg p-2.5">
+                    Al desactivar esta unidad, <strong>ningún patrullero en terreno ni la Central CENCO</strong> podrá seleccionarla para iniciar o conformar turno hasta que <strong>tú mismo</strong> la vuelvas a habilitar.
+                </p>
+                <label class="block text-[11px] font-bold text-slate-300">Motivo rápido:</label>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="document.getElementById('block-unit-reason').value='Mantención de cambio de aceite'" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200">Cambio de aceite</button>
+                    <button type="button" onclick="document.getElementById('block-unit-reason').value='Mantención preventiva en taller'" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200">Mantención preventiva</button>
+                    <button type="button" onclick="document.getElementById('block-unit-reason').value='Falla mecánica / Revisión en taller'" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200">Falla mecánica</button>
+                    <button type="button" onclick="document.getElementById('block-unit-reason').value='Cambio de neumáticos / Frenos'" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200">Neumáticos / Frenos</button>
+                    <button type="button" onclick="document.getElementById('block-unit-reason').value='Siniestro / Choque en evaluación'" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200">Siniestro / Choque</button>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-300 mb-1">Motivo oficial (visible para todos) <span class="text-red-400">*</span></label>
+                    <textarea id="block-unit-reason" rows="2" placeholder="Ej: Cambio de aceite 10.000 km en taller oficial..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white outline-none focus:border-red-500"></textarea>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-700">
+                <button type="button" onclick="closeFleetBlockModal()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Cancelar</button>
+                <button type="button" id="btn-confirm-fleet-block" onclick="confirmFleetBlock()" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-black shadow">⛔ Desactivar Unidad</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openFleetBlockModal(unitId) {
+            const u = State.fleet.find(x => x.id === unitId);
+            if (!u) return;
+            document.getElementById('block-unit-id').value = u.id;
+            document.getElementById('block-unit-title').innerText = `${u.nombre} (${u.patente || 'Sin patente'})`;
+            document.getElementById('block-unit-reason').value = '';
+            document.getElementById('modal-fleet-block').classList.remove('hidden');
+        }
+
+        function closeFleetBlockModal() {
+            document.getElementById('modal-fleet-block').classList.add('hidden');
+        }
+
+        async function confirmFleetBlock() {
+            const id = document.getElementById('block-unit-id').value;
+            const motivo = document.getElementById('block-unit-reason').value.trim();
+            const u = State.fleet.find(x => x.id === id);
+            if (!u) return;
+            if (!motivo) {
+                showToast('Debe indicar el motivo de desactivación', 'bg-amber-600');
+                return;
+            }
+            const btn = document.getElementById('btn-confirm-fleet-block');
+            if (btn) { btn.disabled = true; btn.innerText = 'Desactivando...'; }
+            try {
+                const usuario = State.session?.nombre || 'Encargado Flota';
+                const res = await postAction('ADMIN_SET_FLEET_BLOCK', {
+                    id: u.id,
+                    nombre: u.nombre,
+                    bloquear: true,
+                    motivo: motivo,
+                    usuario: usuario
+                });
+                u.estado = res.estado || 'FUERA DE SERVICIO';
+                u.motivoBloqueo = res.motivoBloqueo || motivo;
+                u.bloqueadoPor = res.bloqueadoPor || usuario;
+                u.fechaBloqueo = res.fechaBloqueo || new Date().toLocaleString('es-CL');
+                closeFleetBlockModal();
+                renderFlota();
+                showToast(`⛔ ${u.nombre} desactivado para terreno y CENCO`, 'bg-red-700');
+            } catch (err) {
+                showToast(err.message || 'Error al desactivar unidad', 'bg-red-700');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = '⛔ Desactivar Unidad'; }
+            }
+        }
+
+        async function enableFleetUnit(unitId) {
+            const u = State.fleet.find(x => x.id === unitId);
+            if (!u) return;
+            const usuario = State.session?.nombre || 'Encargado Flota';
+            if (!confirm(`¿Volver a habilitar ${u.nombre} como OPERATIVO para inspectores y Central CENCO?`)) return;
+            try {
+                const res = await postAction('ADMIN_SET_FLEET_BLOCK', {
+                    id: u.id,
+                    nombre: u.nombre,
+                    bloquear: false,
+                    usuario: usuario
+                });
+                u.estado = res.estado || 'OPERATIVO';
+                u.motivoBloqueo = '';
+                u.bloqueadoPor = '';
+                u.fechaBloqueo = '';
+                renderFlota();
+                showToast(`✅ ${u.nombre} habilitado nuevamente como OPERATIVO`, 'bg-emerald-600');
+            } catch (err) {
+                showToast(err.message || 'No autorizado para habilitar esta unidad', 'bg-red-700');
+            }
+        }
     </script>
 </body>
 </html>

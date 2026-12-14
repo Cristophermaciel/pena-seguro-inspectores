@@ -842,11 +842,11 @@ function apiGetMantenimientoBootstrap(forceRefresh) {
     });
   }
 
-  // 2. Flota (Config_Flota, hasta 14 cols)
+  // 2. Flota (Config_Flota, hasta 17 cols: incluye bloqueo/mantención)
   const shFlota = ss.getSheetByName(SHEETS.CONFIG_FLOTA);
   const fleet = [];
   if (shFlota && shFlota.getLastRow() > 1) {
-    const numCols = Math.min(14, Math.max(6, shFlota.getLastColumn()));
+    const numCols = Math.min(17, Math.max(6, shFlota.getLastColumn()));
     const fRows = shFlota.getRange(2, 1, shFlota.getLastRow() - 1, numCols).getValues();
     const fmtIsoDocDate = (v) => {
       if (!v) return "";
@@ -873,7 +873,10 @@ function apiGetMantenimientoBootstrap(forceRefresh) {
           docHomologacionVenc: r.length > 10 ? fmtIsoDocDate(r[10]) : "",
           docSoapVenc: r.length > 11 ? fmtIsoDocDate(r[11]) : "",
           docRevTecnicaVenc: r.length > 12 ? fmtIsoDocDate(r[12]) : "",
-          kmCambioUrea: (rawUrea !== "" && rawUrea !== null && !isNaN(Number(rawUrea))) ? Number(rawUrea) : ""
+          kmCambioUrea: (rawUrea !== "" && rawUrea !== null && !isNaN(Number(rawUrea))) ? Number(rawUrea) : "",
+          motivoBloqueo: r.length > 14 ? String(r[14] || "").trim() : "",
+          bloqueadoPor: r.length > 15 ? String(r[15] || "").trim() : "",
+          fechaBloqueo: r.length > 16 ? String(r[16] || "").trim() : ""
         });
       }
     });
@@ -1056,7 +1059,7 @@ function apiGetBootstrapData(forceRefresh) {
   }
 
   if (shFlota && shFlota.getLastRow() > 1) {
-    const numCols = Math.min(14, Math.max(6, shFlota.getLastColumn()));
+    const numCols = Math.min(17, Math.max(6, shFlota.getLastColumn()));
     const rows = shFlota.getRange(2, 1, shFlota.getLastRow() - 1, numCols).getValues();
     const fmtIsoDocDate = (v) => {
       if (!v) return "";
@@ -1094,7 +1097,10 @@ function apiGetBootstrapData(forceRefresh) {
           docHomologacionVenc: r.length > 10 ? fmtIsoDocDate(r[10]) : "",
           docSoapVenc: r.length > 11 ? fmtIsoDocDate(r[11]) : "",
           docRevTecnicaVenc: r.length > 12 ? fmtIsoDocDate(r[12]) : "",
-          kmCambioUrea: kmCambioUrea
+          kmCambioUrea: kmCambioUrea,
+          motivoBloqueo: r.length > 14 ? String(r[14] || "").trim() : "",
+          bloqueadoPor: r.length > 15 ? String(r[15] || "").trim() : "",
+          fechaBloqueo: r.length > 16 ? String(r[16] || "").trim() : ""
         });
       }
     });
@@ -2238,6 +2244,78 @@ function apiHandleAction(payload) {
       try { SpreadsheetApp.flush(); } catch (ignoreFlush) {}
       invalidateBootstrapCache();
       return { ok: true, action: action, id: id, kmActual: kmActualVal };
+    }
+
+    if (action === "ADMIN_SET_FLEET_BLOCK") {
+      const sheetFlota = ss.getSheetByName(SHEETS.CONFIG_FLOTA);
+      const id = String(payload.id || "").trim();
+      const nombre = String(payload.nombre || "").trim();
+      const bloquear = Boolean(payload.bloquear);
+      const motivo = String(payload.motivo || "").trim();
+      const usuario = String(payload.usuario || "Encargado Flota").trim();
+      const normUser = (u) => String(u || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+
+      if (!sheetFlota || sheetFlota.getLastRow() <= 1) {
+        return { ok: false, error: "Hoja Config_Flota sin unidades" };
+      }
+      if (bloquear && !motivo) {
+        return { ok: false, error: "Debe indicar el motivo de desactivación" };
+      }
+      // Asegurar encabezados cols 15-17
+      try {
+        if (!String(sheetFlota.getRange(1, 15).getValue() || "").trim()) {
+          sheetFlota.getRange(1, 15, 1, 3).setValues([["Motivo Bloqueo", "Bloqueado Por", "Fecha Bloqueo"]]);
+        }
+      } catch (ignoreH) {}
+
+      const lastRow = sheetFlota.getLastRow();
+      const scanCols = Math.max(17, sheetFlota.getLastColumn());
+      const rows = sheetFlota.getRange(2, 1, lastRow - 1, Math.min(17, scanCols)).getValues();
+      let foundRow = -1;
+      let existingRow = null;
+      for (let i = 0; i < rows.length; i++) {
+        if ((id && String(rows[i][0] || "").trim() === id) || (nombre && String(rows[i][1] || "").trim().toUpperCase() === nombre.toUpperCase())) {
+          foundRow = i + 2;
+          existingRow = rows[i];
+          break;
+        }
+      }
+      if (foundRow < 0) {
+        return { ok: false, error: "Unidad vehicular no encontrada en Config_Flota" };
+      }
+
+      const prevBloqueadoPor = existingRow.length > 15 ? String(existingRow[15] || "").trim() : "";
+      if (!bloquear && prevBloqueadoPor && normUser(usuario) !== normUser(prevBloqueadoPor)) {
+        return {
+          ok: false,
+          error: "Solo " + prevBloqueadoPor + " (quien deshabilitó esta unidad) puede volver a habilitarla."
+        };
+      }
+
+      const nuevoEstado = bloquear ? "FUERA DE SERVICIO" : "OPERATIVO";
+      const nuevoMotivo = bloquear ? motivo : "";
+      const nuevoBloqueadoPor = bloquear ? usuario : "";
+      const nuevaFechaBloqueo = bloquear ? nowFormatted : "";
+
+      sheetFlota.getRange(foundRow, 5).setValue(nuevoEstado);
+      sheetFlota.getRange(foundRow, 15, 1, 3).setValues([[nuevoMotivo, nuevoBloqueadoPor, nuevaFechaBloqueo]]);
+      try { SpreadsheetApp.flush(); } catch (ignoreF) {}
+      invalidateBootstrapCache();
+      try {
+        const c = CacheService.getScriptCache();
+        c.remove("MAINT_BOOT_V2_META");
+      } catch (ignoreC) {}
+
+      return {
+        ok: true,
+        action: action,
+        id: String(existingRow[0] || id).trim(),
+        nombre: String(existingRow[1] || nombre).trim(),
+        estado: nuevoEstado,
+        motivoBloqueo: nuevoMotivo,
+        bloqueadoPor: nuevoBloqueadoPor,
+        fechaBloqueo: nuevaFechaBloqueo
+      };
     }
 
     if (action === "ADMIN_LOG_MAINTENANCE") {

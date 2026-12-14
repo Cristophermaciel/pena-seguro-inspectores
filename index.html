@@ -1025,6 +1025,7 @@
                                 <option value="" disabled selected>Seleccione unidad...</option>
                             </select>
                             <p id="setup-vehicle-km-hint" class="hidden text-[11px] text-slate-500 mt-1 font-medium"></p>
+                            <div id="setup-blocked-fleet-alert" class="hidden mt-2 rounded-xl border border-red-300 bg-red-50 p-2.5 text-[11px] text-red-900 space-y-1"></div>
                         </div>
 
                         <!-- Cuadrante Dropdown -->
@@ -7641,13 +7642,21 @@
             const select = document.getElementById('movil');
             if (!select) return;
             const currentVal = select.value;
-            const fleet = getFleetDB().filter(f => f.estado === 'OPERATIVO');
+            const allFleet = getFleetDB();
+            const fleet = allFleet.filter(f => String(f.estado || 'OPERATIVO').toUpperCase() === 'OPERATIVO');
+            const blocked = allFleet.filter(f => String(f.estado || 'OPERATIVO').toUpperCase() !== 'OPERATIVO');
 
             const groups = { 'Móvil': [], 'Camioneta': [], 'Motocicleta': [] };
             fleet.forEach(unit => {
                 const key = groups[unit.tipo] ? unit.tipo : 'Móvil';
                 groups[key].push(unit);
             });
+
+            const blockedGroupHtml = blocked.length > 0
+                ? `<optgroup label="⛔ Unidades Deshabilitadas (No Seleccionables)">
+                    ${blocked.map(u => `<option value="${u.nombre}" disabled>⛔ ${u.nombre} — NO OPERATIVO (${u.motivoBloqueo || u.estado || 'Mantención'})</option>`).join('')}
+                   </optgroup>`
+                : '';
 
             select.innerHTML = `<option value="" disabled selected>Seleccione vehículo...</option>` +
                 Object.entries(groups).map(([label, items]) => `
@@ -7662,9 +7671,21 @@
                             return `<option value="${u.nombre}">${u.nombre}${tag}</option>`;
                         }).join('')}
                     </optgroup>
-                `).join('');
+                `).join('') + blockedGroupHtml;
 
-            if (currentVal) select.value = currentVal;
+            if (currentVal && fleet.some(f => f.nombre === currentVal)) select.value = currentVal;
+
+            const blockedBox = document.getElementById('setup-blocked-fleet-alert');
+            if (blockedBox) {
+                if (blocked.length === 0) {
+                    blockedBox.classList.add('hidden');
+                    blockedBox.innerHTML = '';
+                } else {
+                    blockedBox.classList.remove('hidden');
+                    blockedBox.innerHTML = `<div class="font-extrabold text-red-700 uppercase text-[10px]"><i class="fa-solid fa-ban mr-1"></i>Unidades Deshabilitadas por Mantención (${blocked.length}):</div>` +
+                        blocked.map(u => `<div class="text-[11px] leading-snug">• <strong>${u.nombre}</strong>: ${u.motivoBloqueo || u.estado || 'Fuera de servicio'} <span class="text-red-700/80">(Deshabilitado por: ${u.bloqueadoPor || 'Encargado Flota'})</span></div>`).join('');
+                }
+            }
         }
 
         // --- Clock Utility ---
@@ -11531,6 +11552,10 @@
             const selectedMovil = document.getElementById('movil').value;
             const enteredKm = Number(document.getElementById('km-inicial').value || 0);
             const selectedUnit = getFleetDB().find(f => f.nombre === selectedMovil);
+            if (selectedUnit && String(selectedUnit.estado || 'OPERATIVO').toUpperCase() !== 'OPERATIVO') {
+                showToast(`⛔ ${selectedUnit.nombre} está DESHABILITADO (${selectedUnit.motivoBloqueo || selectedUnit.estado}) por ${selectedUnit.bloqueadoPor || 'Encargado de Flota'}.`, 'bg-red-700');
+                return;
+            }
             const lastRecordedKm = Number(selectedUnit?.kmActual || 0);
 
             if (isNaN(enteredKm) || enteredKm <= 0 || enteredKm > 999999) {
@@ -18414,14 +18439,16 @@
                     ${fleet.map(u => {
                         const sh = activeMap.get(normFleetKey(u.nombre));
                         const isMoto = isMotorcycleUnit(u);
+                        const isBlocked = String(u.estado || 'OPERATIVO').toUpperCase() !== 'OPERATIVO';
                         return `
-                            <div class="cad-surface border ${sh ? 'border-emerald-500/50' : 'cad-border'} rounded-lg p-3.5 flex flex-col items-center text-center gap-1.5">
-                                <div class="w-12 h-12 rounded-full ${sh ? 'bg-emerald-500/15 text-emerald-400' : 'bg-blue-500/15 text-blue-400'} flex items-center justify-center text-lg">
-                                    <i class="fa-solid ${isMoto ? 'fa-motorcycle' : 'fa-car-side'}"></i>
+                            <div class="cad-surface border ${isBlocked ? 'border-red-500/70 bg-red-950/20' : (sh ? 'border-emerald-500/50' : 'cad-border')} rounded-lg p-3.5 flex flex-col items-center text-center gap-1.5">
+                                <div class="w-12 h-12 rounded-full ${isBlocked ? 'bg-red-500/20 text-red-400' : (sh ? 'bg-emerald-500/15 text-emerald-400' : 'bg-blue-500/15 text-blue-400')} flex items-center justify-center text-lg">
+                                    <i class="fa-solid ${isBlocked ? 'fa-ban' : (isMoto ? 'fa-motorcycle' : 'fa-car-side')}"></i>
                                 </div>
                                 <div class="text-xs font-bold cad-text">${u.nombre}</div>
                                 <div class="text-[10px] font-mono cad-muted">${u.patente || '-'} • ${u.cuadranteBase}</div>
-                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold ${sh ? 'bg-emerald-500/20 text-emerald-400' : 'cad-elevated cad-muted'}">${sh ? 'EN TURNO: ' + sh.cuadrante : u.estado}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold ${isBlocked ? 'bg-red-600 text-white' : (sh ? 'bg-emerald-500/20 text-emerald-400' : 'cad-elevated cad-muted')}">${isBlocked ? '⛔ ' + u.estado : (sh ? 'EN TURNO: ' + sh.cuadrante : u.estado)}</span>
+                                ${isBlocked ? `<div class="w-full mt-1 p-1.5 rounded bg-red-950/80 border border-red-500/50 text-[9px] text-red-200 text-left"><strong>Motivo:</strong> ${u.motivoBloqueo || 'En mantención'}<br><span class="opacity-80">Por: ${u.bloqueadoPor || 'Encargado Flota'}</span></div>` : ''}
                             </div>
                         `;
                     }).join('')}
@@ -18434,12 +18461,13 @@
                     <tbody class="divide-y divide-slate-800/70">
                         ${fleet.map(u => {
                             const sh = activeMap.get(normFleetKey(u.nombre));
-                            return `<tr>
+                            const isBlocked = String(u.estado || 'OPERATIVO').toUpperCase() !== 'OPERATIVO';
+                            return `<tr class="${isBlocked ? 'bg-red-950/20' : ''}">
                                 <td class="py-2.5 px-3 font-bold cad-text">${u.nombre}</td>
                                 <td class="py-2.5 px-3 cad-muted">${u.tipo}</td>
                                 <td class="py-2.5 px-3 font-mono cad-text">${u.patente || '-'}</td>
                                 <td class="py-2.5 px-3 cad-text">${sh ? sh.cuadrante : u.cuadranteBase}</td>
-                                <td class="py-2.5 px-3">${sh ? `<span class="text-emerald-400 font-bold">EN TURNO — ${sh.rut}</span>` : `<span class="cad-muted">${u.estado}</span>`}</td>
+                                <td class="py-2.5 px-3">${isBlocked ? `<span class="text-red-400 font-bold">⛔ ${u.estado}</span> — <span class="text-red-200 text-[11px]">${u.motivoBloqueo || 'En mantención'} (${u.bloqueadoPor || 'Encargado Flota'})</span>` : (sh ? `<span class="text-emerald-400 font-bold">EN TURNO — ${sh.rut}</span>` : `<span class="cad-muted">${u.estado}</span>`)}</td>
                             </tr>`;
                         }).join('')}
                     </tbody>
@@ -22663,8 +22691,40 @@
             const fleet = getFleetDB();
             const unitOptions = fleet.filter(u => kind === 'motoristas' ? isMotorcycleUnit(u) : !isMotorcycleUnit(u));
             const selectedMov = data?.movil || '';
-            const movList = unitOptions.map(u => u.nombre);
-            if (selectedMov && !movList.includes(selectedMov)) movList.unshift(selectedMov);
+            const optionTags = unitOptions.map(u => {
+                const isBlocked = String(u.estado || 'OPERATIVO').toUpperCase() !== 'OPERATIVO';
+                const safeVal = u.nombre.replace(/"/g, '&quot;');
+                if (isBlocked && u.nombre !== selectedMov) {
+                    return `<option value="${safeVal}" disabled>⛔ ${u.nombre} — NO OPERATIVO (${u.motivoBloqueo || u.estado || 'Mantención'})</option>`;
+                }
+                return `<option value="${safeVal}" ${u.nombre === selectedMov ? 'selected' : ''}>${u.nombre}${isBlocked ? ' (⛔ NO OPERATIVO)' : ''}</option>`;
+            });
+            if (selectedMov && !unitOptions.some(u => u.nombre === selectedMov)) {
+                optionTags.unshift(`<option value="${selectedMov.replace(/"/g, '&quot;')}" selected>${selectedMov}</option>`);
+            }
+
+            // Mostrar aviso visible en el modal de conformación si hay unidades deshabilitadas
+            const modalEl = document.getElementById('cenco-conformacion-modal');
+            const blockedAll = fleet.filter(u => String(u.estado || 'OPERATIVO').toUpperCase() !== 'OPERATIVO');
+            if (modalEl) {
+                let banner = document.getElementById('conf-blocked-fleet-banner');
+                if (!banner && wrap.parentElement) {
+                    banner = document.createElement('div');
+                    banner.id = 'conf-blocked-fleet-banner';
+                    banner.className = 'hidden mb-2 rounded-xl border border-red-500/60 bg-red-950/85 p-2.5 text-[11px] text-red-100 space-y-1';
+                    wrap.parentElement.insertBefore(banner, wrap);
+                }
+                if (banner) {
+                    if (blockedAll.length === 0) {
+                        banner.classList.add('hidden');
+                        banner.innerHTML = '';
+                    } else {
+                        banner.classList.remove('hidden');
+                        banner.innerHTML = `<div class="font-black text-red-300 uppercase text-[10px]"><i class="fa-solid fa-ban mr-1"></i>Unidades Deshabilitadas por Flota (${blockedAll.length}) — No seleccionables:</div>` +
+                            blockedAll.map(u => `<div>• <strong>${u.nombre}</strong>: ${u.motivoBloqueo || u.estado || 'Fuera de servicio'} <span class="text-red-300/80">(Por: ${u.bloqueadoPor || 'Encargado Flota'})</span></div>`).join('');
+                    }
+                }
+            }
 
             const quads = ['252A', '252B', '252C', '253A', '253B', 'SRA', 'SRB', 'SRA1', 'VOLANTE / TODA LA COMUNA'];
             const isAuto = data?.origen === 'AUTO_CHECKLIST';
@@ -22678,7 +22738,7 @@
                     <label class="block text-[9px] text-slate-400">${kind === 'motoristas' ? 'Moto' : 'Móvil'} ${isAuto ? '<span class="text-emerald-400 font-black">✓Auto</span>' : ''}</label>
                     <select class="conf-u-movil w-full px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-white text-[11px] font-bold">
                         <option value="">-- Elegir --</option>
-                        ${movList.map(m => `<option value="${m.replace(/"/g, '&quot;')}" ${m === selectedMov ? 'selected' : ''}>${m}</option>`).join('')}
+                        ${optionTags.join('')}
                     </select>
                 </div>
                 <div>
