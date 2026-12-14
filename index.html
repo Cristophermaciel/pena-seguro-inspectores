@@ -3684,6 +3684,20 @@
                     <!-- MÓDULO 2: PROCEDIMIENTOS (TABLA MAESTRA 10 COLUMNAS + BITÁCORA)  -->
                     <!-- ================================================================ -->
                     <div id="cad-mod-procedimientos" class="cad-module hidden flex-1 p-5 space-y-4">
+                        <!-- Sub-pestañas (Viñetas): Procedimientos Activos vs Respaldo Histórico Governa -->
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b cad-border pb-3">
+                            <div class="inline-flex rounded-lg overflow-hidden border cad-border cad-elevated p-0.5">
+                                <button type="button" id="proc-subtab-activos" onclick="switchProcedimientosSubtab('activos')" class="px-4 py-1.5 rounded-md text-xs font-bold bg-blue-600 text-white shadow transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-clipboard-list"></i> Procedimientos Activos (CENCO)
+                                </button>
+                                <button type="button" id="proc-subtab-historico" onclick="switchProcedimientosSubtab('historico')" class="px-4 py-1.5 rounded-md text-xs font-bold cad-muted hover:cad-text transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-database text-amber-400"></i> Respaldo Histórico Governa
+                                    <span id="proc-hist-badge" class="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-black">72.767</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="proc-pane-activos" class="space-y-4">
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                             <div>
                                 <h2 class="text-lg font-bold cad-text">Procedimientos y Bitácora Unificada</h2>
@@ -3755,6 +3769,107 @@
                                 <span id="cenco-bitacora-count-label">0 procedimientos</span>
                                 <div id="cenco-bitacora-pagination" class="flex flex-wrap items-center gap-1"></div>
                                 <span class="text-[11px] opacity-80">Sincronizado con CENCO_Bitacora_CAD</span>
+                            </div>
+                        </div>
+                        </div><!-- fin proc-pane-activos -->
+
+                        <!-- SUB-PESTAÑA 2: RESPALDO HISTÓRICO GOVERNA (72.767+ PROCEDIMIENTOS + IMÁGENES) -->
+                        <div id="proc-pane-historico" class="hidden space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h2 class="text-lg font-bold cad-text flex items-center gap-2">
+                                        <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> Respaldo Histórico de Procedimientos (Governa)
+                                    </h2>
+                                    <p class="text-xs cad-muted">Archivo histórico completo con bitácoras, móviles asignados y respaldo fotográfico local.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 text-xs">
+                                    <span id="hist-conn-pill" class="px-3 py-1.5 rounded-lg border cad-border cad-elevated font-bold flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full bg-slate-400"></span> Conectando al servidor local...
+                                    </span>
+                                    <input type="text" id="hist-api-url" value="http://127.0.0.1:8765" class="cad-input w-48 font-mono text-[11px]" title="URL del servidor local de respaldo histórico">
+                                    <button type="button" onclick="saveHistoricoApiUrlAndReload()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">
+                                        <i class="fa-solid fa-plug mr-1"></i> Conectar
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Filtros de búsqueda instantánea SQLite -->
+                            <div class="cad-surface border cad-border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+                                <input type="text" id="hist-q" onkeydown="if(event.key==='Enter') loadHistoricoProcedimientos(1)" placeholder="Buscar folio, dirección, relato, RUT, móvil..." class="cad-input lg:col-span-2">
+                                <select id="hist-estado" onchange="loadHistoricoProcedimientos(1)" class="cad-input">
+                                    <option value="ALL">Estado: Todos</option>
+                                </select>
+                                <select id="hist-categoria" onchange="loadHistoricoProcedimientos(1)" class="cad-input">
+                                    <option value="ALL">Categoría: Todas</option>
+                                </select>
+                                <input type="date" id="hist-desde" onchange="loadHistoricoProcedimientos(1)" class="cad-input" title="Desde fecha">
+                                <input type="date" id="hist-hasta" onchange="loadHistoricoProcedimientos(1)" class="cad-input" title="Hasta fecha">
+                                <div class="lg:col-span-6 flex flex-wrap items-center justify-between gap-2 pt-1 border-t cad-border">
+                                    <label class="inline-flex items-center gap-1.5 text-xs cad-text cursor-pointer">
+                                        <input type="checkbox" id="hist-con-fotos" onchange="loadHistoricoProcedimientos(1)" class="accent-amber-500">
+                                        Solo procedimientos con fotografías adjuntas
+                                    </label>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="resetHistoricoFilters()" class="px-3 py-1.5 rounded-md cad-elevated border cad-border text-xs font-bold cad-muted hover:cad-text">Limpiar</button>
+                                        <button type="button" onclick="loadHistoricoProcedimientos(1)" class="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">
+                                            <i class="fa-solid fa-magnifying-glass mr-1"></i> Buscar
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tabla de Respaldo Histórico -->
+                            <div class="cad-surface border cad-border rounded-xl overflow-hidden">
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left border-collapse text-xs">
+                                        <thead>
+                                            <tr class="cad-elevated border-b cad-border cad-muted uppercase text-[11px]">
+                                                <th class="py-2.5 px-3">Folio</th>
+                                                <th class="py-2.5 px-3">Fecha / Hora</th>
+                                                <th class="py-2.5 px-3">Estado</th>
+                                                <th class="py-2.5 px-3">Categoría / Tipo</th>
+                                                <th class="py-2.5 px-3">Dirección</th>
+                                                <th class="py-2.5 px-3">Móvil</th>
+                                                <th class="py-2.5 px-3">Operador</th>
+                                                <th class="py-2.5 px-3 text-center">Bitácora / Fotos</th>
+                                                <th class="py-2.5 px-3 text-right">Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="hist-tbody" class="divide-y divide-slate-800/70"></tbody>
+                                    </table>
+                                </div>
+                                <div class="px-4 py-3 cad-elevated border-t cad-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs cad-muted">
+                                    <div class="flex items-center gap-2">
+                                        <span>Mostrar</span>
+                                        <select id="hist-limit" onchange="loadHistoricoProcedimientos(1)" class="cad-input py-1 px-2 text-xs">
+                                            <option value="50" selected>50</option>
+                                            <option value="100">100</option>
+                                            <option value="200">200</option>
+                                        </select>
+                                        <span id="hist-count-label">0 procedimientos históricos</span>
+                                    </div>
+                                    <div id="hist-pagination" class="flex flex-wrap items-center gap-1"></div>
+                                    <span class="text-[11px] opacity-80">Base SQLite Local • Respaldo Governa</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- MODAL DETALLE PROCEDIMIENTO HISTÓRICO + BITÁCORA + FOTOS -->
+                        <div id="cenco-historico-detail-modal" class="hidden fixed inset-0 z-[950] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+                            <div class="cad-surface border cad-border rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+                                <div class="px-5 py-3.5 cad-elevated border-b cad-border flex items-center justify-between gap-2">
+                                    <div>
+                                        <h3 id="hist-det-title" class="text-sm sm:text-base font-black cad-text">Detalle Procedimiento Histórico</h3>
+                                        <p id="hist-det-sub" class="text-[11px] cad-muted"></p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="exportHistoricoDetailPDF()" class="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow">
+                                            <i class="fa-solid fa-file-pdf mr-1"></i> Exportar Ficha PDF
+                                        </button>
+                                        <button type="button" onclick="document.getElementById('cenco-historico-detail-modal').classList.add('hidden')" class="text-slate-400 hover:text-white text-xl px-2">&times;</button>
+                                    </div>
+                                </div>
+                                <div id="hist-det-body" class="flex-1 overflow-y-auto p-5 space-y-4 text-xs"></div>
                             </div>
                         </div>
                     </div>
@@ -27438,6 +27553,326 @@
 
             const safeFolio = folioStr.replace(/[^a-zA-Z0-9_-]/g, '_');
             doc.save(`Oficio_Tribunal_N_${safeFolio}.pdf`);
+        }
+    </script>
+    <!-- ====================================================================== -->
+    <!-- MÓDULO RESPALDO HISTÓRICO DE PROCEDIMIENTOS GOVERNA (72.767+ SQLITE)   -->
+    <!-- ====================================================================== -->
+    <script>
+        window._histProcState = {
+            subtab: 'activos',
+            page: 1,
+            statsLoaded: false,
+            currentDetail: null
+        };
+
+        function getHistoricoApiUrl() {
+            const saved = localStorage.getItem('pena_seguro_historico_api_url');
+            return (saved || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+        }
+
+        function saveHistoricoApiUrlAndReload() {
+            const inp = document.getElementById('hist-api-url');
+            const val = String(inp?.value || 'http://127.0.0.1:8765').trim().replace(/\/+$/, '');
+            localStorage.setItem('pena_seguro_historico_api_url', val);
+            window._histProcState.statsLoaded = false;
+            loadHistoricoStats().then(() => loadHistoricoProcedimientos(1));
+        }
+
+        function switchProcedimientosSubtab(tab) {
+            window._histProcState.subtab = tab === 'historico' ? 'historico' : 'activos';
+            const isHist = window._histProcState.subtab === 'historico';
+            document.getElementById('proc-pane-activos')?.classList.toggle('hidden', isHist);
+            document.getElementById('proc-pane-historico')?.classList.toggle('hidden', !isHist);
+            const btnA = document.getElementById('proc-subtab-activos');
+            const btnH = document.getElementById('proc-subtab-historico');
+            if (btnA) btnA.className = !isHist
+                ? 'px-4 py-1.5 rounded-md text-xs font-bold bg-blue-600 text-white shadow transition flex items-center gap-1.5'
+                : 'px-4 py-1.5 rounded-md text-xs font-bold cad-muted hover:cad-text transition flex items-center gap-1.5';
+            if (btnH) btnH.className = isHist
+                ? 'px-4 py-1.5 rounded-md text-xs font-bold bg-blue-600 text-white shadow transition flex items-center gap-1.5'
+                : 'px-4 py-1.5 rounded-md text-xs font-bold cad-muted hover:cad-text transition flex items-center gap-1.5';
+            if (isHist) {
+                const inp = document.getElementById('hist-api-url');
+                if (inp) inp.value = getHistoricoApiUrl();
+                loadHistoricoStats().then(() => loadHistoricoProcedimientos(window._histProcState.page || 1));
+            }
+        }
+
+        async function loadHistoricoStats() {
+            const pill = document.getElementById('hist-conn-pill');
+            const badge = document.getElementById('proc-hist-badge');
+            const api = getHistoricoApiUrl();
+            try {
+                const res = await fetch(`${api}/api/stats`, { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                if (!data.ok) throw new Error(data.error || 'Error');
+                window._histProcState.statsLoaded = true;
+                if (badge) badge.innerText = Number(data.total_procedimientos || 0).toLocaleString('es-CL');
+                if (pill) {
+                    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Conectado • <strong>${Number(data.total_procedimientos || 0).toLocaleString('es-CL')}</strong> proc. • <strong>${Number(data.archivos_descargados || 0).toLocaleString('es-CL')}/${Number(data.total_archivos || 0).toLocaleString('es-CL')}</strong> fotos`;
+                }
+                const selEst = document.getElementById('hist-estado');
+                if (selEst && selEst.options.length <= 1 && Array.isArray(data.estados)) {
+                    selEst.innerHTML = '<option value="ALL">Estado: Todos</option>' + data.estados.map(e => `<option value="${fiscEsc(e)}">${fiscEsc(e)}</option>`).join('');
+                }
+                const selCat = document.getElementById('hist-categoria');
+                if (selCat && selCat.options.length <= 1 && Array.isArray(data.categorias)) {
+                    selCat.innerHTML = '<option value="ALL">Categoría: Todas</option>' + data.categorias.map(c => `<option value="${fiscEsc(c)}">${fiscEsc(c)}</option>`).join('');
+                }
+                return true;
+            } catch (err) {
+                if (pill) {
+                    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Servidor local desconectado — Ejecuta <code class="px-1 bg-slate-800 rounded">INICIAR_RESPALDO_HISTORICO.bat</code>`;
+                }
+                return false;
+            }
+        }
+
+        function resetHistoricoFilters() {
+            ['hist-q', 'hist-desde', 'hist-hasta'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+            ['hist-estado', 'hist-categoria'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'ALL'; });
+            const cf = document.getElementById('hist-con-fotos');
+            if (cf) cf.checked = false;
+            loadHistoricoProcedimientos(1);
+        }
+
+        async function loadHistoricoProcedimientos(page = 1) {
+            const tbody = document.getElementById('hist-tbody');
+            const lbl = document.getElementById('hist-count-label');
+            const pagEl = document.getElementById('hist-pagination');
+            if (!tbody) return;
+            window._histProcState.page = Math.max(1, Number(page) || 1);
+            tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center cad-muted"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Buscando en el archivo histórico...</td></tr>';
+
+            const params = new URLSearchParams({
+                q: String(document.getElementById('hist-q')?.value || '').trim(),
+                estado: document.getElementById('hist-estado')?.value || 'ALL',
+                categoria: document.getElementById('hist-categoria')?.value || 'ALL',
+                desde: document.getElementById('hist-desde')?.value || '',
+                hasta: document.getElementById('hist-hasta')?.value || '',
+                con_fotos: document.getElementById('hist-con-fotos')?.checked ? '1' : '0',
+                page: String(window._histProcState.page),
+                limit: String(document.getElementById('hist-limit')?.value || 50)
+            });
+
+            try {
+                const res = await fetch(`${getHistoricoApiUrl()}/api/procedimientos?${params.toString()}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                if (!data.ok) throw new Error(data.error || 'Error');
+
+                const total = Number(data.total || 0);
+                const limit = Number(data.limit || 50);
+                const curPage = Number(data.page || 1);
+                const totalPages = Math.max(1, Math.ceil(total / limit));
+                const items = Array.isArray(data.items) ? data.items : [];
+                const startIdx = total === 0 ? 0 : (curPage - 1) * limit + 1;
+                const endIdx = Math.min(curPage * limit, total);
+
+                if (lbl) {
+                    lbl.innerText = total === 0
+                        ? '0 procedimientos encontrados'
+                        : `Mostrando ${startIdx.toLocaleString('es-CL')}–${endIdx.toLocaleString('es-CL')} de ${total.toLocaleString('es-CL')} procedimientos (Página ${curPage} de ${totalPages.toLocaleString('es-CL')})`;
+                }
+                if (pagEl) {
+                    if (totalPages <= 1) {
+                        pagEl.innerHTML = '';
+                    } else {
+                        const btns = [];
+                        btns.push(`<button type="button" onclick="loadHistoricoProcedimientos(1)" ${curPage <= 1 ? 'disabled' : ''} class="px-2 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${curPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">««</button>`);
+                        btns.push(`<button type="button" onclick="loadHistoricoProcedimientos(${curPage - 1})" ${curPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${curPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">« Ant.</button>`);
+                        const pStart = Math.max(1, curPage - 2);
+                        const pEnd = Math.min(totalPages, curPage + 2);
+                        for (let p = pStart; p <= pEnd; p++) {
+                            const isCur = p === curPage;
+                            btns.push(`<button type="button" onclick="loadHistoricoProcedimientos(${p})" class="px-2.5 py-1 rounded border text-[11px] font-bold ${isCur ? 'bg-blue-600 border-blue-500 text-white shadow' : 'cad-surface cad-border cad-text hover:border-blue-400'}">${p}</button>`);
+                        }
+                        btns.push(`<button type="button" onclick="loadHistoricoProcedimientos(${curPage + 1})" ${curPage >= totalPages ? 'disabled' : ''} class="px-2.5 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${curPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">Sig. »</button>`);
+                        btns.push(`<button type="button" onclick="loadHistoricoProcedimientos(${totalPages})" ${curPage >= totalPages ? 'disabled' : ''} class="px-2 py-1 rounded border cad-border cad-surface text-[11px] font-bold ${curPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:border-blue-400 cad-text'}">»»</button>`);
+                        pagEl.innerHTML = btns.join('');
+                    }
+                }
+
+                if (items.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center cad-muted">No se encontraron procedimientos históricos con esos filtros.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = items.map(p => `
+                    <tr class="hover:bg-blue-500/5 transition cursor-pointer" onclick="openHistoricoDetail(${p.id})">
+                        <td class="py-2.5 px-3 font-mono font-bold text-blue-400 whitespace-nowrap">${fiscEsc(p.numero || ('#' + p.id))}</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <div class="cad-text font-semibold">${fiscEsc(fiscFormatDateCl(p.fecha_inicio))}</div>
+                            <div class="text-[10px] cad-muted">${fiscEsc(p.hora_inicio || '--:--')} hrs</div>
+                        </td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${String(p.estado || '').toLowerCase() === 'cerrado' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">${fiscEsc(p.estado || '-')}</span>
+                        </td>
+                        <td class="py-2.5 px-3 max-w-[200px] truncate" title="${fiscEsc((p.categoria_nombre || '') + ' / ' + (p.tipo_nombre || ''))}">
+                            <div class="font-semibold cad-text truncate">${fiscEsc(p.categoria_nombre || '-')}</div>
+                            <div class="text-[10px] cad-muted truncate">${fiscEsc(p.tipo_nombre || p.origen_nombre || '')}</div>
+                        </td>
+                        <td class="py-2.5 px-3 cad-text max-w-[210px] truncate" title="${fiscEsc(p.direccion || '')}">${fiscEsc(p.direccion || '-')}</td>
+                        <td class="py-2.5 px-3 text-emerald-300 font-semibold max-w-[140px] truncate" title="${fiscEsc(p.moviles || '')}">${fiscEsc(p.moviles || '-')}</td>
+                        <td class="py-2.5 px-3 cad-text max-w-[130px] truncate">${fiscEsc(p.responsable_nombre || '-')}</td>
+                        <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                            <span class="px-1.5 py-0.5 rounded bg-slate-700/70 text-slate-200 text-[10px] font-bold mr-1" title="Eventos en bitácora"><i class="fa-solid fa-list-ul mr-0.5"></i>${p.eventos_count || 0}</span>
+                            ${p.fotos_count > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold" title="Fotografías adjuntas"><i class="fa-solid fa-camera mr-0.5"></i>${p.fotos_count}</span>` : ''}
+                        </td>
+                        <td class="py-2.5 px-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                            <button type="button" onclick="openHistoricoDetail(${p.id})" class="px-2.5 py-1 rounded cad-elevated border cad-border text-[11px] font-bold text-blue-400 hover:border-blue-400">Ver Ficha</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-amber-300">
+                    <div class="font-bold mb-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i> No se pudo conectar al servidor local de Respaldo Histórico (${fiscEsc(getHistoricoApiUrl())})</div>
+                    <div class="text-[11px] cad-muted">Abre el archivo <strong>respaldo_governa_procedimientos\\INICIAR_RESPALDO_HISTORICO.bat</strong> en tu PC y vuelve a presionar <strong>Conectar</strong>.</div>
+                </td></tr>`;
+            }
+        }
+
+        async function openHistoricoDetail(procId) {
+            const modal = document.getElementById('cenco-historico-detail-modal');
+            const title = document.getElementById('hist-det-title');
+            const sub = document.getElementById('hist-det-sub');
+            const body = document.getElementById('hist-det-body');
+            if (!modal || !body) return;
+            modal.classList.remove('hidden');
+            body.innerHTML = '<div class="py-10 text-center cad-muted"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Cargando ficha histórica y fotografías...</div>';
+
+            try {
+                const api = getHistoricoApiUrl();
+                const res = await fetch(`${api}/api/procedimientos/${procId}`, { cache: 'no-store' });
+                const data = await res.json();
+                if (!data.ok) throw new Error(data.error || 'No encontrado');
+                window._histProcState.currentDetail = data;
+                const p = data.procedimiento;
+                const eventos = data.eventos || [];
+                const archivos = data.archivos || [];
+                const vehs = data.vehiculos || [];
+
+                if (title) title.innerText = `Procedimiento Histórico ${p.numero || ('#' + p.id)} — ${p.estado || '-'}`;
+                if (sub) sub.innerText = `${fiscFormatDateCl(p.fecha_inicio)} ${p.hora_inicio || ''} hrs • ${p.categoria_nombre || '-'} ${p.tipo_nombre ? ' / ' + p.tipo_nombre : ''}`;
+
+                const imgsHtml = archivos.length > 0
+                    ? `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">${archivos.map(a => {
+                        const imgUrl = `${api}/api/imagen/${encodeURIComponent(a.file_id)}`;
+                        return `
+                            <div class="rounded-lg overflow-hidden border cad-border bg-slate-900 flex flex-col">
+                                <a href="${imgUrl}" target="_blank" rel="noopener" class="block">
+                                    <img src="${imgUrl}" alt="${fiscEsc(a.filename)}" class="w-full h-28 object-cover hover:opacity-85 transition" onerror="this.alt='Imagen en cola de descarga local';this.style.height='48px';">
+                                </a>
+                                <div class="px-2 py-1 text-[10px] cad-muted truncate flex items-center justify-between gap-1">
+                                    <span class="truncate">${fiscEsc(a.filename || a.file_id)}</span>
+                                    <a href="${imgUrl}" download="${fiscEsc(a.filename || 'foto.jpg')}" class="text-blue-400 hover:underline shrink-0"><i class="fa-solid fa-download"></i></a>
+                                </div>
+                            </div>`;
+                    }).join('')}</div>`
+                    : '<p class="cad-muted italic">Sin fotografías adjuntas en este procedimiento.</p>';
+
+                const evHtml = eventos.length > 0
+                    ? `<div class="space-y-2">${eventos.map(ev => `
+                        <div class="p-2.5 rounded-lg cad-elevated border cad-border">
+                            <div class="flex items-center justify-between text-[10px] cad-muted mb-1">
+                                <strong class="text-blue-300">${fiscEsc(ev.usuario_nombre || 'Operador')} ${ev.tipo ? '• ' + fiscEsc(ev.tipo) : ''}</strong>
+                                <span class="font-mono">${fiscEsc(String(ev.date_created || '').slice(0, 16).replace('T', ' '))}</span>
+                            </div>
+                            <div class="cad-text whitespace-pre-wrap">${fiscEsc(ev.descripcion || '-')}</div>
+                        </div>`).join('')}</div>`
+                    : '<p class="cad-muted italic">Sin eventos adicionales en la bitácora.</p>';
+
+                body.innerHTML = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-3 rounded-xl cad-elevated border cad-border">
+                        <div><span class="cad-muted block text-[10px] uppercase">Folio</span><strong class="font-mono text-blue-400">${fiscEsc(p.numero || ('#' + p.id))}</strong></div>
+                        <div><span class="cad-muted block text-[10px] uppercase">Inicio</span><strong>${fiscEsc(fiscFormatDateCl(p.fecha_inicio))} ${fiscEsc(p.hora_inicio || '')} hrs</strong></div>
+                        <div><span class="cad-muted block text-[10px] uppercase">Cierre</span><strong>${fiscEsc(fiscFormatDateCl(p.fecha_cierre))} ${fiscEsc(p.hora_cierre || '')}</strong></div>
+                        <div><span class="cad-muted block text-[10px] uppercase">Categoría / Tipo</span><strong>${fiscEsc(p.categoria_nombre || '-')} ${p.tipo_nombre ? '— ' + fiscEsc(p.tipo_nombre) : ''}</strong></div>
+                        <div><span class="cad-muted block text-[10px] uppercase">Operador Responsable</span><strong>${fiscEsc(p.responsable_nombre || '-')}</strong></div>
+                        <div><span class="cad-muted block text-[10px] uppercase">Móviles Asignados</span><strong class="text-emerald-300">${fiscEsc(vehs.join(', ') || p.moviles || '-')}</strong></div>
+                        <div class="sm:col-span-2"><span class="cad-muted block text-[10px] uppercase">Dirección</span><strong>${fiscEsc(p.direccion || '-')}</strong></div>
+                        <div><span class="cad-muted block text-[10px] uppercase">Persona / Contacto</span><strong>${fiscEsc(p.nombre_persona || '-')} ${p.rut_persona ? '(' + fiscEsc(p.rut_persona) + ')' : ''} ${p.telefono_persona || ''}</strong></div>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-black uppercase text-blue-400 mb-1.5">Descripción / Relato Original</h4>
+                        <div class="p-3 rounded-xl cad-elevated border cad-border cad-text whitespace-pre-wrap">${fiscEsc(p.descripcion || '-')}</div>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-black uppercase text-amber-400 mb-1.5">Fotografías y Evidencias (${archivos.length})</h4>
+                        ${imgsHtml}
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-black uppercase text-emerald-400 mb-1.5">Bitácora de Eventos (${eventos.length})</h4>
+                        ${evHtml}
+                    </div>
+                `;
+            } catch (err) {
+                body.innerHTML = `<div class="py-8 text-center text-red-400">Error cargando detalle: ${fiscEsc(err.message)}</div>`;
+            }
+        }
+
+        function exportHistoricoDetailPDF() {
+            const data = window._histProcState.currentDetail;
+            if (!data || !data.procedimiento || !window.jspdf || !window.jspdf.jsPDF) return;
+            const p = data.procedimiento;
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+            const marginX = 16;
+            const contentW = doc.internal.pageSize.getWidth() - marginX * 2;
+            let y = 16;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(12);
+            doc.text(`FICHA HISTÓRICA DE PROCEDIMIENTO — FOLIO ${p.numero || p.id}`, marginX, y);
+            y += 6;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.text(`Ilustre Municipalidad de Peñaflor • Respaldo Histórico Peña Seguro 1410`, marginX, y);
+            y += 4;
+            doc.line(marginX, y, marginX + contentW, y);
+            y += 6;
+
+            const rows = [
+                ['Folio', p.numero || String(p.id)],
+                ['Estado', p.estado || '-'],
+                ['Fecha / Hora Inicio', `${fiscFormatDateCl(p.fecha_inicio)} ${p.hora_inicio || ''} hrs`],
+                ['Fecha / Hora Cierre', `${fiscFormatDateCl(p.fecha_cierre)} ${p.hora_cierre || ''}`],
+                ['Categoría / Tipo', `${p.categoria_nombre || '-'} / ${p.tipo_nombre || '-'}`],
+                ['Dirección', p.direccion || '-'],
+                ['Móviles', (data.vehiculos || []).join(', ') || p.moviles || '-'],
+                ['Operador', p.responsable_nombre || '-'],
+                ['Denunciante', `${p.nombre_persona || '-'} ${p.rut_persona ? '(' + p.rut_persona + ')' : ''} ${p.telefono_persona || ''}`],
+                ['Descripción', p.descripcion || '-']
+            ];
+            if (typeof doc.autoTable === 'function') {
+                doc.autoTable({
+                    startY: y,
+                    margin: { left: marginX, right: marginX },
+                    theme: 'grid',
+                    styles: { fontSize: 8.5, cellPadding: 2.5, overflow: 'linebreak' },
+                    columnStyles: { 0: { cellWidth: 42, fontStyle: 'bold', fillColor: [248, 250, 252] }, 1: { cellWidth: contentW - 42 } },
+                    body: rows
+                });
+                y = doc.lastAutoTable.finalY + 6;
+            }
+            const evs = data.eventos || [];
+            if (evs.length > 0 && typeof doc.autoTable === 'function') {
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(9.5);
+                doc.text(`Bitácora de Eventos (${evs.length})`, marginX, y);
+                y += 3;
+                doc.autoTable({
+                    startY: y,
+                    margin: { left: marginX, right: marginX },
+                    theme: 'grid',
+                    styles: { fontSize: 8, cellPadding: 2, overflow: 'linebreak' },
+                    head: [['Fecha', 'Usuario', 'Detalle']],
+                    body: evs.map(e => [String(e.date_created || '').slice(0, 16).replace('T', ' '), e.usuario_nombre || '-', e.descripcion || '-'])
+                });
+            }
+            const safe = String(p.numero || p.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+            doc.save(`Procedimiento_Historico_${safe}.pdf`);
         }
     </script>
 </body>

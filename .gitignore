@@ -21,3 +21,7 @@ cctv-go2rtc-local/go2rtc.yaml
 
 # Respaldo local de migración Governa (ya subido a Google Drive y Google Sheets)
 migracion_governa/
+
+# Base de datos SQLite e imágenes locales del Respaldo Histórico Governa (72.767+ procedimientos)
+respaldo_governa_procedimientos/procedimientos_governa.db*
+respaldo_governa_procedimientos/imagenes/
