@@ -2736,13 +2736,37 @@ function apiHandleAction(payload) {
         const tData = sheetTurnos.getRange(2, 1, lastRowT - 1, 14).getValues();
         const targetTid = String(payload.turnoId || "").trim();
         const targetMovil = String(payload.movil || "").trim().toUpperCase();
-        for (let i = tData.length - 1; i >= 0; i--) {
-          const rowTid = String(tData[i][0] || "").trim();
-          const rowMovil = String(tData[i][4] || "").trim().toUpperCase();
-          const rowEstado = String(tData[i][13] || "").trim().toUpperCase();
-          const matchById = targetTid && rowTid === targetTid;
-          const matchOpenMovil = targetMovil && rowMovil === targetMovil && rowEstado === "ACTIVO";
-          if (matchById || matchOpenMovil) {
+        const targetRut = String(payload.rut || "").trim().toUpperCase();
+        const targetRango = String(payload.rangoHorario || "").trim().toUpperCase();
+        let closedExact = false;
+
+        // 1) Siempre cerrar primero por turnoId exacto para NUNCA cerrar el turno entrante de otro inspector en el mismo móvil
+        if (targetTid) {
+          for (let i = tData.length - 1; i >= 0; i--) {
+            const rowTid = String(tData[i][0] || "").trim();
+            if (rowTid === targetTid) {
+              const rowIndex = i + 2;
+              sheetTurnos.getRange(rowIndex, 14, 1, 4).setValues([[
+                "FINALIZADO",
+                payload.fechaTermino || nowFormatted,
+                kmFin,
+                kmRecorridos
+              ]]);
+              closedExact = true;
+            }
+          }
+        }
+
+        // 2) Solo si no existía fila con ese turnoId, cerrar la fila ACTIVA del mismo móvil Y mismo inspector/rango horario
+        if (!closedExact && targetMovil) {
+          for (let i = tData.length - 1; i >= 0; i--) {
+            const rowMovil = String(tData[i][4] || "").trim().toUpperCase();
+            const rowEstado = String(tData[i][13] || "").trim().toUpperCase();
+            const rowRut = String(tData[i][2] || "").trim().toUpperCase();
+            const rowRango = String(tData[i][3] || "").trim().toUpperCase();
+            if (rowMovil !== targetMovil || rowEstado !== "ACTIVO") continue;
+            if (targetRut && rowRut && rowRut !== targetRut) continue;
+            if (targetRango && rowRango && rowRango !== targetRango) continue;
             const rowIndex = i + 2;
             sheetTurnos.getRange(rowIndex, 14, 1, 4).setValues([[
               "FINALIZADO",
@@ -2750,11 +2774,13 @@ function apiHandleAction(payload) {
               kmFin,
               kmRecorridos
             ]]);
+            break;
           }
         }
       }
 
       actualizarKmFlota(ss, payload.movil, kmFin);
+      invalidateBootstrapCache();
 
       return { ok: true, action: action, kmRecorridos: kmRecorridos };
     }
@@ -2984,9 +3010,13 @@ function apiHandleAction(payload) {
           if (est === "FINALIZADO" || est === "CERRADO" || fFin) continue;
           const mov = String(r[4] || "").trim();
           const nk = normVeh(mov);
-          const match = (tid && cierreByTid[tid]) || (nk && cierreByMov[nk]) || null;
           const rowRango = String(r[3] || "").trim().toUpperCase();
-          // Proteger checklists del turno entrante (otro rango horario o iniciados hace < 2h) si no están en vehiculosCierre
+          const matchExactTid = (tid && cierreByTid[tid]) ? cierreByTid[tid] : null;
+          const movCand = (!matchExactTid && nk && cierreByMov[nk]) ? cierreByMov[nk] : null;
+          // Solo usar match por nombre de móvil si pertenece al MISMO rango horario y no tiene un turnoId distinto
+          const matchByMovSafe = (movCand && (!movCand.turnoId || String(movCand.turnoId).trim() === tid) && (!closingRango || !rowRango || rowRango === closingRango)) ? movCand : null;
+          const match = matchExactTid || matchByMovSafe || null;
+          // Proteger checklists del turno entrante (otro rango horario o iniciados hace < 2h) si no están en vehiculosCierre por turnoId exacto
           if (!match) {
             if (closingRango && rowRango && rowRango !== closingRango) continue;
             if (tid.indexOf("T-") === 0) {
@@ -4554,6 +4584,25 @@ function apiHandleAction(payload) {
       }
       invalidateBootstrapCache();
       return { ok: true, action: action, inserted: rowsToAppend.length, updated: updated, skipped: skipped, totalSheetRows: shF.getLastRow() - 1 };
+    }
+
+    if (action === "CENCO_REACTIVAR_TURNO_MOVIL") {
+      const shT = ss.getSheetByName(SHEETS.TURNOS);
+      const targetTid = String(payload.turnoId || "").trim();
+      let restored = false;
+      if (shT && targetTid && shT.getLastRow() > 1) {
+        const lastRowT = shT.getLastRow();
+        const ids = shT.getRange(2, 1, lastRowT - 1, 1).getValues();
+        for (let i = ids.length - 1; i >= 0; i--) {
+          if (String(ids[i][0] || "").trim() === targetTid) {
+            shT.getRange(i + 2, 14, 1, 4).setValues([["ACTIVO", "", "", ""]]);
+            restored = true;
+            break;
+          }
+        }
+      }
+      if (restored) invalidateBootstrapCache();
+      return { ok: restored, action: action, turnoId: targetTid };
     }
 
     if (action === "CENCO_ELIMINAR_FISCALIZACION") {
