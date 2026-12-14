@@ -3385,6 +3385,9 @@
                                 </button>
                             </div>
 
+                            <!-- Banner Flotante de Alertas de Geocerca Activas directamente sobre el Mapa -->
+                            <div id="cad-map-geofence-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[450] w-[92%] max-w-xl pointer-events-auto space-y-1.5"></div>
+
                             <!-- Panel Flotante Estado GPS En Vivo + Alertas Automáticas de Geocerca (Abajo izquierda) -->
                             <div id="cad-gps-geofence-panel" class="absolute bottom-3 left-3 z-[400] max-w-sm space-y-1.5 pointer-events-auto">
                                 <div id="cad-gps-status-pill" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-700 text-[11px] font-bold text-slate-200 shadow-lg backdrop-blur">
@@ -15548,6 +15551,49 @@
             return '';
         }
 
+        // Tolerancia de giro/paso entre cuadrantes para evitar falsas alertas al girar en calles limítrofes
+        const GEOFENCE_BORDER_TURN_DIST_M = 180;            // Hasta 180 m del borde del cuadrante asignado (giro/retorno en calle limítrofe)
+        const GEOFENCE_BORDER_TURN_TOLERANCE_MS = 180000;   // 3 min de tolerancia en zona de giro/borde
+        const GEOFENCE_DEEP_CROSSING_TOLERANCE_MS = 120000; // 2 min de tolerancia en cruce más profundo antes de alertar
+        const GEOFENCE_COMUNA_TOLERANCE_MS = 60000;         // 1 min de tolerancia en límite comunal para filtrar rebotes GPS
+
+        function distancePointToSegmentMeters(lat, lon, lat1, lon1, lat2, lon2) {
+            const rad = Math.PI / 180;
+            const mPerDegLat = 111320;
+            const mPerDegLon = 111320 * Math.cos(lat * rad);
+            const px = 0, py = 0;
+            const x1 = (lon1 - lon) * mPerDegLon, y1 = (lat1 - lat) * mPerDegLat;
+            const x2 = (lon2 - lon) * mPerDegLon, y2 = (lat2 - lat) * mPerDegLat;
+            const dx = x2 - x1, dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            let t = 0;
+            if (lenSq > 1e-9) {
+                t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+            }
+            const cx = x1 + t * dx;
+            const cy = y1 + t * dy;
+            return Math.hypot(px - cx, py - cy);
+        }
+
+        function distancePointToPolygonMeters(lat, lon, polygon) {
+            if (!Array.isArray(polygon) || polygon.length < 3) return Infinity;
+            if (isPointInPolygon(lat, lon, polygon)) return 0;
+            let minDist = Infinity;
+            for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                const d = distancePointToSegmentMeters(lat, lon, polygon[j][0], polygon[j][1], polygon[i][0], polygon[i][1]);
+                if (d < minDist) minDist = d;
+            }
+            return minDist;
+        }
+
+        function getDistanceToAssignedQuadrantMeters(lat, lon, quadId) {
+            if (typeof CARABINEROS_QUADRANTS_GEO === 'undefined' || !quadId) return Infinity;
+            const target = String(quadId).trim().toUpperCase();
+            const q = CARABINEROS_QUADRANTS_GEO.find(item => String(item.id || '').trim().toUpperCase() === target);
+            if (!q || !Array.isArray(q.coords)) return Infinity;
+            return distancePointToPolygonMeters(lat, lon, q.coords);
+        }
+
         function findLiveGpsForUnitName(unitName) {
             const key = normalizeVehicleKey(unitName);
             if (!key) return null;
@@ -15696,6 +15742,7 @@
             const activeShifts = getActiveCheckedInShifts();
             const alerts = [];
             const authorized = [];
+            const pending = [];
             const nowMs = Date.now();
             const COOLDOWN_MS = 45 * 60 * 1000; // 45 min persistente anti-saturación de bitácora
             const persistedCooldowns = Object.assign({}, getGeofenceCooldownsDB(), CencoState.geofenceCooldowns || {});
@@ -15704,8 +15751,12 @@
                 !['FINALIZADO', 'AUTORIZADO', 'CANCELADO', 'DESCARTADA'].includes(String(inc.estado || '').toUpperCase())
             );
             CencoState.geofenceGraceActive = getQuadrantGraceWindowInfo(null, nowMs).reason || '';
+            CencoState.geofenceCrossingTracker = CencoState.geofenceCrossingTracker || {};
+            const activeMovilKeys = new Set();
 
             activeShifts.forEach(sh => {
+                const movKeyNorm = normalizeVehicleKey(sh.movil);
+                if (movKeyNorm) activeMovilKeys.add(movKeyNorm);
                 const gps = findLiveGpsForUnitName(sh.movil);
                 if (!gps || typeof gps.lat !== 'number' || typeof gps.lon !== 'number') return;
                 // Solo evaluar geocerca sobre reportes recientes (últimos 15 min) para evitar falsas alertas de GPS apagado
@@ -15729,6 +15780,7 @@
                     // Respetar brecha de 30 min desde conformación y 30 min antes del cierre de turno (sin registro en bitácora)
                     if (graceInfo.inGrace) {
                         if (!CencoState.geofenceGraceActive) CencoState.geofenceGraceActive = graceInfo.reason;
+                        delete CencoState.geofenceCrossingTracker[movKeyNorm];
                         return;
                     }
                     violationType = 'FUERA_CUADRANTE';
@@ -15736,56 +15788,109 @@
                     prioridad = 'ALTA';
                 }
 
-                if (violationType) {
-                    // Si el móvil cuenta con autorización vigente del Despachador + Jefe de Turno, no disparar alerta roja
-                    const activeAuth = getActiveGeofenceAuthForMovil(sh.movil, nowMs);
-                    if (activeAuth) {
-                        authorized.push({
-                            auth: activeAuth,
-                            movil: sh.movil,
-                            conductor: sh.rut || 'Inspector en Turno',
-                            cuadranteAsignado: assignedQuad || 'VOLANTE',
-                            cuadranteDetectado: inComuna ? (detectedQuad || 'Peñaflor') : 'FUERA DE PEÑAFLOR',
-                            lat: gps.lat,
-                            lon: gps.lon,
-                            velocidad: gps.velocidad || 0
-                        });
-                        return;
-                    }
+                // Si volvió a su cuadrante asignado, limpiar inmediatamente el temporizador de tolerancia de giro
+                if (!violationType) {
+                    delete CencoState.geofenceCrossingTracker[movKeyNorm];
+                    return;
+                }
 
-                    const alertObj = {
+                // Si el móvil cuenta con autorización vigente del Despachador + Jefe de Turno, no disparar alerta roja
+                const activeAuth = getActiveGeofenceAuthForMovil(sh.movil, nowMs);
+                if (activeAuth) {
+                    delete CencoState.geofenceCrossingTracker[movKeyNorm];
+                    authorized.push({
+                        auth: activeAuth,
+                        movil: sh.movil,
+                        conductor: sh.rut || 'Inspector en Turno',
+                        cuadranteAsignado: assignedQuad || 'VOLANTE',
+                        cuadranteDetectado: inComuna ? (detectedQuad || 'Peñaflor') : 'FUERA DE PEÑAFLOR',
+                        lat: gps.lat,
+                        lon: gps.lon,
+                        velocidad: gps.velocidad || 0
+                    });
+                    return;
+                }
+
+                // Evaluar tolerancia de paso/giro de calle antes de disparar alerta y registrar en bitácora
+                const distMeters = violationType === 'FUERA_CUADRANTE'
+                    ? Math.round(getDistanceToAssignedQuadrantMeters(gps.lat, gps.lon, assignedQuad))
+                    : Math.round(distancePointToPolygonMeters(gps.lat, gps.lon, PENAFLOR_COMMUNE_BOUNDARY));
+                const isBorderTurn = violationType === 'FUERA_CUADRANTE' && distMeters <= GEOFENCE_BORDER_TURN_DIST_M;
+                const toleranceMs = violationType === 'FUERA_COMUNA'
+                    ? GEOFENCE_COMUNA_TOLERANCE_MS
+                    : (isBorderTurn ? GEOFENCE_BORDER_TURN_TOLERANCE_MS : GEOFENCE_DEEP_CROSSING_TOLERANCE_MS);
+
+                let tracker = CencoState.geofenceCrossingTracker[movKeyNorm];
+                if (!tracker || tracker.tipo !== violationType) {
+                    tracker = {
+                        firstOutMs: nowMs,
+                        tipo: violationType,
+                        assignedQuad: assignedQuad || 'VOLANTE',
+                        detectedQuad: inComuna ? (detectedQuad || 'Peñaflor') : 'FUERA DE PEÑAFLOR'
+                    };
+                    CencoState.geofenceCrossingTracker[movKeyNorm] = tracker;
+                }
+                const elapsedMs = nowMs - tracker.firstOutMs;
+
+                // Mientras esté dentro de la ventana de tolerancia (giro/retorno de calle), NO alertar ni registrar en bitácora
+                if (elapsedMs < toleranceMs) {
+                    pending.push({
                         movil: sh.movil,
                         conductor: sh.rut || 'Inspector en Turno',
                         cuadranteAsignado: assignedQuad || 'VOLANTE',
                         cuadranteDetectado: inComuna ? (detectedQuad || 'Peñaflor') : 'FUERA DE PEÑAFLOR',
                         tipo: violationType,
-                        motivo: motivo,
-                        prioridad: prioridad,
+                        distMeters: Number.isFinite(distMeters) ? distMeters : 0,
+                        isBorderTurn: isBorderTurn,
+                        elapsedSec: Math.max(1, Math.round(elapsedMs / 1000)),
+                        toleranceSec: Math.round(toleranceMs / 1000),
                         lat: gps.lat,
                         lon: gps.lon,
-                        velocidad: gps.velocidad || 0,
-                        ageSec: gps.ageSec || 0
-                    };
-                    alerts.push(alertObj);
-
-                    // Registro automático en la bitácora del turno CENCO (con cooldown persistente de 45 min y sin duplicar si ya hay una alerta GPS abierta)
-                    const movKeyNorm = normalizeVehicleKey(sh.movil);
-                    const coolKey = `${movKeyNorm}::${violationType}`;
-                    const lastLogged = Number(persistedCooldowns[coolKey] || 0);
-                    const alreadyHasOpenGpsAlert = openGpsIncidents.some(inc =>
-                        normalizeVehicleKey(inc.movilesAsignados || '') === movKeyNorm
-                    );
-                    if (!alreadyHasOpenGpsAlert && (nowMs - lastLogged > COOLDOWN_MS)) {
-                        persistedCooldowns[coolKey] = nowMs;
-                        CencoState.geofenceCooldowns[coolKey] = nowMs;
-                        saveGeofenceCooldownsDB(persistedCooldowns);
-                        autoLogGeofenceAlertToBitacora(alertObj);
-                    }
+                        velocidad: gps.velocidad || 0
+                    });
+                    return;
                 }
+
+                const alertObj = {
+                    movil: sh.movil,
+                    conductor: sh.rut || 'Inspector en Turno',
+                    cuadranteAsignado: assignedQuad || 'VOLANTE',
+                    cuadranteDetectado: inComuna ? (detectedQuad || 'Peñaflor') : 'FUERA DE PEÑAFLOR',
+                    tipo: violationType,
+                    motivo: motivo,
+                    prioridad: prioridad,
+                    lat: gps.lat,
+                    lon: gps.lon,
+                    velocidad: gps.velocidad || 0,
+                    ageSec: gps.ageSec || 0,
+                    distMeters: Number.isFinite(distMeters) ? distMeters : 0,
+                    elapsedSec: Math.round(elapsedMs / 1000),
+                    isBorderTurn: isBorderTurn
+                };
+                alerts.push(alertObj);
+
+                // Registro automático en la bitácora del turno CENCO (con cooldown persistente de 45 min y sin duplicar si ya hay una alerta GPS abierta)
+                const coolKey = `${movKeyNorm}::${violationType}`;
+                const lastLogged = Number(persistedCooldowns[coolKey] || 0);
+                const alreadyHasOpenGpsAlert = openGpsIncidents.some(inc =>
+                    normalizeVehicleKey(inc.movilesAsignados || '') === movKeyNorm
+                );
+                if (!alreadyHasOpenGpsAlert && (nowMs - lastLogged > COOLDOWN_MS)) {
+                    persistedCooldowns[coolKey] = nowMs;
+                    CencoState.geofenceCooldowns[coolKey] = nowMs;
+                    saveGeofenceCooldownsDB(persistedCooldowns);
+                    autoLogGeofenceAlertToBitacora(alertObj);
+                }
+            });
+
+            // Limpiar trackers de móviles que ya cerraron turno
+            Object.keys(CencoState.geofenceCrossingTracker).forEach(k => {
+                if (!activeMovilKeys.has(k)) delete CencoState.geofenceCrossingTracker[k];
             });
 
             CencoState.geofenceAlerts = alerts;
             CencoState.geofenceAuthorized = authorized;
+            CencoState.geofencePending = pending;
         }
 
         async function autoLogGeofenceAlertToBitacora(al) {
@@ -15855,9 +15960,18 @@
             });
         }
 
-        function focusGpsAlertOnMap(lat, lon) {
+        function focusGpsAlertOnMap(lat, lon, movil = '') {
+            if (typeof switchCencoModule === 'function' && CencoState.activeModule !== 'central') {
+                switchCencoModule('central');
+            }
             if (CencoState.map && typeof lat === 'number' && typeof lon === 'number') {
-                CencoState.map.setView([lat, lon], 15, { animate: true });
+                CencoState.map.setView([lat, lon], 16, { animate: true });
+                if (movil && CencoState.geofenceMapMarkers) {
+                    const m = CencoState.geofenceMapMarkers.get(normalizeVehicleKey(movil));
+                    if (m && typeof m.openPopup === 'function') {
+                        setTimeout(() => m.openPopup(), 260);
+                    }
+                }
             }
         }
 
@@ -15865,6 +15979,7 @@
             const dot = document.getElementById('cad-gps-dot');
             const txt = document.getElementById('cad-gps-status-text');
             const alertsWrap = document.getElementById('cad-gps-geofence-alerts');
+            const mapBanner = document.getElementById('cad-map-geofence-banner');
             if (!dot || !txt || !alertsWrap) return;
 
             if (!CencoState.gpsConfigured) {
@@ -15885,13 +16000,63 @@
 
             const alerts = CencoState.geofenceAlerts || [];
             const authorized = CencoState.geofenceAuthorized || [];
-            if (alerts.length === 0 && authorized.length === 0) {
+            const pending = CencoState.geofencePending || [];
+            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            const fmtElapsed = (sec) => {
+                const s = Math.max(0, Number(sec || 0));
+                if (s < 60) return `${s}s`;
+                const m = Math.floor(s / 60);
+                const r = s % 60;
+                return r > 0 ? `${m}m ${r}s` : `${m}m`;
+            };
+
+            // Banner destacado de alerta directamente sobre el mapa cuando hay alertas confirmadas
+            if (mapBanner) {
+                if (alerts.length === 0) {
+                    mapBanner.classList.add('hidden');
+                    mapBanner.innerHTML = '';
+                } else {
+                    mapBanner.classList.remove('hidden');
+                    mapBanner.innerHTML = alerts.map(al => {
+                        const isComuna = al.tipo === 'FUERA_COMUNA';
+                        const distTag = al.distMeters > 0 ? ` • ${al.distMeters}m fuera` : '';
+                        const timeTag = al.elapsedSec > 0 ? ` • ${fmtElapsed(al.elapsedSec)}` : '';
+                        return `
+                            <div class="rounded-xl px-3 py-2 shadow-2xl border-2 ${isComuna ? 'bg-red-950/95 border-red-500 text-red-50' : 'bg-amber-950/95 border-amber-400 text-amber-50'} backdrop-blur flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="w-6 h-6 rounded-full ${isComuna ? 'bg-red-600' : 'bg-amber-500 text-slate-950'} flex items-center justify-center shrink-0 animate-pulse">
+                                        <i class="fa-solid fa-triangle-exclamation text-xs"></i>
+                                    </span>
+                                    <div class="leading-tight min-w-0">
+                                        <div class="font-black uppercase tracking-wide truncate">
+                                            ALERTA GEOCERCA: ${esc(al.movil)} — ${isComuna ? 'FUERA DE PEÑAFLOR' : `${esc(al.cuadranteAsignado)} → ${esc(al.cuadranteDetectado)}`}
+                                        </div>
+                                        <div class="text-[10px] opacity-90 truncate">
+                                            ${esc(al.conductor)} • ${al.velocidad} km/h${distTag}${timeTag}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" onclick="focusGpsAlertOnMap(${al.lat}, ${al.lon}, '${esc(al.movil)}')" class="px-2.5 py-1 rounded-md bg-white/20 hover:bg-white/30 text-white font-black text-[10px] shadow flex items-center gap-1">
+                                        <i class="fa-solid fa-location-crosshairs"></i> Ver en Mapa
+                                    </button>
+                                    <button type="button" onclick="openGeofenceAuthModal('${esc(al.movil)}')" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] shadow flex items-center gap-1">
+                                        <i class="fa-solid fa-shield-check"></i> Autorizar
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            if (alerts.length === 0 && authorized.length === 0 && pending.length === 0) {
                 alertsWrap.innerHTML = '';
                 return;
             }
-            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
             const alertHtml = alerts.map(al => {
                 const isComuna = al.tipo === 'FUERA_COMUNA';
+                const extraMeta = `${al.distMeters > 0 ? ` • ${al.distMeters}m` : ''}${al.elapsedSec > 0 ? ` • ${fmtElapsed(al.elapsedSec)}` : ''}`;
                 return `
                     <div class="rounded-lg p-2.5 shadow-xl border ${isComuna ? 'bg-red-950/95 border-red-500 text-red-100' : 'bg-amber-950/95 border-amber-400 text-amber-100'} text-[11px] backdrop-blur">
                         <div class="flex items-center justify-between gap-2">
@@ -15899,10 +16064,10 @@
                                 <i class="fa-solid fa-triangle-exclamation ${isComuna ? 'text-red-400 animate-pulse' : 'text-amber-300'}"></i>
                                 ${esc(al.movil)} • ${isComuna ? 'FUERA DE PEÑAFLOR' : 'FUERA DE CUADRANTE'}
                             </span>
-                            <button type="button" onclick="focusGpsAlertOnMap(${al.lat}, ${al.lon})" class="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white font-bold text-[10px]">Ver</button>
+                            <button type="button" onclick="focusGpsAlertOnMap(${al.lat}, ${al.lon}, '${esc(al.movil)}')" class="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white font-bold text-[10px]">Ver</button>
                         </div>
                         <div class="text-[10px] opacity-90 mt-0.5">
-                            Conductor: <strong>${esc(al.conductor)}</strong> • Asignado: <strong>${esc(al.cuadranteAsignado)}</strong> → Actual: <strong>${esc(al.cuadranteDetectado)}</strong> (${al.velocidad} km/h)
+                            Conductor: <strong>${esc(al.conductor)}</strong> • Asignado: <strong>${esc(al.cuadranteAsignado)}</strong> → Actual: <strong>${esc(al.cuadranteDetectado)}</strong> (${al.velocidad} km/h${extraMeta})
                         </div>
                         <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-white/15">
                             <span class="text-[9px] text-emerald-300 font-bold"><i class="fa-solid fa-book mr-1"></i>En Bitácora</span>
@@ -15913,6 +16078,20 @@
                     </div>
                 `;
             }).join('');
+
+            const pendingHtml = pending.map(p => `
+                <div class="rounded-lg px-2.5 py-1.5 shadow border bg-slate-900/90 border-sky-500/50 text-sky-100 text-[10px] backdrop-blur">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold flex items-center gap-1 text-sky-300">
+                            <i class="fa-solid fa-rotate"></i> ${esc(p.movil)} • Tolerancia de giro (${fmtElapsed(p.elapsedSec)}/${fmtElapsed(p.toleranceSec)})
+                        </span>
+                        <button type="button" onclick="focusGpsAlertOnMap(${p.lat}, ${p.lon})" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white font-bold text-[9px]">Ver</button>
+                    </div>
+                    <div class="text-[9px] text-slate-300 mt-0.5">
+                        ${esc(p.cuadranteAsignado)} → ${esc(p.cuadranteDetectado)} (${p.distMeters}m del borde) • Sin alerta si retorna a su cuadrante
+                    </div>
+                </div>
+            `).join('');
 
             const authHtml = authorized
                 .filter(item => !(window._cadHiddenGeoAuthCards && window._cadHiddenGeoAuthCards.has(normalizeVehicleCompactKey(item.movil))))
@@ -15934,7 +16113,7 @@
                 </div>
             `).join('');
 
-            alertsWrap.innerHTML = alertHtml + authHtml;
+            alertsWrap.innerHTML = alertHtml + pendingHtml + authHtml;
         }
 
         function formatHHMM(dateObj) {
@@ -16341,6 +16520,7 @@
 
             // 1A. Unidades en Turno Activo (con posición GPS REAL en vivo si Wialon está conectado + alerta de geocerca)
             const plottedKeys = new Set();
+            CencoState.geofenceMapMarkers = new Map();
             if (CencoState.mapVisibility.units) {
                 activeShifts.forEach((s, idx) => {
                     const key = normalizeVehicleKey(s.movil);
@@ -16362,18 +16542,61 @@
                         iconSize: [115, 24],
                         iconAnchor: [57, 12]
                     });
-                    L.marker(coords, { icon }).bindPopup(`
+                    const safeMovilJs = String(s.movil || '').replace(/'/g, "\\'");
+                    const marker = L.marker(coords, { icon }).bindPopup(`
                         <div class="text-xs font-sans space-y-1">
                             <div class="font-black text-blue-900">${s.movil} ${hasLiveGps ? '<span style="color:#059669;">● GPS EN VIVO</span>' : ''}</div>
                             <div>Cuadrante asignado: <strong>${s.cuadrante || '-'}</strong></div>
                             <div>Inspector en turno: <strong>${s.rut || '-'}</strong></div>
                             <div class="text-emerald-700 font-semibold">Checklist: ${s.estadoChecklist || 'Verificado'}</div>
                             ${hasLiveGps ? `<div class="text-slate-600">Velocidad: <strong>${gps.velocidad} km/h</strong> • Reporte: ${formatGpsAge(gps.ageSec)}</div>` : ''}
-                            ${geoAl ? `<div class="p-1.5 rounded bg-red-100 border border-red-400 text-red-800 font-bold">⚠️ ${geoAl.motivo}</div>` : ''}
+                            ${geoAl ? `<div class="p-1.5 rounded bg-red-100 border border-red-400 text-red-800 font-bold">⚠️ ${geoAl.motivo}${geoAl.distMeters ? ` (${geoAl.distMeters}m fuera)` : ''}</div><button type="button" onclick="openGeofenceAuthModal('${safeMovilJs}')" style="margin-top:4px;background:#059669;color:#fff;padding:4px 8px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;width:100%;">🛡️ Autorizar / Justificar Salida</button>` : ''}
                         </div>
                     `).addTo(unitsGroup);
+                    if (geoAl) CencoState.geofenceMapMarkers.set(key, marker);
                 });
             }
+
+            // 1A-ALERTAS: Aviso visual destacado directamente sobre el mapa (halo + globo de alerta) para cada alerta de geocerca activa
+            (CencoState.geofenceAlerts || []).forEach(al => {
+                if (typeof al.lat !== 'number' || typeof al.lon !== 'number') return;
+                const isComuna = al.tipo === 'FUERA_COMUNA';
+                const strokeCol = isComuna ? '#ef4444' : '#f59e0b';
+                const bgCol = isComuna ? '#991b1b' : '#b45309';
+                L.circle([al.lat, al.lon], {
+                    radius: 85,
+                    color: strokeCol,
+                    weight: 2.5,
+                    dashArray: '6, 4',
+                    fillColor: strokeCol,
+                    fillOpacity: 0.22,
+                    interactive: false
+                }).addTo(unitsGroup);
+
+                const safeMovil = String(al.movil || '').replace(/'/g, "\\'");
+                const labelTxt = isComuna
+                    ? `⚠️ ${al.movil}: FUERA DE PEÑAFLOR`
+                    : `⚠️ ${al.movil}: ${al.cuadranteAsignado} → ${al.cuadranteDetectado}`;
+                const calloutIcon = L.divIcon({
+                    className: '',
+                    html: `<div style="position:relative;transform:translate(-50%,-155%);display:inline-flex;align-items:center;gap:5px;background:${bgCol};color:#fff;border:2px solid #fff;border-radius:8px;padding:3px 8px;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.55);animation:pulse 1.6s infinite;"><i class="fa-solid fa-triangle-exclamation"></i><span>${labelTxt}</span></div>`,
+                    iconSize: [10, 10],
+                    iconAnchor: [5, 5]
+                });
+                const calloutMarker = L.marker([al.lat, al.lon], { icon: calloutIcon, zIndexOffset: 900 }).bindPopup(`
+                    <div class="text-xs font-sans space-y-1.5">
+                        <div class="font-black ${isComuna ? 'text-red-700' : 'text-amber-700'}">🚨 ALERTA GEOCERCA — ${al.movil}</div>
+                        <div><strong>${al.motivo}</strong></div>
+                        <div>Conductor: <strong>${al.conductor}</strong></div>
+                        <div>Velocidad: <strong>${al.velocidad} km/h</strong>${al.distMeters ? ` • Distancia fuera: <strong>${al.distMeters} m</strong>` : ''}</div>
+                        <button type="button" onclick="openGeofenceAuthModal('${safeMovil}')" style="background:#059669;color:#fff;padding:5px 10px;border-radius:6px;font-weight:700;font-size:11px;cursor:pointer;width:100%;">🛡️ Autorizar / Justificar</button>
+                    </div>
+                `).addTo(unitsGroup);
+                const key = normalizeVehicleKey(al.movil);
+                if (!CencoState.geofenceMapMarkers.has(key)) {
+                    CencoState.geofenceMapMarkers.set(key, calloutMarker);
+                }
+            });
 
             // 1B. Capa flotante opcional: "Todos GPS" (muestra las unidades GPS Wialon fuera de turno en estilo gris/referencial)
             if (CencoState.mapVisibility.allgps && Array.isArray(CencoState.gpsUnits)) {
