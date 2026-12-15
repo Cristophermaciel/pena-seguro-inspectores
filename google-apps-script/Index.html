@@ -4940,7 +4940,7 @@
                                 <input type="date" id="fisc-filter-fecha" onchange="renderFiscalizacionTable(true)" class="cad-input" title="Filtrar fecha infracción">
                                 <input type="text" id="fisc-filter-infractor" oninput="renderFiscalizacionTable(true)" placeholder="Filtrar infractor..." class="cad-input">
                                 <input type="text" id="fisc-filter-patente" oninput="renderFiscalizacionTable(true)" placeholder="Filtrar placa patente..." class="cad-input">
-                                <input type="text" id="fisc-filter-folio" oninput="renderFiscalizacionTable(true)" placeholder="Filtrar folio..." class="cad-input">
+                                <input type="text" id="fisc-filter-folio" oninput="renderFiscalizacionTable(true)" placeholder="Filtrar folio / boleta..." class="cad-input">
                                 <select id="fisc-filter-categoria" onchange="renderFiscalizacionTable(true)" class="cad-input">
                                     <option value="ALL">Categoría: Todas</option>
                                 </select>
@@ -5008,7 +5008,7 @@
                                 <!-- 1. REGISTRO OPERATIVO -->
                                 <div class="space-y-3">
                                     <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">1. Registro operativo</h4>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                                         <div>
                                             <label class="block text-[11px] font-bold cad-muted mb-1">Módulo <span class="text-red-400">*</span></label>
                                             <select id="fisc-modulo" onchange="onFiscalizacionModuloChange()" class="cad-input w-full font-bold" required>
@@ -5017,8 +5017,12 @@
                                             </select>
                                         </div>
                                         <div>
-                                            <label class="block text-[11px] font-bold cad-muted mb-1">Folio / número de parte <span class="text-red-400">*</span></label>
-                                            <input type="text" id="fisc-folio" required placeholder="PFL-2026-0001" class="cad-input w-full font-mono font-bold">
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">Correlativo doc. (Parte N.°) <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-folio" required readonly title="Correlativo automático exclusivo del documento" placeholder="PFL-2026-0001" class="cad-input w-full font-mono font-bold opacity-85 cursor-not-allowed">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">N° de boleta (manual) <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-boleta" required autocomplete="off" placeholder="Ej: 12345" class="cad-input w-full font-mono font-bold">
                                         </div>
                                         <div>
                                             <label class="block text-[11px] font-bold cad-muted mb-1">Fecha infracción <span class="text-red-400">*</span></label>
@@ -26425,7 +26429,7 @@
             thead.innerHTML = isCom
                 ? `<tr class="cad-elevated border-b cad-border cad-muted uppercase text-[11px]">
                     <th class="py-2.5 px-3 w-8"></th>
-                    <th class="py-2.5 px-3">Folio</th>
+                    <th class="py-2.5 px-3">Folio / Boleta</th>
                     <th class="py-2.5 px-3">Fecha</th>
                     <th class="py-2.5 px-3">Local</th>
                     <th class="py-2.5 px-3">Giro</th>
@@ -26438,7 +26442,7 @@
                    </tr>`
                 : `<tr class="cad-elevated border-b cad-border cad-muted uppercase text-[11px]">
                     <th class="py-2.5 px-3 w-8"></th>
-                    <th class="py-2.5 px-3">Folio</th>
+                    <th class="py-2.5 px-3">Folio / Boleta</th>
                     <th class="py-2.5 px-3">Fecha</th>
                     <th class="py-2.5 px-3">Patente / Vehículo</th>
                     <th class="py-2.5 px-3">Infractor</th>
@@ -26464,10 +26468,10 @@
                 const infStr = (isCom ? (r.personaNombre || r.razonSocial || '') : (r.infractorTipo === 'Individualizado' ? (r.infractorNombre || '') : 'Empadronado')).toLowerCase();
                 if (fInf && !infStr.includes(fInf)) return false;
                 if (!isCom && fPat && !String(r.patente || '').toLowerCase().includes(fPat)) return false;
-                if (fFol && !String(r.folio || '').toLowerCase().includes(fFol)) return false;
+                if (fFol && !`${r.folio || ''} ${r.numeroBoleta || ''}`.toLowerCase().includes(fFol)) return false;
                 if (fCat !== 'ALL' && String(r.tipificacion || '') !== fCat) return false;
                 if (q) {
-                    const hay = `${r.folio} ${r.patente} ${r.nombreFantasia} ${r.razonSocial} ${r.giro} ${infStr} ${r.tipificacion} ${r.inspector} ${r.direccion}`.toLowerCase();
+                    const hay = `${r.folio} ${r.numeroBoleta || ''} ${r.patente} ${r.nombreFantasia} ${r.razonSocial} ${r.giro} ${infStr} ${r.tipificacion} ${r.inspector} ${r.direccion}`.toLowerCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -26535,7 +26539,10 @@
                 return `
                     <tr class="hover:bg-blue-500/5 transition cursor-pointer" onclick="openFiscalizacionModal('${safeId}')">
                         <td class="py-2.5 px-3 text-center">${lockHtml}</td>
-                        <td class="py-2.5 px-3 font-mono font-bold text-blue-400 whitespace-nowrap">${fiscEsc(r.folio || '-')}</td>
+                        <td class="py-2.5 px-3 font-mono whitespace-nowrap">
+                            <div class="font-bold text-blue-400">${fiscEsc(r.folio || '-')}</div>
+                            ${r.numeroBoleta ? `<div class="text-[10px] text-amber-300 font-semibold">Boleta: ${fiscEsc(r.numeroBoleta)}</div>` : ''}
+                        </td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <div class="cad-text font-semibold">${fiscEsc(fiscFormatDateCl(r.fechaInfraccion))}</div>
                             <div class="text-[10px] cad-muted">${fiscEsc(fiscNormalizeHHMM(r.horaInfraccion) || '--:--')} hrs</div>
@@ -26696,6 +26703,8 @@
             document.getElementById('fisc-modulo').value = mod;
             onFiscalizacionModuloChange();
             document.getElementById('fisc-folio').value = rec.folio || generateNextFiscalizacionFolio();
+            const boletaEl = document.getElementById('fisc-boleta');
+            if (boletaEl) boletaEl.value = rec.numeroBoleta || '';
             document.getElementById('fisc-fecha').value = fiscNormalizeIsoDate(rec.fechaInfraccion);
             document.getElementById('fisc-hora').value = fiscNormalizeHHMM(rec.horaInfraccion);
             document.getElementById('fisc-inspector').value = rec.inspector || (AppState.userName || '');
@@ -26772,6 +26781,7 @@
                 modulo: mod,
                 estado: estado,
                 folio: String(document.getElementById('fisc-folio')?.value || '').trim(),
+                numeroBoleta: String(document.getElementById('fisc-boleta')?.value || '').trim(),
                 fechaInfraccion: String(document.getElementById('fisc-fecha')?.value || '').trim(),
                 horaInfraccion: String(document.getElementById('fisc-hora')?.value || '').trim(),
                 inspector: String(document.getElementById('fisc-inspector')?.value || '').trim(),
@@ -26856,7 +26866,7 @@
                 const citIso = `${citDate.getFullYear()}-${String(citDate.getMonth() + 1).padStart(2, '0')}-${String(citDate.getDate()).padStart(2, '0')}`;
                 let draft = null;
                 try { draft = JSON.parse(localStorage.getItem(STORAGE_KEYS.CENCO_FISCALIZACIONES_DRAFT) || 'null'); } catch (e) { draft = null; }
-                if (draft && (draft.direccion || draft.hechos || draft.patente || draft.nombreFantasia)) {
+                if (draft && (draft.numeroBoleta || draft.direccion || draft.hechos || draft.patente || draft.nombreFantasia)) {
                     fillFiscalizacionFormFromRecord(draft);
                     if (draftBanner) draftBanner.classList.remove('hidden');
                 } else {
@@ -26884,7 +26894,7 @@
                 try {
                     const draft = collectFiscalizacionFormData('Borrador');
                     draft.id = '';
-                    if (draft.direccion || draft.hechos || draft.patente || draft.nombreFantasia) {
+                    if (draft.numeroBoleta || draft.direccion || draft.hechos || draft.patente || draft.nombreFantasia) {
                         localStorage.setItem(STORAGE_KEYS.CENCO_FISCALIZACIONES_DRAFT, JSON.stringify(draft));
                     }
                 } catch (ignore) {}
@@ -26901,8 +26911,12 @@
         async function saveFiscalizacionForm(event, estadoTarget) {
             if (event && event.preventDefault) event.preventDefault();
             const rec = collectFiscalizacionFormData(estadoTarget || 'Borrador');
-            if (!rec.folio || !rec.fechaInfraccion || !rec.horaInfraccion || !rec.inspector || !rec.direccion || !rec.tipificacion || !rec.hechos || !rec.fechaCitacion) {
-                showToast('Complete todos los campos obligatorios marcados con *', 'bg-amber-600');
+            if (!rec.folio || !rec.numeroBoleta || !rec.fechaInfraccion || !rec.horaInfraccion || !rec.inspector || !rec.direccion || !rec.tipificacion || !rec.hechos || !rec.fechaCitacion) {
+                showToast(!rec.numeroBoleta ? 'Ingrese manualmente el N° de boleta' : 'Complete todos los campos obligatorios marcados con *', 'bg-amber-600');
+                return;
+            }
+            if (rec.numeroBoleta.toLowerCase() === rec.folio.toLowerCase()) {
+                showToast('El N° de boleta no puede ser igual al correlativo del documento (Parte N.°)', 'bg-amber-600');
                 return;
             }
             if (rec.modulo === 'Vehicular' && rec.infractorTipo === 'Individualizado' && !rec.infractorNombre) {
@@ -26954,7 +26968,7 @@
         function copyFiscalizacionSummary() {
             const rec = collectFiscalizacionFormData();
             const lines = [
-                `FISCALIZACIÓN ${rec.modulo.toUpperCase()} — FOLIO ${rec.folio}`,
+                `FISCALIZACIÓN ${rec.modulo.toUpperCase()} — PARTE ${rec.folio} | BOLETA ${rec.numeroBoleta || 'S/N'}`,
                 `Fecha: ${fiscFormatDateCl(rec.fechaInfraccion)} ${rec.horaInfraccion} hrs | Cuadrante: ${rec.cuadrante || '-'}`,
                 `Inspector: ${rec.inspector || '-'}`,
                 `Lugar: ${rec.direccion || '-'}, Peñaflor`,
@@ -27060,9 +27074,14 @@
                 doc.text(boxTitle, boxX + boxW / 2, y + 5.8, { align: 'center' });
 
                 doc.setFont('courier', 'bold');
-                doc.setFontSize(8.5);
+                doc.setFontSize(8.2);
                 doc.setTextColor(30, 41, 59);
-                doc.text(`FOLIO: ${String(rec.folio || '-')}`, pageW - marginX, y + 12.6, { align: 'right' });
+                const actaFolioStr = String(rec.folio || '-').trim();
+                const actaBoletaStr = String(rec.numeroBoleta || '').trim();
+                const actaIdLine = (actaBoletaStr && actaBoletaStr.toLowerCase() !== actaFolioStr.toLowerCase())
+                    ? `PARTE: ${actaFolioStr} | BOLETA: ${actaBoletaStr}`
+                    : `PARTE: ${actaFolioStr}`;
+                doc.text(actaIdLine, pageW - marginX, y + 12.6, { align: 'right' });
 
                 y += 16;
                 doc.setDrawColor(15, 23, 42);
@@ -27372,7 +27391,8 @@
             const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             const curYear = String(now.getFullYear());
             const folioStr = String(rec.folio || 'S/N').trim();
-            const parteNum = folioStr.includes('/') ? folioStr : `${folioStr}/${curYear}`;
+            const hasYearInFolio = folioStr.includes('/') || new RegExp(`-${curYear}-`).test(folioStr);
+            const parteNum = hasYearInFolio ? folioStr : `${folioStr}/${curYear}`;
 
             let y = marginTop;
             doc.setTextColor(0, 0, 0);
@@ -27515,15 +27535,20 @@
             doc.text('TESTIGO', leftCenterX, y, { align: 'center' });
             doc.text('INSPECTOR DENUNCIANTE', rightCenterX, y, { align: 'center' });
 
-            // 8. Recuadro BOLETA + ROL
+            // 8. Recuadro BOLETA (número manual, independiente del correlativo del documento) + ROL
             y += 6.5;
-            doc.setDrawColor(0, 0, 0);
-            doc.setLineWidth(0.45);
-            doc.rect(marginX, y - 4.4, 43, 6.2);
+            const boletaRaw = String(rec.numeroBoleta || '').trim();
+            const boletaDisplay = (boletaRaw && boletaRaw.toLowerCase() !== folioStr.toLowerCase()) ? boletaRaw : 'S/N';
+            const boletaLabel = `BOLETA: ${boletaDisplay}`;
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(9.2);
-            doc.text(`BOLETA: ${folioStr}`, marginX + 2.5, y);
-            doc.text(`ROL: ${rec.rolPatente || 'S/N'}`, marginX + 64, y);
+            const boletaBoxW = Math.max(43, doc.getTextWidth(boletaLabel) + 6);
+            doc.setDrawColor(0, 0, 0);
+            doc.setLineWidth(0.45);
+            doc.rect(marginX, y - 4.4, boletaBoxW, 6.2);
+            doc.text(boletaLabel, marginX + 2.5, y);
+            const rolX = Math.max(marginX + 64, marginX + boletaBoxW + 12);
+            doc.text(`ROL: ${rec.rolPatente || 'S/N'}`, rolX, y);
 
             // Si el bloque de SENTENCIA no cabe en lo que queda de página, pasar a nueva página limpiamente
             if (y + 108 > pageH - marginBottom) {
