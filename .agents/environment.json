@@ -1,0 +1,17 @@
+{
+  "install": "([ -x cctv-ia-local/.venv/bin/python ] || python3 -m venv cctv-ia-local/.venv) && cctv-ia-local/.venv/bin/python -m pip install --no-input --upgrade pip && (cctv-ia-local/.venv/bin/python -c \"import torch, torchvision\" 2>/dev/null || cctv-ia-local/.venv/bin/pip install --no-input torch torchvision --index-url https://download.pytorch.org/whl/cpu) && cctv-ia-local/.venv/bin/pip install --no-input -r cctv-ia-local/requirements.txt && npm --prefix cctv-ia-local/p2p-bridge install --no-package-lock --no-audit --no-fund",
+  "terminals": [
+    {
+      "name": "Portal Web (8080)",
+      "command": "python3 -m http.server 8080 --bind 0.0.0.0"
+    },
+    {
+      "name": "Motor IA CCTV (8090)",
+      "command": "cctv-ia-local/.venv/bin/python -m uvicorn app:app --app-dir cctv-ia-local --host 0.0.0.0 --port 8090"
+    },
+    {
+      "name": "Respaldo Governa (8765)",
+      "command": "python3 respaldo_governa_procedimientos/servidor_respaldo.py"
+    }
+  ]
+}
