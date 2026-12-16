@@ -2033,6 +2033,7 @@
                                             <option value="CENCO_CCTV">CENCO — OPERADOR CCTV</option>
                                             <option value="CENCO_MALLOQUITO">INSPECTOR MALLOQUITO (PATRULLAJE VIRTUAL CCTV)</option>
                                             <option value="CENCO_SUPERVISOR">CENCO — SUPERVISOR CAD</option>
+                                            <option value="FISCALIZADOR">FISCALIZADOR — SOLO MÓDULO FISCALIZACIÓN</option>
                                             <option value="MANTENIMIENTO">MANTENIMIENTO — PORTAL FLOTA</option>
                                             <option value="ADMIN">ADMIN (Total)</option>
                                         </select>
@@ -4936,6 +4937,7 @@
                                     <option value="ALL">Estado: Todos</option>
                                     <option value="Borrador">Borrador</option>
                                     <option value="Publicado">Publicado</option>
+                                    <option value="Anulado">Anulado</option>
                                 </select>
                                 <input type="date" id="fisc-filter-fecha" onchange="renderFiscalizacionTable(true)" class="cad-input" title="Filtrar fecha infracción">
                                 <input type="text" id="fisc-filter-infractor" oninput="renderFiscalizacionTable(true)" placeholder="Filtrar infractor..." class="cad-input">
@@ -4988,12 +4990,18 @@
                                     <button type="button" id="fisc-modal-btn-acta" onclick="downloadCurrentFiscalizacionPDF('acta')" class="hidden px-2.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold shadow">
                                         <i class="fa-solid fa-file-pdf mr-1"></i> Acta PDF
                                     </button>
+                                    <button type="button" id="fisc-modal-btn-anular" onclick="openFiscalizacionAnnulModal(document.getElementById('fisc-edit-id')?.value || '')" class="hidden px-2.5 py-1.5 rounded-md bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold shadow">
+                                        <i class="fa-solid fa-stamp mr-1"></i> Anular Doc.
+                                    </button>
                                     <button type="button" id="fisc-modal-btn-oficio" onclick="downloadCurrentFiscalizacionPDF('oficio')" class="hidden px-2.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow">
                                         <i class="fa-solid fa-scale-balanced mr-1"></i> Oficio PDF
                                     </button>
                                     <button type="button" onclick="closeFiscalizacionModal()" class="text-slate-400 hover:text-white text-xl px-2">&times;</button>
                                 </div>
                             </div>
+
+                            <!-- Banner Documento Anulado -->
+                            <div id="fisc-annul-banner" class="hidden px-5 py-2.5 bg-red-600/20 border-b border-red-500/40 text-xs text-red-200 space-y-0.5"></div>
 
                             <!-- Banner Recuperación de Borrador Local -->
                             <div id="fisc-draft-banner" class="hidden px-5 py-2 bg-amber-500/15 border-b border-amber-500/30 flex items-center justify-between gap-2 text-xs text-amber-200">
@@ -5367,6 +5375,47 @@
                                     </button>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- MODAL ANULAR DOCUMENTO (ACTA Y OFICIO) CON TIMBRE DIGITAL -->
+                    <div id="fisc-annul-modal" class="hidden fixed inset-0 z-[10050] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+                        <div class="cad-surface border border-red-500/50 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+                            <div class="px-5 py-3.5 bg-red-950/60 border-b border-red-500/40 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-stamp text-red-400 text-lg"></i>
+                                    <div>
+                                        <h3 class="text-sm font-black text-red-200 uppercase tracking-wide">Anular Documento (Acta y Oficio)</h3>
+                                        <p class="text-[11px] text-red-300/80">Timbre Digital — Dirección de Seguridad Pública de Peñaflor</p>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="closeFiscalizacionAnnulModal()" class="text-slate-400 hover:text-white text-xl px-2">&times;</button>
+                            </div>
+                            <form id="form-fisc-annul" onsubmit="submitFiscalizacionAnnulment(event)" class="p-5 space-y-4 text-xs">
+                                <input type="hidden" id="fisc-annul-id" value="">
+                                <div id="fisc-annul-summary" class="p-3 rounded-xl cad-elevated border cad-border text-[11px] space-y-1"></div>
+                                <div>
+                                    <label class="block text-[11px] font-bold cad-muted uppercase mb-1">Autorizado por <span class="text-red-400">*</span></label>
+                                    <select id="fisc-annul-autorizado" required class="cad-input w-full font-bold">
+                                        <option value="">-- Seleccionar Jefatura Autorizante --</option>
+                                        <option value="Sebastián González">Sebastián González</option>
+                                        <option value="Álvaro Navarro">Álvaro Navarro</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold cad-muted uppercase mb-1">Motivo de la anulación <span class="text-red-400">*</span></label>
+                                    <textarea id="fisc-annul-motivo" required rows="3" placeholder="Ingrese detalladamente el motivo de la anulación del documento..." class="cad-input w-full"></textarea>
+                                </div>
+                                <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+                                    <i class="fa-solid fa-circle-info mr-1"></i> El correlativo se mantendrá registrado por trazabilidad y tanto el <strong>Acta PDF</strong> como el <strong>Oficio PDF</strong> se emitirán con el <strong>Timbre Digital de Anulación</strong>.
+                                </div>
+                                <div class="flex items-center justify-end gap-2 pt-2 border-t cad-border">
+                                    <button type="button" onclick="closeFiscalizacionAnnulModal()" class="px-3.5 py-2 rounded-lg cad-surface border cad-border font-bold cad-text">Cancelar</button>
+                                    <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-black shadow flex items-center gap-1.5">
+                                        <i class="fa-solid fa-stamp"></i> Confirmar Anulación Oficial
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     </div>
 
@@ -6548,7 +6597,18 @@
         }
 
         function isCencoRole(role) {
-            return String(role || '').toUpperCase().startsWith('CENCO_');
+            const r = String(role || '').trim().toUpperCase();
+            return r.startsWith('CENCO_') || r === 'FISCALIZADOR';
+        }
+
+        function isFiscalizadorRole(role) {
+            const r = String(role || AppState.userRole || '').trim().toUpperCase();
+            return r === 'FISCALIZADOR' || r === 'CENCO_FISCALIZADOR';
+        }
+
+        function canAnnulFiscalizacion() {
+            const r = String(AppState.userRole || '').trim().toUpperCase();
+            return ['ADMIN', 'CENCO_SUPERVISOR', 'FISCALIZADOR', 'CENCO_FISCALIZADOR'].includes(r);
         }
 
         function getUsersDB() {
@@ -7922,6 +7982,7 @@
                 if (rol === 'CENCO_DESPACHADOR') return ' [CENCO DESPACHADOR]';
                 if (rol === 'CENCO_CCTV') return ' [CENCO CCTV]';
                 if (rol === 'CENCO_SUPERVISOR') return ' [CENCO SUPERVISOR]';
+                if (rol === 'FISCALIZADOR' || rol === 'CENCO_FISCALIZADOR') return ' [FISCALIZADOR]';
                 return '';
             };
             select.innerHTML = `<option value="">-- Elija funcionario (${matches.length} disponibles) --</option>` +
@@ -10752,9 +10813,10 @@
                     saveActiveSessionState('view-cenco');
                     openCencoRolePickerModal(false);
                 } else {
-                    document.getElementById('header-shift-display').innerText = AppState.userRole.replace('CENCO_', 'CENCO ');
+                    const isFiscRole = isFiscalizadorRole(AppState.userRole);
+                    document.getElementById('header-shift-display').innerText = isFiscRole ? 'FISCALIZADOR' : AppState.userRole.replace('CENCO_', 'CENCO ');
                     saveActiveSessionState('view-cenco');
-                    showToast(`Bienvenido Central CENCO: ${AppState.userName}`, 'bg-cyan-700');
+                    showToast(isFiscRole ? `Bienvenido Fiscalizador: ${AppState.userName}` : `Bienvenido Central CENCO: ${AppState.userName}`, isFiscRole ? 'bg-indigo-700' : 'bg-cyan-700');
                     navigateTo('view-cenco');
                 }
             } else {
@@ -12801,7 +12863,7 @@
             try {
                 if (!AppState.isLoggedIn) return;
                 const role = String(AppState.userRole || '').trim().toUpperCase();
-                if (role === 'ADMIN') return;
+                if (role === 'ADMIN' || role === 'FISCALIZADOR' || role === 'CENCO_FISCALIZADOR') return;
                 const isInsp = role === 'INSPECTOR';
                 if (!isCencoRole(role) && !isInsp) return;
 
@@ -15617,6 +15679,9 @@
             if (r === 'ADMIN' || r === 'CENCO_SUPERVISOR') {
                 return ['central', 'procedimientos', 'cctv', 'analitica', 'callcenter', 'malloquito', 'turnos', 'fiscalizacion', 'vehiculos', 'incivilidades', 'inteligencia', 'seguridad', 'calendario', 'reportes'];
             }
+            if (r === 'FISCALIZADOR' || r === 'CENCO_FISCALIZADOR') {
+                return ['fiscalizacion'];
+            }
             if (r === 'CENCO_MALLOQUITO') {
                 return ['malloquito', 'analitica', 'seguridad', 'inteligencia', 'calendario'];
             }
@@ -15692,7 +15757,9 @@
 
             // Abrir módulo adecuado según rol (respetando privilegios estrictos)
             const effRole = String(AppState.userRole || '').toUpperCase();
-            if (effRole === 'CENCO_CCTV') {
+            if (effRole === 'FISCALIZADOR' || effRole === 'CENCO_FISCALIZADOR') {
+                switchCencoModule('fiscalizacion');
+            } else if (effRole === 'CENCO_CCTV') {
                 switchCencoModule('cctv');
             } else if (effRole === 'CENCO_MALLOQUITO') {
                 switchCencoModule('malloquito');
@@ -15934,6 +16001,8 @@
                 'CENCO_CCTV': 'Operador CCTV',
                 'CENCO_MALLOQUITO': 'Inspector Malloquito',
                 'CENCO_SUPERVISOR': 'Supervisor CENCO',
+                'FISCALIZADOR': 'Fiscalizador',
+                'CENCO_FISCALIZADOR': 'Fiscalizador',
                 'ADMIN': 'Coordinador / Admin'
             };
             const effRole = String(AppState.userRole || '').trim().toUpperCase();
@@ -26686,11 +26755,15 @@
             }
 
             tbody.innerHTML = pageItems.map(r => {
-                const isPub = String(r.estado || 'Borrador') === 'Publicado';
+                const estUp = String(r.estado || 'Borrador').toUpperCase();
+                const isAnulado = estUp === 'ANULADO' || Boolean(r.anulado);
+                const isPub = estUp === 'PUBLICADO' || isAnulado;
                 const safeId = String(r.id || '').replace(/'/g, "\\'");
-                const lockHtml = isPub
-                    ? '<i class="fa-solid fa-lock text-emerald-400" title="Publicado"></i>'
-                    : '<i class="fa-solid fa-lock-open text-amber-400" title="Borrador"></i>';
+                const lockHtml = isAnulado
+                    ? '<i class="fa-solid fa-ban text-red-500" title="Documento ANULADO"></i>'
+                    : (isPub
+                        ? '<i class="fa-solid fa-lock text-emerald-400" title="Publicado"></i>'
+                        : '<i class="fa-solid fa-lock-open text-amber-400" title="Borrador"></i>');
                 const cit = fiscCitationCountdown(r.fechaCitacion);
                 const infCell = isCom
                     ? `<div class="font-semibold cad-text">${fiscEsc(r.personaNombre || r.razonSocial || '-')}</div><div class="text-[10px] cad-muted">${fiscEsc(r.personaCalidad || '')}</div>`
@@ -26704,6 +26777,12 @@
                 const actaBtn = isPub
                     ? `<button type="button" onclick="event.stopPropagation(); downloadFiscalizacionPDFById('${safeId}', 'acta')" class="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold shadow-sm"><i class="fa-solid fa-file-pdf mr-0.5"></i> Acta</button>`
                     : `<button type="button" disabled title="Publique el registro para emitir el Acta oficial" class="px-2 py-1 rounded bg-slate-700/50 text-slate-500 text-[10px] font-bold cursor-not-allowed"><i class="fa-solid fa-file-pdf mr-0.5"></i> Acta</button>`;
+                const annulInfo = r.anulacion || {};
+                const annulBtn = isAnulado
+                    ? `<span class="px-2 py-1 rounded bg-red-950/90 text-red-300 border border-red-500/60 text-[10px] font-black" title="ANULADO — Autorizado por: ${fiscEsc(annulInfo.autorizadoPor || '-')} | Fecha: ${fiscEsc(annulInfo.fechaAnulacion || '-')} | Motivo: ${fiscEsc(annulInfo.motivo || '-')}"><i class="fa-solid fa-stamp mr-0.5"></i> ANULADO</span>`
+                    : (canAnnulFiscalizacion()
+                        ? `<button type="button" onclick="event.stopPropagation(); openFiscalizacionAnnulModal('${safeId}')" class="px-2 py-1 rounded bg-rose-700 hover:bg-rose-600 text-white text-[10px] font-bold shadow-sm" title="Anular documento (Acta y Oficio) con Timbre Digital"><i class="fa-solid fa-stamp mr-0.5"></i> Anular</button>`
+                        : '');
                 const fotoCount = (Array.isArray(r.fotos) ? r.fotos.length : 0) + (Array.isArray(r.copiaTalonario) ? r.copiaTalonario.length : 0);
                 const fotoPill = fotoCount > 0
                     ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold" title="${fotoCount} archivo(s) fotográfico(s)"><i class="fa-solid fa-camera mr-0.5"></i>${fotoCount}</span>`
@@ -26711,11 +26790,12 @@
                 const oficioBtn = `<button type="button" onclick="event.stopPropagation(); downloadFiscalizacionPDFById('${safeId}', 'oficio')" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold shadow-sm"><i class="fa-solid fa-scale-balanced mr-0.5"></i> Oficio</button>`;
 
                 return `
-                    <tr class="hover:bg-blue-500/5 transition cursor-pointer" onclick="openFiscalizacionModal('${safeId}')">
+                    <tr class="hover:bg-blue-500/5 transition cursor-pointer ${isAnulado ? 'bg-red-950/20' : ''}" onclick="openFiscalizacionModal('${safeId}')">
                         <td class="py-2.5 px-3 text-center">${lockHtml}</td>
                         <td class="py-2.5 px-3 font-mono whitespace-nowrap">
-                            <div class="font-bold text-blue-400">${fiscEsc(r.folio || '-')}</div>
+                            <div class="font-bold ${isAnulado ? 'text-red-400 line-through' : 'text-blue-400'}">${fiscEsc(r.folio || '-')}</div>
                             ${r.numeroBoleta ? `<div class="text-[10px] text-amber-300 font-semibold">Boleta: ${fiscEsc(r.numeroBoleta)}</div>` : ''}
+                            ${isAnulado ? `<div class="text-[9px] text-red-300 font-black mt-0.5">ANULADO • ${fiscEsc(annulInfo.autorizadoPor || '')}</div>` : ''}
                         </td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
                             <div class="cad-text font-semibold">${fiscEsc(fiscFormatDateCl(r.fechaInfraccion))}</div>
@@ -26732,7 +26812,7 @@
                             <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold ${cit.cls}">${cit.label}</span>
                         </td>
                         <td class="py-2.5 px-3 whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1">${actaBtn}${oficioBtn}${fotoPill}</div>
+                            <div class="inline-flex items-center gap-1">${actaBtn}${annulBtn}${oficioBtn}${fotoPill}</div>
                         </td>
                         <td class="py-2.5 px-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                             <button type="button" onclick="openFiscalizacionModal('${safeId}')" class="px-2 py-1 rounded cad-elevated border cad-border text-[10px] font-bold text-blue-400 hover:border-blue-400 mr-1" title="Ver / Editar"><i class="fa-solid fa-pen-to-square"></i></button>
@@ -27002,6 +27082,8 @@
                 fotosBase64: Array.isArray(window._fiscState.fotosBase64) ? window._fiscState.fotosBase64.slice() : [],
                 copiaBase64: Array.isArray(window._fiscState.copiaBase64) ? window._fiscState.copiaBase64.slice() : [],
                 firmaDataUrl: window._fiscState.signatureDataUrl || '',
+                anulado: Boolean(existing?.anulado || estado === 'Anulado'),
+                anulacion: existing?.anulacion || null,
                 historial: hist.slice(0, 40),
                 actualizadoEn: now.toLocaleString('es-CL')
             };
@@ -27013,7 +27095,9 @@
             const modal = document.getElementById('cenco-fiscalizacion-modal');
             const title = document.getElementById('fisc-modal-title');
             const btnActa = document.getElementById('fisc-modal-btn-acta');
+            const btnAnular = document.getElementById('fisc-modal-btn-anular');
             const btnOficio = document.getElementById('fisc-modal-btn-oficio');
+            const annulBanner = document.getElementById('fisc-annul-banner');
             const draftBanner = document.getElementById('fisc-draft-banner');
             const histWrap = document.getElementById('fisc-history-wrap');
             const histList = document.getElementById('fisc-history-list');
@@ -27023,9 +27107,22 @@
                 const rec = getFiscalizacionesDB().find(r => r.id === editId);
                 if (!rec) return;
                 fillFiscalizacionFormFromRecord(rec);
-                if (title) title.innerHTML = `<i class="fa-solid fa-file-signature text-amber-400"></i> Editando Fiscalización ${fiscEsc(rec.folio)} <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${rec.estado === 'Publicado' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${fiscEsc(rec.estado || 'Borrador')}</span>`;
-                if (btnActa) btnActa.classList.toggle('hidden', rec.estado !== 'Publicado');
+                const isAnul = String(rec.estado || '').toUpperCase() === 'ANULADO' || Boolean(rec.anulado);
+                const estBadgeCls = isAnul
+                    ? 'bg-red-600/30 text-red-200 border border-red-500/50'
+                    : (rec.estado === 'Publicado' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300');
+                if (title) title.innerHTML = `<i class="fa-solid fa-file-signature text-amber-400"></i> Editando Fiscalización ${fiscEsc(rec.folio)} <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${estBadgeCls}">${fiscEsc(rec.estado || 'Borrador')}</span>`;
+                if (btnActa) btnActa.classList.toggle('hidden', rec.estado !== 'Publicado' && !isAnul);
+                if (btnAnular) btnAnular.classList.toggle('hidden', isAnul || !canAnnulFiscalizacion());
                 if (btnOficio) btnOficio.classList.remove('hidden');
+                if (annulBanner) {
+                    if (isAnul && rec.anulacion) {
+                        annulBanner.innerHTML = `<div class="font-black text-red-300"><i class="fa-solid fa-stamp mr-1"></i> DOCUMENTO ANULADO — DIRECCIÓN DE SEGURIDAD PÚBLICA DE PEÑAFLOR</div><div><strong>Autorizado por:</strong> ${fiscEsc(rec.anulacion.autorizadoPor || '-')} &nbsp;|&nbsp; <strong>Fecha:</strong> ${fiscEsc(rec.anulacion.fechaAnulacion || '-')}</div><div><strong>Motivo:</strong> ${fiscEsc(rec.anulacion.motivo || '-')}</div>`;
+                        annulBanner.classList.remove('hidden');
+                    } else {
+                        annulBanner.classList.add('hidden');
+                    }
+                }
                 if (draftBanner) draftBanner.classList.add('hidden');
                 if (histWrap && histList && Array.isArray(rec.historial) && rec.historial.length > 0) {
                     histWrap.classList.remove('hidden');
@@ -27057,7 +27154,9 @@
                 }
                 if (title) title.innerHTML = `<i class="fa-solid fa-file-signature text-amber-400"></i> Crear Fiscalización (${window._fiscState.subtab})`;
                 if (btnActa) btnActa.classList.add('hidden');
+                if (btnAnular) btnAnular.classList.add('hidden');
                 if (btnOficio) btnOficio.classList.add('hidden');
+                if (annulBanner) annulBanner.classList.add('hidden');
                 if (histWrap) histWrap.classList.add('hidden');
             }
             modal.classList.remove('hidden');
@@ -27127,6 +27226,172 @@
             if (rec.estado === 'Publicado') {
                 document.getElementById('cenco-fiscalizacion-modal')?.classList.add('hidden');
             }
+        }
+
+        function openFiscalizacionAnnulModal(id) {
+            if (!canAnnulFiscalizacion()) {
+                showToast('Solo Admin, Supervisor o Fiscalizador pueden anular documentos', 'bg-red-600');
+                return;
+            }
+            const rec = getFiscalizacionesDB().find(r => r.id === id);
+            if (!rec) return;
+            if (String(rec.estado || '').toUpperCase() === 'ANULADO' || rec.anulado) {
+                showToast(`El documento ${rec.folio} ya se encuentra ANULADO`, 'bg-amber-600');
+                return;
+            }
+            const modal = document.getElementById('fisc-annul-modal');
+            const idEl = document.getElementById('fisc-annul-id');
+            const sumEl = document.getElementById('fisc-annul-summary');
+            const autEl = document.getElementById('fisc-annul-autorizado');
+            const motEl = document.getElementById('fisc-annul-motivo');
+            if (!modal || !idEl) return;
+            idEl.value = rec.id;
+            if (autEl) autEl.value = '';
+            if (motEl) motEl.value = '';
+            if (sumEl) {
+                const subj = rec.modulo === 'Comercial'
+                    ? (rec.nombreFantasia || rec.razonSocial || '-')
+                    : (rec.patente || 'S/P');
+                sumEl.innerHTML = `
+                    <div><strong>Módulo:</strong> ${fiscEsc(rec.modulo || 'Vehicular')} &nbsp;|&nbsp; <strong>Parte N.°:</strong> <span class="font-mono text-blue-300 font-bold">${fiscEsc(rec.folio || '-')}</span></div>
+                    <div><strong>N° Boleta:</strong> <span class="font-mono text-amber-300 font-bold">${fiscEsc(rec.numeroBoleta || 'S/N')}</span> &nbsp;|&nbsp; <strong>${rec.modulo === 'Comercial' ? 'Local' : 'Patente'}:</strong> ${fiscEsc(subj)}</div>
+                `;
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeFiscalizacionAnnulModal() {
+            document.getElementById('fisc-annul-modal')?.classList.add('hidden');
+        }
+
+        async function submitFiscalizacionAnnulment(event) {
+            if (event && event.preventDefault) event.preventDefault();
+            if (!canAnnulFiscalizacion()) {
+                showToast('No tiene permisos para anular documentos', 'bg-red-600');
+                return;
+            }
+            const id = String(document.getElementById('fisc-annul-id')?.value || '').trim();
+            const autorizadoPor = String(document.getElementById('fisc-annul-autorizado')?.value || '').trim();
+            const motivo = String(document.getElementById('fisc-annul-motivo')?.value || '').trim();
+            if (!id || !autorizadoPor || !motivo) {
+                showToast('Seleccione quién autoriza e ingrese el motivo de la anulación', 'bg-amber-600');
+                return;
+            }
+            const list = getFiscalizacionesDB();
+            const idx = list.findIndex(r => r.id === id);
+            if (idx < 0) return;
+
+            const now = new Date();
+            const fechaAnul = now.toLocaleString('es-CL');
+            const operador = AppState.userName || AppState.userRut || 'Operador';
+            const rec = Object.assign({}, list[idx]);
+            rec.estado = 'Anulado';
+            rec.anulado = true;
+            rec.anulacion = {
+                autorizadoPor,
+                motivo,
+                fechaAnulacion: fechaAnul,
+                anuladoPor: operador
+            };
+            const hist = Array.isArray(rec.historial) ? rec.historial.slice() : [];
+            hist.unshift({
+                fecha: fechaAnul,
+                usuario: operador,
+                accion: `ANULADO — Autorizado por: ${autorizadoPor} | Motivo: ${motivo}`
+            });
+            rec.historial = hist.slice(0, 40);
+            rec.actualizadoEn = fechaAnul;
+
+            list[idx] = rec;
+            saveFiscalizacionesDB(list);
+            closeFiscalizacionAnnulModal();
+            document.getElementById('cenco-fiscalizacion-modal')?.classList.add('hidden');
+            renderFiscalizacionModule();
+            showToast(`✓ Documento ${rec.folio} ANULADO (Autorizado por ${autorizadoPor}). Timbre digital activo en Acta y Oficio.`, 'bg-red-700');
+            sendPayloadToGoogleSheets({ action: 'CENCO_GUARDAR_FISCALIZACION', registro: rec });
+        }
+
+        function drawFiscalizacionAnuladoStamp(doc, rec) {
+            const isAnul = String(rec?.estado || '').toUpperCase() === 'ANULADO' || Boolean(rec?.anulado);
+            if (!isAnul) return;
+            const annul = rec.anulacion || {};
+            const autorizado = String(annul.autorizadoPor || 'Jefatura Seguridad Pública').trim();
+            const motivo = String(annul.motivo || 'Documento anulado por instrucción superior').trim();
+            const fechaAnul = String(annul.fechaAnulacion || rec.actualizadoEn || '').trim();
+            const totalPages = doc.internal.getNumberOfPages();
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+
+            for (let p = 1; p <= totalPages; p++) {
+                doc.setPage(p);
+                // 1. Marca de agua diagonal semitransparente ANULADO
+                try {
+                    if (typeof doc.saveGraphicsState === 'function' && typeof doc.GState === 'function') {
+                        doc.saveGraphicsState();
+                        doc.setGState(new doc.GState({ opacity: 0.14 }));
+                        doc.setTextColor(200, 20, 20);
+                    } else {
+                        doc.setTextColor(246, 195, 195);
+                    }
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(60);
+                    doc.text('ANULADO', pageW / 2, pageH / 2 + 12, { align: 'center', angle: 35 });
+                    if (typeof doc.restoreGraphicsState === 'function' && typeof doc.GState === 'function') {
+                        doc.restoreGraphicsState();
+                    }
+                } catch (ignoreWm) {}
+            }
+
+            // 2. Timbre Digital oficial en la página 1 (esquina inferior derecha, doble borde rojo)
+            doc.setPage(1);
+            const boxW = 88;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.2);
+            const motLines = doc.splitTextToSize(`Motivo: ${motivo}`, boxW - 8).slice(0, 4);
+            const boxH = 22.5 + motLines.length * 3.3;
+            const boxX = pageW - 18 - boxW;
+            const boxY = pageH - 16 - boxH;
+
+            doc.setFillColor(255, 248, 248);
+            doc.setDrawColor(185, 28, 28);
+            doc.setLineWidth(0.75);
+            doc.rect(boxX, boxY, boxW, boxH, 'FD');
+            doc.setLineWidth(0.25);
+            doc.rect(boxX + 1.1, boxY + 1.1, boxW - 2.2, boxH - 2.2);
+
+            // Franja superior roja del timbre
+            doc.setFillColor(185, 28, 28);
+            doc.rect(boxX + 1.1, boxY + 1.1, boxW - 2.2, 5.4, 'F');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.5);
+            doc.setTextColor(255, 255, 255);
+            doc.text('TIMBRE DIGITAL — DOCUMENTO ANULADO', boxX + boxW / 2, boxY + 4.8, { align: 'center' });
+
+            let sy = boxY + 10.2;
+            doc.setTextColor(153, 27, 27);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.4);
+            doc.text('DIRECCIÓN DE SEGURIDAD PÚBLICA DE PEÑAFLOR', boxX + boxW / 2, sy, { align: 'center' });
+
+            sy += 4.0;
+            doc.setFontSize(7.3);
+            doc.setTextColor(30, 41, 59);
+            doc.text(`Autorizado por: ${autorizado}`, boxX + 4, sy);
+
+            sy += 3.6;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(6.9);
+            doc.setTextColor(71, 85, 105);
+            doc.text(`Fecha anulación: ${fechaAnul || '-'}  |  Parte: ${String(rec.folio || '-')}`, boxX + 4, sy);
+
+            sy += 3.8;
+            doc.setFont('helvetica', 'italic');
+            doc.setFontSize(7.1);
+            doc.setTextColor(127, 29, 29);
+            motLines.forEach(ln => {
+                doc.text(ln, boxX + 4, sy);
+                sy += 3.3;
+            });
         }
 
         async function deleteFiscalizacionById(id) {
@@ -27522,8 +27787,10 @@
             doc.text('Recibió copia notificación', leftSigX + sigLineW / 2, sigY + 8.5, { align: 'center' });
             doc.text('Dirección de Seguridad Pública', rightSigX + sigLineW / 2, sigY + 8.5, { align: 'center' });
 
+            drawFiscalizacionAnuladoStamp(doc, rec);
             const safeFolio = String(rec.folio || 'SIN_FOLIO').replace(/[^a-zA-Z0-9_-]/g, '_');
-            doc.save(`Acta_${isCom ? 'Comercial' : 'Vehicular'}_${safeFolio}.pdf`);
+            const anulSuf = (String(rec.estado || '').toUpperCase() === 'ANULADO' || rec.anulado) ? '_ANULADO' : '';
+            doc.save(`Acta_${isCom ? 'Comercial' : 'Vehicular'}_${safeFolio}${anulSuf}.pdf`);
         }
 
         // ====================================================================
@@ -27811,8 +28078,10 @@
             drawRule(pageW / 2 - lineW / 2, secY, pageW / 2 + lineW / 2);
             doc.text('SECRETARIO', pageW / 2, secY + 4, { align: 'center' });
 
+            drawFiscalizacionAnuladoStamp(doc, rec);
             const safeFolio = folioStr.replace(/[^a-zA-Z0-9_-]/g, '_');
-            doc.save(`Oficio_Tribunal_N_${safeFolio}.pdf`);
+            const anulSuf = (String(rec.estado || '').toUpperCase() === 'ANULADO' || rec.anulado) ? '_ANULADO' : '';
+            doc.save(`Oficio_Tribunal_N_${safeFolio}${anulSuf}.pdf`);
         }
     </script>
     <!-- ====================================================================== -->

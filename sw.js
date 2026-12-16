@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pena-seguro-1410-cache-v177';
+const CACHE_NAME = 'pena-seguro-1410-cache-v178';
 const APP_SHELL = [
   './',
   './index.html',
