@@ -3,326 +3,535 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portal Administrador General — Peña Seguro 1410</title>
-    <meta name="theme-color" content="#050c1a">
+    <title>Portal Ejecutivo — Administrador General | Peña Seguro 1410</title>
+    <meta name="theme-color" content="#040914">
     <link rel="icon" type="image/png" href="logo-pena-seguro-1410.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg-main: #040914;
+            --card-bg: rgba(11, 21, 41, 0.86);
+            --card-border: rgba(148, 163, 184, 0.16);
+        }
         body {
             font-family: 'Inter', sans-serif;
-            background: #050c1a;
+            background: radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.12), transparent 36%),
+                        radial-gradient(circle at 88% 10%, rgba(245, 158, 11, 0.08), transparent 34%),
+                        #040914;
             color: #e2e8f0;
             min-height: 100vh;
             overflow-x: hidden;
         }
         .glass {
-            background: linear-gradient(155deg, rgba(13, 25, 48, 0.92), rgba(7, 15, 31, 0.90));
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+            background: linear-gradient(155deg, rgba(14, 26, 52, 0.90), rgba(7, 14, 29, 0.88));
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
         }
-        .nav-tab {
+        .glass-subtle {
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+        }
+        .kpi-card {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.18s ease, border-color 0.18s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(56, 189, 248, 0.42);
+        }
+        .kpi-card::after {
+            content: '';
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 2px;
+            background: var(--accent, #38bdf8);
+            opacity: 0.85;
+        }
+        .nav-item {
             transition: all 0.16s ease;
             border: 1px solid transparent;
         }
-        .nav-tab:hover {
-            background: rgba(51, 65, 85, 0.45);
-            border-color: rgba(148, 163, 184, 0.25);
+        .nav-item:hover {
+            background: rgba(30, 41, 59, 0.65);
+            border-color: rgba(148, 163, 184, 0.22);
+            color: #fff;
         }
-        .nav-tab.active {
-            background: linear-gradient(135deg, rgba(37, 99, 235, 0.35), rgba(14, 165, 233, 0.25));
+        .nav-item.active {
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.34), rgba(14, 165, 233, 0.22));
             border-color: rgba(56, 189, 248, 0.55);
             color: #ffffff;
-            box-shadow: 0 4px 16px rgba(14, 165, 233, 0.22);
+            box-shadow: 0 6px 20px rgba(14, 165, 233, 0.18);
         }
         .leaflet-container {
-            background: #0a1426;
+            background: #071124;
             font-family: 'Inter', sans-serif;
         }
         .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-        .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
-        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.42); border-radius: 999px; }
         .heat-0 { background: rgba(30, 41, 59, 0.45); color: #94a3b8; }
-        .heat-1 { background: rgba(14, 165, 233, 0.20); color: #bae6fd; }
-        .heat-2 { background: rgba(245, 158, 11, 0.28); color: #fde68a; }
-        .heat-3 { background: rgba(239, 68, 68, 0.36); color: #fecaca; font-weight: 900; }
+        .heat-1 { background: rgba(14, 165, 233, 0.22); color: #bae6fd; }
+        .heat-2 { background: rgba(245, 158, 11, 0.30); color: #fde68a; font-weight: 700; }
+        .heat-3 { background: rgba(239, 68, 68, 0.38); color: #fecaca; font-weight: 900; }
+        .exec-input {
+            background: rgba(9, 17, 34, 0.92);
+            border: 1px solid rgba(100, 116, 139, 0.35);
+            color: #f1f5f9;
+            border-radius: 0.65rem;
+            padding: 0.42rem 0.7rem;
+            font-size: 0.75rem;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .exec-input:focus { border-color: #38bdf8; }
     </style>
 </head>
 <body class="antialiased">
 
     <!-- LOGIN OVERLAY -->
-    <div id="login-screen" class="fixed inset-0 z-50 bg-[#050c1a]/95 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="glass rounded-2xl w-full max-w-md p-6 space-y-5">
-            <div class="flex items-center gap-3 border-b border-slate-700/60 pb-4">
+    <div id="login-screen" class="fixed inset-0 z-50 bg-[#040914]/95 backdrop-blur-lg flex items-center justify-center p-4">
+        <div class="glass rounded-3xl w-full max-w-md p-7 space-y-5 border border-sky-500/25">
+            <div class="flex items-center gap-3.5 border-b border-slate-700/60 pb-4">
                 <img src="logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="h-12 object-contain">
                 <div>
-                    <h1 class="text-base font-black text-white tracking-tight">PORTAL ADMINISTRADOR GENERAL</h1>
-                    <p class="text-[11px] text-sky-300 font-semibold">Control GPS, Recorridos, Geocercas, Detenciones e Inventario</p>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[9px] font-black uppercase tracking-widest">Dirección de Seguridad Pública</span>
+                    <h1 class="text-base font-black text-white tracking-tight mt-1">PORTAL ADMINISTRADOR GENERAL</h1>
+                    <p class="text-[11px] text-sky-300/90 font-medium">Inteligencia Operativa, GPS, BI y Medición Individual</p>
                 </div>
             </div>
             <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-3.5 text-xs">
                 <div>
                     <label class="block text-[11px] font-bold text-slate-300 uppercase mb-1">Usuario / RUT Administrador</label>
-                    <input type="text" id="login-user" required placeholder="Ej: admin o cenco.supervisor" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-semibold focus:border-sky-400 focus:outline-none">
+                    <input type="text" id="login-user" required placeholder="Ej: admin o cenco.supervisor" class="exec-input w-full py-2.5 px-3.5 font-semibold">
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold text-slate-300 uppercase mb-1">Contraseña</label>
-                    <input type="password" id="login-pass" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-semibold focus:border-sky-400 focus:outline-none">
+                    <input type="password" id="login-pass" required placeholder="••••••••" class="exec-input w-full py-2.5 px-3.5 font-semibold">
                 </div>
-                <div id="login-error" class="hidden p-2.5 rounded-lg bg-red-950/80 border border-red-500/50 text-red-200 font-semibold"></div>
-                <button type="submit" id="btn-login-submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 text-white font-black text-xs uppercase tracking-wider shadow-lg">
-                    <i class="fa-solid fa-shield-halved mr-1.5"></i> Ingresar al Dashboard Ejecutivo
+                <div id="login-error" class="hidden p-2.5 rounded-xl bg-red-950/80 border border-red-500/50 text-red-200 font-semibold"></div>
+                <button type="submit" id="btn-login-submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-500 hover:brightness-110 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-sky-900/40 transition">
+                    <i class="fa-solid fa-shield-halved mr-1.5"></i> Acceder al Centro Ejecutivo
                 </button>
             </form>
             <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-[11px] text-slate-400">
-                <a href="./index.html" class="hover:text-sky-300"><i class="fa-solid fa-arrow-left mr-1"></i> Volver a Plataforma Principal</a>
-                <span>Solo Admin / Supervisor</span>
+                <a href="./index.html" class="hover:text-sky-300 transition"><i class="fa-solid fa-arrow-left mr-1"></i> Plataforma Principal</a>
+                <span class="text-amber-300/80 font-semibold">Acceso Exclusivo Jefatura</span>
             </div>
         </div>
     </div>
 
-    <!-- MAIN APP -->
-    <div id="app-shell" class="hidden min-h-screen flex flex-col">
-        <!-- HEADER -->
-        <header class="sticky top-0 z-30 bg-[#071124]/95 backdrop-blur-md border-b border-slate-800 px-4 py-2.5">
-            <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <img src="logo-pena-seguro-1410.png" alt="Peña Seguro" class="h-9 object-contain">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h1 class="text-sm sm:text-base font-black text-white tracking-tight">CENTRO DE CONTROL — ADMINISTRADOR GENERAL</h1>
-                            <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black flex items-center gap-1">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> EN VIVO
-                            </span>
+    <!-- MAIN EXECUTIVE SHELL -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+        <!-- LEFT EXECUTIVE SIDEBAR -->
+        <aside class="lg:w-64 xl:w-68 shrink-0 bg-[#060e20]/95 border-b lg:border-b-0 lg:border-r border-slate-800/90 flex flex-col justify-between p-4 gap-4 lg:sticky lg:top-0 lg:h-screen">
+            <div class="space-y-4">
+                <!-- Brand -->
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <img src="logo-pena-seguro-1410.png" alt="Peña Seguro" class="h-9 object-contain shrink-0">
+                        <div class="min-w-0">
+                            <div class="text-xs font-black text-white tracking-tight truncate">ADMIN GENERAL</div>
+                            <div class="text-[10px] text-sky-400 font-bold truncate">Centro de Mando BI</div>
                         </div>
-                        <p id="header-live-status" class="text-[11px] text-slate-400">Conectando a GPS Wialon y Google Sheets...</p>
                     </div>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[9px] font-black flex items-center gap-1 shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> LIVE
+                    </span>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 text-xs">
-                    <a href="./index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold">
-                        <i class="fa-solid fa-grid-2 mr-1"></i> Plataforma Principal
-                    </a>
-                    <button type="button" onclick="refreshAllData(true)" id="btn-sync-now" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold shadow">
-                        <i class="fa-solid fa-rotate mr-1"></i> Actualizar
+
+                <!-- Live Clock & Active Shift -->
+                <div class="glass-subtle rounded-xl p-3 space-y-1.5 text-[11px]">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400 font-semibold">Hora Chile</span>
+                        <span id="live-clock" class="font-mono font-black text-sky-300">--:--:--</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-slate-400 font-semibold">Turno CENCO</span>
+                        <span id="sidebar-active-shift" class="font-bold text-emerald-300 truncate">-</span>
+                    </div>
+                    <div id="sidebar-gps-line" class="text-[10px] text-slate-400 truncate pt-1 border-t border-slate-800/80">Conectando GPS Wialon...</div>
+                </div>
+
+                <!-- Nav Menu -->
+                <nav class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0 text-xs font-bold">
+                    <button type="button" onclick="switchTab('resumen')" id="nav-resumen" class="nav-item active px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 whitespace-nowrap text-slate-300">
+                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-chart-pie text-sky-400 w-4 text-center"></i> Resumen &amp; Gráficos BI</span>
                     </button>
-                    <div class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-amber-300">
-                        <i class="fa-solid fa-user-shield mr-1"></i> <span id="header-user-name">Admin</span>
-                    </div>
-                    <button type="button" onclick="logoutAdminPortal()" class="px-2.5 py-1.5 rounded-lg bg-red-900/60 hover:bg-red-700 border border-red-500/40 text-red-200 font-bold" title="Cerrar sesión">
-                        <i class="fa-solid fa-right-from-bracket"></i>
+                    <button type="button" onclick="switchTab('mapa')" id="nav-mapa" class="nav-item px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 whitespace-nowrap text-slate-300">
+                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-map-location-dot text-emerald-400 w-4 text-center"></i> Mapa GPS &amp; Recorridos</span>
+                        <span id="badge-nav-gps" class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-black">0</span>
                     </button>
+                    <button type="button" onclick="switchTab('personal')" id="nav-personal" class="nav-item px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 whitespace-nowrap text-slate-300">
+                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-user-chart text-indigo-400 w-4 text-center"></i> Medición Personal 360°</span>
+                        <span class="px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 text-[9px] font-black">NEW</span>
+                    </button>
+                    <button type="button" onclick="switchTab('detenciones')" id="nav-detenciones" class="nav-item px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 whitespace-nowrap text-slate-300">
+                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-stopwatch text-amber-400 w-4 text-center"></i> Detenciones Sin Aut.</span>
+                        <span id="badge-nav-stops" class="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-black">0</span>
+                    </button>
+                    <button type="button" onclick="switchTab('geocercas')" id="nav-geocercas" class="nav-item px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 whitespace-nowrap text-slate-300">
+                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-draw-polygon text-red-400 w-4 text-center"></i> Salidas de Geocerca</span>
+                        <span id="badge-nav-geo" class="px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-300 text-[10px] font-black">0</span>
+                    </button>
+                    <button type="button" onclick="switchTab('horarios')" id="nav-horarios" class="nav-item px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 whitespace-nowrap text-slate-300">
+                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-fire-flame-curved text-orange-400 w-4 text-center"></i> Sectores &amp; Horarios</span>
+                    </button>
+                    <button type="button" onclick="switchTab('inventario')" id="nav-inventario" class="nav-item px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 whitespace-nowrap text-slate-300">
+                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-boxes-stacked text-teal-400 w-4 text-center"></i> Trazabilidad Inventario</span>
+                        <span id="badge-nav-inv" class="px-1.5 py-0.5 rounded-md bg-teal-500/20 text-teal-300 text-[10px] font-black">0</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Sidebar Bottom Actions -->
+            <div class="hidden lg:flex flex-col gap-2 pt-3 border-t border-slate-800 text-xs">
+                <button type="button" onclick="exportExecutivePDF()" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-slate-950 font-black shadow flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-file-pdf"></i> Informe Ejecutivo PDF
+                </button>
+                <a href="./index.html" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-center">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Plataforma Principal
+                </a>
+                <div class="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
+                    <span id="sidebar-user-name" class="font-bold text-amber-300 truncate">Admin</span>
+                    <button type="button" onclick="logoutAdminPortal()" class="text-red-400 hover:text-red-300 font-bold" title="Cerrar sesión">Salir <i class="fa-solid fa-right-from-bracket ml-0.5"></i></button>
                 </div>
             </div>
-        </header>
+        </aside>
 
-        <!-- KPI STRIP -->
-        <section class="max-w-[1680px] w-full mx-auto px-4 pt-4">
-            <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-                <div class="glass rounded-xl p-3.5">
-                    <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Móviles en Turno</span>
-                        <i class="fa-solid fa-car-side text-sky-400"></i>
-                    </div>
-                    <div id="kpi-active-units" class="text-2xl font-black text-white mt-1">0</div>
-                    <div id="kpi-gps-online" class="text-[10px] text-emerald-400 font-semibold mt-0.5">GPS: 0 online</div>
-                </div>
-                <div class="glass rounded-xl p-3.5">
-                    <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Detenidos Sin Aut.</span>
-                        <i class="fa-solid fa-hourglass-half text-amber-400"></i>
-                    </div>
-                    <div id="kpi-stopped-unauth" class="text-2xl font-black text-amber-300 mt-1">0</div>
-                    <div id="kpi-max-stop" class="text-[10px] text-slate-400 font-semibold mt-0.5">Máx: 0 min</div>
-                </div>
-                <div class="glass rounded-xl p-3.5">
-                    <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Geocercas No Aut.</span>
-                        <i class="fa-solid fa-triangle-exclamation text-red-400"></i>
-                    </div>
-                    <div id="kpi-geo-unauth" class="text-2xl font-black text-red-400 mt-1">0</div>
-                    <div class="text-[10px] text-slate-400 font-semibold mt-0.5">Salidas detectadas</div>
-                </div>
-                <div class="glass rounded-xl p-3.5">
-                    <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Geocercas Autorizadas</span>
-                        <i class="fa-solid fa-shield-check text-emerald-400"></i>
-                    </div>
-                    <div id="kpi-geo-auth" class="text-2xl font-black text-emerald-400 mt-1">0</div>
-                    <div class="text-[10px] text-slate-400 font-semibold mt-0.5">Con respaldo CENCO</div>
-                </div>
-                <div class="glass rounded-xl p-3.5">
-                    <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Inventario En Terreno</span>
-                        <i class="fa-solid fa-vest-patches text-teal-400"></i>
-                    </div>
-                    <div id="kpi-inv-field" class="text-2xl font-black text-teal-300 mt-1">0</div>
-                    <div id="kpi-inv-detail" class="text-[10px] text-slate-400 font-semibold mt-0.5">Malloquito + CENCO</div>
-                </div>
-                <div class="glass rounded-xl p-3.5">
-                    <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
-                        <span>Sector / Hora Punta</span>
-                        <i class="fa-solid fa-fire text-orange-400"></i>
-                    </div>
-                    <div id="kpi-peak-sector" class="text-lg font-black text-orange-300 mt-1 truncate">-</div>
-                    <div id="kpi-peak-hour" class="text-[10px] text-slate-400 font-semibold mt-0.5">Hora punta: --:--</div>
-                </div>
-            </div>
-        </section>
+        <!-- MAIN WORKSPACE -->
+        <div class="flex-1 min-w-0 flex flex-col">
 
-        <!-- NAVIGATION TABS -->
-        <nav class="max-w-[1680px] w-full mx-auto px-4 pt-4">
-            <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-3 text-xs font-bold">
-                <button type="button" onclick="switchTab('mapa')" id="tab-btn-mapa" class="nav-tab active px-3.5 py-2 rounded-xl flex items-center gap-2">
-                    <i class="fa-solid fa-map-location-dot text-sky-400"></i> Mapa en Vivo, Calles y Recorridos
-                </button>
-                <button type="button" onclick="switchTab('detenciones')" id="tab-btn-detenciones" class="nav-tab px-3.5 py-2 rounded-xl flex items-center gap-2 text-slate-300">
-                    <i class="fa-solid fa-stopwatch text-amber-400"></i> Tiempos Detenidos Sin Autorizar
-                </button>
-                <button type="button" onclick="switchTab('geocercas')" id="tab-btn-geocercas" class="nav-tab px-3.5 py-2 rounded-xl flex items-center gap-2 text-slate-300">
-                    <i class="fa-solid fa-draw-polygon text-red-400"></i> Salidas de Geocerca (Aut. y No Aut.)
-                </button>
-                <button type="button" onclick="switchTab('horarios')" id="tab-btn-horarios" class="nav-tab px-3.5 py-2 rounded-xl flex items-center gap-2 text-slate-300">
-                    <i class="fa-solid fa-chart-column text-orange-400"></i> Horarios y Sectores Más Concurridos
-                </button>
-                <button type="button" onclick="switchTab('inventario')" id="tab-btn-inventario" class="nav-tab px-3.5 py-2 rounded-xl flex items-center gap-2 text-slate-300">
-                    <i class="fa-solid fa-boxes-stacked text-teal-400"></i> Trazabilidad de Inventario y Entregas
-                </button>
-            </div>
-        </nav>
+            <!-- GLOBAL FILTER & CONTROL BAR -->
+            <header class="sticky top-0 z-20 bg-[#060f21]/92 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex flex-wrap items-center gap-2 flex-1">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-sky-400 mr-1 hidden xl:inline"><i class="fa-solid fa-sliders mr-1"></i> Filtros Globales:</span>
+                        <select id="gf-period" onchange="onGlobalFilterChange()" class="exec-input font-bold">
+                            <option value="ALL">Periodo: Todo lo cargado</option>
+                            <option value="TODAY">Solo Hoy</option>
+                            <option value="7D">Últimos 7 días</option>
+                            <option value="30D">Últimos 30 días</option>
+                        </select>
+                        <select id="gf-shift" onchange="onGlobalFilterChange()" class="exec-input font-bold">
+                            <option value="ALL">Franja: Todas</option>
+                            <option value="MANANA">Mañana (07–15)</option>
+                            <option value="TARDE">Tarde (15–23)</option>
+                            <option value="NOCHE">Noche (23–07)</option>
+                        </select>
+                        <select id="gf-sector" onchange="onGlobalFilterChange()" class="exec-input font-bold">
+                            <option value="ALL">Sector: Todos</option>
+                        </select>
+                        <select id="gf-movil" onchange="onGlobalFilterChange()" class="exec-input font-bold">
+                            <option value="ALL">Móvil: Todos</option>
+                        </select>
+                        <select id="gf-person" onchange="onGlobalFilterChange()" class="exec-input font-bold max-w-[200px]">
+                            <option value="ALL">Personal: Todos</option>
+                        </select>
+                        <button type="button" onclick="resetGlobalFilters()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-300" title="Restablecer filtros">
+                            <i class="fa-solid fa-filter-circle-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span id="gf-badge-count" class="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[10px] font-bold text-sky-300">0 eventos</span>
+                        <button type="button" onclick="refreshAllData(true)" id="btn-sync-now" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow">
+                            <i class="fa-solid fa-rotate mr-1"></i> Sincronizar
+                        </button>
+                    </div>
+                </div>
+            </header>
 
-        <!-- TAB CONTENT -->
-        <main class="max-w-[1680px] w-full mx-auto px-4 py-4 flex-1">
-
-            <!-- TAB 1: MAPA EN VIVO, CALLES, RECORRIDOS Y FICHA DEL CONDUCTOR -->
-            <section id="pane-mapa" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <!-- Left Roster -->
-                <div class="lg:col-span-4 glass rounded-2xl p-3.5 flex flex-col max-h-[740px]">
-                    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
-                        <div>
-                            <h2 class="text-xs font-black uppercase tracking-wider text-sky-300">Conductores y Móviles en Vivo</h2>
-                            <p class="text-[10px] text-slate-400">Haz clic en un móvil para ver su recorrido, calle GPS, inventario y alertas.</p>
+            <!-- KPI STRIP -->
+            <section class="px-4 sm:px-6 pt-4">
+                <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+                    <div class="glass kpi-card rounded-2xl p-3.5" style="--accent:#38bdf8;">
+                        <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
+                            <span>Móviles Activos</span>
+                            <i class="fa-solid fa-car-side text-sky-400"></i>
                         </div>
-                        <button type="button" onclick="selectDriverUnit('ALL')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-300 border border-slate-700">Ver Todos</button>
+                        <div id="kpi-active-units" class="text-2xl font-black text-white mt-1">0</div>
+                        <div id="kpi-gps-online" class="text-[10px] text-emerald-400 font-semibold mt-0.5">GPS: 0 online</div>
                     </div>
-                    <div class="py-2">
-                        <input type="text" id="roster-search" oninput="renderDriversRoster()" placeholder="Buscar conductor, móvil, calle o cuadrante..." class="w-full px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-xs text-white focus:border-sky-400 focus:outline-none">
+                    <div class="glass kpi-card rounded-2xl p-3.5" style="--accent:#f59e0b;">
+                        <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
+                            <span>Detenidos Sin Aut.</span>
+                            <i class="fa-solid fa-hourglass-half text-amber-400"></i>
+                        </div>
+                        <div id="kpi-stopped-unauth" class="text-2xl font-black text-amber-300 mt-1">0</div>
+                        <div id="kpi-max-stop" class="text-[10px] text-slate-400 font-semibold mt-0.5">Máx hoy: 0 min</div>
                     </div>
-                    <div id="drivers-roster-list" class="flex-1 overflow-y-auto custom-scroll space-y-2 pr-1"></div>
+                    <div class="glass kpi-card rounded-2xl p-3.5" style="--accent:#ef4444;">
+                        <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
+                            <span>Geocercas No Aut.</span>
+                            <i class="fa-solid fa-triangle-exclamation text-red-400"></i>
+                        </div>
+                        <div id="kpi-geo-unauth" class="text-2xl font-black text-red-400 mt-1">0</div>
+                        <div id="kpi-geo-ratio" class="text-[10px] text-slate-400 font-semibold mt-0.5">0% del total</div>
+                    </div>
+                    <div class="glass kpi-card rounded-2xl p-3.5" style="--accent:#10b981;">
+                        <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
+                            <span>Geocercas Aut.</span>
+                            <i class="fa-solid fa-shield-check text-emerald-400"></i>
+                        </div>
+                        <div id="kpi-geo-auth" class="text-2xl font-black text-emerald-400 mt-1">0</div>
+                        <div class="text-[10px] text-slate-400 font-semibold mt-0.5">Con respaldo CENCO</div>
+                    </div>
+                    <div class="glass kpi-card rounded-2xl p-3.5" style="--accent:#14b8a6;">
+                        <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
+                            <span>Equipos en Terreno</span>
+                            <i class="fa-solid fa-vest-patches text-teal-400"></i>
+                        </div>
+                        <div id="kpi-inv-field" class="text-2xl font-black text-teal-300 mt-1">0</div>
+                        <div id="kpi-inv-detail" class="text-[10px] text-slate-400 font-semibold mt-0.5">Malloquito + CENCO</div>
+                    </div>
+                    <div class="glass kpi-card rounded-2xl p-3.5" style="--accent:#f97316;">
+                        <div class="text-[10px] font-bold uppercase text-slate-400 flex items-center justify-between">
+                            <span>Sector / Hora Punta</span>
+                            <i class="fa-solid fa-fire text-orange-400"></i>
+                        </div>
+                        <div id="kpi-peak-sector" class="text-lg font-black text-orange-300 mt-1 truncate">-</div>
+                        <div id="kpi-peak-hour" class="text-[10px] text-slate-400 font-semibold mt-0.5">Hora punta: --:--</div>
+                    </div>
                 </div>
+            </section>
 
-                <!-- Right Map + Selected Driver Detail -->
-                <div class="lg:col-span-8 flex flex-col gap-4">
-                    <div class="glass rounded-2xl overflow-hidden relative">
-                        <div class="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="flex items-center gap-2 font-bold text-white">
-                                <i class="fa-solid fa-satellite-dish text-emerald-400"></i>
-                                <span id="map-focus-label">Vista Global de Flota — Peñaflor</span>
+            <!-- CONTENT PANES -->
+            <main class="px-4 sm:px-6 py-4 flex-1 space-y-4">
+
+                <!-- PANE 1: RESUMEN EJECUTIVO & GRÁFICOS BI -->
+                <section id="pane-resumen" class="space-y-4">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                        <div class="xl:col-span-8 glass rounded-2xl p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <h2 class="text-xs font-black uppercase tracking-wider text-sky-300">Curva Horaria de Operación (00:00 – 23:00)</h2>
+                                    <p class="text-[11px] text-slate-400">Volumen real de procedimientos y eventos según filtros globales</p>
+                                </div>
+                                <span id="chart-hourly-peak-pill" class="px-2.5 py-1 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/40 text-[10px] font-black">Punta: --:--</span>
                             </div>
-                            <div class="flex flex-wrap items-center gap-3 text-[10px] font-bold">
-                                <span class="flex items-center gap-1 text-emerald-300"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> En movimiento</span>
-                                <span class="flex items-center gap-1 text-sky-300"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> En procedimiento</span>
-                                <span class="flex items-center gap-1 text-amber-300"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Detenido sin aut.</span>
-                                <span class="flex items-center gap-1 text-red-300"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Alerta &gt;15m</span>
-                                <button type="button" onclick="clearTodayTrails()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700" title="Limpiar trazas acumuladas en este navegador">Limpiar trazas</button>
+                            <div class="h-[240px]"><canvas id="chart-hourly"></canvas></div>
+                        </div>
+                        <div class="xl:col-span-4 glass rounded-2xl p-4">
+                            <div class="mb-3">
+                                <h2 class="text-xs font-black uppercase tracking-wider text-indigo-300">Distribución por Categoría</h2>
+                                <p class="text-[11px] text-slate-400">Top tipologías atendidas</p>
+                            </div>
+                            <div class="h-[240px]"><canvas id="chart-categories"></canvas></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                        <div class="xl:col-span-6 glass rounded-2xl p-4">
+                            <div class="mb-3">
+                                <h2 class="text-xs font-black uppercase tracking-wider text-emerald-300">Top Sectores / Cuadrantes por Franja Horaria</h2>
+                                <p class="text-[11px] text-slate-400">Comparativa Mañana vs Tarde vs Noche</p>
+                            </div>
+                            <div class="h-[250px]"><canvas id="chart-sectors-stacked"></canvas></div>
+                        </div>
+                        <div class="xl:col-span-6 glass rounded-2xl p-4">
+                            <div class="mb-3">
+                                <h2 class="text-xs font-black uppercase tracking-wider text-red-300">Salidas de Geocerca por Móvil (No Autorizadas vs Autorizadas)</h2>
+                                <p class="text-[11px] text-slate-400">Ranking de vehículos con mayor cantidad de salidas fuera de cuadrante</p>
+                            </div>
+                            <div class="h-[250px]"><canvas id="chart-geo-movil"></canvas></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                        <div class="xl:col-span-7 glass rounded-2xl p-4">
+                            <div class="mb-3 flex items-center justify-between">
+                                <div>
+                                    <h2 class="text-xs font-black uppercase tracking-wider text-amber-300">Ranking Actividad por Personal (Top 10)</h2>
+                                    <p class="text-[11px] text-slate-400">Procedimientos, despachos y fiscalizaciones registradas</p>
+                                </div>
+                                <button type="button" onclick="switchTab('personal')" class="px-2.5 py-1 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-[10px] font-bold">Ver Medición 360° →</button>
+                            </div>
+                            <div class="h-[240px]"><canvas id="chart-staff-ranking"></canvas></div>
+                        </div>
+                        <div class="xl:col-span-5 glass rounded-2xl p-4">
+                            <div class="mb-3">
+                                <h2 class="text-xs font-black uppercase tracking-wider text-teal-300">Estado de Inventario por Origen</h2>
+                                <p class="text-[11px] text-slate-400">Bodega Malloquito vs Central CENCO 1410</p>
+                            </div>
+                            <div class="h-[240px]"><canvas id="chart-inventory"></canvas></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PANE 2: MAPA EN VIVO, CALLES GPS Y RECORRIDOS -->
+                <section id="pane-mapa" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div class="lg:col-span-4 glass rounded-2xl p-3.5 flex flex-col max-h-[760px]">
+                        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+                            <div>
+                                <h2 class="text-xs font-black uppercase tracking-wider text-sky-300">Conductores y Móviles en Vivo</h2>
+                                <p class="text-[10px] text-slate-400">Clic para ver calle GPS, recorrido, inventario y detenciones.</p>
+                            </div>
+                            <button type="button" onclick="selectDriverUnit('ALL')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-300 border border-slate-700">Ver Todos</button>
+                        </div>
+                        <div class="py-2">
+                            <input type="text" id="roster-search" oninput="renderDriversRoster()" placeholder="Buscar conductor, móvil, calle o cuadrante..." class="exec-input w-full">
+                        </div>
+                        <div id="drivers-roster-list" class="flex-1 overflow-y-auto custom-scroll space-y-2 pr-1"></div>
+                    </div>
+
+                    <div class="lg:col-span-8 flex flex-col gap-4">
+                        <div class="glass rounded-2xl overflow-hidden">
+                            <div class="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2 font-bold text-white">
+                                    <i class="fa-solid fa-satellite-dish text-emerald-400"></i>
+                                    <span id="map-focus-label">Vista Global de Flota — Peñaflor</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                    <button type="button" onclick="setMapTile('dark')" id="tile-btn-dark" class="px-2 py-1 rounded bg-sky-600 text-white">Oscuro</button>
+                                    <button type="button" onclick="setMapTile('street')" id="tile-btn-street" class="px-2 py-1 rounded bg-slate-800 text-slate-300">Calles</button>
+                                    <button type="button" onclick="setMapTile('sat')" id="tile-btn-sat" class="px-2 py-1 rounded bg-slate-800 text-slate-300">Satélite</button>
+                                    <button type="button" onclick="centerPenaflor()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700"><i class="fa-solid fa-crosshairs"></i></button>
+                                    <button type="button" onclick="clearTodayTrails()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Limpiar trazas</button>
+                                </div>
+                            </div>
+                            <div id="exec-map" class="w-full h-[440px] z-10"></div>
+                        </div>
+
+                        <div id="driver-detail-card" class="glass rounded-2xl p-4 space-y-3"></div>
+                    </div>
+                </section>
+
+                <!-- PANE 3: MEDICIÓN INDIVIDUAL DE PERSONAL 360° -->
+                <section id="pane-personal" class="hidden space-y-4">
+                    <div class="glass rounded-2xl p-4 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                            <div>
+                                <h2 class="text-sm font-black text-indigo-300 uppercase tracking-wide"><i class="fa-solid fa-id-card-clip mr-1.5"></i> Medición Individual de Personal — Scorecard 360°</h2>
+                                <p class="text-[11px] text-slate-400">Evalúa métricas individuales de cualquier conductor, inspector, operador o fiscalizador: turnos, km, procedimientos, fiscalizaciones, geocercas, detenciones e inventario.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="sc-person-select" onchange="renderPersonalScorecard()" class="exec-input font-bold min-w-[260px]"></select>
+                                <button type="button" onclick="exportPersonalScorecardPDF()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow">
+                                    <i class="fa-solid fa-file-pdf mr-1"></i> Exportar Ficha PDF
+                                </button>
                             </div>
                         </div>
-                        <div id="exec-map" class="w-full h-[430px] z-10"></div>
-                    </div>
 
-                    <!-- Selected Driver Inspector Card -->
-                    <div id="driver-detail-card" class="glass rounded-2xl p-4 space-y-3">
-                        <div class="text-xs text-slate-400 text-center py-4">
-                            <i class="fa-solid fa-hand-pointer text-sky-400 mr-1"></i> Selecciona un conductor o móvil de la lista para inspeccionar su <strong>recorrido GPS</strong>, <strong>calle exacta</strong>, <strong>inventario a cargo</strong>, <strong>detenciones sin autorizar</strong> y <strong>salidas de geocerca</strong>.
-                        </div>
-                    </div>
-                </div>
-            </section>
+                        <div id="sc-summary-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3"></div>
 
-            <!-- TAB 2: TIEMPOS DETENIDOS SIN AUTORIZAR -->
-            <section id="pane-detenciones" class="hidden space-y-4">
-                <div class="glass rounded-2xl p-4 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                        <div>
-                            <h2 class="text-sm font-black text-amber-300 uppercase tracking-wide"><i class="fa-solid fa-stopwatch mr-1.5"></i> Control de Tiempos Detenidos Sin Autorización</h2>
-                            <p class="text-[11px] text-slate-400">Monitorea móviles con velocidad ≤ 2 km/h sin procedimiento despachado activo ni autorización CENCO vigente. Se acumula automáticamente mientras este dashboard está abierto.</p>
+                        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                            <div class="xl:col-span-5 glass-subtle rounded-2xl p-4">
+                                <h3 class="text-xs font-black uppercase text-sky-300 mb-2">Perfil de Indicadores del Funcionario</h3>
+                                <div class="h-[240px]"><canvas id="chart-person-profile"></canvas></div>
+                            </div>
+                            <div class="xl:col-span-7 glass-subtle rounded-2xl p-4 space-y-2.5">
+                                <h3 class="text-xs font-black uppercase text-teal-300">Equipamiento a Cargo e Historial de Entregas</h3>
+                                <div id="sc-person-inv" class="space-y-1.5 max-h-[240px] overflow-y-auto custom-scroll pr-1"></div>
+                            </div>
                         </div>
-                        <div class="text-[11px] font-bold text-slate-300 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700">
-                            Umbral alerta: <span class="text-amber-300">≥ 10 min</span> | Crítico: <span class="text-red-400">≥ 20 min</span>
-                        </div>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs border-collapse">
-                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-black">
-                                <tr>
-                                    <th class="py-2.5 px-3">Móvil</th>
-                                    <th class="py-2.5 px-3">Conductor en Turno</th>
-                                    <th class="py-2.5 px-3">Cuadrante</th>
-                                    <th class="py-2.5 px-3">Calle / Ubicación GPS Actual</th>
-                                    <th class="py-2.5 px-3">Estado Operativo</th>
-                                    <th class="py-2.5 px-3">Detenido Actual</th>
-                                    <th class="py-2.5 px-3">Acumulado Hoy (Sin Aut.)</th>
-                                    <th class="py-2.5 px-3 text-right">Mapa</th>
-                                </tr>
-                            </thead>
-                            <tbody id="detenciones-tbody" class="divide-y divide-slate-800/80"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </section>
 
-            <!-- TAB 3: SALIDAS DE GEOCERCA (NO AUTORIZADAS Y AUTORIZADAS) -->
-            <section id="pane-geocercas" class="hidden space-y-4">
-                <div class="glass rounded-2xl p-4 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-                        <div>
-                            <h2 class="text-sm font-black text-red-300 uppercase tracking-wide"><i class="fa-solid fa-draw-polygon mr-1.5"></i> Historial de Salidas de Geocerca (Autorizadas y No Autorizadas)</h2>
-                            <p class="text-[11px] text-slate-400">Consolida alertas automáticas GPS sin respaldo (`CAD-GPS-*`) y salidas autorizadas formalmente por Central CENCO.</p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 text-xs">
-                            <select id="geo-filter-type" onchange="renderGeofencesTable()" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold">
-                                <option value="ALL">Todas las salidas</option>
-                                <option value="NO_AUTORIZADA">Solo No Autorizadas</option>
-                                <option value="AUTORIZADA">Solo Autorizadas</option>
-                            </select>
-                            <input type="text" id="geo-filter-q" oninput="renderGeofencesTable()" placeholder="Buscar móvil, conductor, motivo..." class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white">
+                        <div class="glass-subtle rounded-2xl p-4 space-y-2">
+                            <h3 class="text-xs font-black uppercase text-amber-300">Actividad Reciente del Funcionario (Turnos, Procedimientos, Fiscalizaciones y Geocercas)</h3>
+                            <div class="overflow-x-auto max-h-[300px] overflow-y-auto custom-scroll">
+                                <table class="w-full text-left text-xs border-collapse">
+                                    <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-black sticky top-0">
+                                        <tr>
+                                            <th class="py-2 px-3">Tipo</th>
+                                            <th class="py-2 px-3">Fecha / Hora</th>
+                                            <th class="py-2 px-3">Móvil / Referencia</th>
+                                            <th class="py-2 px-3">Sector</th>
+                                            <th class="py-2 px-3">Detalle</th>
+                                            <th class="py-2 px-3">Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sc-person-timeline" class="divide-y divide-slate-800/70"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs border-collapse">
-                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-black">
-                                <tr>
-                                    <th class="py-2.5 px-3">Tipo</th>
-                                    <th class="py-2.5 px-3">Fecha / Hora</th>
-                                    <th class="py-2.5 px-3">Móvil</th>
-                                    <th class="py-2.5 px-3">Cuadrante / Ubicación</th>
-                                    <th class="py-2.5 px-3">Autorizado Por / Origen</th>
-                                    <th class="py-2.5 px-3">Detalle / Motivo</th>
-                                    <th class="py-2.5 px-3">Estado</th>
-                                </tr>
-                            </thead>
-                            <tbody id="geofences-tbody" class="divide-y divide-slate-800/80"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </section>
+                </section>
 
-            <!-- TAB 4: HORARIOS Y SECTORES MÁS CONCURRIDOS -->
-            <section id="pane-horarios" class="hidden space-y-4">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    <div class="lg:col-span-5 glass rounded-2xl p-4 space-y-3">
-                        <div class="border-b border-slate-800 pb-2.5">
-                            <h2 class="text-sm font-black text-orange-300 uppercase tracking-wide"><i class="fa-solid fa-clock mr-1.5"></i> Actividad por Hora del Día (00:00 – 23:00)</h2>
-                            <p class="text-[11px] text-slate-400">Distribución real de procedimientos, llamados y eventos operativos.</p>
+                <!-- PANE 4: DETENCIONES SIN AUTORIZAR -->
+                <section id="pane-detenciones" class="hidden space-y-4">
+                    <div class="glass rounded-2xl p-4">
+                        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-sm font-black text-amber-300 uppercase tracking-wide"><i class="fa-solid fa-stopwatch mr-1.5"></i> Tiempos Detenidos Sin Autorización (En Vivo)</h2>
+                                <p class="text-[11px] text-slate-400">Móviles en turno con velocidad ≤ 2 km/h sin procedimiento despachado ni autorización CENCO vigente.</p>
+                            </div>
+                            <button type="button" onclick="exportCSV('detenciones')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200"><i class="fa-solid fa-file-csv mr-1"></i> Exportar CSV</button>
                         </div>
-                        <div id="hourly-bars-wrap" class="space-y-1.5 max-h-[520px] overflow-y-auto custom-scroll pr-1"></div>
+                        <div class="h-[200px] mb-4"><canvas id="chart-stops-bar"></canvas></div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-black">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Móvil</th>
+                                        <th class="py-2.5 px-3">Conductor en Turno</th>
+                                        <th class="py-2.5 px-3">Cuadrante</th>
+                                        <th class="py-2.5 px-3">Calle / Ubicación GPS Actual</th>
+                                        <th class="py-2.5 px-3">Estado Operativo</th>
+                                        <th class="py-2.5 px-3">Detenido Actual</th>
+                                        <th class="py-2.5 px-3">Acumulado Hoy (Sin Aut.)</th>
+                                        <th class="py-2.5 px-3 text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="detenciones-tbody" class="divide-y divide-slate-800/80"></tbody>
+                            </table>
+                        </div>
                     </div>
-                    <div class="lg:col-span-7 glass rounded-2xl p-4 space-y-3">
-                        <div class="border-b border-slate-800 pb-2.5">
-                            <h2 class="text-sm font-black text-sky-300 uppercase tracking-wide"><i class="fa-solid fa-map-pin mr-1.5"></i> Mapa de Calor: Sectores / Cuadrantes × Franja Horaria</h2>
-                            <p class="text-[11px] text-slate-400">Identifica los cuadrantes más concurridos en Mañana (07–15), Tarde (15–23) y Noche (23–07) y su tipología dominante.</p>
+                </section>
+
+                <!-- PANE 5: SALIDAS DE GEOCERCA -->
+                <section id="pane-geocercas" class="hidden space-y-4">
+                    <div class="glass rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                            <div>
+                                <h2 class="text-sm font-black text-red-300 uppercase tracking-wide"><i class="fa-solid fa-draw-polygon mr-1.5"></i> Salidas de Geocerca — Autorizadas y No Autorizadas</h2>
+                                <p class="text-[11px] text-slate-400">Trazabilidad completa de alertas automáticas GPS (`CAD-GPS-*`) y permisos autorizados por Central CENCO.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                <select id="geo-filter-type" onchange="renderGeofencesTable()" class="exec-input font-bold">
+                                    <option value="ALL">Todas las salidas</option>
+                                    <option value="NO_AUTORIZADA">Solo No Autorizadas</option>
+                                    <option value="AUTORIZADA">Solo Autorizadas</option>
+                                </select>
+                                <input type="text" id="geo-filter-q" oninput="renderGeofencesTable()" placeholder="Buscar móvil, conductor, motivo..." class="exec-input">
+                                <button type="button" onclick="exportCSV('geocercas')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-slate-200"><i class="fa-solid fa-file-csv mr-1"></i> CSV</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-black">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Tipo</th>
+                                        <th class="py-2.5 px-3">Fecha / Hora</th>
+                                        <th class="py-2.5 px-3">Móvil</th>
+                                        <th class="py-2.5 px-3">Cuadrante / Ubicación</th>
+                                        <th class="py-2.5 px-3">Autorizado Por / Origen</th>
+                                        <th class="py-2.5 px-3">Detalle / Motivo</th>
+                                        <th class="py-2.5 px-3">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="geofences-tbody" class="divide-y divide-slate-800/80"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PANE 6: SECTORES Y HORARIOS MÁS CONCURRIDOS -->
+                <section id="pane-horarios" class="hidden space-y-4">
+                    <div class="glass rounded-2xl p-4 space-y-3">
+                        <div class="border-b border-slate-800 pb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-sm font-black text-orange-300 uppercase tracking-wide"><i class="fa-solid fa-fire-flame-curved mr-1.5"></i> Matriz de Calor: Sectores / Cuadrantes × Franja Horaria</h2>
+                                <p class="text-[11px] text-slate-400">Sectores con mayor concentración operativa por turno y categoría dominante.</p>
+                            </div>
+                            <button type="button" onclick="exportCSV('sectores')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200"><i class="fa-solid fa-file-csv mr-1"></i> Exportar CSV</button>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-xs border-collapse">
@@ -333,6 +542,7 @@
                                         <th class="py-2.5 px-3 text-center">Tarde (15–23)</th>
                                         <th class="py-2.5 px-3 text-center">Noche (23–07)</th>
                                         <th class="py-2.5 px-3 text-center">Total</th>
+                                        <th class="py-2.5 px-3 text-center">% Participación</th>
                                         <th class="py-2.5 px-3">Categoría Principal</th>
                                     </tr>
                                 </thead>
@@ -340,51 +550,52 @@
                             </table>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
 
-            <!-- TAB 5: TRAZABILIDAD DE INVENTARIO (ORIGEN, QUIÉN ENTREGA Y QUIÉN PORTA) -->
-            <section id="pane-inventario" class="hidden space-y-4">
-                <div class="glass rounded-2xl p-4 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-                        <div>
-                            <h2 class="text-sm font-black text-teal-300 uppercase tracking-wide"><i class="fa-solid fa-boxes-stacked mr-1.5"></i> Trazabilidad Completa de Inventario (Origen y Responsable de Entrega)</h2>
-                            <p class="text-[11px] text-slate-400">Muestra qué equipamiento porta cada funcionario, desde qué bodega/pañol salió (<strong>Bodega Malloquito</strong> o <strong>Central CENCO 1410</strong>) y quién se lo entregó.</p>
+                <!-- PANE 7: TRAZABILIDAD DE INVENTARIO -->
+                <section id="pane-inventario" class="hidden space-y-4">
+                    <div class="glass rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                            <div>
+                                <h2 class="text-sm font-black text-teal-300 uppercase tracking-wide"><i class="fa-solid fa-boxes-stacked mr-1.5"></i> Trazabilidad de Inventario (De Dónde Sale y Quién Entrega)</h2>
+                                <p class="text-[11px] text-slate-400">Consolidado en vivo de entregas desde <strong>Bodega Malloquito</strong> (Bodycams, Chalecos, Cascos, Linternas) y <strong>Central CENCO 1410</strong> (Radios Kenwood y Pilas).</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                <select id="inv-filter-origin" onchange="renderInventoryTraceTable()" class="exec-input font-bold">
+                                    <option value="ALL">Todos los Orígenes</option>
+                                    <option value="MALLOQUITO">Bodega Malloquito</option>
+                                    <option value="CENCO">Central CENCO 1410 (Pañol Radial)</option>
+                                </select>
+                                <select id="inv-filter-status" onchange="renderInventoryTraceTable()" class="exec-input font-bold">
+                                    <option value="ALL">Todos los Estados</option>
+                                    <option value="EN_TERRENO">En Terreno (A cargo)</option>
+                                    <option value="DEVUELTA">Reintegrado en Bodega</option>
+                                </select>
+                                <input type="text" id="inv-filter-q" oninput="renderInventoryTraceTable()" placeholder="Buscar funcionario, entregador o código..." class="exec-input">
+                                <button type="button" onclick="exportCSV('inventario')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-slate-200"><i class="fa-solid fa-file-csv mr-1"></i> CSV</button>
+                            </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 text-xs">
-                            <select id="inv-filter-origin" onchange="renderInventoryTraceTable()" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold">
-                                <option value="ALL">Todos los Orígenes</option>
-                                <option value="MALLOQUITO">Bodega Malloquito</option>
-                                <option value="CENCO">Central CENCO 1410 (Pañol Radial)</option>
-                            </select>
-                            <select id="inv-filter-status" onchange="renderInventoryTraceTable()" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold">
-                                <option value="ALL">Todos los Estados</option>
-                                <option value="EN_TERRENO">En Terreno (A cargo)</option>
-                                <option value="DEVUELTA">Reintegrado en Bodega</option>
-                            </select>
-                            <input type="text" id="inv-filter-q" oninput="renderInventoryTraceTable()" placeholder="Buscar funcionario, entregador o código..." class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-black">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Artículo / Código</th>
+                                        <th class="py-2.5 px-3">Funcionario que Porta</th>
+                                        <th class="py-2.5 px-3">Origen / Bodega</th>
+                                        <th class="py-2.5 px-3">Entregado / Asignado Por</th>
+                                        <th class="py-2.5 px-3">Fecha Entrega</th>
+                                        <th class="py-2.5 px-3">Reintegro</th>
+                                        <th class="py-2.5 px-3">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventory-trace-tbody" class="divide-y divide-slate-800/80"></tbody>
+                            </table>
                         </div>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs border-collapse">
-                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-black">
-                                <tr>
-                                    <th class="py-2.5 px-3">Artículo / Código</th>
-                                    <th class="py-2.5 px-3">Funcionario que Porta</th>
-                                    <th class="py-2.5 px-3">Origen / Bodega</th>
-                                    <th class="py-2.5 px-3">Entregado / Asignado Por</th>
-                                    <th class="py-2.5 px-3">Fecha Entrega</th>
-                                    <th class="py-2.5 px-3">Reintegro</th>
-                                    <th class="py-2.5 px-3">Estado</th>
-                                </tr>
-                            </thead>
-                            <tbody id="inventory-trace-tbody" class="divide-y divide-slate-800/80"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </section>
+                </section>
 
-        </main>
+            </main>
+        </div>
     </div>
 
     <script>
@@ -400,42 +611,40 @@
             gpsUnits: [],
             gpsLastFetch: '',
             selectedMovKey: 'ALL',
-            activeTab: 'mapa',
+            activeTab: 'resumen',
             map: null,
+            tileLayer: null,
+            tileMode: 'dark',
             markersLayer: null,
             trailsLayer: null,
-            trails: {},      // movKey -> [{lat, lon, speed, ts}]
-            stops: {},       // movKey -> { currentStartMs, totalUnauthMs, lastLat, lastLon, lastStreet }
-            streetCache: {}, // "lat4,lon4" -> "Calle ..."
+            trails: {},
+            stops: {},
+            streetCache: {},
             geocodeQueue: [],
             geocodingBusy: false,
+            charts: {},
             pollGpsTimer: null,
-            pollBootTimer: null
+            pollBootTimer: null,
+            clockTimer: null,
+            filters: { period: 'ALL', shift: 'ALL', sector: 'ALL', movil: 'ALL', person: 'ALL' }
         };
 
         const ROUTE_COLORS = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf', '#f87171', '#818cf8', '#a3e635'];
 
+        if (typeof Chart !== 'undefined') {
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.borderColor = 'rgba(148, 163, 184, 0.12)';
+            Chart.defaults.font.family = "'Inter', sans-serif";
+        }
+
         function esc(s) {
             return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
-
         function normMovKey(name) {
-            return String(name || '')
-                .replace(/\([^)]*\)/g, '')
-                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-                .toUpperCase()
-                .replace(/\b0+(\d+)\b/g, '$1')
-                .replace(/\s+/g, ' ')
-                .trim();
+            return String(name || '').replace(/\([^)]*\)/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\b0+(\d+)\b/g, '$1').replace(/\s+/g, ' ').trim();
         }
-
-        function normCompact(name) {
-            return normMovKey(name).replace(/[^A-Z0-9]/g, '');
-        }
-
-        function normName(s) {
-            return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
-        }
+        function normCompact(name) { return normMovKey(name).replace(/[^A-Z0-9]/g, ''); }
+        function normName(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); }
 
         function haversineMeters(lat1, lon1, lat2, lon2) {
             const R = 6371000;
@@ -448,24 +657,52 @@
         function fmtDurationMin(ms) {
             const totalMin = Math.max(0, Math.floor(Number(ms || 0) / 60000));
             if (totalMin < 60) return `${totalMin} min`;
-            const h = Math.floor(totalMin / 60);
-            const m = totalMin % 60;
-            return `${h}h ${m}m`;
+            return `${Math.floor(totalMin / 60)}h ${totalMin % 60}m`;
+        }
+
+        function parseFlexibleDateMs(str) {
+            const s = String(str || '').trim();
+            if (!s) return NaN;
+            const mCl = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)?)?/i);
+            if (mCl) {
+                let h = Number(mCl[4] || 0);
+                const min = Number(mCl[5] || 0);
+                const sec = Number(mCl[6] || 0);
+                const ap = mCl[7] || '';
+                if (/p/i.test(ap) && h < 12) h += 12;
+                if (/a/i.test(ap) && h === 12) h = 0;
+                return new Date(Number(mCl[3]), Number(mCl[2]) - 1, Number(mCl[1]), h, min, sec).getTime();
+            }
+            const parsed = Date.parse(s);
+            return isNaN(parsed) ? NaN : parsed;
+        }
+
+        function extractHourFromFecha(str) {
+            const s = String(str || '').trim();
+            const mAmPm = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(a\.?\s*m\.?|p\.?\s*m\.?)/i);
+            if (mAmPm) {
+                let h = Number(mAmPm[1]);
+                const isPm = /p/i.test(mAmPm[3]);
+                if (isPm && h < 12) h += 12;
+                if (!isPm && h === 12) h = 0;
+                return h;
+            }
+            const m24 = s.match(/\b(\d{1,2}):(\d{2})/);
+            if (m24) return Math.min(23, Math.max(0, Number(m24[1])));
+            return -1;
+        }
+
+        function hourToShift(h) {
+            if (h >= 7 && h < 15) return 'MANANA';
+            if (h >= 15 && h < 23) return 'TARDE';
+            return 'NOCHE';
         }
 
         function loadLocalTelemetry() {
             const todayKey = new Date().toISOString().slice(0, 10);
-            try {
-                const t = JSON.parse(localStorage.getItem(TRAILS_KEY) || '{}');
-                State.trails = (t && t.date === todayKey && t.data) ? t.data : {};
-            } catch (e) { State.trails = {}; }
-            try {
-                const s = JSON.parse(localStorage.getItem(STOPS_KEY) || '{}');
-                State.stops = (s && s.date === todayKey && s.data) ? s.data : {};
-            } catch (e) { State.stops = {}; }
-            try {
-                State.streetCache = JSON.parse(localStorage.getItem(STREET_CACHE_KEY) || '{}') || {};
-            } catch (e) { State.streetCache = {}; }
+            try { const t = JSON.parse(localStorage.getItem(TRAILS_KEY) || '{}'); State.trails = (t && t.date === todayKey && t.data) ? t.data : {}; } catch (e) { State.trails = {}; }
+            try { const s = JSON.parse(localStorage.getItem(STOPS_KEY) || '{}'); State.stops = (s && s.date === todayKey && s.data) ? s.data : {}; } catch (e) { State.stops = {}; }
+            try { State.streetCache = JSON.parse(localStorage.getItem(STREET_CACHE_KEY) || '{}') || {}; } catch (e) { State.streetCache = {}; }
         }
 
         function saveLocalTelemetry() {
@@ -498,9 +735,7 @@
         function checkExistingSession() {
             try {
                 const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-                if (saved && saved.rut && ['ADMIN', 'CENCO_SUPERVISOR'].includes(String(saved.rol || '').toUpperCase())) {
-                    return saved;
-                }
+                if (saved && saved.rut && ['ADMIN', 'CENCO_SUPERVISOR'].includes(String(saved.rol || '').toUpperCase())) return saved;
                 const mainSess = JSON.parse(localStorage.getItem('pena_seguro_active_session_v4') || 'null');
                 if (mainSess && mainSess.isLoggedIn && ['ADMIN', 'CENCO_SUPERVISOR'].includes(String(mainSess.userRole || '').toUpperCase())) {
                     return { rut: mainSess.userRut, nombre: mainSess.userName || mainSess.userRut, rol: mainSess.userRole };
@@ -517,7 +752,7 @@
             const btn = document.getElementById('btn-login-submit');
             errEl.classList.add('hidden');
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Verificando credenciales...';
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Verificando acceso...';
             try {
                 const data = await fetchJson('bootstrap');
                 State.bootstrap = data;
@@ -531,7 +766,7 @@
                 if (!found) throw new Error('Usuario o contraseña incorrectos.');
                 const roleUp = String(found.rol || '').toUpperCase();
                 if (!['ADMIN', 'CENCO_SUPERVISOR'].includes(roleUp)) {
-                    throw new Error('Acceso restringido exclusivamente a Administrador General o Supervisor.');
+                    throw new Error('Acceso exclusivo para Administrador General o Supervisor.');
                 }
                 State.user = { rut: found.rut, nombre: found.nombre || found.rut, rol: roleUp };
                 localStorage.setItem(SESSION_KEY, JSON.stringify(State.user));
@@ -541,7 +776,7 @@
                 errEl.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-shield-halved mr-1.5"></i> Ingresar al Dashboard Ejecutivo';
+                btn.innerHTML = '<i class="fa-solid fa-shield-halved mr-1.5"></i> Acceder al Centro Ejecutivo';
             }
         }
 
@@ -549,6 +784,7 @@
             localStorage.removeItem(SESSION_KEY);
             if (State.pollGpsTimer) clearInterval(State.pollGpsTimer);
             if (State.pollBootTimer) clearInterval(State.pollBootTimer);
+            if (State.clockTimer) clearInterval(State.clockTimer);
             State.user = null;
             document.getElementById('app-shell').classList.add('hidden');
             document.getElementById('login-screen').classList.remove('hidden');
@@ -557,8 +793,14 @@
         function enterDashboard() {
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('app-shell').classList.remove('hidden');
-            document.getElementById('header-user-name').textContent = State.user?.nombre || 'Admin General';
-            initMap();
+            document.getElementById('sidebar-user-name').textContent = State.user?.nombre || 'Admin General';
+            const tickClock = () => {
+                const el = document.getElementById('live-clock');
+                if (el) el.textContent = new Date().toLocaleTimeString('es-CL', { hour12: false });
+            };
+            tickClock();
+            if (State.clockTimer) clearInterval(State.clockTimer);
+            State.clockTimer = setInterval(tickClock, 1000);
             refreshAllData(false);
             if (State.pollGpsTimer) clearInterval(State.pollGpsTimer);
             if (State.pollBootTimer) clearInterval(State.pollBootTimer);
@@ -566,16 +808,9 @@
             State.pollBootTimer = setInterval(() => refreshBootstrapOnly(), 30000);
         }
 
-        // --- REVERSE GEOCODING (CALLE EXACTA CON CACHÉ ESPACIAL) ---
-        function getStreetKey(lat, lon) {
-            return `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`;
-        }
-
-        function getCachedStreet(lat, lon) {
-            if (!lat || !lon) return '';
-            return State.streetCache[getStreetKey(lat, lon)] || '';
-        }
-
+        // --- REVERSE GEOCODING ---
+        function getStreetKey(lat, lon) { return `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`; }
+        function getCachedStreet(lat, lon) { return (!lat || !lon) ? '' : (State.streetCache[getStreetKey(lat, lon)] || ''); }
         function queueStreetLookup(lat, lon) {
             if (!lat || !lon) return;
             const key = getStreetKey(lat, lon);
@@ -583,7 +818,6 @@
             State.geocodeQueue.push({ key, lat, lon });
             processGeocodeQueue();
         }
-
         async function processGeocodeQueue() {
             if (State.geocodingBusy || State.geocodeQueue.length === 0) return;
             State.geocodingBusy = true;
@@ -592,9 +826,7 @@
                     const item = State.geocodeQueue.shift();
                     if (State.streetCache[item.key]) continue;
                     try {
-                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${item.lat}&lon=${item.lon}&zoom=18&addressdetails=1`, {
-                            headers: { 'Accept-Language': 'es' }
-                        });
+                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${item.lat}&lon=${item.lon}&zoom=18&addressdetails=1`, { headers: { 'Accept-Language': 'es' } });
                         if (res.ok) {
                             const j = await res.json();
                             const a = j.address || {};
@@ -605,9 +837,8 @@
                             if (label) {
                                 State.streetCache[item.key] = label;
                                 saveLocalTelemetry();
-                                renderDriversRoster();
-                                renderDetencionesTable();
-                                if (State.selectedMovKey !== 'ALL') renderSelectedDriverCard();
+                                if (State.activeTab === 'mapa') { renderDriversRoster(); renderSelectedDriverCard(); }
+                                if (State.activeTab === 'detenciones') renderDetencionesTable();
                             }
                         }
                     } catch (ignore) {}
@@ -618,7 +849,108 @@
             }
         }
 
-        // --- DATA MATCHING & ENRICHMENT ---
+        // --- GLOBAL FILTERS ---
+        function populateGlobalFilterDropdowns(drivers) {
+            const boot = State.bootstrap || {};
+            const incidents = Array.isArray(boot.cencoIncidents) ? boot.cencoIncidents : [];
+            const recentShifts = Array.isArray(boot.recentShifts) ? boot.recentShifts : [];
+            const bc = Array.isArray(boot.bodycamEntregas) ? boot.bodycamEntregas : [];
+            const fisc = Array.isArray(boot.cencoFiscalizaciones) ? boot.cencoFiscalizaciones : [];
+
+            const sectors = new Set(['252A', '252B', '252C', '253A', '253B', 'SRA', 'SRB', 'SRC', 'SRA1', 'VOLANTE']);
+            incidents.forEach(i => { const q = String(i?.cuadrante || '').trim().toUpperCase(); if (q) sectors.add(q); });
+
+            const moviles = new Set();
+            (boot.fleet || []).forEach(u => { if (u?.nombre) moviles.add(u.nombre); });
+            drivers.forEach(d => { if (d?.movil) moviles.add(d.movil); });
+
+            const people = new Set();
+            drivers.forEach(d => { if (d.enTurno && d.conductor && d.conductor !== 'Sin conductor') people.add(d.conductor); });
+            recentShifts.forEach(s => { if (s?.rut) people.add(String(s.rut).trim()); });
+            bc.forEach(b => { if (b?.funcionario) people.add(String(b.funcionario).trim()); if (b?.entregadoPor) people.add(String(b.entregadoPor).trim()); });
+            fisc.forEach(f => { if (f?.inspector) people.add(String(f.inspector).trim()); });
+
+            const fillSel = (id, items, defLabel, curVal) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const sorted = Array.from(items).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
+                el.innerHTML = `<option value="ALL">${defLabel}</option>` + sorted.map(v => `<option value="${esc(v)}" ${v === curVal ? 'selected' : ''}>${esc(v)}</option>`).join('');
+            };
+            fillSel('gf-sector', sectors, 'Sector: Todos', State.filters.sector);
+            fillSel('gf-movil', moviles, 'Móvil: Todos', State.filters.movil);
+            fillSel('gf-person', people, 'Personal: Todos', State.filters.person);
+
+            // Also populate Scorecard 360° selector
+            const scSel = document.getElementById('sc-person-select');
+            if (scSel) {
+                const prev = scSel.value;
+                const sortedP = Array.from(people).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
+                scSel.innerHTML = `<option value="">-- Seleccionar Funcionario para Medición 360° --</option>` + sortedP.map(p => `<option value="${esc(p)}" ${p === prev ? 'selected' : ''}>${esc(p)}</option>`).join('');
+                if (!scSel.value && sortedP.length > 0) scSel.value = sortedP[0];
+            }
+        }
+
+        function onGlobalFilterChange() {
+            State.filters.period = document.getElementById('gf-period')?.value || 'ALL';
+            State.filters.shift = document.getElementById('gf-shift')?.value || 'ALL';
+            State.filters.sector = document.getElementById('gf-sector')?.value || 'ALL';
+            State.filters.movil = document.getElementById('gf-movil')?.value || 'ALL';
+            State.filters.person = document.getElementById('gf-person')?.value || 'ALL';
+            if (State.filters.person !== 'ALL') {
+                const scSel = document.getElementById('sc-person-select');
+                if (scSel) scSel.value = State.filters.person;
+            }
+            renderEverything();
+        }
+
+        function resetGlobalFilters() {
+            State.filters = { period: 'ALL', shift: 'ALL', sector: 'ALL', movil: 'ALL', person: 'ALL' };
+            ['gf-period', 'gf-shift', 'gf-sector', 'gf-movil', 'gf-person'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = 'ALL';
+            });
+            renderEverything();
+        }
+
+        function passesPeriodFilter(dateStr) {
+            if (State.filters.period === 'ALL') return true;
+            const ms = parseFlexibleDateMs(dateStr);
+            if (isNaN(ms)) return true;
+            const now = Date.now();
+            if (State.filters.period === 'TODAY') {
+                const d = new Date(ms), n = new Date(now);
+                return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+            }
+            if (State.filters.period === '7D') return (now - ms) <= 7 * 86400000;
+            if (State.filters.period === '30D') return (now - ms) <= 30 * 86400000;
+            return true;
+        }
+
+        function getFilteredIncidents() {
+            const raw = Array.isArray(State.bootstrap?.cencoIncidents) ? State.bootstrap.cencoIncidents : [];
+            return raw.filter(inc => {
+                if (!inc || String(inc.estado || '').toUpperCase() === 'DESCARTADA') return false;
+                if (!passesPeriodFilter(inc.fechaIngreso)) return false;
+                if (State.filters.shift !== 'ALL') {
+                    const h = extractHourFromFecha(inc.fechaIngreso);
+                    if (h >= 0 && hourToShift(h) !== State.filters.shift) return false;
+                }
+                if (State.filters.sector !== 'ALL' && normName(inc.cuadrante) !== normName(State.filters.sector)) return false;
+                if (State.filters.movil !== 'ALL') {
+                    const mKey = normMovKey(State.filters.movil);
+                    const hasMov = String(inc.movilesAsignados || '').split(/[,;/]+/).some(m => normMovKey(m) === mKey);
+                    if (!hasMov) return false;
+                }
+                if (State.filters.person !== 'ALL') {
+                    const pNorm = normName(State.filters.person);
+                    const hay = normName(`${inc.ingresadoPor} ${inc.despachador} ${inc.detalle} ${inc.resolucion}`);
+                    if (!hay.includes(pNorm)) return false;
+                }
+                return true;
+            });
+        }
+
+        // --- UNIFIED MODEL ---
         function matchGpsToMovil(movilName, fleetUnit) {
             const targetNorm = normCompact(movilName);
             const targetPat = normCompact(fleetUnit?.patente || '');
@@ -651,7 +983,6 @@
             const auths = Array.isArray(boot.geofenceAuths) ? boot.geofenceAuths : [];
             const bcEntregas = Array.isArray(boot.bodycamEntregas) ? boot.bodycamEntregas : [];
 
-            // Active checklists in current shift
             const byMov = new Map();
             recentShifts.forEach(s => {
                 if (!s || !s.movil) return;
@@ -661,20 +992,13 @@
                 const sRango = String(s.rangoHorario || '').toUpperCase();
                 if (est === 'ACTIVO' && !String(s.fechaTermino || '').trim() && (!activeRango || !sRango || sRango === activeRango)) {
                     byMov.set(mk, {
-                        movKey: mk,
-                        movil: s.movil,
-                        conductor: s.rut || 'Sin conductor',
-                        cuadrante: s.cuadrante || 'Sin cuadrante',
-                        rangoHorario: s.rangoHorario || activeRango || 'MANANA',
-                        kmInicial: Number(s.kmInicial || 0),
-                        fechaInicio: s.fechaInicio || '',
-                        turnoId: s.turnoId || '',
-                        enTurno: true
+                        movKey: mk, movil: s.movil, conductor: s.rut || 'Sin conductor',
+                        cuadrante: s.cuadrante || 'Sin cuadrante', rangoHorario: s.rangoHorario || activeRango || 'MANANA',
+                        kmInicial: Number(s.kmInicial || 0), fechaInicio: s.fechaInicio || '', turnoId: s.turnoId || '', enTurno: true
                     });
                 }
             });
 
-            // Also include any live GPS unit even if not checked in yet
             (State.gpsUnits || []).forEach(g => {
                 const gKey = normMovKey(g.nombre);
                 const already = Array.from(byMov.values()).some(d => {
@@ -683,50 +1007,23 @@
                     return m && m.id === g.id;
                 });
                 if (!already && gKey && !byMov.has(gKey)) {
-                    byMov.set(gKey, {
-                        movKey: gKey,
-                        movil: g.nombre,
-                        conductor: 'Sin turno abierto',
-                        cuadrante: '-',
-                        rangoHorario: '-',
-                        kmInicial: 0,
-                        fechaInicio: '',
-                        turnoId: '',
-                        enTurno: false,
-                        directGps: g
-                    });
+                    byMov.set(gKey, { movKey: gKey, movil: g.nombre, conductor: 'Sin turno abierto', cuadrante: '-', rangoHorario: '-', kmInicial: 0, fechaInicio: '', turnoId: '', enTurno: false, directGps: g });
                 }
             });
 
-            const confUnits = activeCenco && activeCenco.conformacion
-                ? [].concat(activeCenco.conformacion.moviles || [], activeCenco.conformacion.motoristas || [])
-                : [];
+            const confUnits = activeCenco?.conformacion ? [].concat(activeCenco.conformacion.moviles || [], activeCenco.conformacion.motoristas || []) : [];
             const despachador = activeCenco?.conformacion?.cenco1410?.despachador || activeCenco?.operador || 'Despachador CENCO';
-
             const nowMs = Date.now();
+
             const list = Array.from(byMov.values()).map((d, idx) => {
                 const fleetUnit = fleet.find(u => normMovKey(u.nombre) === d.movKey) || null;
                 const gps = d.directGps || matchGpsToMovil(d.movil, fleetUnit);
                 const street = gps ? (getCachedStreet(gps.lat, gps.lon) || `${Number(gps.lat).toFixed(5)}, ${Number(gps.lon).toFixed(5)}`) : 'Sin señal GPS';
                 if (gps && gps.lat && gps.lon) queueStreetLookup(gps.lat, gps.lon);
 
-                // Active dispatched procedure for this movil?
-                const activeProc = incidents.find(inc => {
-                    if (!inc) return false;
-                    const est = String(inc.estado || '').toUpperCase();
-                    if (!['DESPACHADO', 'EN_LUGAR', 'EN_PROCEDIMIENTO'].includes(est)) return false;
-                    return String(inc.movilesAsignados || '').split(/[,;/]+/).some(m => normMovKey(m) === d.movKey);
-                }) || null;
+                const activeProc = incidents.find(inc => inc && ['DESPACHADO', 'EN_LUGAR', 'EN_PROCEDIMIENTO'].includes(String(inc.estado || '').toUpperCase()) && String(inc.movilesAsignados || '').split(/[,;/]+/).some(m => normMovKey(m) === d.movKey)) || null;
+                const activeAuth = auths.find(a => a && !a.revocada && normMovKey(a.movil) === d.movKey && (!a.expiraMs || Number(a.expiraMs) <= 0 || Number(a.expiraMs) >= nowMs)) || null;
 
-                // Active geofence authorization for this movil?
-                const activeAuth = auths.find(a => {
-                    if (!a || a.revocada) return false;
-                    if (normMovKey(a.movil) !== d.movKey) return false;
-                    if (a.expiraMs && Number(a.expiraMs) > 0 && Number(a.expiraMs) < nowMs) return false;
-                    return true;
-                }) || null;
-
-                // Inventory carried by this driver (Malloquito + CENCO conformación)
                 const invItems = [];
                 const condNorm = normName(d.conductor);
                 if (d.enTurno && condNorm && condNorm !== 'SIN CONDUCTOR') {
@@ -734,13 +1031,7 @@
                         if (!b || String(b.estado || '').toUpperCase() !== 'EN_TERRENO') return;
                         const fn = normName(b.funcionario);
                         if (fn && (fn === condNorm || fn.includes(condNorm) || condNorm.includes(fn))) {
-                            invItems.push({
-                                label: b.serie || b.codigo,
-                                codigo: b.codigo,
-                                origen: 'Bodega Malloquito',
-                                entregadoPor: b.entregadoPor || 'Operador Malloquito',
-                                fecha: b.fechaEntrega || ''
-                            });
+                            invItems.push({ label: b.serie || b.codigo, codigo: b.codigo, origen: 'Bodega Malloquito', entregadoPor: b.entregadoPor || 'Operador Malloquito', fecha: b.fechaEntrega || '' });
                         }
                     });
                 }
@@ -750,14 +1041,7 @@
                     if (confMatch.pila) invItems.push({ label: `Pila ${confMatch.pila}`, codigo: confMatch.pila, origen: 'Central CENCO 1410 (Pañol Radial)', entregadoPor: despachador, fecha: activeCenco?.fechaInicio || '' });
                 }
 
-                // Geofence exits for this movil
-                const unauthGeo = incidents.filter(inc => {
-                    if (!inc) return false;
-                    const isGeo = String(inc.folioId || '').toUpperCase().startsWith('CAD-GPS-') || String(inc.origen || '').toUpperCase() === 'ALERTA GPS GEOCERCA';
-                    if (!isGeo) return false;
-                    if (String(inc.estado || '').toUpperCase() === 'AUTORIZADO') return false;
-                    return String(inc.movilesAsignados || '').split(/[,;/]+/).some(m => normMovKey(m) === d.movKey);
-                });
+                const unauthGeo = incidents.filter(inc => inc && (String(inc.folioId || '').toUpperCase().startsWith('CAD-GPS-') || String(inc.origen || '').toUpperCase() === 'ALERTA GPS GEOCERCA') && String(inc.estado || '').toUpperCase() !== 'AUTORIZADO' && String(inc.movilesAsignados || '').split(/[,;/]+/).some(m => normMovKey(m) === d.movKey));
                 const authGeo = auths.filter(a => a && normMovKey(a.movil) === d.movKey);
 
                 const stopInfo = State.stops[d.movKey] || { currentStartMs: 0, totalUnauthMs: 0 };
@@ -765,21 +1049,13 @@
                 const totalUnauthMs = Number(stopInfo.totalUnauthMs || 0) + currentStoppedMs;
 
                 return Object.assign({}, d, {
-                    color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
-                    patente: fleetUnit?.patente || '',
-                    gps,
-                    street,
-                    activeProc,
-                    activeAuth,
-                    invItems,
-                    unauthGeoCount: unauthGeo.length,
-                    authGeoCount: authGeo.length,
-                    currentStoppedMs,
-                    totalUnauthMs
+                    color: ROUTE_COLORS[idx % ROUTE_COLORS.length], patente: fleetUnit?.patente || '',
+                    gps, street, activeProc, activeAuth, invItems,
+                    unauthGeoCount: unauthGeo.length, authGeoCount: authGeo.length,
+                    currentStoppedMs, totalUnauthMs
                 });
             });
 
-            // Sort: active shift first, then GPS online, then by name
             list.sort((a, b) => {
                 if (a.enTurno !== b.enTurno) return a.enTurno ? -1 : 1;
                 const aOn = Boolean(a.gps?.online), bOn = Boolean(b.gps?.online);
@@ -794,7 +1070,6 @@
             drivers.forEach(d => {
                 if (!d.gps || !d.gps.lat || !d.gps.lon) return;
                 const lat = Number(d.gps.lat), lon = Number(d.gps.lon), spd = Number(d.gps.velocidad || 0);
-                // Record trail point if moved >= 20m or first point
                 if (!State.trails[d.movKey]) State.trails[d.movKey] = [];
                 const tr = State.trails[d.movKey];
                 const lastPt = tr[tr.length - 1];
@@ -802,20 +1077,15 @@
                     tr.push({ lat, lon, speed: spd, ts: nowMs });
                     if (tr.length > 400) tr.shift();
                 }
-
-                // Track unauthorized stationary time for active-shift vehicles online
                 if (!State.stops[d.movKey]) State.stops[d.movKey] = { currentStartMs: 0, totalUnauthMs: 0, lastLat: lat, lastLon: lon };
                 const st = State.stops[d.movKey];
                 const isStationary = d.enTurno && d.gps.online && spd <= 2 && (!st.lastLat || haversineMeters(st.lastLat, st.lastLon, lat, lon) < 25);
                 const isJustified = Boolean(d.activeProc) || Boolean(d.activeAuth);
-
                 if (isStationary && !isJustified) {
                     if (!st.currentStartMs) st.currentStartMs = nowMs;
-                } else {
-                    if (st.currentStartMs > 0) {
-                        st.totalUnauthMs = Number(st.totalUnauthMs || 0) + Math.max(0, nowMs - st.currentStartMs);
-                        st.currentStartMs = 0;
-                    }
+                } else if (st.currentStartMs > 0) {
+                    st.totalUnauthMs = Number(st.totalUnauthMs || 0) + Math.max(0, nowMs - st.currentStartMs);
+                    st.currentStartMs = 0;
                 }
                 st.lastLat = lat;
                 st.lastLon = lon;
@@ -823,73 +1093,215 @@
             saveLocalTelemetry();
         }
 
+        // --- CHARTS (CHART.JS 4) ---
+        function upsertChart(key, canvasId, config) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas || typeof Chart === 'undefined') return;
+            if (State.charts[key]) {
+                State.charts[key].destroy();
+                State.charts[key] = null;
+            }
+            State.charts[key] = new Chart(canvas.getContext('2d'), config);
+        }
+
+        function renderExecutiveCharts(drivers, filteredInc) {
+            const boot = State.bootstrap || {};
+            // 1. Hourly Area Chart
+            const hourCounts = new Array(24).fill(0);
+            filteredInc.forEach(inc => {
+                const h = extractHourFromFecha(inc.fechaIngreso);
+                if (h >= 0 && h <= 23) hourCounts[h]++;
+            });
+            const peakH = hourCounts.indexOf(Math.max(...hourCounts));
+            const peakPill = document.getElementById('chart-hourly-peak-pill');
+            if (peakPill) peakPill.textContent = `Hora Punta: ${String(peakH).padStart(2, '0')}:00 (${hourCounts[peakH]})`;
+
+            upsertChart('hourly', 'chart-hourly', {
+                type: 'line',
+                data: {
+                    labels: hourCounts.map((_, h) => `${String(h).padStart(2, '0')}:00`),
+                    datasets: [{
+                        label: 'Eventos / Procedimientos',
+                        data: hourCounts,
+                        borderColor: '#38bdf8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.20)',
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 3,
+                        pointBackgroundColor: hourCounts.map((v, idx) => idx === peakH && v > 0 ? '#f97316' : '#38bdf8')
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+            });
+
+            // 2. Categories Doughnut
+            const catMap = {};
+            filteredInc.forEach(i => { const c = String(i.categoria || 'General').trim(); catMap[c] = (catMap[c] || 0) + 1; });
+            const topCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]).slice(0, 7);
+            upsertChart('categories', 'chart-categories', {
+                type: 'doughnut',
+                data: {
+                    labels: topCats.map(x => x[0].length > 22 ? x[0].slice(0, 22) + '…' : x[0]),
+                    datasets: [{ data: topCats.map(x => x[1]), backgroundColor: ROUTE_COLORS, borderWidth: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } } }
+            });
+
+            // 3. Sectors Stacked Bar (Mañana / Tarde / Noche)
+            const secMap = {};
+            filteredInc.forEach(i => {
+                const q = String(i.cuadrante || 'SIN CUADRANTE').trim().toUpperCase();
+                if (!secMap[q]) secMap[q] = { m: 0, t: 0, n: 0, tot: 0 };
+                const h = extractHourFromFecha(i.fechaIngreso);
+                const sh = hourToShift(h >= 0 ? h : 12);
+                if (sh === 'MANANA') secMap[q].m++; else if (sh === 'TARDE') secMap[q].t++; else secMap[q].n++;
+                secMap[q].tot++;
+            });
+            const topSecs = Object.entries(secMap).sort((a, b) => b[1].tot - a[1].tot).slice(0, 8);
+            upsertChart('sectors', 'chart-sectors-stacked', {
+                type: 'bar',
+                data: {
+                    labels: topSecs.map(x => x[0]),
+                    datasets: [
+                        { label: 'Mañana (07-15)', data: topSecs.map(x => x[1].m), backgroundColor: '#38bdf8' },
+                        { label: 'Tarde (15-23)', data: topSecs.map(x => x[1].t), backgroundColor: '#f59e0b' },
+                        { label: 'Noche (23-07)', data: topSecs.map(x => x[1].n), backgroundColor: '#6366f1' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } } }
+            });
+
+            // 4. Geofence Exits by Movil
+            const geoMov = {};
+            (boot.cencoIncidents || []).forEach(i => {
+                if (!i) return;
+                const f = String(i.folioId || '').toUpperCase();
+                const isAut = f.startsWith('CAD-AUT-') || String(i.estado || '').toUpperCase() === 'AUTORIZADO';
+                const isGeo = f.startsWith('CAD-GPS-') || String(i.origen || '').toUpperCase() === 'ALERTA GPS GEOCERCA';
+                if (!isAut && !isGeo) return;
+                const mov = String(i.movilesAsignados || 'Sin móvil').split(/[,;/]+/)[0].trim() || 'Sin móvil';
+                if (!geoMov[mov]) geoMov[mov] = { unauth: 0, auth: 0 };
+                if (isAut) geoMov[mov].auth++; else geoMov[mov].unauth++;
+            });
+            (boot.geofenceAuths || []).forEach(a => {
+                if (!a || !a.movil) return;
+                const mov = String(a.movil).trim();
+                if (!geoMov[mov]) geoMov[mov] = { unauth: 0, auth: 0 };
+                geoMov[mov].auth++;
+            });
+            const topGeoMovs = Object.entries(geoMov).sort((a, b) => (b[1].unauth + b[1].auth) - (a[1].unauth + a[1].auth)).slice(0, 8);
+            upsertChart('geoMov', 'chart-geo-movil', {
+                type: 'bar',
+                data: {
+                    labels: topGeoMovs.map(x => x[0]),
+                    datasets: [
+                        { label: 'No Autorizadas', data: topGeoMovs.map(x => x[1].unauth), backgroundColor: '#ef4444' },
+                        { label: 'Autorizadas', data: topGeoMovs.map(x => x[1].auth), backgroundColor: '#10b981' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } } }
+            });
+
+            // 5. Staff Activity Ranking
+            const staffScore = {};
+            const addS = (name, pts = 1) => {
+                const n = String(name || '').trim();
+                if (!n || n.length < 3 || n.toUpperCase() === 'SISTEMA GPS WIALON') return;
+                staffScore[n] = (staffScore[n] || 0) + pts;
+            };
+            filteredInc.forEach(i => { addS(i.despachador, 1); addS(i.ingresadoPor, 1); });
+            (boot.cencoFiscalizaciones || []).forEach(f => { if (passesPeriodFilter(f.fechaInfraccion)) addS(f.inspector, 2); });
+            const topStaff = Object.entries(staffScore).sort((a, b) => b[1] - a[1]).slice(0, 10);
+            upsertChart('staff', 'chart-staff-ranking', {
+                type: 'bar',
+                data: {
+                    labels: topStaff.map(x => x[0].length > 20 ? x[0].slice(0, 20) + '…' : x[0]),
+                    datasets: [{ label: 'Acciones / Gestiones', data: topStaff.map(x => x[1]), backgroundColor: '#f59e0b', borderRadius: 6 }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+            });
+
+            // 6. Inventory by Origin / Status
+            const bc = Array.isArray(boot.bodycamEntregas) ? boot.bodycamEntregas : [];
+            const bcField = bc.filter(b => String(b?.estado || '').toUpperCase() === 'EN_TERRENO').length;
+            const bcRet = bc.filter(b => String(b?.estado || '').toUpperCase() !== 'EN_TERRENO').length;
+            const conf = getActiveCencoShift()?.conformacion || {};
+            const cencoRad = [].concat(conf.moviles || [], conf.motoristas || []).reduce((acc, u) => acc + (u?.radio ? 1 : 0) + (u?.pila ? 1 : 0), 0);
+            upsertChart('inv', 'chart-inventory', {
+                type: 'doughnut',
+                data: {
+                    labels: ['Malloquito En Terreno', 'Malloquito Reintegrado', 'CENCO Radios/Pilas Activos'],
+                    datasets: [{ data: [bcField, bcRet, cencoRad], backgroundColor: ['#14b8a6', '#10b981', '#3b82f6'], borderWidth: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+            });
+        }
+
         // --- MAP ---
         function initMap() {
             if (State.map) return;
             State.map = L.map('exec-map', { zoomControl: true }).setView([-33.6062, -70.8768], 13);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; OpenStreetMap'
-            }).addTo(State.map);
+            setMapTile('dark');
             State.trailsLayer = L.layerGroup().addTo(State.map);
             State.markersLayer = L.layerGroup().addTo(State.map);
         }
 
-        function renderMap(drivers) {
+        function setMapTile(mode) {
+            State.tileMode = mode;
+            if (!State.map) return;
+            if (State.tileLayer) State.map.removeLayer(State.tileLayer);
+            const urls = {
+                dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+                street: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                sat: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+            };
+            State.tileLayer = L.tileLayer(urls[mode] || urls.dark, { maxZoom: 19 }).addTo(State.map);
+            ['dark', 'street', 'sat'].forEach(m => {
+                const btn = document.getElementById(`tile-btn-${m}`);
+                if (btn) btn.className = m === mode ? 'px-2 py-1 rounded bg-sky-600 text-white' : 'px-2 py-1 rounded bg-slate-800 text-slate-300';
+            });
+        }
+
+        function centerPenaflor() {
+            if (State.map) State.map.setView([-33.6062, -70.8768], 13, { animate: true });
+        }
+
+        function renderMap(driversArg) {
             if (!State.map || !State.markersLayer || !State.trailsLayer) return;
-            const list = drivers || buildUnifiedDriversModel();
+            const list = driversArg || buildUnifiedDriversModel();
             State.markersLayer.clearLayers();
             State.trailsLayer.clearLayers();
-
             const focusOne = State.selectedMovKey !== 'ALL';
             const visible = focusOne ? list.filter(d => d.movKey === State.selectedMovKey) : list;
             const bounds = [];
 
             visible.forEach(d => {
-                // Draw polyline trail
                 const pts = State.trails[d.movKey] || [];
                 if (pts.length >= 2) {
-                    const latlngs = pts.map(p => [p.lat, p.lon]);
-                    L.polyline(latlngs, {
-                        color: d.color,
-                        weight: focusOne ? 4.5 : 2.5,
-                        opacity: focusOne ? 0.92 : 0.65
-                    }).addTo(State.trailsLayer);
+                    L.polyline(pts.map(p => [p.lat, p.lon]), { color: d.color, weight: focusOne ? 4.5 : 2.5, opacity: focusOne ? 0.92 : 0.65 }).addTo(State.trailsLayer);
                 }
-
                 if (!d.gps || !d.gps.lat || !d.gps.lon) return;
                 const lat = Number(d.gps.lat), lon = Number(d.gps.lon);
                 bounds.push([lat, lon]);
-
-                const isCritStop = d.currentStoppedMs >= 15 * 60000;
-                const isWarnStop = d.currentStoppedMs >= 5 * 60000;
-                const bg = !d.gps.online ? '#475569'
-                    : (d.activeProc ? '#0284c7'
-                    : (isCritStop ? '#dc2626'
-                    : (isWarnStop ? '#d97706' : '#059669')));
-
+                const bg = !d.gps.online ? '#475569' : (d.activeProc ? '#0284c7' : (d.currentStoppedMs >= 15 * 60000 ? '#dc2626' : (d.currentStoppedMs >= 5 * 60000 ? '#d97706' : '#059669')));
                 const icon = L.divIcon({
                     className: '',
-                    html: `<div style="background:${bg};color:#fff;border:2px solid #fff;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.5);transform:translate(-50%,-50%);">${esc(d.movil)}</div>`,
+                    html: `<div style="background:${bg};color:#fff;border:2px solid #fff;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.55);transform:translate(-50%,-50%);">${esc(d.movil)}</div>`,
                     iconSize: [0, 0]
                 });
                 const marker = L.marker([lat, lon], { icon }).addTo(State.markersLayer);
                 marker.bindPopup(`
                     <div style="font-size:11px;min-width:210px;color:#0f172a;">
-                        <div style="font-weight:900;font-size:12px;color:#0a2463;">${esc(d.movil)} ${d.cuadrante !== '-' ? `(${esc(d.cuadrante)})` : ''}</div>
+                        <div style="font-weight:900;font-size:12px;color:#0a2463;">${esc(d.movil)} (${esc(d.cuadrante)})</div>
                         <div><strong>Conductor:</strong> ${esc(d.conductor)}</div>
                         <div><strong>Calle GPS:</strong> ${esc(d.street)}</div>
                         <div><strong>Velocidad:</strong> ${Number(d.gps.velocidad || 0)} km/h ${d.gps.online ? '🟢' : '⚪'}</div>
                         <div><strong>Detenido sin aut.:</strong> ${fmtDurationMin(d.currentStoppedMs)} (Hoy: ${fmtDurationMin(d.totalUnauthMs)})</div>
-                        <div><strong>Inventario a cargo:</strong> ${d.invItems.length} artículo(s)</div>
-                    </div>
-                `);
+                        <div><strong>Inventario a cargo:</strong> ${d.invItems.length} art.</div>
+                    </div>`);
                 marker.on('click', () => selectDriverUnit(d.movKey));
             });
-
-            if (focusOne && bounds.length > 0) {
-                State.map.setView(bounds[0], 16, { animate: true });
-            }
+            if (focusOne && bounds.length > 0) State.map.setView(bounds[0], 16, { animate: true });
         }
 
         function selectDriverUnit(movKey) {
@@ -900,78 +1312,54 @@
                 if (labelEl) labelEl.textContent = 'Vista Global de Flota — Peñaflor';
             } else {
                 const found = drivers.find(d => d.movKey === State.selectedMovKey);
-                if (labelEl) labelEl.textContent = found ? `Recorrido y Ficha en Vivo: ${found.movil} — ${found.conductor}` : 'Vista Global';
+                if (labelEl) labelEl.textContent = found ? `Recorrido en Vivo: ${found.movil} — ${found.conductor}` : 'Vista Global';
             }
             renderDriversRoster(drivers);
             renderSelectedDriverCard(drivers);
             renderMap(drivers);
         }
 
-        // --- RENDER UI ---
-        function renderKPIs(drivers) {
-            const boot = State.bootstrap || {};
-            const activeShiftDrivers = drivers.filter(d => d.enTurno);
-            const onlineGps = (State.gpsUnits || []).filter(u => u.online).length;
-            const stoppedNow = activeShiftDrivers.filter(d => d.currentStoppedMs >= 5 * 60000);
-            const maxStopMs = activeShiftDrivers.reduce((m, d) => Math.max(m, d.currentStoppedMs, d.totalUnauthMs), 0);
-
-            const incidents = Array.isArray(boot.cencoIncidents) ? boot.cencoIncidents : [];
-            const auths = Array.isArray(boot.geofenceAuths) ? boot.geofenceAuths : [];
-            const unauthGeo = incidents.filter(i => i && (String(i.folioId || '').toUpperCase().startsWith('CAD-GPS-') || String(i.origen || '').toUpperCase() === 'ALERTA GPS GEOCERCA') && String(i.estado || '').toUpperCase() !== 'AUTORIZADO').length;
-            const authGeo = auths.length + incidents.filter(i => i && String(i.folioId || '').toUpperCase().startsWith('CAD-AUT-')).length;
-
-            const bcField = (boot.bodycamEntregas || []).filter(b => b && String(b.estado || '').toUpperCase() === 'EN_TERRENO').length;
-            const conf = getActiveCencoShift()?.conformacion || {};
-            const confUnits = [].concat(conf.moviles || [], conf.motoristas || []);
-            const radioPilaCnt = confUnits.reduce((acc, u) => acc + (u?.radio ? 1 : 0) + (u?.pila ? 1 : 0), 0);
-
-            document.getElementById('kpi-active-units').textContent = activeShiftDrivers.length;
-            document.getElementById('kpi-gps-online').textContent = `GPS: ${onlineGps}/${(State.gpsUnits || []).length} online`;
-            document.getElementById('kpi-stopped-unauth').textContent = stoppedNow.length;
-            document.getElementById('kpi-max-stop').textContent = `Máx hoy: ${fmtDurationMin(maxStopMs)}`;
-            document.getElementById('kpi-geo-unauth').textContent = unauthGeo;
-            document.getElementById('kpi-geo-auth').textContent = authGeo;
-            document.getElementById('kpi-inv-field').textContent = bcField + radioPilaCnt;
-            document.getElementById('kpi-inv-detail').textContent = `${bcField} Malloquito • ${radioPilaCnt} CENCO`;
+        function jumpToPersonScorecard(name) {
+            const scSel = document.getElementById('sc-person-select');
+            if (scSel && name) scSel.value = name;
+            switchTab('personal');
+            renderPersonalScorecard();
         }
 
+        // --- ROSTER & SELECTED DRIVER ---
         function renderDriversRoster(driversArg) {
             const wrap = document.getElementById('drivers-roster-list');
             if (!wrap) return;
             const drivers = driversArg || buildUnifiedDriversModel();
             const q = normName(document.getElementById('roster-search')?.value || '');
             const filtered = drivers.filter(d => !q || normName(`${d.movil} ${d.conductor} ${d.cuadrante} ${d.street}`).includes(q));
-            if (filtered.length === 0) {
-                wrap.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">Sin móviles en este filtro.</div>';
-                return;
-            }
-            wrap.innerHTML = filtered.map(d => {
-                const isSel = State.selectedMovKey === d.movKey;
-                const stopBadge = d.currentStoppedMs >= 15 * 60000
-                    ? `<span class="px-1.5 py-0.5 rounded bg-red-600/30 text-red-200 border border-red-500/50 text-[9px] font-black">DETENIDO ${fmtDurationMin(d.currentStoppedMs)}</span>`
-                    : (d.currentStoppedMs >= 5 * 60000
-                        ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/40 text-[9px] font-black">DETENIDO ${fmtDurationMin(d.currentStoppedMs)}</span>`
-                        : '');
-                return `
-                    <div onclick="selectDriverUnit('${esc(d.movKey)}')" class="p-2.5 rounded-xl border cursor-pointer transition ${isSel ? 'bg-sky-950/60 border-sky-400 shadow-lg' : 'bg-slate-900/70 border-slate-800 hover:border-slate-600'}">
-                        <div class="flex items-center justify-between gap-1.5">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${d.color};"></span>
-                                <span class="text-xs font-black text-white truncate">${esc(d.movil)}</span>
-                                ${d.enTurno ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-black">${esc(d.cuadrante)}</span>` : '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px] font-bold">SIN TURNO</span>'}
+            wrap.innerHTML = filtered.length === 0
+                ? '<div class="text-xs text-slate-400 text-center py-6">Sin móviles en este filtro.</div>'
+                : filtered.map(d => {
+                    const isSel = State.selectedMovKey === d.movKey;
+                    const stopBadge = d.currentStoppedMs >= 15 * 60000
+                        ? `<span class="px-1.5 py-0.5 rounded bg-red-600/30 text-red-200 border border-red-500/50 text-[9px] font-black">DETENIDO ${fmtDurationMin(d.currentStoppedMs)}</span>`
+                        : (d.currentStoppedMs >= 5 * 60000 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 text-[9px] font-black">DETENIDO ${fmtDurationMin(d.currentStoppedMs)}</span>` : '');
+                    return `
+                        <div onclick="selectDriverUnit('${esc(d.movKey)}')" class="p-2.5 rounded-xl border cursor-pointer transition ${isSel ? 'bg-sky-950/65 border-sky-400 shadow-lg' : 'bg-slate-900/70 border-slate-800 hover:border-slate-600'}">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${d.color};"></span>
+                                    <span class="text-xs font-black text-white truncate">${esc(d.movil)}</span>
+                                    ${d.enTurno ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-black">${esc(d.cuadrante)}</span>` : '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px] font-bold">SIN TURNO</span>'}
+                                </div>
+                                <span class="text-[10px] font-mono ${d.gps?.online ? 'text-emerald-400' : 'text-slate-500'} shrink-0">${d.gps ? `${Number(d.gps.velocidad || 0)} km/h` : 'Sin GPS'}</span>
                             </div>
-                            <span class="text-[10px] font-mono ${d.gps?.online ? 'text-emerald-400' : 'text-slate-500'} shrink-0">${d.gps ? `${Number(d.gps.velocidad || 0)} km/h` : 'Sin GPS'}</span>
-                        </div>
-                        <div class="text-[11px] font-bold text-slate-200 truncate mt-1"><i class="fa-solid fa-user text-sky-400 mr-1 text-[10px]"></i>${esc(d.conductor)}</div>
-                        <div class="text-[10px] text-slate-400 truncate mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${esc(d.street)}</div>
-                        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                            ${stopBadge}
-                            ${d.invItems.length > 0 ? `<span class="px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-200 border border-teal-500/35 text-[9px] font-bold">🎒 ${d.invItems.length} art.</span>` : ''}
-                            ${d.unauthGeoCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 text-[9px] font-bold">⚠️ ${d.unauthGeoCount} geo</span>` : ''}
-                            ${d.activeProc ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 text-[9px] font-bold">🚓 ${esc(d.activeProc.folioId)}</span>` : ''}
-                        </div>
-                    </div>`;
-            }).join('');
+                            <div class="text-[11px] font-bold text-slate-200 truncate mt-1"><i class="fa-solid fa-user text-sky-400 mr-1 text-[10px]"></i>${esc(d.conductor)}</div>
+                            <div class="text-[10px] text-slate-400 truncate mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i>${esc(d.street)}</div>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                ${stopBadge}
+                                ${d.invItems.length > 0 ? `<span class="px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-200 text-[9px] font-bold">🎒 ${d.invItems.length} art.</span>` : ''}
+                                ${d.unauthGeoCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 text-[9px] font-bold">⚠️ ${d.unauthGeoCount} geo</span>` : ''}
+                                ${d.activeProc ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 text-[9px] font-bold">🚓 ${esc(d.activeProc.folioId)}</span>` : ''}
+                            </div>
+                        </div>`;
+                }).join('');
         }
 
         function renderSelectedDriverCard(driversArg) {
@@ -979,7 +1367,7 @@
             if (!card) return;
             const drivers = driversArg || buildUnifiedDriversModel();
             if (State.selectedMovKey === 'ALL') {
-                card.innerHTML = '<div class="text-xs text-slate-400 text-center py-4"><i class="fa-solid fa-hand-pointer text-sky-400 mr-1"></i> Selecciona un conductor o móvil de la lista para inspeccionar su <strong>recorrido GPS</strong>, <strong>calle exacta</strong>, <strong>inventario a cargo</strong>, <strong>detenciones sin autorizar</strong> y <strong>salidas de geocerca</strong>.</div>';
+                card.innerHTML = '<div class="text-xs text-slate-400 text-center py-4"><i class="fa-solid fa-hand-pointer text-sky-400 mr-1"></i> Selecciona un móvil para ver su <strong>recorrido GPS</strong>, <strong>calle exacta</strong>, <strong>inventario a cargo</strong>, <strong>detenciones</strong> y acceso a su <strong>Scorecard 360°</strong>.</div>';
                 return;
             }
             const d = drivers.find(x => x.movKey === State.selectedMovKey);
@@ -1006,12 +1394,11 @@
                             <span class="w-3 h-3 rounded-full" style="background:${d.color};"></span>
                             ${esc(d.movil)} ${d.patente ? `<span class="text-xs font-mono text-sky-300">(${esc(d.patente)})</span>` : ''} — ${esc(d.conductor)}
                         </h3>
-                        <p class="text-[11px] text-slate-300 mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i><strong>Ubicación GPS:</strong> ${esc(d.street)}</p>
+                        <p class="text-[11px] text-slate-300 mt-0.5"><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i><strong>Calle GPS:</strong> ${esc(d.street)}</p>
                     </div>
-                    <div class="flex flex-wrap gap-2 text-[11px] font-bold">
-                        <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-sky-300">Cuadrante: ${esc(d.cuadrante)}</span>
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
                         <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-emerald-300">Traza hoy: ${distKm.toFixed(2)} km (${pts.length} pts)</span>
-                        <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-amber-300">Detenido sin aut.: ${fmtDurationMin(d.totalUnauthMs)}</span>
+                        ${d.enTurno ? `<button type="button" onclick="jumpToPersonScorecard('${esc(d.conductor)}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white"><i class="fa-solid fa-id-card-clip mr-1"></i> Ver Scorecard 360°</button>` : ''}
                     </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1020,183 +1407,224 @@
                         ${invHtml}
                     </div>
                     <div class="space-y-1.5">
-                        <div class="text-[10px] font-black uppercase text-sky-300">Estado Operativo y Geocercas</div>
+                        <div class="text-[10px] font-black uppercase text-sky-300">Estado Operativo, Detenciones y Geocercas</div>
                         <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800 text-[11px] space-y-1">
-                            <div><strong>Procedimiento en curso:</strong> ${d.activeProc ? `<span class="text-sky-300 font-bold">${esc(d.activeProc.folioId)} (${esc(d.activeProc.categoria)})</span>` : '<span class="text-slate-400">Libre / Patrullaje</span>'}</div>
-                            <div><strong>Autorización geocerca vigente:</strong> ${d.activeAuth ? `<span class="text-emerald-300 font-bold">SÍ — ${esc(d.activeAuth.motivo || 'Autorizado')} (${esc(d.activeAuth.autorizadoPor || 'CENCO')})</span>` : '<span class="text-slate-400">Ninguna</span>'}</div>
-                            <div><strong>Salidas geocerca registradas:</strong> <span class="text-red-300 font-bold">${d.unauthGeoCount} no autorizada(s)</span> • <span class="text-emerald-300 font-bold">${d.authGeoCount} autorizada(s)</span></div>
+                            <div><strong>Procedimiento activo:</strong> ${d.activeProc ? `<span class="text-sky-300 font-bold">${esc(d.activeProc.folioId)} (${esc(d.activeProc.categoria)})</span>` : '<span class="text-slate-400">Libre / Patrullaje</span>'}</div>
+                            <div><strong>Detenido sin autorizar:</strong> <span class="text-amber-300 font-bold">${fmtDurationMin(d.currentStoppedMs)} ahora • ${fmtDurationMin(d.totalUnauthMs)} hoy</span></div>
+                            <div><strong>Geocercas:</strong> <span class="text-red-300 font-bold">${d.unauthGeoCount} no aut.</span> • <span class="text-emerald-300 font-bold">${d.authGeoCount} aut.</span></div>
                         </div>
                     </div>
                 </div>`;
         }
 
+        // --- PERSONAL SCORECARD 360° ---
+        function computePersonalMetrics(personName) {
+            const boot = State.bootstrap || {};
+            const pNorm = normName(personName);
+            const matchP = (val) => {
+                const v = normName(val);
+                return Boolean(v && pNorm && (v === pNorm || v.includes(pNorm) || pNorm.includes(v)));
+            };
+            const shifts = (boot.recentShifts || []).filter(s => s && matchP(s.rut));
+            const totalKm = shifts.reduce((acc, s) => {
+                const rec = Number(s.kmRecorridos || 0);
+                if (rec > 0) return acc + rec;
+                const diff = Number(s.kmTermino || 0) - Number(s.kmInicial || 0);
+                return acc + (diff > 0 ? diff : 0);
+            }, 0);
+            const drivers = buildUnifiedDriversModel();
+            const activeDrv = drivers.find(d => d.enTurno && matchP(d.conductor)) || null;
+            const myMovKeys = new Set(shifts.map(s => normMovKey(s.movil)).filter(Boolean));
+            if (activeDrv) myMovKeys.add(activeDrv.movKey);
+
+            const procs = (boot.cencoIncidents || []).filter(i => {
+                if (!i || String(i.estado || '').toUpperCase() === 'DESCARTADA') return false;
+                return matchP(i.ingresadoPor) || matchP(i.despachador) || (activeDrv && String(i.movilesAsignados || '').split(/[,;/]+/).some(m => normMovKey(m) === activeDrv.movKey));
+            });
+            const fiscs = (boot.cencoFiscalizaciones || []).filter(f => f && matchP(f.inspector));
+            const bcItems = (boot.bodycamEntregas || []).filter(b => b && (matchP(b.funcionario) || matchP(b.entregadoPor)));
+            const inFieldItems = bcItems.filter(b => matchP(b.funcionario) && String(b.estado || '').toUpperCase() === 'EN_TERRENO');
+            const unauthGeo = activeDrv ? activeDrv.unauthGeoCount : 0;
+            const authGeo = activeDrv ? activeDrv.authGeoCount : 0;
+            const stopMs = activeDrv ? activeDrv.totalUnauthMs : 0;
+            return { personName, shifts, totalKm, activeDrv, procs, fiscs, bcItems, inFieldItems, unauthGeo, authGeo, stopMs };
+        }
+
+        function renderPersonalScorecard() {
+            const pName = document.getElementById('sc-person-select')?.value || '';
+            const grid = document.getElementById('sc-summary-grid');
+            const invWrap = document.getElementById('sc-person-inv');
+            const tlBody = document.getElementById('sc-person-timeline');
+            if (!grid || !pName) return;
+
+            const m = computePersonalMetrics(pName);
+            grid.innerHTML = `
+                <div class="glass-subtle rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400">Turnos / Km</div><div class="text-xl font-black text-white mt-0.5">${m.shifts.length}</div><div class="text-[10px] text-sky-300 font-semibold">${m.totalKm.toLocaleString('es-CL')} km recorridos</div></div>
+                <div class="glass-subtle rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400">Procedimientos</div><div class="text-xl font-black text-emerald-300 mt-0.5">${m.procs.length}</div><div class="text-[10px] text-slate-400">Registrados / atendidos</div></div>
+                <div class="glass-subtle rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400">Fiscalizaciones</div><div class="text-xl font-black text-indigo-300 mt-0.5">${m.fiscs.length}</div><div class="text-[10px] text-slate-400">Actas y oficios JPL</div></div>
+                <div class="glass-subtle rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400">Geocercas</div><div class="text-xl font-black ${m.unauthGeo > 0 ? 'text-red-400' : 'text-emerald-400'} mt-0.5">${m.unauthGeo} / ${m.authGeo}</div><div class="text-[10px] text-slate-400">No aut. / Autorizadas</div></div>
+                <div class="glass-subtle rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400">Detenido Sin Aut.</div><div class="text-xl font-black text-amber-300 mt-0.5">${fmtDurationMin(m.stopMs)}</div><div class="text-[10px] text-slate-400">${m.activeDrv ? m.activeDrv.movil : 'Sin turno activo'}</div></div>
+                <div class="glass-subtle rounded-xl p-3"><div class="text-[10px] font-bold uppercase text-slate-400">Equipos A Cargo</div><div class="text-xl font-black text-teal-300 mt-0.5">${m.inFieldItems.length + (m.activeDrv ? m.activeDrv.invItems.filter(x => x.origen.includes('CENCO')).length : 0)}</div><div class="text-[10px] text-slate-400">${m.activeDrv ? m.activeDrv.street.slice(0, 26) : 'Fuera de servicio'}</div></div>
+            `;
+
+            upsertChart('personProfile', 'chart-person-profile', {
+                type: 'bar',
+                data: {
+                    labels: ['Turnos', 'Procedimientos', 'Fiscalizaciones', 'Entregas Inv.', 'Geo No Aut.', 'Geo Aut.'],
+                    datasets: [{
+                        label: pName,
+                        data: [m.shifts.length, m.procs.length, m.fiscs.length, m.bcItems.length, m.unauthGeo, m.authGeo],
+                        backgroundColor: ['#38bdf8', '#10b981', '#818cf8', '#14b8a6', '#ef4444', '#34d399'],
+                        borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+            });
+
+            if (invWrap) {
+                const allPersonInv = [...(m.activeDrv ? m.activeDrv.invItems : []), ...m.bcItems.slice(0, 12).map(b => ({ label: b.serie || b.codigo, origen: 'Bodega Malloquito', entregadoPor: b.entregadoPor || 'Malloquito', fecha: b.fechaEntrega, estado: b.estado }))];
+                invWrap.innerHTML = allPersonInv.length === 0
+                    ? '<div class="text-xs text-slate-400 italic py-4 text-center">Sin movimientos de inventario asociados.</div>'
+                    : allPersonInv.slice(0, 14).map(it => `
+                        <div class="p-2 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+                            <div><div class="font-bold text-teal-300">${esc(it.label)}</div><div class="text-[10px] text-slate-400">${esc(it.origen)} • Entregó: <strong class="text-amber-300">${esc(it.entregadoPor)}</strong></div></div>
+                            <span class="text-[10px] font-mono ${it.estado === 'DEVUELTA' ? 'text-emerald-400' : 'text-sky-300'}">${esc(it.estado || 'EN_TERRENO')}</span>
+                        </div>`).join('');
+            }
+
+            if (tlBody) {
+                const events = [];
+                m.shifts.slice(0, 15).forEach(s => events.push({ tipo: 'TURNO', fecha: s.fechaInicio, ref: s.movil, sector: s.cuadrante, detalle: `Km ${s.kmInicial} → ${s.kmTermino || 'En curso'} (${s.rangoHorario})`, estado: s.estadoTurno }));
+                m.procs.slice(0, 20).forEach(p => events.push({ tipo: 'PROCEDIMIENTO', fecha: p.fechaIngreso, ref: p.folioId, sector: p.cuadrante, detalle: `${p.categoria} — ${p.direccion}`, estado: p.estado }));
+                m.fiscs.slice(0, 15).forEach(f => events.push({ tipo: 'FISCALIZACIÓN', fecha: f.fechaInfraccion, ref: `${f.folio} (Bol: ${f.numeroBoleta || 'S/N'})`, sector: f.cuadrante || '-', detalle: `${f.tipificacion} — ${f.patente || f.nombreFantasia || ''}`, estado: f.estado }));
+                tlBody.innerHTML = events.length === 0
+                    ? '<tr><td colspan="6" class="py-6 text-center text-slate-400">Sin registros recientes para este funcionario.</td></tr>'
+                    : events.slice(0, 40).map(ev => `
+                        <tr class="hover:bg-slate-800/40">
+                            <td class="py-2 px-3 font-black text-[10px] text-sky-300">${esc(ev.tipo)}</td>
+                            <td class="py-2 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">${esc(ev.fecha)}</td>
+                            <td class="py-2 px-3 font-bold text-white whitespace-nowrap">${esc(ev.ref)}</td>
+                            <td class="py-2 px-3 text-slate-300">${esc(ev.sector)}</td>
+                            <td class="py-2 px-3 text-slate-300 max-w-[300px] truncate">${esc(ev.detalle)}</td>
+                            <td class="py-2 px-3 font-bold text-[10px] text-emerald-300">${esc(ev.estado)}</td>
+                        </tr>`).join('');
+            }
+        }
+
+        // --- TABLES & DETENTIONS CHART ---
         function renderDetencionesTable(driversArg) {
             const tbody = document.getElementById('detenciones-tbody');
             if (!tbody) return;
             const drivers = (driversArg || buildUnifiedDriversModel()).filter(d => d.enTurno);
             drivers.sort((a, b) => (b.currentStoppedMs + b.totalUnauthMs) - (a.currentStoppedMs + a.totalUnauthMs));
-            if (drivers.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">No hay móviles en turno activo.</td></tr>';
-                return;
-            }
-            tbody.innerHTML = drivers.map(d => {
-                const isCrit = d.currentStoppedMs >= 20 * 60000 || d.totalUnauthMs >= 30 * 60000;
-                const isWarn = d.currentStoppedMs >= 10 * 60000 || d.totalUnauthMs >= 15 * 60000;
-                const estBadge = d.activeProc
-                    ? `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">En Proc. ${esc(d.activeProc.folioId)}</span>`
-                    : (d.activeAuth
-                        ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Autorizado CENCO</span>'
-                        : (isCrit
-                            ? '<span class="px-2 py-0.5 rounded bg-red-600/30 text-red-200 border border-red-500/50 text-[10px] font-black">ALERTA DETENIDO</span>'
-                            : (isWarn
-                                ? '<span class="px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 text-[10px] font-bold">ATENCIÓN</span>'
-                                : '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">Normal</span>')));
-                return `
-                    <tr class="hover:bg-slate-800/40">
-                        <td class="py-2.5 px-3 font-black text-white whitespace-nowrap">${esc(d.movil)}</td>
-                        <td class="py-2.5 px-3 font-semibold text-slate-200">${esc(d.conductor)}</td>
-                        <td class="py-2.5 px-3 font-mono text-sky-300">${esc(d.cuadrante)}</td>
-                        <td class="py-2.5 px-3 text-slate-300 max-w-[260px] truncate" title="${esc(d.street)}">${esc(d.street)}</td>
-                        <td class="py-2.5 px-3 whitespace-nowrap">${estBadge}</td>
-                        <td class="py-2.5 px-3 font-mono font-bold ${d.currentStoppedMs >= 10 * 60000 ? 'text-amber-300' : 'text-slate-300'}">${fmtDurationMin(d.currentStoppedMs)}</td>
-                        <td class="py-2.5 px-3 font-mono font-black ${d.totalUnauthMs >= 20 * 60000 ? 'text-red-400' : 'text-white'}">${fmtDurationMin(d.totalUnauthMs)}</td>
-                        <td class="py-2.5 px-3 text-right">
-                            <button type="button" onclick="switchTab('mapa'); selectDriverUnit('${esc(d.movKey)}');" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold">Ubicar</button>
-                        </td>
-                    </tr>`;
-            }).join('');
+
+            upsertChart('stops', 'chart-stops-bar', {
+                type: 'bar',
+                data: {
+                    labels: drivers.map(d => d.movil),
+                    datasets: [{
+                        label: 'Minutos detenidos sin autorizar (Hoy)',
+                        data: drivers.map(d => Math.round(d.totalUnauthMs / 60000)),
+                        backgroundColor: drivers.map(d => d.totalUnauthMs >= 20 * 60000 ? '#ef4444' : (d.totalUnauthMs >= 10 * 60000 ? '#f59e0b' : '#10b981')),
+                        borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+            });
+
+            tbody.innerHTML = drivers.length === 0
+                ? '<tr><td colspan="8" class="py-8 text-center text-slate-400">No hay móviles en turno activo.</td></tr>'
+                : drivers.map(d => {
+                    const isCrit = d.currentStoppedMs >= 20 * 60000 || d.totalUnauthMs >= 30 * 60000;
+                    const isWarn = d.currentStoppedMs >= 10 * 60000 || d.totalUnauthMs >= 15 * 60000;
+                    const estBadge = d.activeProc ? `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">En Proc. ${esc(d.activeProc.folioId)}</span>`
+                        : (d.activeAuth ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Autorizado CENCO</span>'
+                        : (isCrit ? '<span class="px-2 py-0.5 rounded bg-red-600/30 text-red-200 border border-red-500/50 text-[10px] font-black">ALERTA</span>'
+                        : (isWarn ? '<span class="px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 text-[10px] font-bold">ATENCIÓN</span>'
+                        : '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">Normal</span>')));
+                    return `
+                        <tr class="hover:bg-slate-800/40">
+                            <td class="py-2.5 px-3 font-black text-white whitespace-nowrap">${esc(d.movil)}</td>
+                            <td class="py-2.5 px-3 font-semibold text-slate-200">${esc(d.conductor)}</td>
+                            <td class="py-2.5 px-3 font-mono text-sky-300">${esc(d.cuadrante)}</td>
+                            <td class="py-2.5 px-3 text-slate-300 max-w-[260px] truncate" title="${esc(d.street)}">${esc(d.street)}</td>
+                            <td class="py-2.5 px-3 whitespace-nowrap">${estBadge}</td>
+                            <td class="py-2.5 px-3 font-mono font-bold ${d.currentStoppedMs >= 10 * 60000 ? 'text-amber-300' : 'text-slate-300'}">${fmtDurationMin(d.currentStoppedMs)}</td>
+                            <td class="py-2.5 px-3 font-mono font-black ${d.totalUnauthMs >= 20 * 60000 ? 'text-red-400' : 'text-white'}">${fmtDurationMin(d.totalUnauthMs)}</td>
+                            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                <button type="button" onclick="switchTab('mapa'); selectDriverUnit('${esc(d.movKey)}');" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold mr-1">Mapa</button>
+                                <button type="button" onclick="jumpToPersonScorecard('${esc(d.conductor)}')" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold">360°</button>
+                            </td>
+                        </tr>`;
+                }).join('');
+        }
+
+        function getGeofenceRows() {
+            if (!State.bootstrap) return [];
+            const rows = [];
+            (State.bootstrap.cencoIncidents || []).forEach(i => {
+                if (!i) return;
+                const f = String(i.folioId || '').toUpperCase();
+                const isAut = f.startsWith('CAD-AUT-') || String(i.estado || '').toUpperCase() === 'AUTORIZADO';
+                const isGeo = f.startsWith('CAD-GPS-') || String(i.origen || '').toUpperCase() === 'ALERTA GPS GEOCERCA';
+                if (!isAut && !isGeo) return;
+                rows.push({ tipo: isAut ? 'AUTORIZADA' : 'NO_AUTORIZADA', fecha: i.fechaIngreso || '', movil: i.movilesAsignados || '-', cuadrante: `${i.cuadrante || '-'} • ${i.direccion || ''}`, autorizadoPor: isAut ? (i.ingresadoPor || i.despachador || 'CENCO') : 'Sistema GPS Wialon', detalle: i.detalle || i.categoria || '-', estado: i.estado || '-' });
+            });
+            (State.bootstrap.geofenceAuths || []).forEach(a => {
+                if (!a) return;
+                rows.push({ tipo: 'AUTORIZADA', fecha: a.creadoEn || '', movil: a.movil || '-', cuadrante: a.cuadranteDestino || 'Fuera de cuadrante', autorizadoPor: a.autorizadoPor || 'Despachador CENCO', detalle: `${a.motivo || 'Autorización CENCO'} (${a.modo || 'TEMPORAL'})`, estado: a.revocada ? 'EXPIRADA' : 'VIGENTE' });
+            });
+            return rows;
         }
 
         function renderGeofencesTable() {
             const tbody = document.getElementById('geofences-tbody');
-            if (!tbody || !State.bootstrap) return;
-            const incidents = Array.isArray(State.bootstrap.cencoIncidents) ? State.bootstrap.cencoIncidents : [];
-            const auths = Array.isArray(State.bootstrap.geofenceAuths) ? State.bootstrap.geofenceAuths : [];
-            const rows = [];
-
-            incidents.forEach(i => {
-                if (!i) return;
-                const f = String(i.folioId || '').toUpperCase();
-                const orig = String(i.origen || '').toUpperCase();
-                const isAut = f.startsWith('CAD-AUT-') || String(i.estado || '').toUpperCase() === 'AUTORIZADO';
-                const isGeo = f.startsWith('CAD-GPS-') || orig === 'ALERTA GPS GEOCERCA';
-                if (!isAut && !isGeo) return;
-                rows.push({
-                    tipo: isAut ? 'AUTORIZADA' : 'NO_AUTORIZADA',
-                    fecha: i.fechaIngreso || '',
-                    movil: i.movilesAsignados || '-',
-                    cuadrante: `${i.cuadrante || '-'} • ${i.direccion || ''}`,
-                    autorizadoPor: isAut ? (i.ingresadoPor || i.despachador || 'CENCO') : 'Sistema GPS Wialon',
-                    detalle: i.detalle || i.categoria || '-',
-                    estado: i.estado || '-'
-                });
-            });
-
-            auths.forEach(a => {
-                if (!a) return;
-                rows.push({
-                    tipo: 'AUTORIZADA',
-                    fecha: a.creadoEn || '',
-                    movil: a.movil || '-',
-                    cuadrante: a.cuadranteDestino || 'Fuera de cuadrante',
-                    autorizadoPor: a.autorizadoPor || 'Despachador CENCO',
-                    detalle: `${a.motivo || 'Autorización CENCO'} (${a.modo || 'TEMPORAL'})`,
-                    estado: a.revocada ? 'EXPIRADA' : 'VIGENTE'
-                });
-            });
-
+            if (!tbody) return;
+            const rows = getGeofenceRows();
             const fType = document.getElementById('geo-filter-type')?.value || 'ALL';
             const q = normName(document.getElementById('geo-filter-q')?.value || '');
-            const filtered = rows.filter(r => {
-                if (fType !== 'ALL' && r.tipo !== fType) return false;
-                if (q && !normName(`${r.movil} ${r.cuadrante} ${r.autorizadoPor} ${r.detalle}`).includes(q)) return false;
-                return true;
-            });
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Sin registros de salidas de geocerca en este filtro.</td></tr>';
-                return;
-            }
-            tbody.innerHTML = filtered.slice(0, 150).map(r => `
-                <tr class="hover:bg-slate-800/40">
-                    <td class="py-2.5 px-3 whitespace-nowrap">
-                        ${r.tipo === 'AUTORIZADA'
-                            ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black">✓ AUTORIZADA</span>'
-                            : '<span class="px-2 py-0.5 rounded bg-red-600/25 text-red-300 border border-red-500/45 text-[10px] font-black">⚠ NO AUTORIZADA</span>'}
-                    </td>
-                    <td class="py-2.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">${esc(r.fecha)}</td>
-                    <td class="py-2.5 px-3 font-black text-white whitespace-nowrap">${esc(r.movil)}</td>
-                    <td class="py-2.5 px-3 text-slate-300 max-w-[220px] truncate" title="${esc(r.cuadrante)}">${esc(r.cuadrante)}</td>
-                    <td class="py-2.5 px-3 font-semibold text-sky-300">${esc(r.autorizadoPor)}</td>
-                    <td class="py-2.5 px-3 text-slate-300 max-w-[280px] truncate" title="${esc(r.detalle)}">${esc(r.detalle)}</td>
-                    <td class="py-2.5 px-3 font-bold text-[10px] text-slate-300">${esc(r.estado)}</td>
-                </tr>`).join('');
+            const filtered = rows.filter(r => (fType === 'ALL' || r.tipo === fType) && (!q || normName(`${r.movil} ${r.cuadrante} ${r.autorizadoPor} ${r.detalle}`).includes(q)));
+            tbody.innerHTML = filtered.length === 0
+                ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">Sin salidas de geocerca en este filtro.</td></tr>'
+                : filtered.slice(0, 180).map(r => `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-2.5 px-3 whitespace-nowrap">${r.tipo === 'AUTORIZADA' ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black">✓ AUTORIZADA</span>' : '<span class="px-2 py-0.5 rounded bg-red-600/25 text-red-300 border border-red-500/45 text-[10px] font-black">⚠ NO AUTORIZADA</span>'}</td>
+                        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">${esc(r.fecha)}</td>
+                        <td class="py-2.5 px-3 font-black text-white whitespace-nowrap">${esc(r.movil)}</td>
+                        <td class="py-2.5 px-3 text-slate-300 max-w-[220px] truncate" title="${esc(r.cuadrante)}">${esc(r.cuadrante)}</td>
+                        <td class="py-2.5 px-3 font-semibold text-sky-300">${esc(r.autorizadoPor)}</td>
+                        <td class="py-2.5 px-3 text-slate-300 max-w-[280px] truncate" title="${esc(r.detalle)}">${esc(r.detalle)}</td>
+                        <td class="py-2.5 px-3 font-bold text-[10px] text-slate-300">${esc(r.estado)}</td>
+                    </tr>`).join('');
         }
 
-        function extractHourFromFecha(str) {
-            const s = String(str || '').trim();
-            const mAmPm = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(a\.?\s*m\.?|p\.?\s*m\.?)/i);
-            if (mAmPm) {
-                let h = Number(mAmPm[1]);
-                const isPm = /p/i.test(mAmPm[3]);
-                if (isPm && h < 12) h += 12;
-                if (!isPm && h === 12) h = 0;
-                return h;
-            }
-            const m24 = s.match(/\b(\d{1,2}):(\d{2})/);
-            if (m24) return Math.min(23, Math.max(0, Number(m24[1])));
-            return -1;
-        }
-
-        function renderHorariosYSectores() {
-            const hoursWrap = document.getElementById('hourly-bars-wrap');
-            const secTbody = document.getElementById('sectors-heatmap-tbody');
-            if (!hoursWrap || !secTbody || !State.bootstrap) return;
-            const incidents = Array.isArray(State.bootstrap.cencoIncidents) ? State.bootstrap.cencoIncidents : [];
-            const hourCounts = new Array(24).fill(0);
+        function renderSectorsHeatmap(filteredInc) {
+            const tbody = document.getElementById('sectors-heatmap-tbody');
+            if (!tbody) return;
             const sectorMap = new Map();
-
-            incidents.forEach(inc => {
-                if (!inc || String(inc.estado || '').toUpperCase() === 'DESCARTADA') return;
+            const hourCounts = new Array(24).fill(0);
+            filteredInc.forEach(inc => {
                 const h = extractHourFromFecha(inc.fechaIngreso);
                 if (h >= 0 && h <= 23) hourCounts[h]++;
                 const quad = String(inc.cuadrante || 'SIN CUADRANTE').trim().toUpperCase() || 'SIN CUADRANTE';
                 if (!sectorMap.has(quad)) sectorMap.set(quad, { quad, manana: 0, tarde: 0, noche: 0, total: 0, cats: {} });
                 const entry = sectorMap.get(quad);
                 entry.total++;
-                if (h >= 7 && h < 15) entry.manana++;
-                else if (h >= 15 && h < 23) entry.tarde++;
-                else entry.noche++;
+                if (h >= 7 && h < 15) entry.manana++; else if (h >= 15 && h < 23) entry.tarde++; else entry.noche++;
                 const cat = String(inc.categoria || 'General').trim();
                 entry.cats[cat] = (entry.cats[cat] || 0) + 1;
             });
-
-            const maxH = Math.max(1, ...hourCounts);
-            const peakHourIdx = hourCounts.indexOf(Math.max(...hourCounts));
-            hoursWrap.innerHTML = hourCounts.map((cnt, h) => {
-                const pct = Math.round((cnt / maxH) * 100);
-                const isPeak = cnt > 0 && cnt === Math.max(...hourCounts);
-                return `
-                    <div class="flex items-center gap-2 text-[11px]">
-                        <span class="w-12 font-mono font-bold ${isPeak ? 'text-orange-300' : 'text-slate-400'}">${String(h).padStart(2, '0')}:00</span>
-                        <div class="flex-1 h-4 rounded bg-slate-900 overflow-hidden border border-slate-800">
-                            <div class="h-full ${isPeak ? 'bg-gradient-to-r from-orange-500 to-red-500' : 'bg-gradient-to-r from-sky-600 to-blue-500'}" style="width:${pct}%"></div>
-                        </div>
-                        <span class="w-8 text-right font-mono font-bold ${isPeak ? 'text-orange-300' : 'text-slate-300'}">${cnt}</span>
-                    </div>`;
-            }).join('');
-
             const sectors = Array.from(sectorMap.values()).sort((a, b) => b.total - a.total);
+            const grandTotal = Math.max(1, filteredInc.length);
             const maxCell = Math.max(1, ...sectors.flatMap(s => [s.manana, s.tarde, s.noche]));
             const heatCls = (v) => v === 0 ? 'heat-0' : (v / maxCell > 0.66 ? 'heat-3' : (v / maxCell > 0.33 ? 'heat-2' : 'heat-1'));
-
+            const peakH = hourCounts.indexOf(Math.max(...hourCounts));
             if (sectors.length > 0) {
                 document.getElementById('kpi-peak-sector').textContent = `${sectors[0].quad} (${sectors[0].total})`;
-                document.getElementById('kpi-peak-hour').textContent = `Hora punta: ${String(peakHourIdx).padStart(2, '0')}:00 hrs (${hourCounts[peakHourIdx]})`;
+                document.getElementById('kpi-peak-hour').textContent = `Hora punta: ${String(peakH).padStart(2, '0')}:00 hrs (${hourCounts[peakH]})`;
             }
-
-            secTbody.innerHTML = sectors.length === 0
-                ? '<tr><td colspan="6" class="py-8 text-center text-slate-400">Sin datos de sectores aún.</td></tr>'
+            tbody.innerHTML = sectors.length === 0
+                ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">Sin datos en este filtro.</td></tr>'
                 : sectors.map(s => {
                     const topCat = Object.entries(s.cats).sort((a, b) => b[1] - a[1])[0]?.[0] || '-';
                     return `
@@ -1206,119 +1634,209 @@
                             <td class="py-2.5 px-3 text-center font-mono ${heatCls(s.tarde)}">${s.tarde}</td>
                             <td class="py-2.5 px-3 text-center font-mono ${heatCls(s.noche)}">${s.noche}</td>
                             <td class="py-2.5 px-3 text-center font-mono font-black text-sky-300">${s.total}</td>
-                            <td class="py-2.5 px-3 text-slate-300 truncate max-w-[220px]" title="${esc(topCat)}">${esc(topCat)}</td>
+                            <td class="py-2.5 px-3 text-center font-mono text-slate-300">${((s.total / grandTotal) * 100).toFixed(1)}%</td>
+                            <td class="py-2.5 px-3 text-slate-300 truncate max-w-[220px]">${esc(topCat)}</td>
                         </tr>`;
                 }).join('');
         }
 
-        function renderInventoryTraceTable() {
-            const tbody = document.getElementById('inventory-trace-tbody');
-            if (!tbody || !State.bootstrap) return;
+        function getInventoryRows() {
+            if (!State.bootstrap) return [];
             const rows = [];
-            const bc = Array.isArray(State.bootstrap.bodycamEntregas) ? State.bootstrap.bodycamEntregas : [];
-            bc.forEach(b => {
+            (State.bootstrap.bodycamEntregas || []).forEach(b => {
                 if (!b) return;
-                rows.push({
-                    articulo: b.serie || b.codigo,
-                    codigo: b.codigo,
-                    funcionario: b.funcionario || '-',
-                    origenKey: 'MALLOQUITO',
-                    origenLabel: 'Bodega Malloquito',
-                    entregadoPor: b.entregadoPor || 'Operador Malloquito',
-                    fechaEntrega: b.fechaEntrega || '-',
-                    fechaDevolucion: b.fechaDevolucion || '-',
-                    estado: String(b.estado || 'EN_TERRENO').toUpperCase()
-                });
+                rows.push({ articulo: b.serie || b.codigo, codigo: b.codigo, funcionario: b.funcionario || '-', origenKey: 'MALLOQUITO', origenLabel: 'Bodega Malloquito', entregadoPor: b.entregadoPor || 'Operador Malloquito', fechaEntrega: b.fechaEntrega || '-', fechaDevolucion: b.fechaDevolucion || '-', estado: String(b.estado || 'EN_TERRENO').toUpperCase() });
             });
-
             const curCenco = getActiveCencoShift();
-            if (curCenco && curCenco.conformacion) {
+            if (curCenco?.conformacion) {
                 const desp = curCenco.conformacion.cenco1410?.despachador || curCenco.operador || 'Despachador CENCO';
-                const units = [].concat(curCenco.conformacion.moviles || [], curCenco.conformacion.motoristas || []);
-                units.forEach(u => {
+                [].concat(curCenco.conformacion.moviles || [], curCenco.conformacion.motoristas || []).forEach(u => {
                     if (!u) return;
-                    if (u.radio) {
-                        rows.push({
-                            articulo: `Radio Kenwood NX-100 (${u.radio})`,
-                            codigo: u.radio,
-                            funcionario: `${u.nombre || '-'} (${u.movil || '-'})`,
-                            origenKey: 'CENCO',
-                            origenLabel: 'Central CENCO 1410 (Pañol Radial)',
-                            entregadoPor: desp,
-                            fechaEntrega: curCenco.fechaInicio || '-',
-                            fechaDevolucion: 'En turno activo',
-                            estado: 'EN_TERRENO'
-                        });
-                    }
-                    if (u.pila) {
-                        rows.push({
-                            articulo: `Pila Radio (${u.pila})`,
-                            codigo: u.pila,
-                            funcionario: `${u.nombre || '-'} (${u.movil || '-'})`,
-                            origenKey: 'CENCO',
-                            origenLabel: 'Central CENCO 1410 (Pañol Radial)',
-                            entregadoPor: desp,
-                            fechaEntrega: curCenco.fechaInicio || '-',
-                            fechaDevolucion: 'En turno activo',
-                            estado: 'EN_TERRENO'
-                        });
-                    }
+                    if (u.radio) rows.push({ articulo: `Radio Kenwood (${u.radio})`, codigo: u.radio, funcionario: `${u.nombre || '-'} (${u.movil || '-'})`, origenKey: 'CENCO', origenLabel: 'Central CENCO 1410', entregadoPor: desp, fechaEntrega: curCenco.fechaInicio || '-', fechaDevolucion: 'En turno', estado: 'EN_TERRENO' });
+                    if (u.pila) rows.push({ articulo: `Pila Radio (${u.pila})`, codigo: u.pila, funcionario: `${u.nombre || '-'} (${u.movil || '-'})`, origenKey: 'CENCO', origenLabel: 'Central CENCO 1410', entregadoPor: desp, fechaEntrega: curCenco.fechaInicio || '-', fechaDevolucion: 'En turno', estado: 'EN_TERRENO' });
                 });
             }
+            return rows;
+        }
 
+        function renderInventoryTraceTable() {
+            const tbody = document.getElementById('inventory-trace-tbody');
+            if (!tbody) return;
+            const rows = getInventoryRows();
             const fOrig = document.getElementById('inv-filter-origin')?.value || 'ALL';
             const fEst = document.getElementById('inv-filter-status')?.value || 'ALL';
             const q = normName(document.getElementById('inv-filter-q')?.value || '');
-            const filtered = rows.filter(r => {
-                if (fOrig !== 'ALL' && r.origenKey !== fOrig) return false;
-                if (fEst !== 'ALL' && r.estado !== fEst) return false;
-                if (q && !normName(`${r.articulo} ${r.codigo} ${r.funcionario} ${r.origenLabel} ${r.entregadoPor}`).includes(q)) return false;
-                return true;
-            });
+            const filtered = rows.filter(r => (fOrig === 'ALL' || r.origenKey === fOrig) && (fEst === 'ALL' || r.estado === fEst) && (!q || normName(`${r.articulo} ${r.codigo} ${r.funcionario} ${r.origenLabel} ${r.entregadoPor}`).includes(q)));
+            tbody.innerHTML = filtered.length === 0
+                ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">Sin movimientos en este filtro.</td></tr>'
+                : filtered.slice(0, 220).map(r => `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-2.5 px-3 font-bold text-teal-300">${esc(r.articulo)}</td>
+                        <td class="py-2.5 px-3 font-semibold text-white">${esc(r.funcionario)}</td>
+                        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded ${r.origenKey === 'MALLOQUITO' ? 'bg-teal-500/20 text-teal-200' : 'bg-blue-500/20 text-blue-200'} text-[10px] font-bold">${esc(r.origenLabel)}</span></td>
+                        <td class="py-2.5 px-3 font-semibold text-amber-300">${esc(r.entregadoPor)}</td>
+                        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">${esc(r.fechaEntrega)}</td>
+                        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">${esc(r.fechaDevolucion)}</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">${r.estado === 'EN_TERRENO' ? '<span class="px-2 py-0.5 rounded bg-sky-500/25 text-sky-200 border border-sky-400/40 text-[10px] font-black">🚓 EN TERRENO</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black">🏢 EN BODEGA</span>'}</td>
+                    </tr>`).join('');
+        }
 
-            if (filtered.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Sin movimientos de inventario en este filtro.</td></tr>';
-                return;
+        // --- EXPORTS (PDF & CSV) ---
+        function exportCSV(kind) {
+            let headers = [], data = [];
+            if (kind === 'detenciones') {
+                headers = ['Movil', 'Conductor', 'Cuadrante', 'Calle GPS', 'Detenido Actual (min)', 'Acumulado Hoy (min)'];
+                data = buildUnifiedDriversModel().filter(d => d.enTurno).map(d => [d.movil, d.conductor, d.cuadrante, d.street, Math.round(d.currentStoppedMs / 60000), Math.round(d.totalUnauthMs / 60000)]);
+            } else if (kind === 'geocercas') {
+                headers = ['Tipo', 'Fecha', 'Movil', 'Ubicacion', 'Autorizado Por', 'Detalle', 'Estado'];
+                data = getGeofenceRows().map(r => [r.tipo, r.fecha, r.movil, r.cuadrante, r.autorizadoPor, r.detalle, r.estado]);
+            } else if (kind === 'inventario') {
+                headers = ['Articulo', 'Funcionario', 'Origen', 'Entregado Por', 'Fecha Entrega', 'Reintegro', 'Estado'];
+                data = getInventoryRows().map(r => [r.articulo, r.funcionario, r.origenLabel, r.entregadoPor, r.fechaEntrega, r.fechaDevolucion, r.estado]);
+            } else {
+                headers = ['Cuadrante', 'Total'];
+                const map = {};
+                getFilteredIncidents().forEach(i => { const q = i.cuadrante || 'SIN'; map[q] = (map[q] || 0) + 1; });
+                data = Object.entries(map).sort((a, b) => b[1] - a[1]);
             }
-            tbody.innerHTML = filtered.slice(0, 200).map(r => `
-                <tr class="hover:bg-slate-800/40">
-                    <td class="py-2.5 px-3 font-bold text-teal-300">${esc(r.articulo)}</td>
-                    <td class="py-2.5 px-3 font-semibold text-white">${esc(r.funcionario)}</td>
-                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded ${r.origenKey === 'MALLOQUITO' ? 'bg-teal-500/20 text-teal-200' : 'bg-blue-500/20 text-blue-200'} text-[10px] font-bold">${esc(r.origenLabel)}</span></td>
-                    <td class="py-2.5 px-3 font-semibold text-amber-300">${esc(r.entregadoPor)}</td>
-                    <td class="py-2.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">${esc(r.fechaEntrega)}</td>
-                    <td class="py-2.5 px-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">${esc(r.fechaDevolucion)}</td>
-                    <td class="py-2.5 px-3 whitespace-nowrap">
-                        ${r.estado === 'EN_TERRENO'
-                            ? '<span class="px-2 py-0.5 rounded bg-sky-500/25 text-sky-200 border border-sky-400/40 text-[10px] font-black">🚓 EN TERRENO</span>'
-                            : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black">🏢 EN BODEGA</span>'}
-                    </td>
-                </tr>`).join('');
+            const csv = [headers, ...data].map(row => row.map(c => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `PeñaSeguro1410_${kind}_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+        }
+
+        function exportExecutivePDF() {
+            if (!window.jspdf?.jsPDF) return alert('Librería PDF cargando...');
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+            const drivers = buildUnifiedDriversModel().filter(d => d.enTurno);
+            const cur = getActiveCencoShift();
+            doc.setFillColor(10, 36, 99);
+            doc.rect(0, 0, 216, 26, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.text('INFORME EJECUTIVO — ADMINISTRADOR GENERAL', 15, 12);
+            doc.setFontSize(8.5);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Dirección de Seguridad Pública de Peñaflor  |  Emitido: ${new Date().toLocaleString('es-CL')}`, 15, 19);
+
+            let y = 36;
+            doc.setTextColor(15, 23, 42);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10);
+            doc.text(`Turno Activo: ${cur ? `${cur.rangoHorario} — ${cur.operador}` : 'Sin turno CENCO activo'}`, 15, y);
+            y += 7;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.text(`• Móviles activos en turno: ${drivers.length}   |   Detenidos sin aut.: ${document.getElementById('kpi-stopped-unauth').textContent}`, 15, y);
+            y += 5.5;
+            doc.text(`• Geocercas No Autorizadas: ${document.getElementById('kpi-geo-unauth').textContent}   |   Autorizadas: ${document.getElementById('kpi-geo-auth').textContent}   |   Equipos en Terreno: ${document.getElementById('kpi-inv-field').textContent}`, 15, y);
+            y += 9;
+            doc.setFont('helvetica', 'bold');
+            doc.text('DETALLE DE MÓVILES EN TERRENO, CALLES GPS Y DETENCIONES', 15, y);
+            y += 6;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.2);
+            drivers.forEach(d => {
+                if (y > 255) { doc.addPage(); y = 20; }
+                doc.text(`${d.movil} (${d.cuadrante}) — ${d.conductor} | Calle: ${d.street.slice(0, 48)} | Detenido hoy: ${fmtDurationMin(d.totalUnauthMs)} | Inv: ${d.invItems.length} art.`, 15, y);
+                y += 5.2;
+            });
+            doc.save(`Informe_Ejecutivo_AdminGeneral_${new Date().toISOString().slice(0, 10)}.pdf`);
+        }
+
+        function exportPersonalScorecardPDF() {
+            const pName = document.getElementById('sc-person-select')?.value;
+            if (!pName || !window.jspdf?.jsPDF) return;
+            const m = computePersonalMetrics(pName);
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+            doc.setFillColor(30, 41, 59);
+            doc.rect(0, 0, 216, 26, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.text('FICHA DE MEDICIÓN INDIVIDUAL 360°', 15, 12);
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Funcionario: ${pName}  |  Emitido: ${new Date().toLocaleString('es-CL')}`, 15, 19);
+            let y = 38;
+            doc.setTextColor(15, 23, 42);
+            doc.setFontSize(10);
+            doc.text(`• Turnos registrados: ${m.shifts.length}   |   Kilómetros acumulados: ${m.totalKm.toLocaleString('es-CL')} km`, 15, y); y += 6.5;
+            doc.text(`• Procedimientos atendidos/registrados: ${m.procs.length}   |   Fiscalizaciones cursadas: ${m.fiscs.length}`, 15, y); y += 6.5;
+            doc.text(`• Geocercas: ${m.unauthGeo} no autorizada(s) / ${m.authGeo} autorizada(s)   |   Detenido sin aut. hoy: ${fmtDurationMin(m.stopMs)}`, 15, y); y += 6.5;
+            doc.text(`• Equipamiento actualmente a cargo: ${m.inFieldItems.length} artículo(s) Bodega Malloquito`, 15, y);
+            doc.save(`Ficha_360_${pName.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
+        }
+
+        // --- KPI & MASTER RENDER ---
+        function renderKPIs(drivers, filteredInc) {
+            const boot = State.bootstrap || {};
+            const activeShiftDrivers = drivers.filter(d => d.enTurno);
+            const onlineGps = (State.gpsUnits || []).filter(u => u.online).length;
+            const stoppedNow = activeShiftDrivers.filter(d => d.currentStoppedMs >= 5 * 60000);
+            const maxStopMs = activeShiftDrivers.reduce((m, d) => Math.max(m, d.currentStoppedMs, d.totalUnauthMs), 0);
+
+            const geoRows = getGeofenceRows();
+            const unauthGeo = geoRows.filter(r => r.tipo === 'NO_AUTORIZADA').length;
+            const authGeo = geoRows.filter(r => r.tipo === 'AUTORIZADA').length;
+            const bcField = (boot.bodycamEntregas || []).filter(b => b && String(b.estado || '').toUpperCase() === 'EN_TERRENO').length;
+            const conf = getActiveCencoShift()?.conformacion || {};
+            const radioPilaCnt = [].concat(conf.moviles || [], conf.motoristas || []).reduce((acc, u) => acc + (u?.radio ? 1 : 0) + (u?.pila ? 1 : 0), 0);
+
+            document.getElementById('kpi-active-units').textContent = activeShiftDrivers.length;
+            document.getElementById('kpi-gps-online').textContent = `GPS: ${onlineGps}/${(State.gpsUnits || []).length} online`;
+            document.getElementById('kpi-stopped-unauth').textContent = stoppedNow.length;
+            document.getElementById('kpi-max-stop').textContent = `Máx hoy: ${fmtDurationMin(maxStopMs)}`;
+            document.getElementById('kpi-geo-unauth').textContent = unauthGeo;
+            document.getElementById('kpi-geo-ratio').textContent = `${geoRows.length > 0 ? Math.round((unauthGeo / geoRows.length) * 100) : 0}% sin respaldo`;
+            document.getElementById('kpi-geo-auth').textContent = authGeo;
+            document.getElementById('kpi-inv-field').textContent = bcField + radioPilaCnt;
+            document.getElementById('kpi-inv-detail').textContent = `${bcField} Malloquito • ${radioPilaCnt} CENCO`;
+
+            document.getElementById('badge-nav-gps').textContent = onlineGps;
+            document.getElementById('badge-nav-stops').textContent = stoppedNow.length;
+            document.getElementById('badge-nav-geo').textContent = unauthGeo;
+            document.getElementById('badge-nav-inv').textContent = bcField + radioPilaCnt;
+            document.getElementById('gf-badge-count').textContent = `${filteredInc.length} eventos filtrados`;
+
+            const cur = getActiveCencoShift();
+            document.getElementById('sidebar-active-shift').textContent = cur ? `${cur.rangoHorario} (${cur.operador.split(' ')[0]})` : 'Sin turno';
         }
 
         function switchTab(tab) {
             State.activeTab = tab;
-            ['mapa', 'detenciones', 'geocercas', 'horarios', 'inventario'].forEach(t => {
+            ['resumen', 'mapa', 'personal', 'detenciones', 'geocercas', 'horarios', 'inventario'].forEach(t => {
                 document.getElementById(`pane-${t}`)?.classList.toggle('hidden', t !== tab);
-                document.getElementById(`tab-btn-${t}`)?.classList.toggle('active', t === tab);
-                document.getElementById(`tab-btn-${t}`)?.classList.toggle('text-slate-300', t !== tab);
+                document.getElementById(`nav-${t}`)?.classList.toggle('active', t === tab);
             });
-            if (tab === 'mapa' && State.map) {
-                setTimeout(() => State.map.invalidateSize(), 80);
+            if (tab === 'mapa') {
+                initMap();
+                renderMap();
+                setTimeout(() => State.map && State.map.invalidateSize(), 100);
             }
+            if (tab === 'personal') renderPersonalScorecard();
         }
 
         function renderEverything() {
             const drivers = buildUnifiedDriversModel();
             updateTrailsAndStops(drivers);
-            renderKPIs(drivers);
+            populateGlobalFilterDropdowns(drivers);
+            const filteredInc = getFilteredIncidents();
+            renderKPIs(drivers, filteredInc);
+            renderExecutiveCharts(drivers, filteredInc);
             renderDriversRoster(drivers);
             renderSelectedDriverCard(drivers);
-            renderMap(drivers);
+            if (State.map) renderMap(drivers);
             renderDetencionesTable(drivers);
             renderGeofencesTable();
-            renderHorariosYSectores();
+            renderSectorsHeatmap(filteredInc);
             renderInventoryTraceTable();
+            if (State.activeTab === 'personal') renderPersonalScorecard();
         }
 
         async function refreshGpsOnly() {
@@ -1328,7 +1846,7 @@
                     State.gpsUnits = gpsRes.units;
                     State.gpsLastFetch = new Date().toLocaleTimeString('es-CL');
                     const online = State.gpsUnits.filter(u => u.online).length;
-                    document.getElementById('header-live-status').textContent = `GPS Wialon En Vivo: ${online}/${State.gpsUnits.length} online • Última actualización: ${State.gpsLastFetch}`;
+                    document.getElementById('sidebar-gps-line').textContent = `GPS: ${online}/${State.gpsUnits.length} online • ${State.gpsLastFetch}`;
                     renderEverything();
                 }
             } catch (e) {}
@@ -1337,16 +1855,13 @@
         async function refreshBootstrapOnly() {
             try {
                 const boot = await fetchJson('bootstrap');
-                if (boot && boot.ok !== false) {
-                    State.bootstrap = boot;
-                    renderEverything();
-                }
+                if (boot && boot.ok !== false) { State.bootstrap = boot; renderEverything(); }
             } catch (e) {}
         }
 
         async function refreshAllData(showSpinner = false) {
             const btn = document.getElementById('btn-sync-now');
-            if (showSpinner && btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Sincronizando...'; }
+            if (showSpinner && btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Sync...'; }
             try {
                 const [boot, gps] = await Promise.all([fetchJson('bootstrap'), fetchJson('gpsLive')]);
                 if (boot && boot.ok !== false) State.bootstrap = boot;
@@ -1355,22 +1870,19 @@
                     State.gpsLastFetch = new Date().toLocaleTimeString('es-CL');
                 }
                 const online = State.gpsUnits.filter(u => u.online).length;
-                document.getElementById('header-live-status').textContent = `GPS Wialon En Vivo: ${online}/${State.gpsUnits.length} online • Última actualización: ${State.gpsLastFetch || new Date().toLocaleTimeString('es-CL')}`;
+                document.getElementById('sidebar-gps-line').textContent = `GPS: ${online}/${State.gpsUnits.length} online • ${State.gpsLastFetch || new Date().toLocaleTimeString('es-CL')}`;
                 renderEverything();
             } catch (e) {
-                document.getElementById('header-live-status').textContent = `Error sincronizando: ${e.message || e}`;
+                document.getElementById('sidebar-gps-line').textContent = `Error: ${e.message || e}`;
             } finally {
-                if (showSpinner && btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i> Actualizar'; }
+                if (showSpinner && btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate mr-1"></i> Sincronizar'; }
             }
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             loadLocalTelemetry();
             const sess = checkExistingSession();
-            if (sess) {
-                State.user = sess;
-                enterDashboard();
-            }
+            if (sess) { State.user = sess; enterDashboard(); }
         });
     </script>
 </body>
