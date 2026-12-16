@@ -1945,7 +1945,9 @@ function apiHandleAction(payload) {
     preAction === "COMERCIO_ACTUALIZAR_ALERTA" ||
     preAction === "MALLOQUITO_ENTREGAR_BODYCAM" ||
     preAction === "ADMIN_SAVE_INVENTARIO" ||
-    preAction === "ADMIN_DELETE_INVENTARIO"
+    preAction === "ADMIN_DELETE_INVENTARIO" ||
+    preAction === "ADMIN_SAVE_VEHICLE" ||
+    preAction === "ADMIN_LOG_MAINTENANCE"
   );
   const gotMainLock = lock.tryLock(isRowUpdateAction ? 8000 : 25000);
   if (!gotMainLock && !isRowUpdateAction) {

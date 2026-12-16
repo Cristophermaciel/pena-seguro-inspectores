@@ -1305,11 +1305,12 @@
                     }));
                 }
 
-                // Reflejo instantáneo sin recargar
+                // Reflejo instantáneo sin recargar (y espejo en caché compartida de Admin/Inspectores)
                 u.estado = newSt;
                 u.kmActual = Math.max(kmMant, Number(u.kmActual || 0));
                 u.kmUltimaMantencion = kmMant;
                 u.fechaUltimaMantencion = fechaMant;
+                syncUnitToMainAppFleetCache(u);
                 document.getElementById('maint-obs').value = '';
                 document.getElementById('rep-extra-note').value = obsFull;
                 document.getElementById('rep-unit-id').value = u.id;
@@ -2106,13 +2107,30 @@
             switchTab('unidades');
         }
 
+        function syncUnitToMainAppFleetCache(unitObj) {
+            try {
+                if (!unitObj || !unitObj.id) return;
+                const raw = JSON.parse(localStorage.getItem('pena_seguro_fleet_db_v4') || 'null');
+                if (!Array.isArray(raw)) return;
+                const idx = raw.findIndex(x => x && (x.id === unitObj.id || (x.nombre && unitObj.nombre && x.nombre.toLowerCase() === unitObj.nombre.toLowerCase())));
+                if (idx >= 0) {
+                    raw[idx] = Object.assign({}, raw[idx], unitObj, { _localKmUpdatedMs: Date.now() });
+                } else {
+                    raw.unshift(Object.assign({}, unitObj, { _localKmUpdatedMs: Date.now() }));
+                }
+                localStorage.setItem('pena_seguro_fleet_db_v4', JSON.stringify(raw));
+            } catch (ignore) {}
+        }
+
         async function saveVehicleUnit(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-save-unit');
             btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Guardando...';
             try {
-                const payload = {
-                    id: document.getElementById('unit-id').value || ('UND-' + String(Date.now()).slice(-6)),
+                const editId = document.getElementById('unit-id').value || ('UND-' + String(Date.now()).slice(-6));
+                const prevUnit = State.fleet.find(x => x && x.id === editId) || {};
+                const payload = Object.assign({}, prevUnit, {
+                    id: editId,
                     nombre: document.getElementById('unit-nombre').value.trim(),
                     patente: document.getElementById('unit-patente').value.trim().toUpperCase(),
                     tipo: document.getElementById('unit-tipo').value,
@@ -2120,13 +2138,14 @@
                     cuadranteBase: document.getElementById('unit-cuadrante').value.trim().toUpperCase(),
                     kmActual: Number(document.getElementById('unit-km').value || 0),
                     kmUltimaMantencion: Number(document.getElementById('unit-km-ult').value || 0)
-                };
+                });
                 await postAction('ADMIN_SAVE_VEHICLE', payload);
                 State.fleet = [payload, ...State.fleet.filter(x => x.id !== payload.id)];
+                syncUnitToMainAppFleetCache(payload);
                 resetUnitForm();
                 renderAll();
-                showToast(`✅ Unidad ${payload.nombre} guardada y reflejada al instante`);
-                setTimeout(() => syncCloudData(false), 1800);
+                showToast(`✅ Unidad ${payload.nombre} guardada y sincronizada en toda la plataforma`);
+                setTimeout(() => syncCloudData(false, true), 1200);
             } catch (err) {
                 showToast('⚠️ Error: ' + err.message, 'bg-red-600');
             } finally {

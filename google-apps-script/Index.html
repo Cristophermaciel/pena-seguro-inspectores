@@ -21476,6 +21476,21 @@
                 }
             }, 15000);
 
+            // Auto-sincronización de Panel Admin cada 30s + escucha instantánea de cambios desde mantenimiento.html
+            setInterval(() => {
+                if (!document.hidden && AppState.isLoggedIn && document.getElementById('view-admin')?.classList.contains('active')) {
+                    syncBootstrapFromCloud(false);
+                }
+            }, 30000);
+            window.addEventListener('storage', (ev) => {
+                if (ev && ev.key === STORAGE_KEYS.FLEET_DB) {
+                    if (document.getElementById('view-admin')?.classList.contains('active') && typeof renderAllAdminPanels === 'function') {
+                        renderAllAdminPanels();
+                    }
+                    if (typeof populateVehicleSelectDropdown === 'function') populateVehicleSelectDropdown();
+                }
+            });
+
             window.addEventListener('online', () => {
                 flushOfflineQueue(true);
             });
