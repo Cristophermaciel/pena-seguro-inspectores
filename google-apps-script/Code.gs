@@ -4952,6 +4952,53 @@ function apiHandleAction(payload) {
         if (mod === "Comercial") updatedCom++; else updatedVeh++;
       });
 
+      if (payload.renumerarNuevos2026) {
+        // Continuar correlativo 2026 de forma estricta (PFL-2026-1123, 1124, ...) para los registros FISC-* con saltos (ej. 002104..002809)
+        const fiscNew = [];
+        let maxNorm2026 = 0;
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          const recId = String(r[0] || "").trim();
+          let dObj = {};
+          try { dObj = r[14] ? JSON.parse(String(r[14])) : {}; } catch (ignore) { dObj = {}; }
+          const curF = String(dObj.folio || r[1] || "").trim();
+          const m26 = curF.match(/^PFL-2026-(\d+)$/i);
+          if (recId.indexOf("FISC-") === 0 && m26 && Number(m26[1]) > 1500) {
+            fiscNew.push({ idx: i, recId: recId, oldNum: m26[1], datosObj: dObj });
+          } else if (m26) {
+            maxNorm2026 = Math.max(maxNorm2026, Number(m26[1]));
+          }
+        }
+        // Ordenar por orden de creación (timestamp en FISC-<ms>, luego índice de fila)
+        fiscNew.sort((a, b) => {
+          const ta = Number(a.recId.replace(/^FISC-/, "")) || a.idx;
+          const tb = Number(b.recId.replace(/^FISC-/, "")) || b.idx;
+          return ta - tb;
+        });
+        const colF2 = rows.map(r => [r[1]]);
+        const colJ2 = rows.map(r => [r[14]]);
+        const renumbered = [];
+        fiscNew.forEach(item => {
+          maxNorm2026++;
+          const newFolio = "PFL-2026-" + String(maxNorm2026).padStart(4, "0");
+          const d = item.datosObj;
+          if (!String(d.numeroBoleta || "").trim() && item.oldNum) {
+            d.numeroBoleta = item.oldNum;
+          }
+          d.folio = newFolio;
+          colF2[item.idx] = [newFolio];
+          colJ2[item.idx] = [JSON.stringify(d)];
+          renumbered.push({ id: item.recId, folio: newFolio, numeroBoleta: d.numeroBoleta || "" });
+        });
+        if (fiscNew.length > 0) {
+          shF.getRange(2, 2, totalRows, 1).setNumberFormat("@").setValues(colF2);
+          shF.getRange(2, 15, totalRows, 1).setValues(colJ2);
+          SpreadsheetApp.flush();
+          invalidateBootstrapCache();
+        }
+        return { ok: true, action: action, renumberedCount: fiscNew.length, nextFolio2026: "PFL-2026-" + String(maxNorm2026 + 1).padStart(4, "0"), renumbered: renumbered };
+      }
+
       if (candidates.length > 0) {
         shF.getRange(2, 2, totalRows, 1).setNumberFormat("@").setValues(colFolioOut);
         shF.getRange(2, 15, totalRows, 1).setValues(colJsonOut);
