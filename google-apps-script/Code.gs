@@ -1650,27 +1650,29 @@ function apiGetBootstrapData(forceRefresh) {
   const shBcEnt = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
   const bodycamEntregas = [];
   if (shBcEnt && shBcEnt.getLastRow() > 1) {
-    const count = Math.min(120, shBcEnt.getLastRow() - 1);
-    const startRow = shBcEnt.getLastRow() - count + 1;
-    const rows = shBcEnt.getRange(startRow, 1, count, 12).getDisplayValues();
-    rows.reverse().forEach(r => {
-      if (String(r[0] || "").trim()) {
-        bodycamEntregas.push({
-          id: String(r[0]).trim(),
-          fechaEntrega: String(r[1] || "").trim(),
-          camId: String(r[2] || "").trim(),
-          codigo: String(r[3] || "").trim(),
-          serie: String(r[4] || "").trim(),
-          funcionario: String(r[5] || "").trim(),
-          turno: String(r[6] || "MANANA").trim().toUpperCase(),
-          entregadoPor: String(r[7] || "").trim(),
-          estado: String(r[8] || "EN_TERRENO").trim().toUpperCase(),
-          fechaDevolucion: String(r[9] || "").trim(),
-          observaciones: String(r[10] || "").trim(),
-          turnoCencoId: String(r[11] || "").trim()
-        });
-      }
-    });
+    const totalBcRows = shBcEnt.getLastRow() - 1;
+    const allBcRows = shBcEnt.getRange(2, 1, totalBcRows, 12).getDisplayValues();
+    const recentCutoff = Math.max(0, totalBcRows - 250);
+    for (let i = allBcRows.length - 1; i >= 0; i--) {
+      const r = allBcRows[i];
+      if (!String(r[0] || "").trim()) continue;
+      const estBc = String(r[8] || "EN_TERRENO").trim().toUpperCase();
+      if (i < recentCutoff && estBc !== "EN_TERRENO") continue;
+      bodycamEntregas.push({
+        id: String(r[0]).trim(),
+        fechaEntrega: String(r[1] || "").trim(),
+        camId: String(r[2] || "").trim(),
+        codigo: String(r[3] || "").trim(),
+        serie: String(r[4] || "").trim(),
+        funcionario: String(r[5] || "").trim(),
+        turno: String(r[6] || "MANANA").trim().toUpperCase(),
+        entregadoPor: String(r[7] || "").trim(),
+        estado: estBc,
+        fechaDevolucion: String(r[9] || "").trim(),
+        observaciones: String(r[10] || "").trim(),
+        turnoCencoId: String(r[11] || "").trim()
+      });
+    }
   }
 
   const shFisc = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
@@ -2496,15 +2498,45 @@ function apiHandleAction(payload) {
     if (action === "MALLOQUITO_DEVOLVER_BODYCAM") {
       const shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
       const id = String(payload.id || "").trim();
-      if (!id || !shBc || shBc.getLastRow() <= 1) return { ok: false, error: "Entrega no encontrada" };
-      const ids = shBc.getRange(2, 1, shBc.getLastRow() - 1, 1).getDisplayValues();
-      for (let i = ids.length - 1; i >= 0; i--) {
-        if (String(ids[i][0] || "").trim() === id) {
+      const targetCode = String(payload.codigo || "").trim().toUpperCase();
+      if ((!id && !targetCode) || !shBc || shBc.getLastRow() <= 1) return { ok: false, error: "Entrega no encontrada" };
+      const rowsBc = shBc.getRange(2, 1, shBc.getLastRow() - 1, 11).getDisplayValues();
+      const fechaDev = String(payload.fechaDevolucion || nowFormatted);
+      const obsDev = payload.observaciones ? String(payload.observaciones).trim() : "";
+      let updatedCount = 0;
+      let resolvedCode = targetCode;
+      // 1. Buscar primero coincidencia exacta por ID y detectar el código del equipo
+      for (let i = rowsBc.length - 1; i >= 0; i--) {
+        const rowId = String(rowsBc[i][0] || "").trim();
+        const rowCode = String(rowsBc[i][3] || "").trim().toUpperCase();
+        if (id && rowId === id) {
+          if (!resolvedCode && rowCode) resolvedCode = rowCode;
           const rowIdx = i + 2;
-          shBc.getRange(rowIdx, 9, 1, 2).setValues([["DEVUELTA", payload.fechaDevolucion || nowFormatted]]);
-          if (payload.observaciones) shBc.getRange(rowIdx, 11).setValue(String(payload.observaciones).trim());
-          return { ok: true, action: action, id: id };
+          const rng = shBc.getRange(rowIdx, 9, 1, 2);
+          rng.setNumberFormat("@");
+          rng.setValues([["DEVUELTA", fechaDev]]);
+          if (obsDev) shBc.getRange(rowIdx, 11).setValue(obsDev);
+          updatedCount++;
         }
+      }
+      // 2. Cerrar también cualquier fila duplicada que siga EN_TERRENO para el mismo código de equipo
+      if (resolvedCode) {
+        for (let i = rowsBc.length - 1; i >= 0; i--) {
+          const rowId = String(rowsBc[i][0] || "").trim();
+          const rowCode = String(rowsBc[i][3] || "").trim().toUpperCase();
+          const rowEst = String(rowsBc[i][8] || "").trim().toUpperCase();
+          if (rowCode === resolvedCode && rowEst === "EN_TERRENO" && (!id || rowId !== id)) {
+            const rowIdx = i + 2;
+            const rng = shBc.getRange(rowIdx, 9, 1, 2);
+            rng.setNumberFormat("@");
+            rng.setValues([["DEVUELTA", fechaDev]]);
+            if (obsDev) shBc.getRange(rowIdx, 11).setValue(obsDev);
+            updatedCount++;
+          }
+        }
+      }
+      if (updatedCount > 0) {
+        return { ok: true, action: action, id: id, codigo: resolvedCode, updatedCount: updatedCount };
       }
       return { ok: false, error: "Entrega no encontrada" };
     }
@@ -2887,6 +2919,17 @@ function apiHandleAction(payload) {
         ]]);
         if (confJson) shTurnos.getRange(updatedRow, 16).setValue(confJson);
       } else {
+        // Cerrar cualquier turno CENCO anterior que haya quedado ACTIVO por error antes de abrir el nuevo
+        if (shTurnos.getLastRow() > 1) {
+          const prevRows = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 9).getValues();
+          for (let pi = 0; pi < prevRows.length; pi++) {
+            const pId = String(prevRows[pi][0] || "").trim();
+            const pEst = String(prevRows[pi][8] || "").trim().toUpperCase();
+            if (pEst === "ACTIVO" && pId !== String(turnoCencoId)) {
+              shTurnos.getRange(pi + 2, 9, 1, 2).setValues([["FINALIZADO", nowFormatted]]);
+            }
+          }
+        }
         shTurnos.appendRow([
           turnoCencoId,
           payload.fechaInicio || nowFormatted,
@@ -3075,11 +3118,9 @@ function apiHandleAction(payload) {
 
       if (shInspTurnos && shInspTurnos.getLastRow() > 1) {
         const lastRowT = shInspTurnos.getLastRow();
-        const scanT = Math.min(80, lastRowT - 1);
-        const startRowT = lastRowT - scanT + 1;
+        const startRowT = 2;
+        const scanT = lastRowT - 1;
         const rowsT = shInspTurnos.getRange(startRowT, 1, scanT, 17).getValues();
-        const closingRango = String(payload.rangoHorario || "").trim().toUpperCase();
-        const nowCloseMs = Date.now();
         for (let i = 0; i < rowsT.length; i++) {
           const r = rowsT[i];
           const tid = String(r[0] || "").trim();
@@ -3088,20 +3129,9 @@ function apiHandleAction(payload) {
           if (est === "FINALIZADO" || est === "CERRADO" || fFin) continue;
           const mov = String(r[4] || "").trim();
           const nk = normVeh(mov);
-          const rowRango = String(r[3] || "").trim().toUpperCase();
           const matchExactTid = (tid && cierreByTid[tid]) ? cierreByTid[tid] : null;
           const movCand = (!matchExactTid && nk && cierreByMov[nk]) ? cierreByMov[nk] : null;
-          // Solo usar match por nombre de móvil si pertenece al MISMO rango horario y no tiene un turnoId distinto
-          const matchByMovSafe = (movCand && (!movCand.turnoId || String(movCand.turnoId).trim() === tid) && (!closingRango || !rowRango || rowRango === closingRango)) ? movCand : null;
-          const match = matchExactTid || matchByMovSafe || null;
-          // Proteger checklists del turno entrante (otro rango horario o iniciados hace < 2h) si no están en vehiculosCierre por turnoId exacto
-          if (!match) {
-            if (closingRango && rowRango && rowRango !== closingRango) continue;
-            if (tid.indexOf("T-") === 0) {
-              const tStartMs = (r[1] instanceof Date) ? r[1].getTime() : Date.parse(String(r[1] || ""));
-              if (!isNaN(tStartMs) && (nowCloseMs - tStartMs) < 2 * 60 * 60 * 1000) continue;
-            }
-          }
+          const match = matchExactTid || movCand || null;
           const kmIni = Number(r[6] || (match ? match.kmInicial : 0) || 0);
           const kmTerm = match && Number(match.kmTermino || 0) > 0 ? Number(match.kmTermino) : kmIni;
           const kmRec = kmTerm > kmIni ? (kmTerm - kmIni) : 0;
@@ -4697,6 +4727,8 @@ function apiHandleAction(payload) {
   } catch (err) {
     return { ok: false, error: err.toString() };
   } finally {
+    try { SpreadsheetApp.flush(); } catch (ignoreFlush) {}
+    try { invalidateBootstrapCache(); } catch (ignoreCache) {}
     try { lock.releaseLock(); } catch (ignoreLock) {}
     if (postLockTasks.length > 0) {
       for (let t = 0; t < postLockTasks.length; t++) {

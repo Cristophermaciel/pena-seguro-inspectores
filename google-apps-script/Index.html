@@ -10418,8 +10418,12 @@
                 if (typeof renderMalloquitoBodycamSection === 'function') renderMalloquitoBodycamSection();
             }
             if (Array.isArray(data.bodycamEntregas)) {
-                safeLocalStorageSet('pena_seguro_bodycam_entregas_v1', JSON.stringify(data.bodycamEntregas));
+                const mergedBc = typeof mergeBodycamEntregasFromCloud === 'function'
+                    ? mergeBodycamEntregasFromCloud(data.bodycamEntregas)
+                    : data.bodycamEntregas;
+                safeLocalStorageSet('pena_seguro_bodycam_entregas_v1', JSON.stringify(mergedBc));
                 if (typeof renderMalloquitoBodycamSection === 'function') renderMalloquitoBodycamSection();
+                if (typeof renderAdminInventarioPanel === 'function') renderAdminInventarioPanel();
             }
             if (typeof checkComercioPanicAlertsForCenco === 'function') {
                 checkComercioPanicAlertsForCenco();
@@ -10565,23 +10569,26 @@
                 renderInspectorQuadrantPatrols();
             }
             if (AppState.turnoActivo && AppState.movil) {
-                // Solo cerrar automáticamente si el MISMO turnoId exacto fue marcado FINALIZADO por Central CENCO
-                // (nunca comparar solo por nombre de móvil, para evitar coincidencias con turnos de días anteriores)
+                // Si el turno del Inspector fue marcado FINALIZADO/CERRADO por Central CENCO, expulsar completamente al login
                 const closedByCenco = (AppState.turnoId && Array.isArray(AppState.cloudRecentShifts))
                     ? AppState.cloudRecentShifts.find(s =>
                         s &&
                         String(s.turnoId || '').trim() === String(AppState.turnoId).trim() &&
-                        String(s.estadoTurno || '').toUpperCase() === 'FINALIZADO'
+                        ['FINALIZADO', 'CERRADO'].includes(String(s.estadoTurno || '').toUpperCase())
                     )
                     : null;
                 if (closedByCenco && String(AppState.userRole || '').toUpperCase() === 'INSPECTOR') {
                     const kmFinCenco = Number(closedByCenco.kmTermino || 0);
-                    AppState.turnoActivo = false;
-                    AppState.turnoId = null;
-                    if (typeof saveActiveSessionState === 'function') saveActiveSessionState('view-setup');
-                    showToast(`✓ Tu turno de ${AppState.movil} fue cerrado por Central CENCO${kmFinCenco > 0 ? ' (Km Término: ' + formatKm(kmFinCenco) + ' km)' : ''}.`, 'bg-blue-700');
-                    if (document.getElementById('view-menu')?.classList.contains('active') || document.getElementById('view-end-shift')?.classList.contains('active') || document.getElementById('view-tasks')?.classList.contains('active')) {
-                        navigateTo('view-setup');
+                    const msgExp = `🔒 Tu turno de ${AppState.movil} fue cerrado por Central CENCO${kmFinCenco > 0 ? ' (Km Término: ' + formatKm(kmFinCenco) + ' km)' : ''}. Inicia sesión para el nuevo turno.`;
+                    if (typeof forceAutoLogoutOnShiftClose === 'function') {
+                        forceAutoLogoutOnShiftClose(msgExp);
+                    } else {
+                        AppState.isLoggedIn = false;
+                        AppState.turnoActivo = false;
+                        AppState.turnoId = null;
+                        clearActiveSessionStorage();
+                        showToast(msgExp, 'bg-amber-700');
+                        navigateTo('view-login');
                     }
                 } else if (typeof syncEndShiftMileageFromFleet === 'function') {
                     syncEndShiftMileageFromFleet();
@@ -10724,7 +10731,7 @@
             AppState.isLoggedIn = true;
             AppState.maintAlertShownThisLogin = false;
             AppState.sessionLoginMs = Date.now();
-            AppState.cencoSessionShiftId = (isCencoRole(AppState.userRole) && getActiveCencoShift()) ? (getActiveCencoShift().turnoCencoId || '') : '';
+            AppState.cencoSessionShiftId = (String(AppState.userRole || '').toUpperCase() !== 'ADMIN' && getActiveCencoShift()) ? (getActiveCencoShift().turnoCencoId || '') : '';
             document.getElementById('header-rut-display').innerText = `${AppState.userName || AppState.userRut}`;
             document.getElementById('header-shift-display').innerText = AppState.userRole === 'ADMIN' ? 'ADMINISTRADOR' : 'CONFIGURANDO TURNO';
 
@@ -10771,14 +10778,16 @@
             const myRut = normId(AppState.userRut);
             const myName = normId(AppState.userName);
             const nowMs = Date.now();
+            const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs() : 0;
 
             const match = list.find(s => {
                 if (!s) return false;
                 const est = String(s.estadoTurno || '').trim().toUpperCase();
                 if (est !== 'ACTIVO' || String(s.fechaTermino || '').trim()) return false;
-                // Verificar que sea un turno reciente (últimas 14 horas)
+                // Verificar que sea un turno reciente (últimas 14 horas) y posterior al último cierre oficial CENCO
                 const stMs = typeof parseShiftStartMs === 'function' ? parseShiftStartMs(s) : NaN;
                 if (!isNaN(stMs) && (nowMs - stMs) > 14 * 3600 * 1000) return false;
+                if (lastClosedCencoMs > 0 && !isNaN(stMs) && stMs < (lastClosedCencoMs - 60000)) return false;
                 const sRut = normId(s.rut);
                 if (!sRut) return false;
                 return (myRut && (sRut === myRut || sRut.includes(myRut) || myRut.includes(sRut))) ||
@@ -12762,40 +12771,58 @@
             }
         }
 
+        function getLastClosedOfficialCencoShiftMs() {
+            try {
+                const shifts = typeof getCencoShiftsDB === 'function' ? getCencoShiftsDB() : [];
+                let maxCloseMs = 0;
+                shifts.forEach(s => {
+                    if (!s) return;
+                    const tid = String(s.turnoCencoId || '').trim().toUpperCase();
+                    if (!tid || tid.startsWith('OP-FIN-')) return;
+                    if (String(s.estado || '').toUpperCase() === 'ACTIVO') return;
+                    const cMs = typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(s.fechaCierre) : 0;
+                    if (cMs > maxCloseMs) maxCloseMs = cMs;
+                });
+                return maxCloseMs;
+            } catch (e) { return 0; }
+        }
+
         function enforceOperatorAutoLogoutOnShiftClose(sanitizedShifts, cloudActive) {
             try {
                 if (!AppState.isLoggedIn) return;
                 const role = String(AppState.userRole || '').trim().toUpperCase();
-                if (!isCencoRole(role) || role === 'ADMIN') return;
+                if (role === 'ADMIN') return;
+                const isInsp = role === 'INSPECTOR';
+                if (!isCencoRole(role) && !isInsp) return;
 
                 const officialShifts = (sanitizedShifts || []).filter(s => s && !String(s.turnoCencoId || '').toUpperCase().startsWith('OP-FIN-'));
                 const myShiftId = String(AppState.cencoSessionShiftId || '').trim();
-                const isCreatingShift = getSyncQueue().some(q => q && q.action === 'CENCO_INICIO_TURNO');
+                const isCreatingShift = getSyncQueue().some(q => q && (q.action === 'CENCO_INICIO_TURNO' || q.action === 'INICIO_TURNO_CHECKLIST'));
                 if (isCreatingShift) return;
 
-                // 1) Si el operador estaba vinculado a un turno CENCO específico
+                // 1) Si el usuario (Operador CENCO o Inspector) estaba vinculado a un turno CENCO específico
                 if (myShiftId) {
                     const myShiftCloud = officialShifts.find(s => String(s.turnoCencoId || '').trim() === myShiftId);
                     const myShiftClosed = myShiftCloud && String(myShiftCloud.estado || '').toUpperCase() !== 'ACTIVO';
                     const switchedToNewShift = cloudActive && String(cloudActive.turnoCencoId || '').trim() !== myShiftId;
                     if (myShiftClosed || switchedToNewShift || isCencoShiftClosedLocally(myShiftId)) {
-                        forceAutoLogoutOnShiftClose(`🔒 El turno ${myShiftId} fue cerrado. Todos los operadores salen automáticamente de sus puestos; inicia sesión para el nuevo turno.`);
+                        forceAutoLogoutOnShiftClose(`🔒 El turno ${myShiftId} fue cerrado. Todos los funcionarios salen automáticamente de sus sesiones; inicia sesión para el nuevo turno.`);
                         return;
                     }
                     return;
                 }
 
-                // 2) Si el operador NO tenía cencoSessionShiftId guardado (sesión anterior o ingreso previo a la apertura)
+                // 2) Si el usuario NO tenía cencoSessionShiftId guardado (sesión anterior o ingreso previo a la apertura)
                 const loginMs = Number(AppState.sessionLoginMs || 0);
                 // Buscar si hubo un cierre oficial de turno POSTERIOR a su inicio de sesión
                 if (loginMs > 0) {
                     const closedAfterLogin = officialShifts.find(s => {
                         if (String(s.estado || '').toUpperCase() === 'ACTIVO') return false;
                         const closeMs = typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(s.fechaCierre) : 0;
-                        return closeMs > (loginMs + 30000);
+                        return closeMs > (loginMs + 15000);
                     });
                     if (closedAfterLogin) {
-                        forceAutoLogoutOnShiftClose(`🔒 El turno ${closedAfterLogin.turnoCencoId} fue cerrado. Tu sesión de puesto finalizó automáticamente; inicia sesión para el nuevo turno.`);
+                        forceAutoLogoutOnShiftClose(`🔒 El turno ${closedAfterLogin.turnoCencoId} fue cerrado. Tu sesión finalizó automáticamente; inicia sesión para el nuevo turno.`);
                         return;
                     }
                 } else if (officialShifts.length > 0 && !cloudActive) {
@@ -14582,12 +14609,11 @@
             if (window._inspQuadSyncTimer) return;
             window._inspQuadSyncTimer = setInterval(() => {
                 if (document.hidden) return;
-                const inMenu = AppState.turnoActivo && document.getElementById('view-menu')?.classList.contains('active');
-                const inSetup = AppState.isLoggedIn && document.getElementById('view-setup')?.classList.contains('active');
-                if (inMenu || inSetup) {
+                const role = String(AppState.userRole || '').toUpperCase();
+                if (AppState.isLoggedIn && role === 'INSPECTOR') {
                     syncBootstrapFromCloud(false);
                 }
-            }, 45000);
+            }, 30000);
         }
 
         function formatRelativeTimeAgoCL(fechaStr) {
@@ -17431,6 +17457,7 @@
             });
             const active = [];
             const activeMovKeys = new Set();
+            const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs() : 0;
             latestByMovil.forEach((s, movKey) => {
                 const est = String(s.estadoTurno || '').trim().toUpperCase();
                 const hasTermino = Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
@@ -17440,7 +17467,8 @@
                     : Boolean(String(s.estadoChecklist || '').trim()));
                 const startMs = parseShiftStartMs(s);
                 const isRecent = isNaN(startMs) || ((nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 4 * 60 * 60 * 1000));
-                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent) {
+                const predatesLastClosedShift = lastClosedCencoMs > 0 && !isNaN(startMs) && startMs < (lastClosedCencoMs - 60000);
+                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && !predatesLastClosedShift) {
                     active.push(s);
                     activeMovKeys.add(movKey);
                 }
@@ -21187,6 +21215,14 @@
                     if (sIdx >= 0) shifts[sIdx] = closedShift; else shifts.unshift(closedShift);
                     saveCencoShiftsDB(shifts);
                     saveActiveCencoShift(null);
+                    if (Array.isArray(AppState.cloudRecentShifts)) {
+                        AppState.cloudRecentShifts = AppState.cloudRecentShifts.map(s => {
+                            if (s && String(s.estadoTurno || '').toUpperCase() === 'ACTIVO') {
+                                return Object.assign({}, s, { estadoTurno: 'FINALIZADO', fechaTermino: fechaCierreStr });
+                            }
+                            return s;
+                        });
+                    }
 
                     closeCencoCloseShiftModal();
                     document.getElementById('form-cenco-close-shift')?.reset();
@@ -23612,7 +23648,92 @@
         }
 
         function saveBodycamEntregasDB(list) {
-            safeLocalStorageSet('pena_seguro_bodycam_entregas_v1', JSON.stringify((Array.isArray(list) ? list : []).slice(0, 150)));
+            safeLocalStorageSet('pena_seguro_bodycam_entregas_v1', JSON.stringify((Array.isArray(list) ? list : []).slice(0, 250)));
+        }
+
+        function getLocalBodycamReturnsMap() {
+            try {
+                const raw = JSON.parse(localStorage.getItem('pena_seguro_local_bc_returns_v1') || '{}');
+                const now = Date.now();
+                const cleaned = {};
+                Object.keys(raw || {}).forEach(k => {
+                    if (raw[k] && (now - Number(raw[k].ts || 0)) < 5 * 60 * 1000) cleaned[k] = raw[k];
+                });
+                return cleaned;
+            } catch (e) { return {}; }
+        }
+
+        function markBodycamReturnedLocally(id, codigo, fechaDevolucion, observaciones) {
+            try {
+                const map = getLocalBodycamReturnsMap();
+                const entry = { id: String(id || '').trim(), codigo: String(codigo || '').trim().toUpperCase(), fechaDevolucion: String(fechaDevolucion || ''), observaciones: String(observaciones || ''), ts: Date.now() };
+                if (entry.id) map['ID:' + entry.id] = entry;
+                if (entry.codigo) map['CODE:' + entry.codigo] = entry;
+                safeLocalStorageSet('pena_seguro_local_bc_returns_v1', JSON.stringify(map));
+            } catch (e) {}
+        }
+
+        function mergeBodycamEntregasFromCloud(cloudList) {
+            const cloud = Array.isArray(cloudList) ? cloudList.slice() : [];
+            const localRetMap = getLocalBodycamReturnsMap();
+            const queue = typeof getSyncQueue === 'function' ? getSyncQueue() : [];
+            const queuedReturnsById = new Map();
+            const queuedReturnsByCode = new Map();
+            const queuedDeliveries = [];
+            queue.forEach(q => {
+                if (!q) return;
+                if (q.action === 'MALLOQUITO_DEVOLVER_BODYCAM') {
+                    if (q.id) queuedReturnsById.set(String(q.id).trim(), q);
+                    if (q.codigo) queuedReturnsByCode.set(String(q.codigo).trim().toUpperCase(), q);
+                } else if (q.action === 'MALLOQUITO_ENTREGAR_BODYCAM' && q.id) {
+                    queuedDeliveries.push(q);
+                }
+            });
+
+            const seenIds = new Set();
+            const merged = cloud.map(item => {
+                if (!item) return item;
+                const iid = String(item.id || '').trim();
+                const icode = String(item.codigo || '').trim().toUpperCase();
+                if (iid) seenIds.add(iid);
+                const est = String(item.estado || '').toUpperCase();
+                if (est === 'EN_TERRENO') {
+                    const qRet = (iid && queuedReturnsById.get(iid)) || (icode && queuedReturnsByCode.get(icode));
+                    const lRet = (iid && localRetMap['ID:' + iid]) || (icode && localRetMap['CODE:' + icode]);
+                    const retInfo = qRet || lRet;
+                    if (retInfo) {
+                        return Object.assign({}, item, {
+                            estado: 'DEVUELTA',
+                            fechaDevolucion: retInfo.fechaDevolucion || item.fechaDevolucion || new Date().toLocaleString('es-CL'),
+                            observaciones: retInfo.observaciones || item.observaciones
+                        });
+                    }
+                }
+                return item;
+            });
+
+            queuedDeliveries.forEach(qd => {
+                const qid = String(qd.id || '').trim();
+                if (!qid || seenIds.has(qid)) return;
+                const qcode = String(qd.codigo || '').trim().toUpperCase();
+                const isLocallyReturned = Boolean(queuedReturnsById.get(qid) || localRetMap['ID:' + qid] || (qcode && (queuedReturnsByCode.get(qcode) || localRetMap['CODE:' + qcode])));
+                merged.unshift({
+                    id: qid,
+                    fechaEntrega: qd.fechaEntrega || '',
+                    camId: qd.camId || '',
+                    codigo: qd.codigo || '',
+                    serie: qd.serie || '',
+                    funcionario: qd.funcionario || '',
+                    turno: qd.turno || 'MANANA',
+                    entregadoPor: qd.entregadoPor || '',
+                    estado: isLocallyReturned ? 'DEVUELTA' : 'EN_TERRENO',
+                    fechaDevolucion: isLocallyReturned ? new Date().toLocaleString('es-CL') : '',
+                    observaciones: qd.observaciones || '',
+                    turnoCencoId: qd.turnoCencoId || ''
+                });
+            });
+
+            return merged.slice(0, 250);
         }
 
         function buildInventarioSelectOptions(tipo, selectedVal = '', placeholder = '-- Elegir --') {
@@ -23886,10 +24007,11 @@
                 ? '<tr><td colspan="7" class="py-8 text-center cad-muted">No hay registros de entregas Body Axon 4 en este filtro.</td></tr>'
                 : filtered.map(b => {
                     const enTerr = String(b.estado || '').toUpperCase() === 'EN_TERRENO';
+                    const meta = getMalloquitoEquipMeta(b.codigo);
                     return `
                         <tr class="hover:bg-teal-500/5">
                             <td class="py-2 px-3 whitespace-nowrap">
-                                <div class="font-mono font-black text-teal-300">📹 Body ${escCcHtml(b.codigo)}</div>
+                                <div class="font-mono font-black ${meta.colorCls}">${escCcHtml(meta.label)}</div>
                                 <div class="text-[10px] font-mono cad-muted">${escCcHtml(b.serie || '-')}</div>
                             </td>
                             <td class="py-2 px-3 font-bold cad-text">${escCcHtml(b.funcionario || '-')}</td>
@@ -24096,15 +24218,25 @@
             const nowStr = new Date().toLocaleString('es-CL');
             const recibePor = AppState.userName || AppState.userRut || 'Malloquito';
             const notaFinal = [cur.observaciones ? `Entrega: ${cur.observaciones}` : '', `Reintegro (${recibePor}): ${obsRecep.trim() || 'Conforme'}`].filter(Boolean).join(' | ');
-            list[idx].estado = 'DEVUELTA';
-            list[idx].fechaDevolucion = nowStr;
-            list[idx].observaciones = notaFinal;
+            const targetCode = String(cur.codigo || '').trim().toUpperCase();
+            list.forEach(item => {
+                if (!item) return;
+                const sameId = item.id === entregaId;
+                const sameCodeActive = targetCode && String(item.codigo || '').trim().toUpperCase() === targetCode && String(item.estado || '').toUpperCase() === 'EN_TERRENO';
+                if (sameId || sameCodeActive) {
+                    item.estado = 'DEVUELTA';
+                    item.fechaDevolucion = nowStr;
+                    item.observaciones = notaFinal;
+                }
+            });
+            markBodycamReturnedLocally(entregaId, targetCode, nowStr, notaFinal);
             saveBodycamEntregasDB(list);
             renderMalloquitoBodycamSection();
             if (typeof renderAdminInventarioPanel === 'function') renderAdminInventarioPanel();
             const res = await sendPayloadToGoogleSheets({
                 action: 'MALLOQUITO_DEVOLVER_BODYCAM',
                 id: entregaId,
+                codigo: targetCode,
                 fechaDevolucion: nowStr,
                 observaciones: notaFinal
             });
