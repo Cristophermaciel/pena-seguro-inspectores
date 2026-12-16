@@ -27232,7 +27232,7 @@
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(8);
                 doc.setTextColor(71, 85, 105);
-                doc.text('Dirección de Inspección General y Seguridad Ciudadana', textX, y + 8.8);
+                doc.text('Dirección de Seguridad Pública', textX, y + 8.8);
                 doc.text('Peña Seguro 1410', textX, y + 12.4);
 
                 // Recuadro derecho con título del documento + FOLIO
@@ -27453,7 +27453,7 @@
             // 6. Bloque Legal de Citación Obligatoria (Caja crema/ámbar exacta)
             y += 2;
             const citFechaTxt = fiscFormatDateLongEs(rec.fechaCitacion);
-            const citBody = `Se cita al infractor precedentemente individualizado a comparecer al Juzgado de Policía Local de Peñaflor, ubicado en Dr. Federico Errázuriz N° 412, Peñaflor, el día ${citFechaTxt} a las 10:00 horas.`;
+            const citBody = `Se cita al infractor precedentemente individualizado a comparecer al Juzgado de Policía Local de Peñaflor, ubicado en Dieciocho de Septiembre 127, Peñaflor, Región Metropolitana, el día ${citFechaTxt} a las 10:00 horas.`;
             const citWarn = `* Deberá concurrir portando Cédula de Identidad, esta citación y la documentación requerida. La no comparecencia injustificada autoriza al Tribunal a despachar orden de aprehensión en su contra.`;
 
             doc.setFont('helvetica', 'normal');
@@ -27519,7 +27519,7 @@
             doc.setFontSize(7.5);
             doc.setTextColor(100, 116, 139);
             doc.text('Recibió copia notificación', leftSigX + sigLineW / 2, sigY + 8.5, { align: 'center' });
-            doc.text('Dirección Inspección Peñaflor', rightSigX + sigLineW / 2, sigY + 8.5, { align: 'center' });
+            doc.text('Dirección de Seguridad Pública', rightSigX + sigLineW / 2, sigY + 8.5, { align: 'center' });
 
             const safeFolio = String(rec.folio || 'SIN_FOLIO').replace(/[^a-zA-Z0-9_-]/g, '_');
             doc.save(`Acta_${isCom ? 'Comercial' : 'Vehicular'}_${safeFolio}.pdf`);
