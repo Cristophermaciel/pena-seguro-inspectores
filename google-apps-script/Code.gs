@@ -4893,6 +4893,82 @@ function apiHandleAction(payload) {
       return { ok: restored, action: action, turnoId: targetTid };
     }
 
+    if (action === "CENCO_NORMALIZAR_BOLETAS_CORRELATIVOS") {
+      const shF = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
+      if (!shF || shF.getLastRow() <= 1) return { ok: true, updated: 0 };
+      const totalRows = shF.getLastRow() - 1;
+      const numCols = Math.min(17, Math.max(15, shF.getLastColumn()));
+      const rows = shF.getRange(2, 1, totalRows, numCols).getValues();
+      const usedFolios = {};
+      const candidates = [];
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        let datosObj = {};
+        try { datosObj = r[14] ? JSON.parse(String(r[14])) : {}; } catch (ignore) { datosObj = {}; }
+        const curFolio = String(datosObj.folio || r[1] || "").trim();
+        const isPfl = /^PFL-\d{4}-\d+/i.test(curFolio);
+        if (isPfl) {
+          usedFolios[curFolio.toUpperCase()] = true;
+        } else {
+          const fechaRaw = String(datosObj.fechaInfraccion || (r[4] instanceof Date ? Utilities.formatDate(r[4], "America/Santiago", "yyyy-MM-dd") : (r[4] || ""))).trim();
+          const horaRaw = String(datosObj.horaInfraccion || (r[5] instanceof Date ? Utilities.formatDate(r[5], "America/Santiago", "HH:mm") : (r[5] || ""))).trim();
+          const ym = fechaRaw.match(/^(\d{4})/);
+          const year = ym ? ym[1] : String(new Date().getFullYear());
+          candidates.push({
+            idx: i,
+            year: year,
+            sortKey: (fechaRaw || "0000-00-00") + " " + (horaRaw || "00:00") + " " + String(i).padStart(6, "0"),
+            oldFolio: curFolio,
+            datosObj: datosObj
+          });
+        }
+      }
+
+      candidates.sort((a, b) => a.sortKey < b.sortKey ? -1 : (a.sortKey > b.sortKey ? 1 : 0));
+      const seqByYear = {};
+      let updatedVeh = 0;
+      let updatedCom = 0;
+      const colFolioOut = rows.map(r => [r[1]]);
+      const colJsonOut = rows.map(r => [r[14]]);
+
+      candidates.forEach(c => {
+        if (!seqByYear[c.year]) seqByYear[c.year] = 0;
+        let nextFolio = "";
+        do {
+          seqByYear[c.year]++;
+          nextFolio = "PFL-" + c.year + "-" + String(seqByYear[c.year]).padStart(4, "0");
+        } while (usedFolios[nextFolio.toUpperCase()]);
+        usedFolios[nextFolio.toUpperCase()] = true;
+
+        const d = c.datosObj;
+        if (!String(d.numeroBoleta || "").trim() && c.oldFolio && !/^PFL-/i.test(c.oldFolio)) {
+          d.numeroBoleta = c.oldFolio;
+        }
+        d.folio = nextFolio;
+        colFolioOut[c.idx] = [nextFolio];
+        colJsonOut[c.idx] = [JSON.stringify(d)];
+        const mod = String(d.modulo || rows[c.idx][2] || "Vehicular").trim();
+        if (mod === "Comercial") updatedCom++; else updatedVeh++;
+      });
+
+      if (candidates.length > 0) {
+        shF.getRange(2, 2, totalRows, 1).setNumberFormat("@").setValues(colFolioOut);
+        shF.getRange(2, 15, totalRows, 1).setValues(colJsonOut);
+        SpreadsheetApp.flush();
+        invalidateBootstrapCache();
+      }
+      return {
+        ok: true,
+        action: action,
+        totalRows: totalRows,
+        updatedTotal: candidates.length,
+        updatedVehicular: updatedVeh,
+        updatedComercial: updatedCom,
+        seqByYear: seqByYear
+      };
+    }
+
     if (action === "CENCO_ELIMINAR_FISCALIZACION") {
       const shF = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
       const recId = String(payload.id || "").trim();

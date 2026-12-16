@@ -26847,9 +26847,10 @@
         function generateNextFiscalizacionFolio() {
             const list = getFiscalizacionesDB();
             const year = new Date().getFullYear();
+            const reYear = new RegExp(`^PFL-${year}-(\\d+)$`, 'i');
             let maxN = 0;
             list.forEach(r => {
-                const m = String(r.folio || '').match(/(\d+)\s*$/);
+                const m = String(r.folio || '').trim().match(reYear);
                 if (m) maxN = Math.max(maxN, Number(m[1]));
             });
             return `PFL-${year}-${String(maxN + 1).padStart(4, '0')}`;
