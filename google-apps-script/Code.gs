@@ -1807,6 +1807,72 @@ function apiGetBootstrapData(forceRefresh) {
  * Procesa todas las acciones tanto de Inspectores como de Administradores.
  */
 function apiHandleAction(payload) {
+  const preAction = payload && payload.action ? String(payload.action) : "";
+  // Vía rápida sin bloqueo global para IA_SAVE_EVENT y MALLOQUITO_DEVOLVER_BODYCAM (hojas independientes, evita "Servidor ocupado")
+  if (preAction === "IA_SAVE_EVENT") {
+    try {
+      const ssFast = obtenerSpreadsheet();
+      return apiSaveIaEvent(ssFast, payload);
+    } catch (iaErr) {
+      return { ok: false, error: iaErr.toString() };
+    }
+  }
+  if (preAction === "MALLOQUITO_DEVOLVER_BODYCAM") {
+    const fastLock = LockService.getScriptLock();
+    const gotFastLock = fastLock.tryLock(5000);
+    try {
+      const ssFast = obtenerSpreadsheet();
+      const shBc = ssFast.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
+      const id = String(payload.id || "").trim();
+      const targetCode = String(payload.codigo || "").trim().toUpperCase();
+      if ((!id && !targetCode) || !shBc || shBc.getLastRow() <= 1) return { ok: false, error: "Entrega no encontrada" };
+      const nowFast = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
+      const rowsBc = shBc.getRange(2, 1, shBc.getLastRow() - 1, 11).getDisplayValues();
+      const fechaDev = String(payload.fechaDevolucion || nowFast);
+      const obsDev = payload.observaciones ? String(payload.observaciones).trim() : "";
+      let updatedCount = 0;
+      let resolvedCode = targetCode;
+      for (let i = rowsBc.length - 1; i >= 0; i--) {
+        const rowId = String(rowsBc[i][0] || "").trim();
+        const rowCode = String(rowsBc[i][3] || "").trim().toUpperCase();
+        if (id && rowId === id) {
+          if (!resolvedCode && rowCode) resolvedCode = rowCode;
+          const rowIdx = i + 2;
+          const rng = shBc.getRange(rowIdx, 9, 1, 2);
+          rng.setNumberFormat("@");
+          rng.setValues([["DEVUELTA", fechaDev]]);
+          if (obsDev) shBc.getRange(rowIdx, 11).setValue(obsDev);
+          updatedCount++;
+        }
+      }
+      if (resolvedCode) {
+        for (let i = rowsBc.length - 1; i >= 0; i--) {
+          const rowId = String(rowsBc[i][0] || "").trim();
+          const rowCode = String(rowsBc[i][3] || "").trim().toUpperCase();
+          const rowEst = String(rowsBc[i][8] || "").trim().toUpperCase();
+          if (rowCode === resolvedCode && rowEst === "EN_TERRENO" && (!id || rowId !== id)) {
+            const rowIdx = i + 2;
+            const rng = shBc.getRange(rowIdx, 9, 1, 2);
+            rng.setNumberFormat("@");
+            rng.setValues([["DEVUELTA", fechaDev]]);
+            if (obsDev) shBc.getRange(rowIdx, 11).setValue(obsDev);
+            updatedCount++;
+          }
+        }
+      }
+      if (updatedCount > 0) {
+        SpreadsheetApp.flush();
+        invalidateBootstrapCache();
+        return { ok: true, action: preAction, id: id, codigo: resolvedCode, updatedCount: updatedCount };
+      }
+      return { ok: false, error: "Entrega no encontrada" };
+    } catch (bcErr) {
+      return { ok: false, error: bcErr.toString() };
+    } finally {
+      if (gotFastLock) { try { fastLock.releaseLock(); } catch (ignoreL) {} }
+    }
+  }
+
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) {
     return { ok: false, error: "Servidor ocupado procesando otros registros. Reintente en unos segundos." };

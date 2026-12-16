@@ -10778,11 +10778,11 @@
             const myRut = normId(AppState.userRut);
             const myName = normId(AppState.userName);
             const nowMs = Date.now();
-            const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs() : 0;
             const curCencoShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
             const curCencoRango = curCencoShift && String(curCencoShift.estado || '').toUpperCase() === 'ACTIVO'
                 ? String(curCencoShift.rangoHorario || '').trim().toUpperCase()
                 : '';
+            const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs(curCencoRango) : 0;
 
             const match = list.find(s => {
                 if (!s) return false;
@@ -10791,10 +10791,10 @@
                 // Verificar que pertenezca al mismo rango horario del turno CENCO activo
                 const sRango = String(s.rangoHorario || '').trim().toUpperCase();
                 if (curCencoRango && sRango && sRango !== curCencoRango) return false;
-                // Verificar que sea un turno reciente (últimas 14 horas) y posterior al último cierre oficial CENCO
+                // Verificar que sea un turno reciente (últimas 14 horas) y posterior al último cierre del mismo rango
                 const stMs = typeof parseShiftStartMs === 'function' ? parseShiftStartMs(s) : NaN;
                 if (!isNaN(stMs) && (nowMs - stMs) > 14 * 3600 * 1000) return false;
-                if (lastClosedCencoMs > 0 && !isNaN(stMs) && stMs < (lastClosedCencoMs - 60000)) return false;
+                if (lastClosedCencoMs > 0 && !isNaN(stMs) && stMs < (lastClosedCencoMs - 4 * 3600 * 1000)) return false;
                 const sRut = normId(s.rut);
                 if (!sRut) return false;
                 return (myRut && (sRut === myRut || sRut.includes(myRut) || myRut.includes(sRut))) ||
@@ -12778,15 +12778,18 @@
             }
         }
 
-        function getLastClosedOfficialCencoShiftMs() {
+        function getLastClosedOfficialCencoShiftMs(filterRango = '') {
             try {
                 const shifts = typeof getCencoShiftsDB === 'function' ? getCencoShiftsDB() : [];
+                const targetRango = String(filterRango || '').trim().toUpperCase();
                 let maxCloseMs = 0;
                 shifts.forEach(s => {
                     if (!s) return;
                     const tid = String(s.turnoCencoId || '').trim().toUpperCase();
                     if (!tid || tid.startsWith('OP-FIN-')) return;
                     if (String(s.estado || '').toUpperCase() === 'ACTIVO') return;
+                    const sRango = String(s.rangoHorario || '').trim().toUpperCase();
+                    if (targetRango && sRango && sRango !== targetRango) return;
                     const cMs = typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(s.fechaCierre) : 0;
                     if (cMs > maxCloseMs) maxCloseMs = cMs;
                 });
@@ -17464,11 +17467,11 @@
             });
             const active = [];
             const activeMovKeys = new Set();
-            const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs() : 0;
             const curCencoShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
             const curCencoRango = curCencoShift && String(curCencoShift.estado || '').toUpperCase() === 'ACTIVO'
                 ? String(curCencoShift.rangoHorario || '').trim().toUpperCase()
                 : '';
+            const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs(curCencoRango) : 0;
             latestByMovil.forEach((s, movKey) => {
                 const est = String(s.estadoTurno || '').trim().toUpperCase();
                 const hasTermino = Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
@@ -17478,7 +17481,7 @@
                     : Boolean(String(s.estadoChecklist || '').trim()));
                 const startMs = parseShiftStartMs(s);
                 const isRecent = isNaN(startMs) || ((nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 4 * 60 * 60 * 1000));
-                const predatesLastClosedShift = lastClosedCencoMs > 0 && !isNaN(startMs) && startMs < (lastClosedCencoMs - 60000);
+                const predatesLastClosedShift = !curCencoRango && lastClosedCencoMs > 0 && !isNaN(startMs) && startMs < (lastClosedCencoMs - 4 * 3600 * 1000);
                 const sRango = String(s.rangoHorario || '').trim().toUpperCase();
                 const wrongShiftRango = Boolean(curCencoRango && sRango && sRango !== curCencoRango);
                 if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && !predatesLastClosedShift && !wrongShiftRango) {
