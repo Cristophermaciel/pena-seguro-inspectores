@@ -13009,22 +13009,40 @@
 
         function mergeCencoIncidentsFromCloud(cloudList, isFullHistory = false) {
             // Regla de alineación entre usuarios: Google Sheets es la fuente única de verdad.
-            // Conserva creaciones/actualizaciones locales en vuelo (< 60s) y, si ya se cargó el historial completo (cadHistory),
-            // preserva los registros históricos antiguos durante los refrescos rápidos de bootstrap (últimos 250).
+            // Deduplica por folioId (conservando el más reciente o estado cerrado), respeta actualizaciones locales en vuelo (< 3 min)
+            // y cambios pendientes en la cola offline para TODOS los folios (incluidos CAD-GPS-*).
             const nowMs = Date.now();
             const local = getCencoIncidentsDB();
+            const queue = typeof getSyncQueue === 'function' ? getSyncQueue() : [];
+            const queuedUpdatesByFolio = new Map();
+            queue.forEach(q => {
+                if (q && q.action === 'CENCO_ACTUALIZAR_INCIDENTE' && q.folioId) {
+                    queuedUpdatesByFolio.set(String(q.folioId).trim(), q);
+                }
+            });
             const map = new Map();
-            (cloudList || []).forEach(item => { if (item && item.folioId) map.set(item.folioId, item); });
+            (cloudList || []).forEach(item => {
+                if (!item || !item.folioId) return;
+                if (!map.has(item.folioId)) {
+                    map.set(item.folioId, item);
+                } else {
+                    const prev = map.get(item.folioId);
+                    if (isClosedOrArchivedIncident(item) && !isClosedOrArchivedIncident(prev)) {
+                        map.set(item.folioId, item);
+                    }
+                }
+            });
             local.forEach(item => {
                 if (!item || !item.folioId) return;
                 const isGeo = String(item.folioId).toUpperCase().startsWith('CAD-GPS-') || String(item.origen || '').toUpperCase() === 'ALERTA GPS GEOCERCA';
-                const isInFlightCreate = Number(item._localCreatedMs || 0) > 0 && (nowMs - Number(item._localCreatedMs)) <= 60000;
-                const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 60000;
+                const isInFlightCreate = Number(item._localCreatedMs || 0) > 0 && (nowMs - Number(item._localCreatedMs)) <= 180000;
+                const isInFlightUpdate = Number(item._localUpdatedMs || 0) > 0 && (nowMs - Number(item._localUpdatedMs)) <= 180000;
+                const hasQueuedUpdate = queuedUpdatesByFolio.has(String(item.folioId).trim());
                 if (!map.has(item.folioId)) {
                     if ((isInFlightCreate && !isGeo) || (!isFullHistory && window._cadFullHistoryLoaded)) {
                         map.set(item.folioId, item);
                     }
-                } else if (isInFlightUpdate && !isGeo) {
+                } else if (isInFlightUpdate || hasQueuedUpdate) {
                     const cloudItem = map.get(item.folioId);
                     if (cloudItem && (!isClosedOrArchivedIncident(cloudItem) || isClosedOrArchivedIncident(item))) {
                         const cloudHist = Array.isArray(cloudItem.historial) ? cloudItem.historial : [];

@@ -1251,8 +1251,22 @@ function apiGetBootstrapData(forceRefresh) {
     const startRow = shCencoBit.getLastRow() - count + 1;
     const numCols = Math.min(24, Math.max(20, shCencoBit.getLastColumn()));
     const rows = shCencoBit.getRange(startRow, 1, count, numCols).getValues();
+    const seenCencoFolios = {};
+    const closedStatesMap = { FINALIZADO: true, CANCELADO: true, DESCARTADA: true };
     rows.reverse().forEach(r => {
-      if (String(r[0]).trim()) {
+      const fId = String(r[0] || "").trim();
+      if (fId) {
+        const estRow = String(r[3] || "").trim().toUpperCase() || "PENDIENTE_DESPACHO";
+        if (seenCencoFolios[fId] !== undefined) {
+          // Si una fila duplicada más antigua estaba cerrada y la más reciente no, priorizar estado cerrado
+          const prevIdx = seenCencoFolios[fId];
+          if (closedStatesMap[estRow] && !closedStatesMap[cencoIncidents[prevIdx].estado]) {
+            cencoIncidents[prevIdx].estado = estRow;
+            cencoIncidents[prevIdx].horaCierre = cencoIncidents[prevIdx].horaCierre || String(r[18] || "").trim();
+            cencoIncidents[prevIdx].resolucion = cencoIncidents[prevIdx].resolucion || String(r[19] || "").trim();
+          }
+          return;
+        }
         let historial = [];
         try {
           historial = r[23] ? JSON.parse(String(r[23])) : [];
@@ -1261,11 +1275,12 @@ function apiGetBootstrapData(forceRefresh) {
         const imagenes = rawImgs && rawImgs !== "Sin foto"
           ? rawImgs.split(/\s*\|\s*/).filter(Boolean)
           : [];
+        seenCencoFolios[fId] = cencoIncidents.length;
         cencoIncidents.push({
-          folioId: String(r[0]).trim(),
+          folioId: fId,
           fechaIngreso: String(r[1]).trim(),
           origen: String(r[2]).trim() || "LLAMADO 1410",
-          estado: String(r[3]).trim().toUpperCase() || "PENDIENTE_DESPACHO",
+          estado: estRow,
           prioridad: String(r[4]).trim().toUpperCase() || "MEDIA",
           categoria: String(r[5]).trim(),
           subcategoria: String(r[6]).trim(),
@@ -1874,7 +1889,16 @@ function apiHandleAction(payload) {
   }
 
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(25000)) {
+  const isRowUpdateAction = (
+    preAction === "CENCO_ACTUALIZAR_INCIDENTE" ||
+    preAction === "CENCO_ACTUALIZAR_ALERTA_CCTV" ||
+    preAction === "COMERCIO_ACTUALIZAR_ALERTA" ||
+    preAction === "MALLOQUITO_ENTREGAR_BODYCAM" ||
+    preAction === "ADMIN_SAVE_INVENTARIO" ||
+    preAction === "ADMIN_DELETE_INVENTARIO"
+  );
+  const gotMainLock = lock.tryLock(isRowUpdateAction ? 8000 : 25000);
+  if (!gotMainLock && !isRowUpdateAction) {
     return { ok: false, error: "Servidor ocupado procesando otros registros. Reintente en unos segundos." };
   }
 
@@ -2589,6 +2613,15 @@ function apiHandleAction(payload) {
       let shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
       if (!shBc) { inicializarHojas(); shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS); }
       const id = String(payload.id || ("BC-ENT-" + Date.now().toString().slice(-6))).trim();
+      // Idempotencia: evitar filas duplicadas si la cola offline reintenta la misma entrega
+      if (shBc.getLastRow() > 1) {
+        const existIds = shBc.getRange(2, 1, shBc.getLastRow() - 1, 1).getDisplayValues();
+        for (let ei = existIds.length - 1; ei >= 0; ei--) {
+          if (String(existIds[ei][0] || "").trim() === id) {
+            return { ok: true, action: action, id: id, duplicate: true };
+          }
+        }
+      }
       const rowVals = [
         id,
         payload.fechaEntrega || nowFormatted,
@@ -3445,7 +3478,16 @@ function apiHandleAction(payload) {
 
     if (action === "CENCO_CREAR_INCIDENTE") {
       const shBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
-      const folioId = payload.folioId || ("CAD-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd") + "-" + String(Date.now()).slice(-4));
+      const folioId = String(payload.folioId || ("CAD-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd") + "-" + String(Date.now()).slice(-4))).trim();
+      // Idempotencia: si el folioId ya existe en CENCO_Bitacora_CAD, no duplicar la fila en reintentos de red/cola offline
+      if (shBit && shBit.getLastRow() > 1 && payload.folioId) {
+        const existFolios = shBit.getRange(2, 1, shBit.getLastRow() - 1, 1).getDisplayValues();
+        for (let fi = existFolios.length - 1; fi >= 0; fi--) {
+          if (String(existFolios[fi][0] || "").trim() === folioId) {
+            return { ok: true, action: action, folioId: folioId, duplicate: true };
+          }
+        }
+      }
       const movilesStrPre = String(payload.movilesAsignados || "").trim();
       const origenUp = String(payload.origen || "").trim().toUpperCase();
       const isGpsGeoAlert = origenUp === "ALERTA GPS GEOCERCA" || String(folioId).indexOf("CAD-GPS-") === 0;
@@ -3732,13 +3774,13 @@ function apiHandleAction(payload) {
       }
 
       const ids = shBit.getRange(2, 1, shBit.getLastRow() - 1, 1).getValues();
-      let rowIndex = -1;
+      const matchedRows = [];
       for (let i = ids.length - 1; i >= 0; i--) {
         if (String(ids[i][0]).trim() === folioId) {
-          rowIndex = i + 2;
-          break;
+          matchedRows.push(i + 2);
         }
       }
+      const rowIndex = matchedRows.length > 0 ? matchedRows[0] : -1;
       if (rowIndex < 0) return { ok: false, error: "Folio CAD no encontrado: " + folioId };
 
       const currentRow = shBit.getRange(rowIndex, 1, 1, 24).getValues()[0];
@@ -3803,6 +3845,15 @@ function apiHandleAction(payload) {
         allImgs.length > 0 ? allImgs.join(" | ") : "Sin foto"
       ]]);
       shBit.getRange(rowIndex, 24).setValue(JSON.stringify(historial));
+      // Sincronizar también cualquier fila duplicada con el mismo folioId para que nunca reviva como abierta
+      if (matchedRows.length > 1) {
+        for (let mi = 1; mi < matchedRows.length; mi++) {
+          const dupRow = matchedRows[mi];
+          shBit.getRange(dupRow, 4).setValue(newEstado);
+          if (newHoraCierre) shBit.getRange(dupRow, 19).setValue(newHoraCierre);
+          if (newResolucion) shBit.getRange(dupRow, 20).setValue(newResolucion);
+        }
+      }
 
       // Confirmar escritura e invalidar caché RAM inmediatamente (ANTES de Telegram) para que ningún puesto CENCO reciba el estado antiguo
       try { SpreadsheetApp.flush(); } catch (ignoreFlush) {}
@@ -4858,7 +4909,7 @@ function apiHandleAction(payload) {
   } finally {
     try { SpreadsheetApp.flush(); } catch (ignoreFlush) {}
     try { invalidateBootstrapCache(); } catch (ignoreCache) {}
-    try { lock.releaseLock(); } catch (ignoreLock) {}
+    if (gotMainLock) { try { lock.releaseLock(); } catch (ignoreLock) {} }
     if (postLockTasks.length > 0) {
       for (let t = 0; t < postLockTasks.length; t++) {
         try { postLockTasks[t](); } catch (postErr) {}
