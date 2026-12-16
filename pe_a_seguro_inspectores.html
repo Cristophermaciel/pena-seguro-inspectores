@@ -5016,7 +5016,7 @@
                                 <!-- 1. REGISTRO OPERATIVO -->
                                 <div class="space-y-3">
                                     <h4 class="text-xs font-black uppercase tracking-wider text-blue-400 border-b cad-border pb-1.5">1. Registro operativo</h4>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                                         <div>
                                             <label class="block text-[11px] font-bold cad-muted mb-1">Módulo <span class="text-red-400">*</span></label>
                                             <select id="fisc-modulo" onchange="onFiscalizacionModuloChange()" class="cad-input w-full font-bold" required>
@@ -5031,6 +5031,10 @@
                                         <div>
                                             <label class="block text-[11px] font-bold cad-muted mb-1">N° de boleta (manual) <span class="text-red-400">*</span></label>
                                             <input type="text" id="fisc-boleta" required autocomplete="off" placeholder="Ej: 12345" class="cad-input w-full font-mono font-bold">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold cad-muted mb-1">N° de acta (opcional)</label>
+                                            <input type="text" id="fisc-acta" autocomplete="off" placeholder="Ej: 4521 o -" class="cad-input w-full font-mono font-bold">
                                         </div>
                                         <div>
                                             <label class="block text-[11px] font-bold cad-muted mb-1">Fecha infracción <span class="text-red-400">*</span></label>
@@ -26960,6 +26964,8 @@
             document.getElementById('fisc-folio').value = rec.folio || generateNextFiscalizacionFolio();
             const boletaEl = document.getElementById('fisc-boleta');
             if (boletaEl) boletaEl.value = rec.numeroBoleta || '';
+            const actaEl = document.getElementById('fisc-acta');
+            if (actaEl) actaEl.value = rec.numeroActa || '';
             document.getElementById('fisc-fecha').value = fiscNormalizeIsoDate(rec.fechaInfraccion);
             document.getElementById('fisc-hora').value = fiscNormalizeHHMM(rec.horaInfraccion);
             document.getElementById('fisc-inspector').value = rec.inspector || (AppState.userName || '');
@@ -27037,6 +27043,7 @@
                 estado: estado,
                 folio: String(document.getElementById('fisc-folio')?.value || '').trim(),
                 numeroBoleta: String(document.getElementById('fisc-boleta')?.value || '').trim(),
+                numeroActa: String(document.getElementById('fisc-acta')?.value || '').trim(),
                 fechaInfraccion: String(document.getElementById('fisc-fecha')?.value || '').trim(),
                 horaInfraccion: String(document.getElementById('fisc-hora')?.value || '').trim(),
                 inspector: String(document.getElementById('fisc-inspector')?.value || '').trim(),
@@ -27917,7 +27924,7 @@
             };
 
             if (isCom) {
-                drawDataPair('ACTA:', '-');
+                drawDataPair('ACTA:', rec.numeroActa || '-');
                 drawDataPair('INFRACTOR:', rec.personaNombre || rec.razonSocial || '-');
                 drawDataPair('LOCAL / GIRO:', `${rec.nombreFantasia || '-'} (${rec.giro || '-'})`);
                 drawDataPair('DOMICILIO:', rec.direccion || '-');
@@ -27925,7 +27932,7 @@
             } else {
                 const infName = rec.infractorTipo === 'Individualizado' ? (rec.infractorNombre || 'Individualizado') : 'Empadronado';
                 const infRut = rec.infractorTipo === 'Individualizado' ? (rec.infractorRut || '-') : '-';
-                drawDataPair('ACTA:', '-');
+                drawDataPair('ACTA:', rec.numeroActa || '-');
                 drawDataPair('INFRACTOR:', infName);
                 drawDataPair('PATENTE:', rec.patente || '-');
                 drawDataPair('DOMICILIO:', rec.infractorDomicilio || '-');
