@@ -1071,10 +1071,11 @@ function apiGetBootstrapData(forceRefresh) {
     rows.forEach(r => {
       if (String(r[0]).trim()) {
         const nombre = String(r[1]).trim();
-        const storedKm = Number(r[6] || 0);
+        const hasExplicitKm = r[6] !== "" && r[6] !== null && r[6] !== undefined && !isNaN(Number(r[6]));
+        const storedKm = hasExplicitKm ? Number(r[6]) : 0;
         const inferredKm = maxKmByVehicle[nombre.toUpperCase()] || 0;
-        // Config_Flota es la fuente oficial (permite al Administrador corregir kilometrajes a la baja sin que un error histórico en Turnos lo sobrescriba)
-        const kmActual = (!isNaN(storedKm) && storedKm > 0) ? storedKm : inferredKm;
+        // Config_Flota es la fuente oficial única (respeta incluso kmActual = 0 si fue guardado explícitamente)
+        const kmActual = hasExplicitKm ? storedKm : inferredKm;
         const rawUltima = r.length > 7 ? r[7] : "";
         const kmUltimaMantencion = (rawUltima !== "" && rawUltima !== null && rawUltima !== undefined && !isNaN(Number(rawUltima)))
           ? Number(rawUltima)

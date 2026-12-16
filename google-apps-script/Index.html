@@ -10499,11 +10499,12 @@
                 const localFleet = getFleetDB();
                 const mergedFleet = data.fleet.map(cloudUnit => {
                     const localMatch = localFleet.find(l => l.id === cloudUnit.id || (l.nombre && cloudUnit.nombre && l.nombre.toLowerCase() === cloudUnit.nombre.toLowerCase()));
-                    const cloudKm = Number(cloudUnit.kmActual || 0);
+                    const hasCloudKm = cloudUnit.kmActual !== undefined && cloudUnit.kmActual !== null && cloudUnit.kmActual !== '' && !isNaN(Number(cloudUnit.kmActual));
+                    const cloudKm = hasCloudKm ? Number(cloudUnit.kmActual) : 0;
                     const localKm = Number(localMatch?.kmActual || 0);
                     const hasCloudLast = cloudUnit.kmUltimaMantencion !== undefined && cloudUnit.kmUltimaMantencion !== null && cloudUnit.kmUltimaMantencion !== '';
                     const isRecentLocalKm = localMatch && localMatch._localKmUpdatedMs && (Date.now() - localMatch._localKmUpdatedMs) < 40000;
-                    const finalKm = isRecentLocalKm ? localKm : (cloudKm > 0 ? cloudKm : localKm);
+                    const finalKm = isRecentLocalKm ? localKm : (hasCloudKm ? cloudKm : localKm);
                     return Object.assign({}, cloudUnit, {
                         kmActual: finalKm,
                         _localKmUpdatedMs: isRecentLocalKm ? localMatch._localKmUpdatedMs : 0,
