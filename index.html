@@ -6501,19 +6501,12 @@
             const hasExplicitLast = rawUltima !== undefined && rawUltima !== null && rawUltima !== '' && !isNaN(Number(rawUltima));
             const ultimaMantNum = hasExplicitLast ? Number(rawUltima) : 0;
 
-            // Hitos correlativos (Móviles/Camionetas: 10.000, 20.000, ..., 120.000; Motos: 3.000, 6.000, ..., 15.000)
-            // Si la unidad aún NO tiene una mantención previa registrada (ultimaMantNum <= 0),
-            // NO se marca vencida contra un hito pasado; se proyecta al siguiente hito (ej. 68.437 -> 70.000 km).
+            // Fórmula unificada con Portal de Mantenimiento (mantenimiento.html):
+            // Si existe kmUltimaMantencion (> 0), el próximo servicio es exactamente kmUltimaMantencion + intervalo (10.000 móvil / 3.000 moto).
+            // Si no existe mantención previa registrada, se proyecta al siguiente hito (ej. 68.437 -> 70.000 km).
             const ultimoHito = Math.floor(kmActual / intervalo) * intervalo;
-            let kmProxima;
-            let kmCicloInicio;
-            if (hasExplicitLast && ultimaMantNum > 0 && ultimoHito > 0 && ultimaMantNum < (ultimoHito - avisoAntes)) {
-                kmProxima = ultimoHito;
-                kmCicloInicio = Math.max(0, ultimoHito - intervalo);
-            } else {
-                kmProxima = ultimoHito + intervalo;
-                kmCicloInicio = ultimoHito;
-            }
+            const kmCicloInicio = (hasExplicitLast && ultimaMantNum > 0) ? ultimaMantNum : ultimoHito;
+            const kmProxima = (hasExplicitLast && ultimaMantNum > 0) ? (ultimaMantNum + intervalo) : (ultimoHito + intervalo);
 
             const kmUltima = hasExplicitLast ? ultimaMantNum : kmCicloInicio;
             const kmRecorridos = Math.max(0, kmActual - kmCicloInicio);

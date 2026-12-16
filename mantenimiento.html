@@ -1296,14 +1296,12 @@
                     registradoPor: State.session.nombre
                 });
 
-                if (newSt !== u.estado || kmMant !== Number(u.kmActual || 0)) {
-                    await postAction('ADMIN_SAVE_VEHICLE', Object.assign({}, u, {
-                        estado: newSt,
-                        kmActual: Math.max(kmMant, Number(u.kmActual || 0)),
-                        kmUltimaMantencion: kmMant,
-                        fechaUltimaMantencion: fechaMant
-                    }));
-                }
+                await postAction('ADMIN_SAVE_VEHICLE', Object.assign({}, u, {
+                    estado: newSt,
+                    kmActual: Math.max(kmMant, Number(u.kmActual || 0)),
+                    kmUltimaMantencion: kmMant,
+                    fechaUltimaMantencion: fechaMant
+                }));
 
                 // Reflejo instantáneo sin recargar (y espejo en caché compartida de Admin/Inspectores)
                 u.estado = newSt;
