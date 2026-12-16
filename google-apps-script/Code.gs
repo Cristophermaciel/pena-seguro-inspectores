@@ -1386,6 +1386,56 @@ function apiGetBootstrapData(forceRefresh) {
         }
       }
     }
+    // Auto-sanear también conformacion.moviles/motoristas del turno CENCO activo si contiene unidades de turnos ya cerrados/otro rango
+    if (curActiveCenco && curActiveCenco.conformacion && curActiveRango) {
+      const normK = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+      const normN = (v) => String(v || "").replace(/\s+/g, " ").trim().toUpperCase();
+      const closedTidsSrv = {};
+      const closedPairsSrv = {};
+      const activeChecklistMovsSrv = {};
+      recentShifts.forEach(rs => {
+        if (!rs) return;
+        const rEst = String(rs.estadoTurno || "").trim().toUpperCase();
+        const rRan = String(rs.rangoHorario || "").trim().toUpperCase();
+        const mk = normK(rs.movil);
+        const nk = normN(rs.rut);
+        if (rEst === "ACTIVO" && (!rRan || rRan === curActiveRango)) {
+          if (mk) activeChecklistMovsSrv[mk] = nk;
+        } else {
+          if (rs.turnoId) closedTidsSrv[String(rs.turnoId).trim()] = true;
+          if (mk && nk) closedPairsSrv[mk + "::" + nk] = true;
+        }
+      });
+      const filterConfArr = (arr) => {
+        if (!Array.isArray(arr)) return [];
+        return arr.filter(u => {
+          if (!u || !u.movil) return false;
+          const mk = normK(u.movil);
+          const nk = normN(u.nombre);
+          if (u.turnoId && closedTidsSrv[String(u.turnoId).trim()]) return false;
+          if (mk && nk && closedPairsSrv[mk + "::" + nk] && activeChecklistMovsSrv[mk] !== nk) return false;
+          if (mk && activeChecklistMovsSrv[mk] && nk && activeChecklistMovsSrv[mk] !== nk) return false;
+          return true;
+        });
+      };
+      const origMovLen = Array.isArray(curActiveCenco.conformacion.moviles) ? curActiveCenco.conformacion.moviles.length : 0;
+      const origMotoLen = Array.isArray(curActiveCenco.conformacion.motoristas) ? curActiveCenco.conformacion.motoristas.length : 0;
+      const cleanMovs = filterConfArr(curActiveCenco.conformacion.moviles);
+      const cleanMotos = filterConfArr(curActiveCenco.conformacion.motoristas);
+      if (cleanMovs.length !== origMovLen || cleanMotos.length !== origMotoLen) {
+        curActiveCenco.conformacion.moviles = cleanMovs;
+        curActiveCenco.conformacion.motoristas = cleanMotos;
+        if (shCencoTurnos && shCencoTurnos.getLastRow() > 1) {
+          const cIds = shCencoTurnos.getRange(2, 1, shCencoTurnos.getLastRow() - 1, 1).getValues();
+          for (let ci = cIds.length - 1; ci >= 0; ci--) {
+            if (String(cIds[ci][0] || "").trim() === String(curActiveCenco.turnoCencoId)) {
+              shCencoTurnos.getRange(ci + 2, 16).setValue(JSON.stringify(curActiveCenco.conformacion));
+              break;
+            }
+          }
+        }
+      }
+    }
   } catch (ignoreHeal) {}
 
   const shCctv = ss.getSheetByName(SHEETS.CENCO_CCTV_ALERTAS);

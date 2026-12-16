@@ -17582,9 +17582,25 @@
             });
 
             // Incluir también los móviles y motoristas agregados manualmente en la Conformación de Turno CENCO vigente
+            // (filtrando cualquier unidad cuyo turnoId o (móvil+nombre) ya esté FINALIZADO o pertenezca a otro rangoHorario)
             try {
                 const activeCenco = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
                 if (activeCenco && String(activeCenco.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' && activeCenco.conformacion) {
+                    const normNameKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+                    const closedTids = new Set();
+                    const closedMovNamePairs = new Set();
+                    raw.forEach(s => {
+                        if (!s) return;
+                        const sEst = String(s.estadoTurno || '').trim().toUpperCase();
+                        const sRango = String(s.rangoHorario || '').trim().toUpperCase();
+                        const isClosedOrWrongRango = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Boolean(curCencoRango && sRango && sRango !== curCencoRango);
+                        if (isClosedOrWrongRango) {
+                            if (s.turnoId) closedTids.add(String(s.turnoId).trim());
+                            const mk = normMovKey(s.movil);
+                            const nk = normNameKey(s.rut);
+                            if (mk && nk) closedMovNamePairs.add(`${mk}::${nk}`);
+                        }
+                    });
                     const confUnits = [].concat(
                         Array.isArray(activeCenco.conformacion.moviles) ? activeCenco.conformacion.moviles : [],
                         Array.isArray(activeCenco.conformacion.motoristas) ? activeCenco.conformacion.motoristas : []
@@ -17593,7 +17609,9 @@
                         const movName = String(u?.movil || u?.unidad || '').trim();
                         const movKey = normMovKey(movName);
                         if (!movKey || activeMovKeys.has(movKey)) return;
-                        // Si en la nube ya figura un cierre posterior para este mismo turnoId manual, respetarlo
+                        if (u.turnoId && closedTids.has(String(u.turnoId).trim())) return;
+                        const uNameKey = normNameKey(u.nombre);
+                        if (uNameKey && closedMovNamePairs.has(`${movKey}::${uNameKey}`)) return;
                         const cloudLatest = latestByMovil.get(movKey);
                         if (cloudLatest && u.turnoId && cloudLatest.turnoId === u.turnoId && String(cloudLatest.estadoTurno || '').toUpperCase() !== 'ACTIVO') {
                             return;
@@ -17981,12 +17999,16 @@
                 const mergedOps = [];
                 if (cur && String(cur.estado || 'ACTIVO').toUpperCase() === 'ACTIVO') {
                     const conf = cur.conformacion || {};
-                    const despName = String(conf.despachador || cur.operador || '').trim();
+                    const despName = String(conf.cenco1410?.despachador || conf.despachador || cur.operador || '').trim();
+                    const telName = String(conf.cenco1410?.telefonista || conf.telefonista || '').trim();
+                    const cctvName = String(conf.cenco1410?.cctv || conf.cctv || '').trim();
+                    const mall1Name = String(conf.malloquito?.cctv1 || conf.malloquito1 || '').trim();
+                    const mall2Name = String(conf.malloquito?.cctv2 || conf.malloquito2 || '').trim();
                     if (despName) mergedOps.push({ operador: despName, rolCenco: 'DESPACHADOR' });
-                    if (conf.telefonista) mergedOps.push({ operador: String(conf.telefonista).trim(), rolCenco: 'TELEFONISTA' });
-                    if (conf.cctv) mergedOps.push({ operador: String(conf.cctv).trim(), rolCenco: 'CCTV' });
-                    if (conf.malloquito1) mergedOps.push({ operador: String(conf.malloquito1).trim(), rolCenco: 'MALLOQUITO' });
-                    if (conf.malloquito2) mergedOps.push({ operador: String(conf.malloquito2).trim(), rolCenco: 'MALLOQUITO' });
+                    if (telName) mergedOps.push({ operador: telName, rolCenco: 'TELEFONISTA' });
+                    if (cctvName) mergedOps.push({ operador: cctvName, rolCenco: 'CCTV' });
+                    if (mall1Name) mergedOps.push({ operador: mall1Name, rolCenco: 'MALLOQUITO' });
+                    if (mall2Name) mergedOps.push({ operador: mall2Name, rolCenco: 'MALLOQUITO' });
                 }
                 opWrap.innerHTML = mergedOps.length === 0
                     ? '<div class="col-span-2 cad-elevated border cad-border rounded-lg p-2.5 text-[11px] cad-muted">Sin operadores con turno CENCO abierto aún.</div>'
@@ -22798,37 +22820,84 @@
             fillStaffSelect('conf-port-trapiche', ['PORTERO'], conf.porterias?.parqueTrapiche || '', '-- Elegir Portero --');
             fillStaffSelect('conf-port-espacio', ['PORTERO'], conf.porterias?.espacioPenaflor || '', '-- Elegir Portero --');
 
-            // 5 y 6. Móviles y Motoristas: combinar los guardados + los que iniciaron turno con checklist automáticamente
+            // 5 y 6. Móviles y Motoristas: prioridad ABSOLUTA a checklists activos del turno actual;
+            // descartar unidades guardadas de turnos cerrados/anteriores y conservar radio/pila solo si coincide el inspector vigente.
             const movWrap = document.getElementById('conf-moviles-rows');
             const motoWrap = document.getElementById('conf-motoristas-rows');
             if (movWrap) movWrap.innerHTML = '';
             if (motoWrap) motoWrap.innerHTML = '';
 
+            const normNameK = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+            const curRangoUp = String(curShift?.rangoHorario || autoRango || '').trim().toUpperCase();
+            const closedTidsConf = new Set();
+            const closedMovNameConf = new Set();
+            (AppState.cloudRecentShifts || []).forEach(s => {
+                if (!s) return;
+                const sEst = String(s.estadoTurno || '').trim().toUpperCase();
+                const sRango = String(s.rangoHorario || '').trim().toUpperCase();
+                const isStale = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Boolean(curRangoUp && sRango && sRango !== curRangoUp);
+                if (isStale) {
+                    if (s.turnoId) closedTidsConf.add(String(s.turnoId).trim());
+                    const mk = normalizeVehicleKey(s.movil);
+                    const nk = normNameK(s.rut);
+                    if (mk && nk) closedMovNameConf.add(`${mk}::${nk}`);
+                }
+            });
+
+            const liveChecklists = getActiveCheckedInShifts().filter(sh => sh && sh.origen !== 'MANUAL_CENCO');
+            const liveByMov = new Map();
+            liveChecklists.forEach(sh => {
+                const mk = normalizeVehicleKey(sh.movil);
+                if (mk && !liveByMov.has(mk)) liveByMov.set(mk, sh);
+            });
+
             const savedMovs = Array.isArray(conf.moviles) ? conf.moviles : [];
             const savedMotos = Array.isArray(conf.motoristas) ? conf.motoristas : [];
+            const savedByMov = new Map();
+            [...savedMovs, ...savedMotos].forEach(u => {
+                if (!u || !u.movil) return;
+                const mk = normalizeVehicleKey(u.movil);
+                if (mk && !savedByMov.has(mk)) savedByMov.set(mk, u);
+            });
+
             const addedKeys = new Set();
 
-            savedMovs.forEach(u => { addedKeys.add(normalizeVehicleKey(u.movil)); addConformacionUnitRow('moviles', u); });
-            savedMotos.forEach(u => { addedKeys.add(normalizeVehicleKey(u.movil)); addConformacionUnitRow('motoristas', u); });
-
-            // Auto-agregar inspectores en turno activo con checklist que aún no estén en la lista
-            getActiveCheckedInShifts().forEach(sh => {
+            // 1) Cargar primero todos los checklists activos reales del turno actual (nunca pueden ser tapados por un registro antiguo)
+            liveChecklists.forEach(sh => {
                 const k = normalizeVehicleKey(sh.movil);
                 if (!k || addedKeys.has(k)) return;
                 addedKeys.add(k);
+                const prevSaved = savedByMov.get(k);
+                const sameInspector = prevSaved && normNameK(prevSaved.nombre) === normNameK(sh.rut);
                 const isMoto = /moto|tango/i.test(sh.movil || '');
                 addConformacionUnitRow(isMoto ? 'motoristas' : 'moviles', {
                     movil: sh.movil,
-                    cuadrante: sh.cuadrante || '252A',
+                    cuadrante: sh.cuadrante || (sameInspector ? prevSaved.cuadrante : '') || '252A',
                     nombre: sh.rut || '',
                     kmInicio: sh.kmInicial || '',
-                    radio: '',
-                    pila: '',
-                    camaraCorporal: 'NO',
+                    radio: sameInspector ? (prevSaved.radio || '') : '',
+                    pila: sameInspector ? (prevSaved.pila || '') : '',
+                    camaraCorporal: sameInspector ? (prevSaved.camaraCorporal || 'NO') : 'NO',
                     origen: 'AUTO_CHECKLIST',
                     turnoId: sh.turnoId || ''
                 });
             });
+
+            // 2) Agregar unidades manuales vigentes de la conformación que NO pertenezcan a un turno cerrado/anterior
+            const appendValidSaved = (kind, list) => {
+                list.forEach(u => {
+                    if (!u || !u.movil) return;
+                    const k = normalizeVehicleKey(u.movil);
+                    if (!k || addedKeys.has(k)) return;
+                    if (u.turnoId && closedTidsConf.has(String(u.turnoId).trim())) return;
+                    const uNk = normNameK(u.nombre);
+                    if (uNk && closedMovNameConf.has(`${k}::${uNk}`)) return;
+                    addedKeys.add(k);
+                    addConformacionUnitRow(kind, u);
+                });
+            };
+            appendValidSaved('moviles', savedMovs);
+            appendValidSaved('motoristas', savedMotos);
 
             if (movWrap && movWrap.children.length === 0) addConformacionUnitRow('moviles');
             if (motoWrap && motoWrap.children.length === 0) addConformacionUnitRow('motoristas');
