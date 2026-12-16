@@ -1324,6 +1324,55 @@ function apiGetBootstrapData(forceRefresh) {
     });
   }
 
+  // Auto-saneamiento: solo puede existir 1 turno CENCO ACTIVO a la vez y los checklists activos deben corresponder a su rangoHorario
+  try {
+    const activeCencoList = cencoShifts.filter(s => s && String(s.estado || "").toUpperCase() === "ACTIVO" && String(s.turnoCencoId || "").indexOf("OP-FIN-") !== 0);
+    const nowHealStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
+    if (activeCencoList.length > 1 && shCencoTurnos && shCencoTurnos.getLastRow() > 1) {
+      const keepId = activeCencoList[0].turnoCencoId;
+      const staleIds = {};
+      for (let ai = 1; ai < activeCencoList.length; ai++) {
+        staleIds[activeCencoList[ai].turnoCencoId] = true;
+        activeCencoList[ai].estado = "FINALIZADO";
+        activeCencoList[ai].fechaCierre = activeCencoList[ai].fechaCierre || nowHealStr;
+      }
+      const allCencoRows = shCencoTurnos.getRange(2, 1, shCencoTurnos.getLastRow() - 1, 9).getValues();
+      for (let ri = 0; ri < allCencoRows.length; ri++) {
+        const cid = String(allCencoRows[ri][0] || "").trim();
+        const cest = String(allCencoRows[ri][8] || "").trim().toUpperCase();
+        if (cid && cid !== keepId && (staleIds[cid] || cest === "ACTIVO")) {
+          shCencoTurnos.getRange(ri + 2, 9, 1, 2).setValues([["FINALIZADO", nowHealStr]]);
+        }
+      }
+    }
+    const curActiveCenco = activeCencoList.length > 0 ? activeCencoList[0] : null;
+    const curActiveRango = curActiveCenco ? String(curActiveCenco.rangoHorario || "").trim().toUpperCase() : "";
+    if (curActiveRango) {
+      const staleShiftIds = {};
+      recentShifts.forEach(rs => {
+        if (!rs || String(rs.estadoTurno || "").toUpperCase() !== "ACTIVO") return;
+        const rRango = String(rs.rangoHorario || "").trim().toUpperCase();
+        if (rRango && rRango !== curActiveRango) {
+          staleShiftIds[rs.turnoId] = true;
+          rs.estadoTurno = "FINALIZADO";
+          rs.fechaTermino = rs.fechaTermino || nowHealStr;
+        }
+      });
+      const staleKeys = Object.keys(staleShiftIds);
+      if (staleKeys.length > 0 && shTurnos && shTurnos.getLastRow() > 1) {
+        const allTRows = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 15).getValues();
+        for (let ti = 0; ti < allTRows.length; ti++) {
+          const tid = String(allTRows[ti][0] || "").trim();
+          const test = String(allTRows[ti][13] || "").trim().toUpperCase();
+          const tRango = String(allTRows[ti][3] || "").trim().toUpperCase();
+          if (test === "ACTIVO" && (staleShiftIds[tid] || (tRango && tRango !== curActiveRango))) {
+            shTurnos.getRange(ti + 2, 14, 1, 2).setValues([["FINALIZADO", nowHealStr]]);
+          }
+        }
+      }
+    }
+  } catch (ignoreHeal) {}
+
   const shCctv = ss.getSheetByName(SHEETS.CENCO_CCTV_ALERTAS);
   const cencoCctvAlerts = [];
   if (shCctv && shCctv.getLastRow() > 1) {
@@ -2920,6 +2969,7 @@ function apiHandleAction(payload) {
         if (confJson) shTurnos.getRange(updatedRow, 16).setValue(confJson);
       } else {
         // Cerrar cualquier turno CENCO anterior que haya quedado ACTIVO por error antes de abrir el nuevo
+        const newRangoUp = (payload.rangoHorario || "MANANA").toUpperCase();
         if (shTurnos.getLastRow() > 1) {
           const prevRows = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 9).getValues();
           for (let pi = 0; pi < prevRows.length; pi++) {
@@ -2927,6 +2977,19 @@ function apiHandleAction(payload) {
             const pEst = String(prevRows[pi][8] || "").trim().toUpperCase();
             if (pEst === "ACTIVO" && pId !== String(turnoCencoId)) {
               shTurnos.getRange(pi + 2, 9, 1, 2).setValues([["FINALIZADO", nowFormatted]]);
+            }
+          }
+        }
+        // Cerrar también checklists/móviles rezagados de otro rango horario (turno anterior) en Turnos_y_Checklist
+        const shInspClean = ss.getSheetByName(SHEETS.TURNOS);
+        if (shInspClean && shInspClean.getLastRow() > 1) {
+          const inspRows = shInspClean.getRange(2, 1, shInspClean.getLastRow() - 1, 15).getValues();
+          for (let ii = 0; ii < inspRows.length; ii++) {
+            const iEst = String(inspRows[ii][13] || "").trim().toUpperCase();
+            const iFin = String(inspRows[ii][14] || "").trim();
+            const iRango = String(inspRows[ii][3] || "").trim().toUpperCase();
+            if (iEst === "ACTIVO" && !iFin && iRango && iRango !== newRangoUp) {
+              shInspClean.getRange(ii + 2, 14, 1, 2).setValues([["FINALIZADO", nowFormatted]]);
             }
           }
         }

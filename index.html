@@ -10779,11 +10779,18 @@
             const myName = normId(AppState.userName);
             const nowMs = Date.now();
             const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs() : 0;
+            const curCencoShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
+            const curCencoRango = curCencoShift && String(curCencoShift.estado || '').toUpperCase() === 'ACTIVO'
+                ? String(curCencoShift.rangoHorario || '').trim().toUpperCase()
+                : '';
 
             const match = list.find(s => {
                 if (!s) return false;
                 const est = String(s.estadoTurno || '').trim().toUpperCase();
                 if (est !== 'ACTIVO' || String(s.fechaTermino || '').trim()) return false;
+                // Verificar que pertenezca al mismo rango horario del turno CENCO activo
+                const sRango = String(s.rangoHorario || '').trim().toUpperCase();
+                if (curCencoRango && sRango && sRango !== curCencoRango) return false;
                 // Verificar que sea un turno reciente (últimas 14 horas) y posterior al último cierre oficial CENCO
                 const stMs = typeof parseShiftStartMs === 'function' ? parseShiftStartMs(s) : NaN;
                 if (!isNaN(stMs) && (nowMs - stMs) > 14 * 3600 * 1000) return false;
@@ -17458,6 +17465,10 @@
             const active = [];
             const activeMovKeys = new Set();
             const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs() : 0;
+            const curCencoShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
+            const curCencoRango = curCencoShift && String(curCencoShift.estado || '').toUpperCase() === 'ACTIVO'
+                ? String(curCencoShift.rangoHorario || '').trim().toUpperCase()
+                : '';
             latestByMovil.forEach((s, movKey) => {
                 const est = String(s.estadoTurno || '').trim().toUpperCase();
                 const hasTermino = Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
@@ -17468,7 +17479,9 @@
                 const startMs = parseShiftStartMs(s);
                 const isRecent = isNaN(startMs) || ((nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 4 * 60 * 60 * 1000));
                 const predatesLastClosedShift = lastClosedCencoMs > 0 && !isNaN(startMs) && startMs < (lastClosedCencoMs - 60000);
-                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && !predatesLastClosedShift) {
+                const sRango = String(s.rangoHorario || '').trim().toUpperCase();
+                const wrongShiftRango = Boolean(curCencoRango && sRango && sRango !== curCencoRango);
+                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && !predatesLastClosedShift && !wrongShiftRango) {
                     active.push(s);
                     activeMovKeys.add(movKey);
                 }
@@ -17870,9 +17883,17 @@
 
             const opWrap = document.getElementById('cad-roster-operadores');
             if (opWrap) {
-                const activeCenco = getCencoShiftsDB().filter(sh => sh.estado === 'ACTIVO');
                 const cur = getActiveCencoShift();
-                const mergedOps = [...(cur ? [cur] : []), ...activeCenco.filter(x => !cur || x.turnoCencoId !== cur.turnoCencoId)];
+                const mergedOps = [];
+                if (cur && String(cur.estado || 'ACTIVO').toUpperCase() === 'ACTIVO') {
+                    const conf = cur.conformacion || {};
+                    const despName = String(conf.despachador || cur.operador || '').trim();
+                    if (despName) mergedOps.push({ operador: despName, rolCenco: 'DESPACHADOR' });
+                    if (conf.telefonista) mergedOps.push({ operador: String(conf.telefonista).trim(), rolCenco: 'TELEFONISTA' });
+                    if (conf.cctv) mergedOps.push({ operador: String(conf.cctv).trim(), rolCenco: 'CCTV' });
+                    if (conf.malloquito1) mergedOps.push({ operador: String(conf.malloquito1).trim(), rolCenco: 'MALLOQUITO' });
+                    if (conf.malloquito2) mergedOps.push({ operador: String(conf.malloquito2).trim(), rolCenco: 'MALLOQUITO' });
+                }
                 opWrap.innerHTML = mergedOps.length === 0
                     ? '<div class="col-span-2 cad-elevated border cad-border rounded-lg p-2.5 text-[11px] cad-muted">Sin operadores con turno CENCO abierto aún.</div>'
                     : mergedOps.slice(0, 6).map(o => `
