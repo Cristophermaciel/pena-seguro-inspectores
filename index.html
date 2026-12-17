@@ -3277,10 +3277,10 @@
                                                     <option value="CENCO_CCTV">Operador CCTV</option>
                                                     <option value="CENCO_SUPERVISOR">Supervisor CENCO</option>
                                                 </select>
-                                                <select id="cenco-start-rango" class="cad-input w-full">
-                                                    <option value="MANANA">1er Turno (07-15h)</option>
-                                                    <option value="TARDE">2do Turno (15-23h)</option>
-                                                    <option value="NOCHE">3er Turno (23-07h)</option>
+                                                <select id="cenco-start-rango" disabled class="cad-input w-full opacity-90 cursor-not-allowed" title="Detectado automáticamente según franja horaria">
+                                                    <option value="MANANA">1er Turno (07-15h) • Auto</option>
+                                                    <option value="TARDE">2do Turno (15-23h) • Auto</option>
+                                                    <option value="NOCHE">3er Turno (23-07h) • Auto</option>
                                                 </select>
                                             </div>
                                             <select id="cenco-start-puesto" class="cad-input w-full">
@@ -3507,11 +3507,11 @@
                                         <input type="text" id="conf-fecha-hora" readonly class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-emerald-300 font-mono font-bold">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold uppercase text-cyan-300 mb-1">Turno de 8 Horas</label>
-                                        <select id="conf-rango-horario" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-bold">
-                                            <option value="MANANA">Turno Mañana (07:00 – 15:00)</option>
-                                            <option value="TARDE">Turno Tarde (15:00 – 23:00)</option>
-                                            <option value="NOCHE">Turno Noche (23:00 – 07:00)</option>
+                                        <label class="block text-[10px] font-bold uppercase text-cyan-300 mb-1">Turno de 8 Horas (Automático)</label>
+                                        <select id="conf-rango-horario" disabled class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-emerald-300 font-bold opacity-95 cursor-not-allowed" title="Asignado automáticamente según la franja horaria actual">
+                                            <option value="MANANA">1er Turno — Mañana (07:00 – 15:00)</option>
+                                            <option value="TARDE">2do Turno — Tarde (15:00 – 23:00)</option>
+                                            <option value="NOCHE">3er Turno — Noche (23:00 – 07:00)</option>
                                         </select>
                                     </div>
                                     <div>
@@ -3519,6 +3519,7 @@
                                         <input type="text" id="conf-novedades" placeholder="Sin novedades al conformar turno..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white">
                                     </div>
                                 </div>
+                                <div id="conf-new-shift-notice" class="hidden rounded-xl border border-amber-500/50 bg-amber-950/70 px-3 py-2 text-[11px] text-amber-200 flex items-center gap-2"></div>
 
                                 <!-- 1. CENCO 1410 PEÑAFLOR -->
                                 <div class="bg-slate-800/50 border border-blue-500/30 rounded-xl p-3 space-y-2">
@@ -16021,6 +16022,11 @@
             if (roleEl) roleEl.innerText = roleMap[effRole] || effRole;
             if (avEl) avEl.innerText = initials;
 
+            const startRangoSel = document.getElementById('cenco-start-rango');
+            if (startRangoSel && typeof getCurrentAutoShiftRango === 'function') {
+                startRangoSel.value = getCurrentAutoShiftRango(new Date());
+            }
+
             if (activeShift) {
                 const turnoNum = activeShift.rangoHorario === 'MANANA' ? '1er' : (activeShift.rangoHorario === 'TARDE' ? '2do' : '3er');
                 if (pillTop) {
@@ -17524,27 +17530,87 @@
             renderCencoTempImagesPreview(slot);
         }
 
-        // --- Fuente Única de Verdad: SOLO móviles con turno ACTIVO del turno vigente (últimas 14h), CON checklist y SIN cierre ---
+        // --- Fuente Única de Verdad: SOLO móviles con turno ACTIVO del turno vigente (mismo rango + ventana horaria), CON checklist y SIN cierre ---
+        function getCurrentAutoShiftRango(refDate = new Date()) {
+            const h = refDate.getHours();
+            if (h >= 7 && h < 15) return 'MANANA';
+            if (h >= 15 && h < 23) return 'TARDE';
+            return 'NOCHE';
+        }
+
+        function getShiftWindowMinStartMs(rango, refDate = new Date()) {
+            const r = String(rango || getCurrentAutoShiftRango(refDate)).trim().toUpperCase();
+            const y = refDate.getFullYear();
+            const m = refDate.getMonth();
+            const d = refDate.getDate();
+            const h = refDate.getHours();
+            // Permitir hasta 60 min de holgura previa al inicio oficial del turno (07:00 / 15:00 / 23:00) para checklists tempranos del turno entrante
+            if (r === 'MANANA') {
+                return new Date(y, m, d, 6, 0, 0, 0).getTime();
+            }
+            if (r === 'TARDE') {
+                return new Date(y, m, d, 14, 0, 0, 0).getTime();
+            }
+            if (r === 'NOCHE') {
+                if (h < 12) {
+                    // Madrugada (00:00–11:59): el turno NOCHE comenzó ayer a las 23:00 (holgura desde 22:00 ayer)
+                    return new Date(y, m, d - 1, 22, 0, 0, 0).getTime();
+                }
+                return new Date(y, m, d, 22, 0, 0, 0).getTime();
+            }
+            return refDate.getTime() - 10 * 60 * 60 * 1000;
+        }
+
+        function isManualChecklistShift(s) {
+            if (!s) return false;
+            return String(s.origen || '').trim().toUpperCase() === 'MANUAL_CENCO'
+                || String(s.turnoId || '').trim().toUpperCase().startsWith('MAN-')
+                || String(s.estadoChecklist || '').toLowerCase().includes('manual');
+        }
+
+        function isCencoShiftStaleForConformacion(shift, targetRango, refDate = new Date()) {
+            if (!shift) return true;
+            if (String(shift.estado || '').trim().toUpperCase() !== 'ACTIVO') return true;
+            const sRango = String(shift.rangoHorario || '').trim().toUpperCase();
+            const tRango = String(targetRango || getCurrentAutoShiftRango(refDate)).trim().toUpperCase();
+            if (sRango && tRango && sRango !== tRango) return true;
+            const startMs = typeof parseCencoFlexibleDateMs === 'function'
+                ? parseCencoFlexibleDateMs(shift.fechaInicio || shift._localCreatedMs || shift._savedAtMs)
+                : parseShiftStartMs(shift);
+            if (startMs && !isNaN(startMs)) {
+                const ageMs = refDate.getTime() - startMs;
+                if (ageMs > 10 * 60 * 60 * 1000) return true;
+                const minWinMs = getShiftWindowMinStartMs(tRango, refDate);
+                if (startMs < (minWinMs - 60 * 60 * 1000)) return true;
+            }
+            return false;
+        }
+
         function parseShiftStartMs(s) {
             if (!s) return NaN;
             if (s.fechaInicioIso) {
                 const t = Date.parse(s.fechaInicioIso);
                 if (!isNaN(t)) return t;
             }
-            const str = String(s.fechaInicio || '').trim();
+            const str = String(s.fechaInicio || '').replace(/\u00a0/g, ' ').trim();
             if (!str) return NaN;
-            const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])\.?\s*m\.?)?)?/i);
             if (m) {
-                const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+                let hr = Number(m[4] || 0);
+                const ampm = (m[7] || '').toLowerCase();
+                if (ampm === 'p' && hr < 12) hr += 12;
+                if (ampm === 'a' && hr === 12) hr = 0;
+                const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), hr, Number(m[5] || 0), Number(m[6] || 0));
                 if (!isNaN(d.getTime())) return d.getTime();
             }
             return Date.parse(str);
         }
 
-        function getActiveCheckedInShifts() {
+        function getActiveCheckedInShifts(options = {}) {
             const raw = AppState.cloudRecentShifts || [];
-            const nowMs = Date.now();
-            const MAX_SHIFT_AGE_MS = 14 * 60 * 60 * 1000;
+            const now = new Date();
+            const nowMs = now.getTime();
+            const MAX_SHIFT_AGE_MS = 10 * 60 * 60 * 1000;
             const normMovKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
             // raw viene ordenado del más reciente al más antiguo: solo el último registro de cada móvil define su estado actual
             const latestByMovil = new Map();
@@ -17556,84 +17622,95 @@
             const active = [];
             const activeMovKeys = new Set();
             const curCencoShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
-            const curCencoRango = curCencoShift && String(curCencoShift.estado || '').toUpperCase() === 'ACTIVO'
-                ? String(curCencoShift.rangoHorario || '').trim().toUpperCase()
-                : '';
-            const lastClosedCencoMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs(curCencoRango) : 0;
+            const autoRango = getCurrentAutoShiftRango(now);
+            const explicitTargetRango = String(options?.targetRango || '').trim().toUpperCase();
+            const curShiftValid = Boolean(curCencoShift && String(curCencoShift.estado || '').toUpperCase() === 'ACTIVO' && !isCencoShiftStaleForConformacion(curCencoShift, curCencoShift.rangoHorario || autoRango, now));
+            const effectiveRango = explicitTargetRango || (curShiftValid ? String(curCencoShift.rangoHorario || '').trim().toUpperCase() : '') || autoRango;
+            const minWindowStartMs = getShiftWindowMinStartMs(effectiveRango, now);
+            // Último cierre oficial de CUALQUIER turno CENCO (para bloquear checklists rezagados del turno anterior recién cerrado)
+            const lastClosedAnyMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs('') : 0;
+            const excludeManual = Boolean(options?.excludeManual);
+
             latestByMovil.forEach((s, movKey) => {
                 const est = String(s.estadoTurno || '').trim().toUpperCase();
                 const hasTermino = Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
-                const isManual = String(s.turnoId || '').toUpperCase().startsWith('MAN-') || String(s.estadoChecklist || '').toLowerCase().includes('manual');
+                const isManual = isManualChecklistShift(s);
+                if (excludeManual && isManual) return;
                 const hasChecklist = isManual || (s.hasChecklist !== undefined
                     ? Boolean(s.hasChecklist)
                     : Boolean(String(s.estadoChecklist || '').trim()));
                 const startMs = parseShiftStartMs(s);
-                const isRecent = isNaN(startMs) || ((nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 4 * 60 * 60 * 1000));
-                const predatesLastClosedShift = !curCencoRango && lastClosedCencoMs > 0 && !isNaN(startMs) && startMs < (lastClosedCencoMs - 4 * 3600 * 1000);
+                const isRecent = !isNaN(startMs) && (nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 2 * 60 * 60 * 1000);
+                const inShiftWindow = isNaN(startMs) ? false : (startMs >= minWindowStartMs);
+                // Si hubo un cierre oficial reciente del turno anterior, descartar checklists iniciados más de 45 min antes de ese cierre
+                const predatesLastClosedShift = lastClosedAnyMs > 0 && !isNaN(startMs) && startMs < (lastClosedAnyMs - 45 * 60 * 1000);
                 const sRango = String(s.rangoHorario || '').trim().toUpperCase();
-                const wrongShiftRango = Boolean(curCencoRango && sRango && sRango !== curCencoRango);
-                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && !predatesLastClosedShift && !wrongShiftRango) {
+                const wrongShiftRango = Boolean(effectiveRango && (!sRango || sRango !== effectiveRango));
+                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && inShiftWindow && !predatesLastClosedShift && !wrongShiftRango) {
                     active.push(s);
                     activeMovKeys.add(movKey);
                 }
             });
 
             // Incluir también los móviles y motoristas agregados manualmente en la Conformación de Turno CENCO vigente
-            // (filtrando cualquier unidad cuyo turnoId o (móvil+nombre) ya esté FINALIZADO o pertenezca a otro rangoHorario)
-            try {
-                const activeCenco = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
-                if (activeCenco && String(activeCenco.estado || 'ACTIVO').toUpperCase() === 'ACTIVO' && activeCenco.conformacion) {
-                    const normNameKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
-                    const closedTids = new Set();
-                    const closedMovNamePairs = new Set();
-                    raw.forEach(s => {
-                        if (!s) return;
-                        const sEst = String(s.estadoTurno || '').trim().toUpperCase();
-                        const sRango = String(s.rangoHorario || '').trim().toUpperCase();
-                        const isClosedOrWrongRango = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Boolean(curCencoRango && sRango && sRango !== curCencoRango);
-                        if (isClosedOrWrongRango) {
-                            if (s.turnoId) closedTids.add(String(s.turnoId).trim());
-                            const mk = normMovKey(s.movil);
-                            const nk = normNameKey(s.rut);
-                            if (mk && nk) closedMovNamePairs.add(`${mk}::${nk}`);
-                        }
-                    });
-                    const confUnits = [].concat(
-                        Array.isArray(activeCenco.conformacion.moviles) ? activeCenco.conformacion.moviles : [],
-                        Array.isArray(activeCenco.conformacion.motoristas) ? activeCenco.conformacion.motoristas : []
-                    );
-                    confUnits.forEach(u => {
-                        const movName = String(u?.movil || u?.unidad || '').trim();
-                        const movKey = normMovKey(movName);
-                        if (!movKey || activeMovKeys.has(movKey)) return;
-                        if (u.turnoId && closedTids.has(String(u.turnoId).trim())) return;
-                        const uNameKey = normNameKey(u.nombre);
-                        if (uNameKey && closedMovNamePairs.has(`${movKey}::${uNameKey}`)) return;
-                        const cloudLatest = latestByMovil.get(movKey);
-                        if (cloudLatest && u.turnoId && cloudLatest.turnoId === u.turnoId && String(cloudLatest.estadoTurno || '').toUpperCase() !== 'ACTIVO') {
-                            return;
-                        }
-                        activeMovKeys.add(movKey);
-                        active.push({
-                            turnoId: u.turnoId || ('MAN-' + movKey),
-                            fechaInicio: activeCenco.fechaInicio || new Date().toLocaleString('es-CL'),
-                            fechaInicioIso: new Date().toISOString(),
-                            rut: u.nombre || 'Inspector',
-                            rangoHorario: activeCenco.rangoHorario || 'MANANA',
-                            movil: movName,
-                            cuadrante: u.cuadrante || '252A',
-                            kmInicial: Number(u.kmInicio || 0),
-                            estadoChecklist: 'Conformado Manual CENCO',
-                            hasChecklist: true,
-                            observaciones: `Radio: ${u.radio || '-'} | Pila: ${u.pila || '-'} | Cám. Corp.: ${u.camaraCorporal || 'NO'}`,
-                            estadoTurno: 'ACTIVO',
-                            fechaTermino: '',
-                            kmTermino: '',
-                            origen: 'MANUAL_CENCO'
+            // SOLO si el turno CENCO activo corresponde al mismo rango horario y no está vencido
+            if (!excludeManual) {
+                try {
+                    const activeCenco = curShiftValid ? curCencoShift : null;
+                    const activeCencoRango = activeCenco ? String(activeCenco.rangoHorario || '').trim().toUpperCase() : '';
+                    if (activeCenco && activeCenco.conformacion && (!explicitTargetRango || activeCencoRango === explicitTargetRango)) {
+                        const normNameKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+                        const closedTids = new Set();
+                        const closedMovNamePairs = new Set();
+                        raw.forEach(s => {
+                            if (!s) return;
+                            const sEst = String(s.estadoTurno || '').trim().toUpperCase();
+                            const sRango = String(s.rangoHorario || '').trim().toUpperCase();
+                            const isClosedOrWrongRango = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Boolean(effectiveRango && sRango && sRango !== effectiveRango);
+                            if (isClosedOrWrongRango) {
+                                if (s.turnoId) closedTids.add(String(s.turnoId).trim());
+                                const mk = normMovKey(s.movil);
+                                const nk = normNameKey(s.rut);
+                                if (mk && nk) closedMovNamePairs.add(`${mk}::${nk}`);
+                            }
                         });
-                    });
-                }
-            } catch (ignoreConf) {}
+                        const confUnits = [].concat(
+                            Array.isArray(activeCenco.conformacion.moviles) ? activeCenco.conformacion.moviles : [],
+                            Array.isArray(activeCenco.conformacion.motoristas) ? activeCenco.conformacion.motoristas : []
+                        );
+                        confUnits.forEach(u => {
+                            const movName = String(u?.movil || u?.unidad || '').trim();
+                            const movKey = normMovKey(movName);
+                            if (!movKey || activeMovKeys.has(movKey)) return;
+                            if (u.turnoId && closedTids.has(String(u.turnoId).trim())) return;
+                            const uNameKey = normNameKey(u.nombre);
+                            if (uNameKey && closedMovNamePairs.has(`${movKey}::${uNameKey}`)) return;
+                            const cloudLatest = latestByMovil.get(movKey);
+                            if (cloudLatest && u.turnoId && cloudLatest.turnoId === u.turnoId && String(cloudLatest.estadoTurno || '').toUpperCase() !== 'ACTIVO') {
+                                return;
+                            }
+                            activeMovKeys.add(movKey);
+                            active.push({
+                                turnoId: u.turnoId || ('MAN-' + movKey),
+                                fechaInicio: activeCenco.fechaInicio || new Date().toLocaleString('es-CL'),
+                                fechaInicioIso: new Date().toISOString(),
+                                rut: u.nombre || 'Inspector',
+                                rangoHorario: activeCenco.rangoHorario || effectiveRango,
+                                movil: movName,
+                                cuadrante: u.cuadrante || '252A',
+                                kmInicial: Number(u.kmInicio || 0),
+                                estadoChecklist: 'Conformado Manual CENCO',
+                                hasChecklist: true,
+                                observaciones: `Radio: ${u.radio || '-'} | Pila: ${u.pila || '-'} | Cám. Corp.: ${u.camaraCorporal || 'NO'}`,
+                                estadoTurno: 'ACTIVO',
+                                fechaTermino: '',
+                                kmTermino: '',
+                                origen: 'MANUAL_CENCO'
+                            });
+                        });
+                    }
+                } catch (ignoreConf) {}
+            }
 
             return active;
         }
@@ -19563,12 +19640,18 @@
 
             // Complementar con operadores registrados en logs del mismo turno que no estuvieran en conformación
             try {
-                const sameShiftOps = getCencoShiftsDB().filter(op =>
-                    op && op.turnoCencoId !== shiftObj.turnoCencoId &&
-                    op.fechaInicio && shiftObj.fechaInicio &&
-                    String(op.fechaInicio).slice(0, 10) === String(shiftObj.fechaInicio).slice(0, 10) &&
-                    String(op.rangoHorario || '').toUpperCase() === String(shiftObj.rangoHorario || '').toUpperCase()
-                );
+                const pdfStartMs = typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(shiftObj.fechaInicio) : 0;
+                const pdfEndMs = shiftObj.fechaCierre && typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(shiftObj.fechaCierre) : Date.now();
+                const sameShiftOps = getCencoShiftsDB().filter(op => {
+                    if (!op || op.turnoCencoId === shiftObj.turnoCencoId) return false;
+                    if (!String(op.turnoCencoId || '').toUpperCase().startsWith('OP-FIN-')) return false;
+                    if (String(op.rangoHorario || '').toUpperCase() !== String(shiftObj.rangoHorario || '').toUpperCase()) return false;
+                    const opMs = typeof parseCencoFlexibleDateMs === 'function' ? parseCencoFlexibleDateMs(op.fechaCierre || op.fechaInicio) : 0;
+                    if (pdfStartMs > 0 && opMs > 0) {
+                        return opMs >= (pdfStartMs - 15 * 60000) && opMs <= ((pdfEndMs || Date.now()) + 30 * 60000);
+                    }
+                    return Boolean(op.fechaInicio && shiftObj.fechaInicio && String(op.fechaInicio).slice(0, 10) === String(shiftObj.fechaInicio).slice(0, 10));
+                });
                 sameShiftOps.forEach(op => {
                     const already = dotacionRows.some(r => r[2].toLowerCase() === String(op.operador || '').trim().toLowerCase());
                     if (!already && op.operador) {
@@ -19665,13 +19748,15 @@
 
             // B) Desde cloudRecentShifts del turno (captura estado real del checklist y km)
             const shiftStartMs = typeof parseShiftStartMs === 'function' ? parseShiftStartMs(shiftObj) : NaN;
-            const shiftEndMs = shiftObj.fechaCierre ? Date.parse(shiftObj.fechaCierre) : Date.now();
+            const shiftEndMs = shiftObj.fechaCierre && typeof parseCencoFlexibleDateMs === 'function'
+                ? (parseCencoFlexibleDateMs(shiftObj.fechaCierre) || Date.now())
+                : Date.now();
             (AppState.cloudRecentShifts || []).forEach(sh => {
                 if (!sh || !sh.movil) return;
                 const shMs = typeof parseShiftStartMs === 'function' ? parseShiftStartMs(sh) : NaN;
-                const inWin = isNaN(shiftStartMs) || isNaN(shMs) || (shMs >= shiftStartMs - 2 * 3600000 && shMs <= (isNaN(shiftEndMs) ? Date.now() : shiftEndMs) + 3600000);
-                const sameRango = !sh.rangoHorario || !shiftObj.rangoHorario || String(sh.rangoHorario).toUpperCase() === String(shiftObj.rangoHorario).toUpperCase();
-                if (!inWin && !sameRango) return;
+                const inWin = !isNaN(shiftStartMs) && !isNaN(shMs) && (shMs >= shiftStartMs - 60 * 60000 && shMs <= shiftEndMs + 45 * 60000);
+                const sameRango = Boolean(sh.rangoHorario && shiftObj.rangoHorario && String(sh.rangoHorario).trim().toUpperCase() === String(shiftObj.rangoHorario).trim().toUpperCase());
+                if (!inWin || !sameRango) return;
                 const rec = ensureVeh(sh.movil);
                 if (!rec) return;
                 if (sh.rut && rec.conductor === '-') rec.conductor = sh.rut;
@@ -20832,6 +20917,9 @@
                 const origHtml = btn ? btn.innerHTML : '';
                 if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO TURNO...'; }
                 try {
+                    const autoRangoNow = typeof getCurrentAutoShiftRango === 'function' ? getCurrentAutoShiftRango(new Date()) : 'MANANA';
+                    const startRangoEl = document.getElementById('cenco-start-rango');
+                    if (startRangoEl) startRangoEl.value = autoRangoNow;
                     const shiftObj = {
                         turnoCencoId: `CENCO-T-${Date.now().toString().slice(-6)}`,
                         fechaInicio: new Date().toLocaleString('es-CL'),
@@ -20839,7 +20927,7 @@
                         operador: AppState.userName || AppState.userRut,
                         rolCenco: document.getElementById('cenco-start-rol').value,
                         puesto: document.getElementById('cenco-start-puesto').value,
-                        rangoHorario: document.getElementById('cenco-start-rango').value,
+                        rangoHorario: autoRangoNow,
                         novedadesInicio: document.getElementById('cenco-start-novedades').value.trim() || 'Sin novedades al recibir turno',
                         estado: 'ACTIVO'
                     };
@@ -22796,18 +22884,28 @@
         // MÓDULO v32: CONFORMACIÓN OFICIAL DE TURNO CENCO 1410 (DESPACHADOR)
         // Auto-precarga inspectores con checklist + ingreso manual de puestos/móviles/motos
         // ========================================================================
-        function openCencoConformacionModal() {
-            const modal = document.getElementById('cenco-conformacion-modal');
-            if (!modal) return;
-            const now = new Date();
-            const h = now.getHours();
-            const autoRango = (h >= 7 && h < 15) ? 'MANANA' : ((h >= 15 && h < 23) ? 'TARDE' : 'NOCHE');
-
+        function populateCencoConformacionFields(targetRango, refNow = new Date()) {
             const curShift = getActiveCencoShift();
-            const conf = curShift?.conformacion || {};
-            document.getElementById('conf-fecha-hora').value = curShift?.fechaInicio || now.toLocaleString('es-CL');
-            document.getElementById('conf-rango-horario').value = curShift?.rangoHorario || autoRango;
-            document.getElementById('conf-novedades').value = curShift?.novedadesInicio || '';
+            const isSameActiveShift = Boolean(curShift && !isCencoShiftStaleForConformacion(curShift, targetRango, refNow));
+            const conf = isSameActiveShift ? (curShift?.conformacion || {}) : {};
+
+            document.getElementById('conf-fecha-hora').value = isSameActiveShift
+                ? (curShift?.fechaInicio || refNow.toLocaleString('es-CL'))
+                : refNow.toLocaleString('es-CL');
+            document.getElementById('conf-rango-horario').value = targetRango;
+            document.getElementById('conf-novedades').value = isSameActiveShift ? (curShift?.novedadesInicio || '') : '';
+
+            const noticeEl = document.getElementById('conf-new-shift-notice');
+            if (noticeEl) {
+                if (curShift && !isSameActiveShift) {
+                    const prevRango = String(curShift.rangoHorario || 'ANTERIOR').toUpperCase();
+                    noticeEl.innerHTML = `<i class="fa-solid fa-broom text-amber-400"></i><span><strong>Nuevo turno ${targetRango} limpio:</strong> se detectó un turno anterior aún abierto (${prevRango}). Los puestos y móviles se cargan desde cero solo para el turno <strong>${targetRango}</strong>; al guardar se cerrará automáticamente el turno anterior.</span>`;
+                    noticeEl.classList.remove('hidden');
+                } else {
+                    noticeEl.innerHTML = '';
+                    noticeEl.classList.add('hidden');
+                }
+            }
 
             const fillStaffSelect = (id, preferredCargos, val, placeholder) => {
                 const el = document.getElementById(id);
@@ -22815,39 +22913,39 @@
                 el.innerHTML = buildStaffSelectOptions(preferredCargos, resolveStaffNameFromIdentifier(val), placeholder);
             };
 
-            // 1. CENCO 1410
-            fillStaffSelect('conf-cenco-despachador', ['INSPECTOR DESPACHADOR', 'SUPERVISOR'], conf.cenco1410?.despachador || AppState.userName || '', '-- Elegir Despachador --');
-            fillStaffSelect('conf-cenco-telefonista', ['INSPECTOR CALLCENTER', 'INSPECTOR DESPACHADOR'], conf.cenco1410?.telefonista || '', '-- Elegir Telefonista --');
-            fillStaffSelect('conf-cenco-cctv', ['INSPECTOR CCTV'], conf.cenco1410?.cctv || '', '-- Elegir Operador CCTV --');
+            // 1. CENCO 1410 (solo pre-rellena operadores si se edita el MISMO turno activo; turno nuevo siempre parte limpio)
+            fillStaffSelect('conf-cenco-despachador', ['INSPECTOR DESPACHADOR', 'SUPERVISOR'], isSameActiveShift ? (conf.cenco1410?.despachador || AppState.userName || '') : (AppState.userName || ''), '-- Elegir Despachador --');
+            fillStaffSelect('conf-cenco-telefonista', ['INSPECTOR CALLCENTER', 'INSPECTOR DESPACHADOR'], isSameActiveShift ? (conf.cenco1410?.telefonista || '') : '', '-- Elegir Telefonista --');
+            fillStaffSelect('conf-cenco-cctv', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.cenco1410?.cctv || '') : '', '-- Elegir Operador CCTV --');
 
             // 2 y 3. Centros Comunitarios
-            fillStaffSelect('conf-mall-cctv1', ['INSPECTOR CCTV'], conf.malloquito?.cctv1 || '', '-- Elegir Operador CCTV 1 --');
-            fillStaffSelect('conf-mall-cctv2', ['INSPECTOR CCTV'], conf.malloquito?.cctv2 || '', '-- Elegir Operador CCTV 2 --');
-            fillStaffSelect('conf-prad-cctv1', ['INSPECTOR CCTV'], conf.lasPraderas?.cctv1 || '', '-- Elegir Operador CCTV 1 --');
-            fillStaffSelect('conf-prad-cctv2', ['INSPECTOR CCTV'], conf.lasPraderas?.cctv2 || '', '-- Elegir Operador CCTV 2 --');
+            fillStaffSelect('conf-mall-cctv1', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.malloquito?.cctv1 || '') : '', '-- Elegir Operador CCTV 1 --');
+            fillStaffSelect('conf-mall-cctv2', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.malloquito?.cctv2 || '') : '', '-- Elegir Operador CCTV 2 --');
+            fillStaffSelect('conf-prad-cctv1', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.lasPraderas?.cctv1 || '') : '', '-- Elegir Operador CCTV 1 --');
+            fillStaffSelect('conf-prad-cctv2', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.lasPraderas?.cctv2 || '') : '', '-- Elegir Operador CCTV 2 --');
 
             // 4. Porterías
-            fillStaffSelect('conf-port-muni', ['PORTERO'], conf.porterias?.municipalidad || '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-bodega', ['PORTERO'], conf.porterias?.bodegaMunicipal || '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-trapiche', ['PORTERO'], conf.porterias?.parqueTrapiche || '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-espacio', ['PORTERO'], conf.porterias?.espacioPenaflor || '', '-- Elegir Portero --');
+            fillStaffSelect('conf-port-muni', ['PORTERO'], isSameActiveShift ? (conf.porterias?.municipalidad || '') : '', '-- Elegir Portero --');
+            fillStaffSelect('conf-port-bodega', ['PORTERO'], isSameActiveShift ? (conf.porterias?.bodegaMunicipal || '') : '', '-- Elegir Portero --');
+            fillStaffSelect('conf-port-trapiche', ['PORTERO'], isSameActiveShift ? (conf.porterias?.parqueTrapiche || '') : '', '-- Elegir Portero --');
+            fillStaffSelect('conf-port-espacio', ['PORTERO'], isSameActiveShift ? (conf.porterias?.espacioPenaflor || '') : '', '-- Elegir Portero --');
 
-            // 5 y 6. Móviles y Motoristas: prioridad ABSOLUTA a checklists activos del turno actual;
-            // descartar unidades guardadas de turnos cerrados/anteriores y conservar radio/pila solo si coincide el inspector vigente.
+            // 5 y 6. Móviles y Motoristas: prioridad ABSOLUTA a checklists REALES activos del turno actual (mismo rango + ventana horaria);
+            // nunca arrastrar unidades manuales ni checklists de turnos anteriores o cerrados.
             const movWrap = document.getElementById('conf-moviles-rows');
             const motoWrap = document.getElementById('conf-motoristas-rows');
             if (movWrap) movWrap.innerHTML = '';
             if (motoWrap) motoWrap.innerHTML = '';
 
             const normNameK = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
-            const curRangoUp = String(curShift?.rangoHorario || autoRango || '').trim().toUpperCase();
+            const curRangoUp = String(targetRango || getCurrentAutoShiftRango(refNow)).trim().toUpperCase();
             const closedTidsConf = new Set();
             const closedMovNameConf = new Set();
             (AppState.cloudRecentShifts || []).forEach(s => {
                 if (!s) return;
                 const sEst = String(s.estadoTurno || '').trim().toUpperCase();
                 const sRango = String(s.rangoHorario || '').trim().toUpperCase();
-                const isStale = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Boolean(curRangoUp && sRango && sRango !== curRangoUp);
+                const isStale = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Boolean(curRangoUp && (!sRango || sRango !== curRangoUp));
                 if (isStale) {
                     if (s.turnoId) closedTidsConf.add(String(s.turnoId).trim());
                     const mk = normalizeVehicleKey(s.movil);
@@ -22856,15 +22954,12 @@
                 }
             });
 
-            const liveChecklists = getActiveCheckedInShifts().filter(sh => sh && sh.origen !== 'MANUAL_CENCO');
-            const liveByMov = new Map();
-            liveChecklists.forEach(sh => {
-                const mk = normalizeVehicleKey(sh.movil);
-                if (mk && !liveByMov.has(mk)) liveByMov.set(mk, sh);
-            });
+            // Solo checklists REALES (no MAN- / manuales) estrictamente filtrados al rango horario targetRango y ventana actual
+            const liveChecklists = getActiveCheckedInShifts({ targetRango: curRangoUp, excludeManual: true })
+                .filter(sh => sh && !isManualChecklistShift(sh));
 
-            const savedMovs = Array.isArray(conf.moviles) ? conf.moviles : [];
-            const savedMotos = Array.isArray(conf.motoristas) ? conf.motoristas : [];
+            const savedMovs = isSameActiveShift && Array.isArray(conf.moviles) ? conf.moviles : [];
+            const savedMotos = isSameActiveShift && Array.isArray(conf.motoristas) ? conf.motoristas : [];
             const savedByMov = new Map();
             [...savedMovs, ...savedMotos].forEach(u => {
                 if (!u || !u.movil) return;
@@ -22895,25 +22990,44 @@
                 });
             });
 
-            // 2) Agregar unidades manuales vigentes de la conformación que NO pertenezcan a un turno cerrado/anterior
-            const appendValidSaved = (kind, list) => {
-                list.forEach(u => {
-                    if (!u || !u.movil) return;
-                    const k = normalizeVehicleKey(u.movil);
-                    if (!k || addedKeys.has(k)) return;
-                    if (u.turnoId && closedTidsConf.has(String(u.turnoId).trim())) return;
-                    const uNk = normNameK(u.nombre);
-                    if (uNk && closedMovNameConf.has(`${k}::${uNk}`)) return;
-                    addedKeys.add(k);
-                    addConformacionUnitRow(kind, u);
-                });
-            };
-            appendValidSaved('moviles', savedMovs);
-            appendValidSaved('motoristas', savedMotos);
+            // 2) Solo si estamos editando el MISMO turno activo, agregar unidades manuales vigentes de su conformación
+            if (isSameActiveShift) {
+                const appendValidSaved = (kind, list) => {
+                    list.forEach(u => {
+                        if (!u || !u.movil) return;
+                        const k = normalizeVehicleKey(u.movil);
+                        if (!k || addedKeys.has(k)) return;
+                        if (u.turnoId && closedTidsConf.has(String(u.turnoId).trim())) return;
+                        const uNk = normNameK(u.nombre);
+                        if (uNk && closedMovNameConf.has(`${k}::${uNk}`)) return;
+                        addedKeys.add(k);
+                        addConformacionUnitRow(kind, u);
+                    });
+                };
+                appendValidSaved('moviles', savedMovs);
+                appendValidSaved('motoristas', savedMotos);
+            }
 
             if (movWrap && movWrap.children.length === 0) addConformacionUnitRow('moviles');
             if (motoWrap && motoWrap.children.length === 0) addConformacionUnitRow('motoristas');
+        }
 
+        function onConformacionRangoChange() {
+            const selRango = String(document.getElementById('conf-rango-horario')?.value || getCurrentAutoShiftRango()).trim().toUpperCase();
+            populateCencoConformacionFields(selRango, new Date());
+        }
+
+        function openCencoConformacionModal() {
+            const modal = document.getElementById('cenco-conformacion-modal');
+            if (!modal) return;
+            const now = new Date();
+            const autoRango = getCurrentAutoShiftRango(now);
+            const curShift = getActiveCencoShift();
+            // Si el turno activo corresponde a la ventana horaria actual, editarlo; si es de otro turno o vencido, abrir limpio con autoRango
+            const initialRango = (curShift && !isCencoShiftStaleForConformacion(curShift, autoRango, now))
+                ? String(curShift.rangoHorario || autoRango).trim().toUpperCase()
+                : autoRango;
+            populateCencoConformacionFields(initialRango, now);
             modal.classList.remove('hidden');
         }
 
@@ -23052,7 +23166,9 @@
             if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...'; }
             try {
                 const fechaInicio = document.getElementById('conf-fecha-hora').value || new Date().toLocaleString('es-CL');
-                const rangoHorario = document.getElementById('conf-rango-horario').value || 'MANANA';
+                const rangoHorario = getCurrentAutoShiftRango(new Date());
+                const confRangoEl = document.getElementById('conf-rango-horario');
+                if (confRangoEl) confRangoEl.value = rangoHorario;
                 const novedades = document.getElementById('conf-novedades').value.trim() || 'Conformación oficial de turno CENCO 1410';
 
                 const conformacion = {
@@ -23092,7 +23208,20 @@
                 });
 
                 // Inyectar inmediatamente las unidades manuales en AppState.cloudRecentShifts como ACTIVAS en servicio
+                // y cerrar localmente cualquier unidad manual eliminada o de otro rango horario
                 if (!Array.isArray(AppState.cloudRecentShifts)) AppState.cloudRecentShifts = [];
+                const activeManualIdsNow = new Set(allUnits.filter(u => u.movil && u.origen !== 'AUTO_CHECKLIST' && u.turnoId).map(u => String(u.turnoId).trim()));
+                const nowCloseLocalStr = new Date().toLocaleString('es-CL');
+                AppState.cloudRecentShifts = AppState.cloudRecentShifts.map(s => {
+                    if (!s || String(s.estadoTurno || '').toUpperCase() !== 'ACTIVO') return s;
+                    const sRangoUp = String(s.rangoHorario || '').trim().toUpperCase();
+                    const isRemovedManual = isManualChecklistShift(s) && !activeManualIdsNow.has(String(s.turnoId || '').trim());
+                    const isWrongRango = Boolean(sRangoUp && sRangoUp !== String(rangoHorario || '').trim().toUpperCase());
+                    if (isRemovedManual || isWrongRango) {
+                        return Object.assign({}, s, { estadoTurno: 'FINALIZADO', fechaTermino: s.fechaTermino || nowCloseLocalStr });
+                    }
+                    return s;
+                });
                 allUnits.forEach(u => {
                     if (!u.movil || u.origen === 'AUTO_CHECKLIST') return;
                     const movUp = String(u.movil).trim().toUpperCase();
@@ -23150,12 +23279,14 @@
                 const conformacionResumen = rLines.join('\n');
 
                 const existing = getActiveCencoShift();
-                const shiftObj = Object.assign({}, existing || {}, {
-                    turnoCencoId: existing?.turnoCencoId || `CENCO-T-${Date.now().toString().slice(-6)}`,
-                    fechaInicio,
+                const isSameExistingShift = Boolean(existing && !isCencoShiftStaleForConformacion(existing, rangoHorario, new Date()));
+                const forceNewShift = !isSameExistingShift;
+                const shiftObj = Object.assign({}, isSameExistingShift ? existing : {}, {
+                    turnoCencoId: isSameExistingShift ? existing.turnoCencoId : `CENCO-T-${Date.now().toString().slice(-6)}`,
+                    fechaInicio: isSameExistingShift ? (existing.fechaInicio || fechaInicio) : new Date().toLocaleString('es-CL'),
                     rut: AppState.userRut,
                     operador: conformacion.cenco1410.despachador || AppState.userName || AppState.userRut,
-                    rolCenco: existing?.rolCenco || 'CENCO_DESPACHADOR',
+                    rolCenco: (isSameExistingShift ? existing?.rolCenco : '') || 'CENCO_DESPACHADOR',
                     puesto: 'Central Peña Seguro — Despacho Radial',
                     rangoHorario,
                     novedadesInicio: novedades,
@@ -23163,8 +23294,17 @@
                     conformacion
                 });
 
+                if (forceNewShift && existing && existing.turnoCencoId) {
+                    markCencoShiftClosedLocally(existing.turnoCencoId);
+                }
                 saveActiveCencoShift(shiftObj);
-                const shifts = getCencoShiftsDB();
+                const shifts = getCencoShiftsDB().map(s => {
+                    if (forceNewShift && s && String(s.estado || '').toUpperCase() === 'ACTIVO' && s.turnoCencoId !== shiftObj.turnoCencoId) {
+                        markCencoShiftClosedLocally(s.turnoCencoId);
+                        return Object.assign({}, s, { estado: 'FINALIZADO', fechaCierre: s.fechaCierre || nowCloseLocalStr });
+                    }
+                    return s;
+                });
                 const idx = shifts.findIndex(s => s.turnoCencoId === shiftObj.turnoCencoId);
                 if (idx >= 0) shifts[idx] = shiftObj; else shifts.unshift(shiftObj);
                 saveCencoShiftsDB(shifts);
@@ -23176,6 +23316,7 @@
 
                 const res = await sendPayloadToGoogleSheets(Object.assign({
                     action: 'CENCO_GUARDAR_CONFORMACION',
+                    forceNewShift,
                     conformacionResumen
                 }, shiftObj));
                 if (res && res.ok) {
