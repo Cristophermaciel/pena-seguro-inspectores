@@ -1142,25 +1142,37 @@ function apiGetBootstrapData(forceRefresh) {
   const nowMs = Date.now();
   const MAX_SHIFT_AGE_MS = 10 * 60 * 60 * 1000; // 10 horas máximo de vigencia de turno activo (turnos son de 8h)
   const sheetTz = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone();
-  function parseFechaTurnoMs(val) {
-    if (!val) return NaN;
+  const chileTz = "America/Santiago";
+  const chileOffsetStr = Utilities.formatDate(new Date(), chileTz, "XXX"); // ej. "-03:00" o "-04:00"
+  function extractWallClockParts(val) {
+    if (!val) return null;
     let str = "";
     if (val instanceof Date && !isNaN(val.getTime())) {
-      // Extraer fecha/hora tal como está escrita en la planilla (evita desfase si la planilla está en Etc/GMT y el script en America/Santiago)
       str = Utilities.formatDate(val, sheetTz, "dd-MM-yyyy HH:mm:ss");
     } else {
       str = String(val).replace(/\u00a0/g, " ").trim();
     }
     const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])\.?\s*m\.?)?)?/i);
-    if (m) {
-      let hr = Number(m[4] || 0);
-      const ampm = (m[7] || "").toLowerCase();
-      if (ampm === "p" && hr < 12) hr += 12;
-      if (ampm === "a" && hr === 12) hr = 0;
-      const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), hr, Number(m[5] || 0), Number(m[6] || 0));
-      if (!isNaN(d.getTime())) return d.getTime();
+    if (!m) return null;
+    let hr = Number(m[4] || 0);
+    const ampm = (m[7] || "").toLowerCase();
+    if (ampm === "p" && hr < 12) hr += 12;
+    if (ampm === "a" && hr === 12) hr = 0;
+    const pad2 = (n) => (n < 10 ? "0" + n : String(n));
+    const y = Number(m[3]), mo = Number(m[2]), d = Number(m[1]), mi = Number(m[5] || 0), se = Number(m[6] || 0);
+    return {
+      display: pad2(d) + "-" + pad2(mo) + "-" + y + " " + pad2(hr) + ":" + pad2(mi) + ":" + pad2(se),
+      isoChile: y + "-" + pad2(mo) + "-" + pad2(d) + "T" + pad2(hr) + ":" + pad2(mi) + ":" + pad2(se) + chileOffsetStr
+    };
+  }
+  function parseFechaTurnoMs(val) {
+    if (!val) return NaN;
+    const parts = extractWallClockParts(val);
+    if (parts) {
+      const t = Date.parse(parts.isoChile);
+      if (!isNaN(t)) return t;
     }
-    const parsed = Date.parse(str);
+    const parsed = Date.parse(String(val).trim());
     return isNaN(parsed) ? NaN : parsed;
   }
   if (shTurnos && shTurnos.getLastRow() > 1) {
@@ -1172,6 +1184,7 @@ function apiGetBootstrapData(forceRefresh) {
       const rawEstado = String(r[13] || "").trim().toUpperCase();
       const fechaFin = String(r[14] || "").trim();
       const kmFinVal = Number(r[15] || 0);
+      const wallParts = extractWallClockParts(r[1]);
       const startMs = parseFechaTurnoMs(r[1]);
       const isExpired = !isNaN(startMs) && (nowMs - startMs > MAX_SHIFT_AGE_MS);
       const isClosed = rawEstado === "FINALIZADO" || rawEstado === "CERRADO" || Boolean(fechaFin) || kmFinVal > 0 || Boolean(tid && closedTurnoIds[tid]) || isExpired;
@@ -1180,8 +1193,8 @@ function apiGetBootstrapData(forceRefresh) {
       const isManualRow = tid.toUpperCase().indexOf("MAN-") === 0 || estadoChecklistStr.toLowerCase().indexOf("manual") !== -1;
       recentShifts.push({
         turnoId: tid,
-        fechaInicio: String(r[1]),
-        fechaInicioIso: !isNaN(startMs) ? new Date(startMs).toISOString() : "",
+        fechaInicio: wallParts ? wallParts.display : String(r[1]),
+        fechaInicioIso: wallParts ? wallParts.isoChile : (!isNaN(startMs) ? new Date(startMs).toISOString() : ""),
         rut: String(r[2]),
         rangoHorario: String(r[3]),
         movil: String(r[4]),
