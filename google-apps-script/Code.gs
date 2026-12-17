@@ -1390,15 +1390,12 @@ function apiGetBootstrapData(forceRefresh) {
     }
     const curActiveCenco = validActiveCenco.length > 0 ? validActiveCenco[0] : null;
     const curActiveRango = curActiveCenco ? String(curActiveCenco.rangoHorario || "").trim().toUpperCase() : "";
-    const curActiveStartMs = curActiveCenco ? parseFechaTurnoMs(curActiveCenco.fechaInicio) : NaN;
     if (curActiveRango) {
       const staleShiftIds = {};
       recentShifts.forEach(rs => {
         if (!rs || String(rs.estadoTurno || "").toUpperCase() !== "ACTIVO") return;
         const rRango = String(rs.rangoHorario || "").trim().toUpperCase();
-        const rsStartMs = parseFechaTurnoMs(rs.fechaInicioIso || rs.fechaInicio);
-        const tooEarlyForCurShift = !isNaN(curActiveStartMs) && !isNaN(rsStartMs) && rsStartMs < (curActiveStartMs - 4 * 60 * 60 * 1000);
-        if ((rRango && rRango !== curActiveRango) || tooEarlyForCurShift) {
+        if (rRango && rRango !== curActiveRango) {
           staleShiftIds[rs.turnoId] = true;
           rs.estadoTurno = "FINALIZADO";
           rs.fechaTermino = rs.fechaTermino || nowHealStr;
