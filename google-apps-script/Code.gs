@@ -1179,13 +1179,16 @@ function apiGetBootstrapData(forceRefresh) {
     const count = Math.min(80, shTurnos.getLastRow() - 1);
     const startRow = shTurnos.getLastRow() - count + 1;
     const rows = shTurnos.getRange(startRow, 1, count, 17).getValues();
+    const displayFechas = shTurnos.getRange(startRow, 2, count, 1).getDisplayValues();
+    rows.forEach((r, idx) => { r._displayFecha = String((displayFechas[idx] && displayFechas[idx][0]) || "").trim(); });
     rows.reverse().forEach(r => {
       const tid = String(r[0] || "").trim();
       const rawEstado = String(r[13] || "").trim().toUpperCase();
       const fechaFin = String(r[14] || "").trim();
       const kmFinVal = Number(r[15] || 0);
-      const wallParts = extractWallClockParts(r[1]);
-      const startMs = parseFechaTurnoMs(r[1]);
+      const rawFechaSrc = r._displayFecha || r[1];
+      const wallParts = extractWallClockParts(rawFechaSrc);
+      const startMs = parseFechaTurnoMs(rawFechaSrc);
       const isExpired = !isNaN(startMs) && (nowMs - startMs > MAX_SHIFT_AGE_MS);
       const isClosed = rawEstado === "FINALIZADO" || rawEstado === "CERRADO" || Boolean(fechaFin) || kmFinVal > 0 || Boolean(tid && closedTurnoIds[tid]) || isExpired;
       const estadoChecklistStr = String(r[7] || "").trim();
