@@ -12819,8 +12819,14 @@
                         });
                     } catch (e) {}
                 }
-                // Cerrar cualquier modal abierto en pantalla
-                ['cenco-close-shift-modal', 'cenco-conformacion-modal', 'cenco-dispatch-modal', 'cenco-folio-modal', 'cenco-role-picker-modal'].forEach(id => {
+                // Detener todos los timers de monitoreo/polling al cerrar sesión por término de turno
+                if (typeof CencoState !== 'undefined') {
+                    if (CencoState.pollTimer) { clearInterval(CencoState.pollTimer); CencoState.pollTimer = null; }
+                    if (CencoState.gpsPollTimer) { clearInterval(CencoState.gpsPollTimer); CencoState.gpsPollTimer = null; }
+                    if (CencoState.panicFastPollTimer) { clearInterval(CencoState.panicFastPollTimer); CencoState.panicFastPollTimer = null; }
+                }
+                // Cerrar cualquier modal abierto en pantalla (todos los módulos)
+                ['cenco-close-shift-modal', 'cenco-conformacion-modal', 'cenco-dispatch-modal', 'cenco-folio-modal', 'cenco-role-picker-modal', 'cenco-geofence-auth-modal'].forEach(id => {
                     document.getElementById(id)?.classList.add('hidden');
                 });
                 AppState.isLoggedIn = false;
@@ -12831,10 +12837,12 @@
                 AppState.movil = '';
                 AppState.cuadrante = '';
                 AppState.kmInicial = 0;
+                AppState.cencoActiveRoleOverride = '';
                 AppState.cencoSessionShiftId = '';
                 AppState.sessionLoginMs = 0;
                 clearActiveSessionStorage();
                 saveActiveCencoShift(null);
+                document.getElementById('form-login')?.reset();
                 navigateTo('view-login');
                 showToast(reasonMsg || '🔒 Turno CENCO cerrado: tu sesión de puesto finalizó automáticamente. Inicia sesión para el nuevo turno.', 'bg-amber-700');
             } finally {
@@ -12865,28 +12873,28 @@
             try {
                 if (!AppState.isLoggedIn) return;
                 const role = String(AppState.userRole || '').trim().toUpperCase();
-                if (role === 'ADMIN' || role === 'FISCALIZADOR' || role === 'CENCO_FISCALIZADOR') return;
-                const isInsp = role === 'INSPECTOR';
-                if (!isCencoRole(role) && !isInsp) return;
+                // Protocolo de término de turno: al cerrar el Despachador, salen TODOS los funcionarios de TODOS los módulos (solo ADMIN permanece)
+                if (role === 'ADMIN') return;
 
                 const officialShifts = (sanitizedShifts || []).filter(s => s && !String(s.turnoCencoId || '').toUpperCase().startsWith('OP-FIN-'));
                 const myShiftId = String(AppState.cencoSessionShiftId || '').trim();
-                const isCreatingShift = getSyncQueue().some(q => q && (q.action === 'CENCO_INICIO_TURNO' || q.action === 'INICIO_TURNO_CHECKLIST'));
+                const isCreatingShift = getSyncQueue().some(q => q && (q.action === 'CENCO_INICIO_TURNO' || q.action === 'CENCO_GUARDAR_CONFORMACION' || q.action === 'INICIO_TURNO_CHECKLIST'));
                 if (isCreatingShift) return;
 
-                // 1) Si el usuario (Operador CENCO o Inspector) estaba vinculado a un turno CENCO específico
+                // 1) Si el funcionario (cualquier módulo/rol) estaba vinculado a un turno CENCO específico
                 if (myShiftId) {
                     const myShiftCloud = officialShifts.find(s => String(s.turnoCencoId || '').trim() === myShiftId);
                     const myShiftClosed = myShiftCloud && String(myShiftCloud.estado || '').toUpperCase() !== 'ACTIVO';
                     const switchedToNewShift = cloudActive && String(cloudActive.turnoCencoId || '').trim() !== myShiftId;
-                    if (myShiftClosed || switchedToNewShift || isCencoShiftClosedLocally(myShiftId)) {
-                        forceAutoLogoutOnShiftClose(`🔒 El turno ${myShiftId} fue cerrado. Todos los funcionarios salen automáticamente de sus sesiones; inicia sesión para el nuevo turno.`);
+                    const noActiveShiftAnymore = !cloudActive && officialShifts.length > 0;
+                    if (myShiftClosed || switchedToNewShift || noActiveShiftAnymore || isCencoShiftClosedLocally(myShiftId)) {
+                        forceAutoLogoutOnShiftClose(`🔒 El turno ${myShiftId} fue cerrado por el Despachador. Protocolo de término de turno: todas las sesiones se cierran automáticamente.`);
                         return;
                     }
                     return;
                 }
 
-                // 2) Si el usuario NO tenía cencoSessionShiftId guardado (sesión anterior o ingreso previo a la apertura)
+                // 2) Si el funcionario NO tenía cencoSessionShiftId guardado (sesión anterior o ingreso previo a la apertura)
                 const loginMs = Number(AppState.sessionLoginMs || 0);
                 // Buscar si hubo un cierre oficial de turno POSTERIOR a su inicio de sesión
                 if (loginMs > 0) {
@@ -12896,7 +12904,7 @@
                         return closeMs > (loginMs + 15000);
                     });
                     if (closedAfterLogin) {
-                        forceAutoLogoutOnShiftClose(`🔒 El turno ${closedAfterLogin.turnoCencoId} fue cerrado. Tu sesión finalizó automáticamente; inicia sesión para el nuevo turno.`);
+                        forceAutoLogoutOnShiftClose(`🔒 El turno ${closedAfterLogin.turnoCencoId} fue cerrado por el Despachador. Protocolo de término de turno: inicia sesión para el nuevo turno.`);
                         return;
                     }
                 } else if (officialShifts.length > 0 && !cloudActive) {
@@ -21558,12 +21566,18 @@
                 }
             }, 15000);
 
-            // Auto-sincronización de Panel Admin cada 30s + escucha instantánea de cambios desde mantenimiento.html
+            // Auto-sincronización de Panel Admin y TODOS los demás módulos (Inspectores, Fiscalización, Inteligencia, etc.) cada 30s
+            // Garantiza que el protocolo de cierre de turno expulse automáticamente a todos los funcionarios en cualquier módulo
             setInterval(() => {
-                if (!document.hidden && AppState.isLoggedIn && document.getElementById('view-admin')?.classList.contains('active')) {
+                if (document.hidden || !AppState.isLoggedIn) return;
+                if (document.getElementById('view-cenco')?.classList.contains('active')) return; // ya cubierto por CencoState.pollTimer
+                syncBootstrapFromCloud(false);
+            }, 30000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && AppState.isLoggedIn) {
                     syncBootstrapFromCloud(false);
                 }
-            }, 30000);
+            });
             window.addEventListener('storage', (ev) => {
                 if (ev && ev.key === STORAGE_KEYS.FLEET_DB) {
                     if (document.getElementById('view-admin')?.classList.contains('active') && typeof renderAllAdminPanels === 'function') {
