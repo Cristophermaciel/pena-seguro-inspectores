@@ -984,10 +984,12 @@
             const bcEntregas = Array.isArray(boot.bodycamEntregas) ? boot.bodycamEntregas : [];
 
             const byMov = new Map();
+            const seenMov = new Set();
             recentShifts.forEach(s => {
                 if (!s || !s.movil) return;
                 const mk = normMovKey(s.movil);
-                if (!mk || byMov.has(mk)) return;
+                if (!mk || seenMov.has(mk)) return;
+                seenMov.add(mk);
                 const est = String(s.estadoTurno || '').toUpperCase();
                 const sRango = String(s.rangoHorario || '').toUpperCase();
                 if (est === 'ACTIVO' && !String(s.fechaTermino || '').trim() && (!activeRango || !sRango || sRango === activeRango)) {

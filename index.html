@@ -7662,11 +7662,27 @@
             const isCencoView = document.getElementById('view-cenco')?.classList.contains('active');
             const effRole = String(AppState.userRole || '').trim().toUpperCase();
 
-            // Solo el DESPACHADOR tiene como requisito llenar el Cierre de Turno completo + Acta PDF
+            // Solo el DESPACHADOR TITULAR del turno activo actual tiene como requisito llenar el Cierre de Turno completo + Acta PDF.
+            // Si un despachador de un turno ANTERIOR (ej. turno noche saliente) presiona "Salir" cuando ya hay otro turno abierto,
+            // cerrar su sesión limpiamente SIN abrir el modal de cierre del turno vigente.
             if (activeCencoShift && isCencoView && effRole === 'CENCO_DESPACHADOR') {
-                showToast('Tiene un turno de Despachador activo. Complete el Cierre de Turno antes de salir.', 'bg-amber-600');
-                openCencoCloseShiftModal();
-                return;
+                const normOp = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+                const mySessionSid = String(AppState.cencoSessionShiftId || '').trim();
+                const activeSid = String(activeCencoShift.turnoCencoId || '').trim();
+                const myNameN = normOp(AppState.userName);
+                const myRutN = normOp(AppState.userRut).replace(/[\.\-\s]/g, '');
+                const shiftOpN = normOp(activeCencoShift.conformacion?.cenco1410?.despachador || activeCencoShift.operador);
+                const shiftRutN = normOp(activeCencoShift.rut).replace(/[\.\-\s]/g, '');
+                const sameSession = !mySessionSid || mySessionSid === activeSid;
+                const samePerson = (!myNameN && !myRutN) || (myNameN && shiftOpN && (shiftOpN.includes(myNameN) || myNameN.includes(shiftOpN))) || (myRutN && shiftRutN && myRutN === shiftRutN);
+                const isOwnActiveShift = sameSession && samePerson;
+                if (isOwnActiveShift) {
+                    showToast('Tiene un turno de Despachador activo. Complete el Cierre de Turno antes de salir.', 'bg-amber-600');
+                    openCencoCloseShiftModal();
+                    return;
+                }
+                // Sesión rezagada de otro turno: salir limpiamente sin tocar el turno activo de otro despachador
+                showToast('Sesión anterior cerrada limpiamente sin afectar el turno activo actual.', 'bg-slate-700');
             }
 
             // Para otros operadores (Call Center, CCTV, Malloquito, Supervisor): registrar fecha/hora de término de su turno y salir sin llenar el cierre del despachador
@@ -12814,7 +12830,7 @@
                             operador: AppState.userName || AppState.userRut || 'Operador',
                             rolCenco: effRole,
                             puesto: effRole.replace('CENCO_', ''),
-                            rangoHorario: AppState.rangoHorario || 'MANANA',
+                            rangoHorario: (typeof getCurrentAutoShiftRango === 'function' ? getCurrentAutoShiftRango(new Date()) : 'MANANA'),
                             resumenCierre: `Cierre automático de puesto por término de turno CENCO (${nowStr})`
                         });
                     } catch (e) {}
@@ -19316,7 +19332,17 @@
         }
 
         function openCencoCloseShiftModal() {
-            const activeShift = getActiveCencoShift() || {
+            const activeShiftRaw = getActiveCencoShift();
+            const effRoleClose = String(AppState.userRole || '').trim().toUpperCase();
+            if (activeShiftRaw && effRoleClose === 'CENCO_DESPACHADOR') {
+                const mySid = String(AppState.cencoSessionShiftId || '').trim();
+                const actSid = String(activeShiftRaw.turnoCencoId || '').trim();
+                if (mySid && actSid && mySid !== actSid) {
+                    forceAutoLogoutOnShiftClose(`🔒 Tu sesión correspondía a un turno anterior (${mySid}). El turno activo actual (${actSid}) fue protegido y tu sesión se cerró automáticamente.`);
+                    return;
+                }
+            }
+            const activeShift = activeShiftRaw || {
                 turnoCencoId: `CENCO-T-${Date.now().toString().slice(-6)}`,
                 fechaInicio: new Date().toLocaleString('es-CL'),
                 rut: AppState.userRut, operador: AppState.userName || AppState.userRut,

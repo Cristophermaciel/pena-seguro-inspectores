@@ -3314,6 +3314,8 @@ function apiHandleAction(payload) {
       const turnoCencoId = String(payload.turnoCencoId || "").trim();
       const fechaCierre = payload.fechaCierre || nowFormatted;
       const isIndividualOpClose = turnoCencoId.indexOf("OP-FIN-") === 0;
+      const serverHourClose = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "H"));
+      const autoRangoClose = (serverHourClose >= 7 && serverHourClose < 15) ? "MANANA" : ((serverHourClose >= 15 && serverHourClose < 23) ? "TARDE" : "NOCHE");
 
       // Salida individual de otros operadores (Call Center, CCTV, Malloquito, Supervisor):
       // Solo registra su hora/fecha de término de turno SIN cerrar el turno oficial del Despachador ni los móviles
@@ -3326,7 +3328,7 @@ function apiHandleAction(payload) {
             payload.operador || "",
             (payload.rolCenco || "CENCO_TELEFONISTA").toUpperCase(),
             payload.puesto || "Operador CENCO",
-            (payload.rangoHorario || "MANANA").toUpperCase(),
+            autoRangoClose,
             "",
             "FINALIZADO",
             fechaCierre,
@@ -3338,21 +3340,53 @@ function apiHandleAction(payload) {
         return { ok: true, action: action, turnoCencoId: turnoCencoId, individualClose: true };
       }
 
+      // PROTECCIÓN ANTI-CIERRE CRUZADO:
+      // Si el turnoCencoId enviado YA estaba FINALIZADO (ej. sesión rezagada del turno anterior) o NO coincide con el turno ACTIVO vigente,
+      // abortar sin tocar el turno nuevo ni los móviles en terreno del turno actual.
+      let targetCloseRango = String(payload.rangoHorario || autoRangoClose).trim().toUpperCase();
+      if (shTurnos && shTurnos.getLastRow() > 1) {
+        const checkRows = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 9).getValues();
+        let activeRowId = "";
+        let activeRowRango = "";
+        let requestedRowState = "";
+        for (let ci = checkRows.length - 1; ci >= 0; ci--) {
+          const cId = String(checkRows[ci][0] || "").trim();
+          const cRango = String(checkRows[ci][6] || "").trim().toUpperCase();
+          const cEst = String(checkRows[ci][8] || "").trim().toUpperCase();
+          if (!activeRowId && cEst === "ACTIVO" && cId.indexOf("OP-FIN-") !== 0) {
+            activeRowId = cId;
+            activeRowRango = cRango;
+          }
+          if (turnoCencoId && cId === turnoCencoId && !requestedRowState) {
+            requestedRowState = cEst;
+          }
+        }
+        if (turnoCencoId && requestedRowState && requestedRowState !== "ACTIVO") {
+          return { ok: true, action: action, turnoCencoId: turnoCencoId, alreadyClosed: true, skippedStaleClose: true };
+        }
+        if (turnoCencoId && activeRowId && activeRowId !== turnoCencoId) {
+          return { ok: false, action: action, error: "El turno " + turnoCencoId + " no corresponde al turno activo vigente (" + activeRowId + "). Cierre bloqueado para proteger el turno en curso." };
+        }
+        if (activeRowRango) targetCloseRango = activeRowRango;
+      }
+
       let pdfUrl = "";
       if (payload.pdfBase64) {
         const safeName = ("Acta_Turno_CENCO_" + (turnoCencoId || Date.now()) + ".pdf").replace(/[^a-zA-Z0-9._-]/g, "_");
         pdfUrl = guardarPdfCencoEnDrive(payload.pdfBase64, safeName);
       }
 
-      // Cierre oficial del Despachador: cerrar el turno indicado Y cualquier otra fila que haya quedado ACTIVO en CENCO_Turnos
+      // Cierre oficial del Despachador: cerrar SOLO el turno indicado (o el activo del mismo rango si no vino ID)
       let updated = false;
       if (shTurnos && shTurnos.getLastRow() > 1) {
         const numRows = shTurnos.getLastRow() - 1;
         const rowsMeta = shTurnos.getRange(2, 1, numRows, 9).getValues();
         for (let i = rowsMeta.length - 1; i >= 0; i--) {
           const rowId = String(rowsMeta[i][0] || "").trim();
+          const rowRango = String(rowsMeta[i][6] || "").trim().toUpperCase();
           const rowEstado = String(rowsMeta[i][8] || "").trim().toUpperCase();
-          if ((turnoCencoId && rowId === turnoCencoId) || rowEstado === "ACTIVO") {
+          const matchesTarget = (turnoCencoId && rowId === turnoCencoId) || (!turnoCencoId && rowEstado === "ACTIVO" && (!rowRango || rowRango === targetCloseRango));
+          if (matchesTarget && rowEstado === "ACTIVO") {
             shTurnos.getRange(i + 2, 9, 1, 7).setValues([[
               "FINALIZADO",
               fechaCierre,
@@ -3414,7 +3448,9 @@ function apiHandleAction(payload) {
           const tid = String(r[0] || "").trim();
           const est = String(r[13] || "").trim().toUpperCase();
           const fFin = String(r[14] || "").trim();
+          const rRangoT = String(r[3] || "").trim().toUpperCase();
           if (est === "FINALIZADO" || est === "CERRADO" || fFin) continue;
+          if (targetCloseRango && rRangoT && rRangoT !== targetCloseRango) continue;
           const mov = String(r[4] || "").trim();
           const nk = normVeh(mov);
           const matchExactTid = (tid && cierreByTid[tid]) ? cierreByTid[tid] : null;
@@ -3678,7 +3714,7 @@ function apiHandleAction(payload) {
         estadoInit === "FINALIZADO" ? nowFormatted : "",
         payload.resolucion || "",
         imgsStr,
-        payload.turnoCencoId || "",
+        obtenerTurnoCencoActivoId(ss, payload.turnoCencoId) || "",
         payload.procInspectorId || "",
         JSON.stringify(historial)
       ]);
@@ -4148,7 +4184,7 @@ function apiHandleAction(payload) {
           "",
           "",
           imgsStr,
-          payload.turnoCencoId || "",
+          obtenerTurnoCencoActivoId(ss, payload.turnoCencoId) || "",
           alertaId,
           JSON.stringify(hist)
         ]);
