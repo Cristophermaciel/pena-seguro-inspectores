@@ -1141,13 +1141,23 @@ function apiGetBootstrapData(forceRefresh) {
   const recentShifts = [];
   const nowMs = Date.now();
   const MAX_SHIFT_AGE_MS = 10 * 60 * 60 * 1000; // 10 horas máximo de vigencia de turno activo (turnos son de 8h)
+  const sheetTz = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone();
   function parseFechaTurnoMs(val) {
     if (!val) return NaN;
-    if (val instanceof Date && !isNaN(val.getTime())) return val.getTime();
-    const str = String(val).trim();
-    const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    let str = "";
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      // Extraer fecha/hora tal como está escrita en la planilla (evita desfase si la planilla está en Etc/GMT y el script en America/Santiago)
+      str = Utilities.formatDate(val, sheetTz, "dd-MM-yyyy HH:mm:ss");
+    } else {
+      str = String(val).replace(/\u00a0/g, " ").trim();
+    }
+    const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])\.?\s*m\.?)?)?/i);
     if (m) {
-      const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      let hr = Number(m[4] || 0);
+      const ampm = (m[7] || "").toLowerCase();
+      if (ampm === "p" && hr < 12) hr += 12;
+      if (ampm === "a" && hr === 12) hr = 0;
+      const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), hr, Number(m[5] || 0), Number(m[6] || 0));
       if (!isNaN(d.getTime())) return d.getTime();
     }
     const parsed = Date.parse(str);
@@ -1387,7 +1397,7 @@ function apiGetBootstrapData(forceRefresh) {
         if (!rs || String(rs.estadoTurno || "").toUpperCase() !== "ACTIVO") return;
         const rRango = String(rs.rangoHorario || "").trim().toUpperCase();
         const rsStartMs = parseFechaTurnoMs(rs.fechaInicioIso || rs.fechaInicio);
-        const tooEarlyForCurShift = !isNaN(curActiveStartMs) && !isNaN(rsStartMs) && rsStartMs < (curActiveStartMs - 2 * 60 * 60 * 1000);
+        const tooEarlyForCurShift = !isNaN(curActiveStartMs) && !isNaN(rsStartMs) && rsStartMs < (curActiveStartMs - 4 * 60 * 60 * 1000);
         if ((rRango && rRango !== curActiveRango) || tooEarlyForCurShift) {
           staleShiftIds[rs.turnoId] = true;
           rs.estadoTurno = "FINALIZADO";
