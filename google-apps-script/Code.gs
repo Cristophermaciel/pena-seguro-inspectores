@@ -2009,6 +2009,9 @@ function apiHandleAction(payload) {
     const ss = obtenerSpreadsheet();
     const nowFormatted = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
     const todayISO = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const serverHourChk = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "H"));
+    const autoRangoChk = (serverHourChk >= 7 && serverHourChk < 15) ? "MANANA" : ((serverHourChk >= 15 && serverHourChk < 23) ? "TARDE" : "NOCHE");
+    const finalRangoChk = String(payload.rangoHorario || autoRangoChk).trim().toUpperCase();
 
     if (action === "IA_SAVE_EVENT") {
       return apiSaveIaEvent(ss, payload);
@@ -2803,9 +2806,6 @@ function apiHandleAction(payload) {
 
     if (action === "INICIO_TURNO_CHECKLIST") {
       const sheet = ss.getSheetByName(SHEETS.TURNOS);
-      const serverHourChk = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "H"));
-      const autoRangoChk = (serverHourChk >= 7 && serverHourChk < 15) ? "MANANA" : ((serverHourChk >= 15 && serverHourChk < 23) ? "TARDE" : "NOCHE");
-      const finalRangoChk = String(payload.rangoHorario || autoRangoChk).trim().toUpperCase();
 
       // Cerrar cualquier turno ACTIVO previo del mismo móvil en Turnos_y_Checklist para evitar duplicados entre turnos
       const normMovChk = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
