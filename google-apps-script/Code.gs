@@ -281,7 +281,8 @@ function inicializarHojas() {
         "ID Evento", "Fecha/Hora", "Camara ID", "Camara Nombre", "Tipo Vehiculo",
         "Confianza", "Direccion", "Color", "Confianza Color", "Patente",
         "Patente Formateada", "Confianza Patente", "Formato CL Valido",
-        "Alerta Lista Negra", "Motivo Alerta", "Foto Vehiculo (URL)", "Foto Patente (URL)"
+        "Alerta Lista Negra", "Motivo Alerta", "Foto Vehiculo (URL)", "Foto Patente (URL)",
+        "Velocidad km/h"
       ]
     },
     {
@@ -1985,8 +1986,7 @@ function apiHandleAction(payload) {
   const lock = LockService.getScriptLock();
   const isRowUpdateAction = (
     preAction === "CENCO_ACTUALIZAR_INCIDENTE" ||
-    preAction === "CENCO_ACTUALIZAR_ALERTA_CCTV" ||
-    preAction === "COMERCIO_ACTUALIZAR_ALERTA" ||
+    preAction === "CENCO_ATENDER_ALERTA_CCTV" ||
     preAction === "MALLOQUITO_ENTREGAR_BODYCAM" ||
     preAction === "ADMIN_SAVE_INVENTARIO" ||
     preAction === "ADMIN_DELETE_INVENTARIO" ||
@@ -2894,7 +2894,20 @@ function apiHandleAction(payload) {
 
     if (action === "REGISTRAR_PROCEDIMIENTO") {
       const sheet = ss.getSheetByName(SHEETS.PROCEDIMIENTOS);
-      const procId = payload.procId || `PROC-${Date.now()}`;
+      const procId = String(payload.procId || `PROC-${Date.now()}`).trim();
+
+      // Idempotencia: si la cola offline reintenta el mismo procId, no duplicar fila ni fotos
+      if (sheet && sheet.getLastRow() > 1 && payload.procId) {
+        const lastRowP = sheet.getLastRow();
+        const checkCountP = Math.min(250, lastRowP - 1);
+        const startRowP = lastRowP - checkCountP + 1;
+        const existProcIds = sheet.getRange(startRowP, 1, checkCountP, 1).getDisplayValues();
+        for (let pi = existProcIds.length - 1; pi >= 0; pi--) {
+          if (String(existProcIds[pi][0] || "").trim() === procId) {
+            return { ok: true, action: action, procId: procId, duplicate: true };
+          }
+        }
+      }
 
       const savedUrls = [];
       if (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0) {
@@ -2982,7 +2995,9 @@ function apiHandleAction(payload) {
         responsable: payload.rut || "Inspector Municipal",
         detalle: payload.detalle || "Sin observaciones",
         urlFotoDrive: urlFoto,
-        imagenesBase64: payload.fotoBase64 ? [payload.fotoBase64] : []
+        imagenesBase64: (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0)
+          ? payload.fotosBase64.filter(b => b && String(b).indexOf("data:") === 0).slice(0, 4)
+          : (payload.fotoBase64 ? [payload.fotoBase64] : [])
       };
       postLockTasks.push(() => enviarRespaldoTelegram(tgProc));
 
@@ -3076,7 +3091,9 @@ function apiHandleAction(payload) {
         responsable: payload.rut || "Inspector Municipal",
         detalle: payload.detalle || "Visto bueno otorgado en terreno.",
         urlFotoDrive: urlFoto,
-        imagenesBase64: payload.fotoBase64 ? [payload.fotoBase64] : []
+        imagenesBase64: (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0)
+          ? payload.fotosBase64.filter(b => b && String(b).indexOf("data:") === 0).slice(0, 4)
+          : (payload.fotoBase64 ? [payload.fotoBase64] : [])
       };
       postLockTasks.push(() => enviarRespaldoTelegram(tgTar));
 
@@ -6290,15 +6307,22 @@ function apiSaveIaEvent(ss, payload) {
     try {
       const shAlert = ss.getSheetByName(SHEETS.CENCO_CCTV_ALERTAS);
       if (shAlert) {
+        const iaAlertImgs = [cropUrl, plateCropUrl].filter(Boolean).join(" | ");
         shAlert.appendRow([
           "IA-WL-" + Date.now(),
           nowStr,
           String(ev.camera_id || ""),
-          String(ev.camera_name || ""),
-          "P1 - ALERTA PATENTE IA",
+          String(ev.camera_name || ev.camera_id || ""),
+          String(ev.cuadrante || "SRA1"),
+          "ALERTA PATENTE IA (LISTA NEGRA)",
+          "P1",
           "Patente " + (ev.plate_formatted || ev.plate) + " (" + (ev.vehicle_type || "") + " " + (ev.color || "") + ") — " + (ev.watchlist_note || ""),
-          cropUrl,
-          "PENDIENTE"
+          "MOTOR IA LPR",
+          iaAlertImgs,
+          "PENDIENTE",
+          "",
+          "",
+          ""
         ]);
       }
     } catch (ignore) {}

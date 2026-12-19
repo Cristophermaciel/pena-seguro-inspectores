@@ -10359,6 +10359,14 @@
                 return new Promise((resolve) => {
                     google.script.run
                         .withSuccessHandler((res) => {
+                            if (res && res.ok === false) {
+                                const queue = getSyncQueue();
+                                queue.push(payload);
+                                saveSyncQueue(queue);
+                                updateCloudStatusUI();
+                                resolve({ ok: false, queued: true, error: res.error || 'Error reportado por Apps Script' });
+                                return;
+                            }
                             updateCloudStatusUI();
                             resolve(res || { ok: true });
                         })
@@ -10424,7 +10432,13 @@
                 try {
                     if (nativeGas) {
                         await new Promise((res, rej) => {
-                            google.script.run.withSuccessHandler(res).withFailureHandler(rej).apiHandleAction(item);
+                            google.script.run
+                                .withSuccessHandler((r) => {
+                                    if (r && r.ok === false) rej(new Error(r.error || 'Error reportado por Apps Script'));
+                                    else res(r);
+                                })
+                                .withFailureHandler(rej)
+                                .apiHandleAction(item);
                         });
                     } else {
                         await postPayloadToScriptUrl(scriptUrl, item);
