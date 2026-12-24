@@ -21647,6 +21647,8 @@
             ctx: 'mobile',
             search: '',
             tempPhotoB64: '',
+            editingRobadoId: '',
+            editingMecheroId: '',
             macroMap: null,
             macroLayers: null
         };
@@ -21696,6 +21698,8 @@
             IntelState.tab = tab;
             IntelState.ctx = ctx;
             IntelState.tempPhotoB64 = '';
+            IntelState.editingRobadoId = '';
+            IntelState.editingMecheroId = '';
             const tabs = ['scanner', 'robados', 'mecheros', 'calle', 'calor'];
             tabs.forEach(t => {
                 const mobBtn = document.getElementById(`mob-intel-tab-${t}`);
@@ -21712,7 +21716,7 @@
 
         function isIntelWorkspaceBusy(ctx, wrap) {
             if (!wrap || !wrap.innerHTML.trim()) return false;
-            if (IntelState.tempPhotoB64) return true;
+            if (IntelState.tempPhotoB64 || IntelState.editingRobadoId || IntelState.editingMecheroId) return true;
             const activeEl = document.activeElement;
             if (activeEl && wrap.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) {
                 return true;
@@ -21839,21 +21843,31 @@
                     <div class="${cardCls} space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="text-sm font-black ${isDark ? 'text-red-400' : 'text-red-700'} leading-snug"><i class="fa-solid fa-car-burst mr-1.5"></i>Lista Negra — Vehículos Robados (${list.length})</h3>
-                            <button type="button" onclick="document.getElementById('intel-form-robado-${ctx}').classList.toggle('hidden')" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black shrink-0">+ Registrar Robado</button>
+                            <button type="button" onclick="toggleNewIntelRobadoForm('${ctx}')" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black shrink-0">+ Registrar Robado</button>
                         </div>
                         <form id="intel-form-robado-${ctx}" class="hidden ${gridFormCls} pt-2 border-t ${isDark ? 'cad-border' : 'border-slate-200'}" onsubmit="submitIntelRobado(event, '${ctx}')">
+                            <input type="hidden" id="rob-id-${ctx}" value="">
+                            <div id="rob-edit-banner-${ctx}" class="hidden ${span3Cls} flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-500/15 border border-blue-500/40 text-xs">
+                                <span id="rob-edit-banner-txt-${ctx}" class="font-bold ${isDark ? 'text-blue-300' : 'text-blue-800'}"><i class="fa-solid fa-pen-to-square mr-1.5"></i>Editando registro</span>
+                                <button type="button" onclick="cancelEditIntelRobado('${ctx}')" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-bold">Cancelar edición</button>
+                            </div>
                             <input type="text" id="rob-patente-${ctx}" required placeholder="Patente * (Ej: ABCD12)" class="${inpCls} font-mono uppercase font-black">
                             <input type="text" id="rob-marca-${ctx}" required placeholder="Marca / Modelo *" class="${inpCls}">
                             <input type="text" id="rob-color-${ctx}" placeholder="Color" class="${inpCls}">
                             <select id="rob-tipo-${ctx}" class="${inpCls}"><option>ROBO VEHÍCULO</option><option>PORTONAZO / ENCERRONA</option><option>LISTA NEGRA / SOSPECHOSO</option><option>ENCARGO CARABINEROS</option></select>
                             <select id="rob-quad-${ctx}" class="${inpCls}">${quadOpts}</select>
-                            <select id="rob-estado-${ctx}" class="${inpCls}"><option value="ENCARGO VIGENTE">🔴 ENCARGO VIGENTE</option><option value="RECUPERADO">🟢 RECUPERADO</option></select>
+                            <select id="rob-estado-${ctx}" class="${inpCls}"><option value="ENCARGO VIGENTE">🔴 ENCARGO VIGENTE</option><option value="INTERÉS POLICIAL">🟠 INTERÉS POLICIAL</option><option value="RECUPERADO">🟢 RECUPERADO</option><option value="INACTIVO">⚪ INACTIVO</option></select>
                             <input type="text" id="rob-obs-${ctx}" placeholder="Observaciones / Lugar robo / Denuncia" class="${inpCls} ${span2Cls}">
-                            <label class="cursor-pointer px-3 py-2.5 rounded-xl border border-dashed border-cyan-500 text-cyan-600 text-xs font-bold flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-camera"></i> <span id="intel-photo-lbl-${ctx}">Adjuntar Foto</span>
-                                <input type="file" accept="image/*" class="hidden" onchange="handleIntelPhotoSelect(event, '${ctx}')">
-                            </label>
-                            <button type="submit" class="${span3Cls} py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs">Guardar en Lista Negra (Drive + Sheets)</button>
+                            <div class="flex flex-col gap-1.5">
+                                <label class="cursor-pointer px-3 py-2.5 rounded-xl border border-dashed border-cyan-500 text-cyan-600 text-xs font-bold flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-camera"></i> <span id="intel-photo-lbl-${ctx}">Adjuntar Foto</span>
+                                    <input type="file" id="rob-photo-input-${ctx}" accept="image/*" class="hidden" onchange="handleIntelPhotoSelect(event, '${ctx}')">
+                                </label>
+                                <label id="rob-remove-photo-wrap-${ctx}" class="hidden items-center gap-1.5 text-[11px] ${isDark ? 'text-slate-300' : 'text-slate-600'} px-1 cursor-pointer">
+                                    <input type="checkbox" id="rob-remove-photo-${ctx}" class="accent-red-600"> Quitar foto actual
+                                </label>
+                            </div>
+                            <button type="submit" id="rob-submit-btn-${ctx}" class="${span3Cls} py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs">Guardar en Lista Negra (Drive + Sheets)</button>
                         </form>
                         <div class="${gridCardsCls}">
                             ${list.length === 0 ? `<p class="text-xs ${isDark ? 'cad-muted' : 'text-slate-500'} col-span-full py-4 text-center">Sin vehículos registrados en Lista Negra aún.</p>` : list.map(v => {
@@ -21872,7 +21886,8 @@
                                         ${v.observaciones ? `<p class="text-xs ${isDark ? 'cad-text' : 'text-slate-700'} break-words leading-relaxed">${v.observaciones}</p>` : ''}
                                         <div class="flex gap-2 pt-2">
                                             <button type="button" onclick="alertIntelSightingToCenco('ROBADO','${v.id}')" class="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black">🚨 Avistado</button>
-                                            <button type="button" onclick="deleteIntelItem('robado','${v.id}','${ctx}')" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shrink-0"><i class="fa-solid fa-trash"></i></button>
+                                            <button type="button" onclick="editIntelRobado('${v.id}','${ctx}')" title="Editar vehículo" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0"><i class="fa-solid fa-pen-to-square"></i></button>
+                                            <button type="button" onclick="deleteIntelItem('robado','${v.id}','${ctx}')" title="Eliminar" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shrink-0"><i class="fa-solid fa-trash"></i></button>
                                         </div>
                                     </div>
                                 </div>`;
@@ -21890,38 +21905,51 @@
                     <div class="${cardCls} space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="text-sm font-black ${isDark ? 'text-amber-400' : 'text-amber-700'} leading-snug"><i class="fa-solid fa-user-secret mr-1.5"></i>Lista de Mecheros con Foto (${list.length})</h3>
-                            <button type="button" onclick="document.getElementById('intel-form-mechero-${ctx}').classList.toggle('hidden')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shrink-0">+ Registrar Mechero</button>
+                            <button type="button" onclick="toggleNewIntelMecheroForm('${ctx}')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shrink-0">+ Registrar Mechero</button>
                         </div>
                         <form id="intel-form-mechero-${ctx}" class="hidden ${gridFormCls} pt-2 border-t ${isDark ? 'cad-border' : 'border-slate-200'}" onsubmit="submitIntelMechero(event, '${ctx}')">
+                            <input type="hidden" id="mech-id-${ctx}" value="">
+                            <div id="mech-edit-banner-${ctx}" class="hidden ${span3Cls} flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-500/15 border border-blue-500/40 text-xs">
+                                <span id="mech-edit-banner-txt-${ctx}" class="font-bold ${isDark ? 'text-blue-300' : 'text-blue-800'}"><i class="fa-solid fa-pen-to-square mr-1.5"></i>Editando ficha</span>
+                                <button type="button" onclick="cancelEditIntelMechero('${ctx}')" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-bold">Cancelar edición</button>
+                            </div>
                             <input type="text" id="mech-alias-${ctx}" required placeholder="Nombre / Apodo / Alias *" class="${inpCls}">
                             <select id="mech-quad-${ctx}" class="${inpCls}">${quadOpts}</select>
                             <input type="text" id="mech-sector-${ctx}" placeholder="Comercio / Sector habitual" class="${inpCls}">
-                            <input type="text" id="mech-senas-${ctx}" placeholder="Vestimenta / Señas particulares" class="${inpCls} ${span2Cls}">
+                            <input type="text" id="mech-senas-${ctx}" placeholder="Vestimenta / Señas particulares" class="${inpCls}">
                             <select id="mech-riesgo-${ctx}" class="${inpCls}"><option value="ALTO">🔴 Riesgo ALTO</option><option value="MEDIO">🟡 Riesgo MEDIO</option><option value="BAJO">🟢 Riesgo BAJO</option></select>
+                            <select id="mech-estado-${ctx}" class="${inpCls}"><option value="ACTIVO">🔴 ACTIVO</option><option value="DETENIDO">🔵 DETENIDO</option><option value="INACTIVO">⚪ INACTIVO</option></select>
                             <input type="text" id="mech-obs-${ctx}" placeholder="Modus operandi / Observaciones" class="${inpCls} ${span2Cls}">
-                            <label class="cursor-pointer px-3 py-2.5 rounded-xl border border-dashed border-amber-500 text-amber-600 text-xs font-bold flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-camera"></i> <span id="intel-photo-lbl-${ctx}">Adjuntar Foto</span>
-                                <input type="file" accept="image/*" class="hidden" onchange="handleIntelPhotoSelect(event, '${ctx}')">
-                            </label>
-                            <button type="submit" class="${span3Cls} py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs">Guardar Ficha Mechero (Drive + Sheets)</button>
+                            <div class="flex flex-col gap-1.5">
+                                <label class="cursor-pointer px-3 py-2.5 rounded-xl border border-dashed border-amber-500 text-amber-600 text-xs font-bold flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-camera"></i> <span id="intel-photo-lbl-${ctx}">Adjuntar Foto</span>
+                                    <input type="file" id="mech-photo-input-${ctx}" accept="image/*" class="hidden" onchange="handleIntelPhotoSelect(event, '${ctx}')">
+                                </label>
+                                <label id="mech-remove-photo-wrap-${ctx}" class="hidden items-center gap-1.5 text-[11px] ${isDark ? 'text-slate-300' : 'text-slate-600'} px-1 cursor-pointer">
+                                    <input type="checkbox" id="mech-remove-photo-${ctx}" class="accent-red-600"> Quitar foto actual
+                                </label>
+                            </div>
+                            <button type="submit" id="mech-submit-btn-${ctx}" class="${span3Cls} py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs">Guardar Ficha Mechero (Drive + Sheets)</button>
                         </form>
                         <div class="${gridCardsCls}">
                             ${list.length === 0 ? `<p class="text-xs ${isDark ? 'cad-muted' : 'text-slate-500'} col-span-full py-4 text-center">Sin mecheros registrados aún.</p>` : list.map(m => {
                                 const img = intelDriveImgSrc(m.foto);
+                                const est = String(m.estado || 'ACTIVO').toUpperCase();
                                 return `
                                 <div class="rounded-xl border border-amber-500/40 ${isDark ? 'cad-elevated' : 'bg-slate-50'} overflow-hidden flex flex-col min-w-0">
                                     ${img ? `<a href="${m.foto && String(m.foto).startsWith('http') ? m.foto : img}" target="_blank" rel="noopener" title="Tocar para ver foto completa" class="block w-full bg-slate-950 relative"><img src="${img}" class="w-full ${isDark ? 'max-h-56' : 'max-h-[420px]'} h-auto object-contain mx-auto" onerror="this.parentElement.style.display='none'"><span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-bold"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Ampliar</span></a>` : `<div class="h-20 bg-slate-800/40 flex items-center justify-center text-slate-400 text-2xl"><i class="fa-solid fa-user-secret"></i></div>`}
                                     <div class="p-3 space-y-1.5 text-xs flex-1 min-w-0">
                                         <div class="flex flex-wrap items-center justify-between gap-1.5">
                                             <span class="font-black text-sm ${isDark ? 'cad-text' : 'text-slate-900'} break-words">${m.alias}</span>
-                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap bg-amber-500/20 text-amber-600 border border-amber-500/40">${m.cuadrante} • ${m.riesgo}</span>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap bg-amber-500/20 text-amber-600 border border-amber-500/40">${m.cuadrante} • ${m.riesgo}${est && est !== 'ACTIVO' ? ` • ${est}` : ''}</span>
                                         </div>
                                         <div class="text-xs font-semibold ${isDark ? 'text-cyan-300' : 'text-blue-700'} break-words">${m.sector || 'Sector sin especificar'}</div>
                                         ${m.senas ? `<div class="text-[11px] ${isDark ? 'cad-muted' : 'text-slate-600'} break-words">Señas: ${m.senas}</div>` : ''}
                                         ${m.observaciones ? `<p class="text-xs ${isDark ? 'cad-text' : 'text-slate-700'} break-words leading-relaxed">${m.observaciones}</p>` : ''}
                                         <div class="flex gap-2 pt-2">
                                             <button type="button" onclick="alertIntelSightingToCenco('MECHERO','${m.id}')" class="flex-1 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black">🚨 Reportar Avistamiento</button>
-                                            <button type="button" onclick="deleteIntelItem('mechero','${m.id}','${ctx}')" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shrink-0"><i class="fa-solid fa-trash"></i></button>
+                                            <button type="button" onclick="editIntelMechero('${m.id}','${ctx}')" title="Editar mechero" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0"><i class="fa-solid fa-pen-to-square"></i></button>
+                                            <button type="button" onclick="deleteIntelItem('mechero','${m.id}','${ctx}')" title="Eliminar" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shrink-0"><i class="fa-solid fa-trash"></i></button>
                                         </div>
                                     </div>
                                 </div>`;
@@ -22544,11 +22572,108 @@
             renderAllCencoPanels();
         }
 
+        function ensureIntelSelectOption(selectEl, val) {
+            if (!selectEl || val === undefined || val === null) return;
+            const target = String(val).trim();
+            if (!target) return;
+            const exists = Array.from(selectEl.options).some(o => o.value === target || o.text === target);
+            if (!exists) {
+                const opt = document.createElement('option');
+                opt.value = target;
+                opt.textContent = target;
+                selectEl.appendChild(opt);
+            }
+            selectEl.value = target;
+        }
+
+        function resetIntelRobadoForm(ctx) {
+            const form = document.getElementById(`intel-form-robado-${ctx}`);
+            if (form) form.reset();
+            const idEl = document.getElementById(`rob-id-${ctx}`);
+            if (idEl) idEl.value = '';
+            IntelState.editingRobadoId = '';
+            IntelState.tempPhotoB64 = '';
+            const banner = document.getElementById(`rob-edit-banner-${ctx}`);
+            if (banner) banner.classList.add('hidden');
+            const rmWrap = document.getElementById(`rob-remove-photo-wrap-${ctx}`);
+            if (rmWrap) { rmWrap.classList.add('hidden'); rmWrap.classList.remove('flex'); }
+            const rmChk = document.getElementById(`rob-remove-photo-${ctx}`);
+            if (rmChk) rmChk.checked = false;
+            const lbl = document.getElementById(`intel-photo-lbl-${ctx}`);
+            if (lbl) lbl.innerText = 'Adjuntar Foto';
+            const btn = document.getElementById(`rob-submit-btn-${ctx}`);
+            if (btn) btn.innerText = 'Guardar en Lista Negra (Drive + Sheets)';
+        }
+
+        function toggleNewIntelRobadoForm(ctx) {
+            const form = document.getElementById(`intel-form-robado-${ctx}`);
+            if (!form) return;
+            const wasEditing = Boolean(IntelState.editingRobadoId);
+            resetIntelRobadoForm(ctx);
+            if (wasEditing) {
+                form.classList.remove('hidden');
+            } else {
+                form.classList.toggle('hidden');
+            }
+        }
+
+        function cancelEditIntelRobado(ctx) {
+            resetIntelRobadoForm(ctx);
+            const form = document.getElementById(`intel-form-robado-${ctx}`);
+            if (form) form.classList.add('hidden');
+        }
+
+        function editIntelRobado(id, ctx) {
+            const item = getIntelRobadosDB().find(x => String(x.id) === String(id));
+            if (!item) return;
+            const form = document.getElementById(`intel-form-robado-${ctx}`);
+            if (!form) return;
+            IntelState.editingRobadoId = item.id;
+            IntelState.tempPhotoB64 = '';
+            form.classList.remove('hidden');
+
+            document.getElementById(`rob-id-${ctx}`).value = item.id;
+            document.getElementById(`rob-patente-${ctx}`).value = item.patente || '';
+            document.getElementById(`rob-marca-${ctx}`).value = item.marcaModelo || '';
+            document.getElementById(`rob-color-${ctx}`).value = item.color || '';
+            ensureIntelSelectOption(document.getElementById(`rob-tipo-${ctx}`), item.tipoEncargo || 'ROBO VEHÍCULO');
+            ensureIntelSelectOption(document.getElementById(`rob-quad-${ctx}`), item.cuadrante || '252A');
+            ensureIntelSelectOption(document.getElementById(`rob-estado-${ctx}`), String(item.estado || 'ENCARGO VIGENTE').toUpperCase());
+            document.getElementById(`rob-obs-${ctx}`).value = item.observaciones || '';
+
+            const hasPhoto = Boolean(item.foto && item.foto !== 'Sin foto');
+            const lbl = document.getElementById(`intel-photo-lbl-${ctx}`);
+            if (lbl) lbl.innerText = hasPhoto ? 'Cambiar Foto (opcional)' : 'Adjuntar Foto';
+            const rmWrap = document.getElementById(`rob-remove-photo-wrap-${ctx}`);
+            const rmChk = document.getElementById(`rob-remove-photo-${ctx}`);
+            if (rmChk) rmChk.checked = false;
+            if (rmWrap) {
+                rmWrap.classList.toggle('hidden', !hasPhoto);
+                rmWrap.classList.toggle('flex', hasPhoto);
+            }
+            const banner = document.getElementById(`rob-edit-banner-${ctx}`);
+            const bannerTxt = document.getElementById(`rob-edit-banner-txt-${ctx}`);
+            if (bannerTxt) bannerTxt.textContent = `✏️ Editando vehículo ${item.patente || ''}`;
+            if (banner) banner.classList.remove('hidden');
+            const btn = document.getElementById(`rob-submit-btn-${ctx}`);
+            if (btn) btn.innerText = 'Guardar Cambios (Drive + Sheets)';
+
+            form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            document.getElementById(`rob-patente-${ctx}`).focus();
+        }
+
         async function submitIntelRobado(e, ctx) {
             e.preventDefault();
+            const editId = String(document.getElementById(`rob-id-${ctx}`)?.value || IntelState.editingRobadoId || '').trim();
+            const list = getIntelRobadosDB();
+            const existingIdx = editId ? list.findIndex(x => String(x.id) === editId) : -1;
+            const existing = existingIdx >= 0 ? list[existingIdx] : null;
+            const removePhoto = Boolean(document.getElementById(`rob-remove-photo-${ctx}`)?.checked);
+            const hasNewPhoto = Boolean(IntelState.tempPhotoB64);
+
             const item = {
-                id: 'ROB-' + String(Date.now()).slice(-6),
-                fecha: new Date().toLocaleString('es-CL'),
+                id: existing ? existing.id : (editId || ('ROB-' + String(Date.now()).slice(-6))),
+                fecha: (existing && existing.fecha) ? existing.fecha : new Date().toLocaleString('es-CL'),
                 patente: normalizePlate(document.getElementById(`rob-patente-${ctx}`).value),
                 marcaModelo: document.getElementById(`rob-marca-${ctx}`).value.trim(),
                 color: document.getElementById(`rob-color-${ctx}`).value.trim(),
@@ -22556,54 +22681,151 @@
                 cuadrante: document.getElementById(`rob-quad-${ctx}`).value,
                 estado: document.getElementById(`rob-estado-${ctx}`).value,
                 observaciones: document.getElementById(`rob-obs-${ctx}`).value.trim(),
-                foto: IntelState.tempPhotoB64 || 'Sin foto',
-                fotoBase64: IntelState.tempPhotoB64 || '',
-                registradoPor: AppState.userName || AppState.userRut || 'Operador'
+                foto: removePhoto ? 'Sin foto' : (hasNewPhoto ? IntelState.tempPhotoB64 : (existing?.foto || 'Sin foto')),
+                fotoBase64: (!removePhoto && hasNewPhoto) ? IntelState.tempPhotoB64 : '',
+                registradoPor: (existing && existing.registradoPor) ? existing.registradoPor : (AppState.userName || AppState.userRut || 'Operador')
             };
-            const list = getIntelRobadosDB();
-            list.unshift(item);
+
+            if (existingIdx >= 0) {
+                list[existingIdx] = item;
+            } else {
+                list.unshift(item);
+            }
             saveIntelRobadosDB(list);
             IntelState.tempPhotoB64 = '';
+            IntelState.editingRobadoId = '';
             updateIntelBadges();
             renderIntelWorkspace(ctx);
-            const res = await sendPayloadToGoogleSheets(Object.assign({ action: 'INTEL_SAVE_ROBADO' }, item));
+
+            const payload = Object.assign({ action: 'INTEL_SAVE_ROBADO', eliminarFoto: removePhoto }, item);
+            const res = await sendPayloadToGoogleSheets(payload);
             if (res && res.foto && String(res.foto).startsWith('http')) {
                 const cur = getIntelRobadosDB();
                 const hit = cur.find(x => x.id === item.id);
                 if (hit) { hit.foto = res.foto; saveIntelRobadosDB(cur); renderIntelWorkspace(ctx); }
             }
-            showToast(`✓ Patente ${item.patente} guardada en Lista Negra`, 'bg-emerald-600');
+            showToast(existing ? `✓ Vehículo ${item.patente} actualizado` : `✓ Patente ${item.patente} guardada en Lista Negra`, 'bg-emerald-600');
+        }
+
+        function resetIntelMecheroForm(ctx) {
+            const form = document.getElementById(`intel-form-mechero-${ctx}`);
+            if (form) form.reset();
+            const idEl = document.getElementById(`mech-id-${ctx}`);
+            if (idEl) idEl.value = '';
+            IntelState.editingMecheroId = '';
+            IntelState.tempPhotoB64 = '';
+            const banner = document.getElementById(`mech-edit-banner-${ctx}`);
+            if (banner) banner.classList.add('hidden');
+            const rmWrap = document.getElementById(`mech-remove-photo-wrap-${ctx}`);
+            if (rmWrap) { rmWrap.classList.add('hidden'); rmWrap.classList.remove('flex'); }
+            const rmChk = document.getElementById(`mech-remove-photo-${ctx}`);
+            if (rmChk) rmChk.checked = false;
+            const lbl = document.getElementById(`intel-photo-lbl-${ctx}`);
+            if (lbl) lbl.innerText = 'Adjuntar Foto';
+            const btn = document.getElementById(`mech-submit-btn-${ctx}`);
+            if (btn) btn.innerText = 'Guardar Ficha Mechero (Drive + Sheets)';
+        }
+
+        function toggleNewIntelMecheroForm(ctx) {
+            const form = document.getElementById(`intel-form-mechero-${ctx}`);
+            if (!form) return;
+            const wasEditing = Boolean(IntelState.editingMecheroId);
+            resetIntelMecheroForm(ctx);
+            if (wasEditing) {
+                form.classList.remove('hidden');
+            } else {
+                form.classList.toggle('hidden');
+            }
+        }
+
+        function cancelEditIntelMechero(ctx) {
+            resetIntelMecheroForm(ctx);
+            const form = document.getElementById(`intel-form-mechero-${ctx}`);
+            if (form) form.classList.add('hidden');
+        }
+
+        function editIntelMechero(id, ctx) {
+            const item = getIntelMecherosDB().find(x => String(x.id) === String(id));
+            if (!item) return;
+            const form = document.getElementById(`intel-form-mechero-${ctx}`);
+            if (!form) return;
+            IntelState.editingMecheroId = item.id;
+            IntelState.tempPhotoB64 = '';
+            form.classList.remove('hidden');
+
+            document.getElementById(`mech-id-${ctx}`).value = item.id;
+            document.getElementById(`mech-alias-${ctx}`).value = item.alias || '';
+            ensureIntelSelectOption(document.getElementById(`mech-quad-${ctx}`), item.cuadrante || '252A');
+            document.getElementById(`mech-sector-${ctx}`).value = item.sector || '';
+            document.getElementById(`mech-senas-${ctx}`).value = item.senas || '';
+            ensureIntelSelectOption(document.getElementById(`mech-riesgo-${ctx}`), String(item.riesgo || 'ALTO').toUpperCase());
+            ensureIntelSelectOption(document.getElementById(`mech-estado-${ctx}`), String(item.estado || 'ACTIVO').toUpperCase());
+            document.getElementById(`mech-obs-${ctx}`).value = item.observaciones || '';
+
+            const hasPhoto = Boolean(item.foto && item.foto !== 'Sin foto');
+            const lbl = document.getElementById(`intel-photo-lbl-${ctx}`);
+            if (lbl) lbl.innerText = hasPhoto ? 'Cambiar Foto (opcional)' : 'Adjuntar Foto';
+            const rmWrap = document.getElementById(`mech-remove-photo-wrap-${ctx}`);
+            const rmChk = document.getElementById(`mech-remove-photo-${ctx}`);
+            if (rmChk) rmChk.checked = false;
+            if (rmWrap) {
+                rmWrap.classList.toggle('hidden', !hasPhoto);
+                rmWrap.classList.toggle('flex', hasPhoto);
+            }
+            const banner = document.getElementById(`mech-edit-banner-${ctx}`);
+            const bannerTxt = document.getElementById(`mech-edit-banner-txt-${ctx}`);
+            if (bannerTxt) bannerTxt.textContent = `✏️ Editando ficha: ${item.alias || ''}`;
+            if (banner) banner.classList.remove('hidden');
+            const btn = document.getElementById(`mech-submit-btn-${ctx}`);
+            if (btn) btn.innerText = 'Guardar Cambios (Drive + Sheets)';
+
+            form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            document.getElementById(`mech-alias-${ctx}`).focus();
         }
 
         async function submitIntelMechero(e, ctx) {
             e.preventDefault();
+            const editId = String(document.getElementById(`mech-id-${ctx}`)?.value || IntelState.editingMecheroId || '').trim();
+            const list = getIntelMecherosDB();
+            const existingIdx = editId ? list.findIndex(x => String(x.id) === editId) : -1;
+            const existing = existingIdx >= 0 ? list[existingIdx] : null;
+            const removePhoto = Boolean(document.getElementById(`mech-remove-photo-${ctx}`)?.checked);
+            const hasNewPhoto = Boolean(IntelState.tempPhotoB64);
+
             const item = {
-                id: 'MECH-' + String(Date.now()).slice(-6),
-                fecha: new Date().toLocaleString('es-CL'),
+                id: existing ? existing.id : (editId || ('MECH-' + String(Date.now()).slice(-6))),
+                fecha: (existing && existing.fecha) ? existing.fecha : new Date().toLocaleString('es-CL'),
                 alias: document.getElementById(`mech-alias-${ctx}`).value.trim(),
                 cuadrante: document.getElementById(`mech-quad-${ctx}`).value,
                 sector: document.getElementById(`mech-sector-${ctx}`).value.trim(),
                 senas: document.getElementById(`mech-senas-${ctx}`).value.trim(),
                 riesgo: document.getElementById(`mech-riesgo-${ctx}`).value,
-                estado: 'ACTIVO',
+                estado: document.getElementById(`mech-estado-${ctx}`)?.value || 'ACTIVO',
                 observaciones: document.getElementById(`mech-obs-${ctx}`).value.trim(),
-                foto: IntelState.tempPhotoB64 || 'Sin foto',
-                fotoBase64: IntelState.tempPhotoB64 || '',
-                registradoPor: AppState.userName || AppState.userRut || 'Operador'
+                foto: removePhoto ? 'Sin foto' : (hasNewPhoto ? IntelState.tempPhotoB64 : (existing?.foto || 'Sin foto')),
+                fotoBase64: (!removePhoto && hasNewPhoto) ? IntelState.tempPhotoB64 : '',
+                registradoPor: (existing && existing.registradoPor) ? existing.registradoPor : (AppState.userName || AppState.userRut || 'Operador')
             };
-            const list = getIntelMecherosDB();
-            list.unshift(item);
+
+            if (existingIdx >= 0) {
+                list[existingIdx] = item;
+            } else {
+                list.unshift(item);
+            }
             saveIntelMecherosDB(list);
             IntelState.tempPhotoB64 = '';
+            IntelState.editingMecheroId = '';
             updateIntelBadges();
             renderIntelWorkspace(ctx);
-            const res = await sendPayloadToGoogleSheets(Object.assign({ action: 'INTEL_SAVE_MECHERO' }, item));
+
+            const payload = Object.assign({ action: 'INTEL_SAVE_MECHERO', eliminarFoto: removePhoto }, item);
+            const res = await sendPayloadToGoogleSheets(payload);
             if (res && res.foto && String(res.foto).startsWith('http')) {
                 const cur = getIntelMecherosDB();
                 const hit = cur.find(x => x.id === item.id);
                 if (hit) { hit.foto = res.foto; saveIntelMecherosDB(cur); renderIntelWorkspace(ctx); }
             }
-            showToast(`✓ Mechero "${item.alias}" guardado`, 'bg-emerald-600');
+            showToast(existing ? `✓ Ficha mechero "${item.alias}" actualizada` : `✓ Mechero "${item.alias}" guardado`, 'bg-emerald-600');
         }
 
         async function submitIntelCalle(e, ctx) {
@@ -22679,6 +22901,8 @@
             }[kind];
             if (!cfg) return;
             cfg.save(cfg.get().filter(x => x.id !== id));
+            if (kind === 'robado' && String(IntelState.editingRobadoId) === String(id)) IntelState.editingRobadoId = '';
+            if (kind === 'mechero' && String(IntelState.editingMecheroId) === String(id)) IntelState.editingMecheroId = '';
             renderIntelWorkspace(ctx);
             if (CencoState.map) renderCadMapMarkers();
             await sendPayloadToGoogleSheets({ action: cfg.action, id });

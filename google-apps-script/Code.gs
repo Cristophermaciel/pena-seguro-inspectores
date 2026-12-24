@@ -4732,19 +4732,30 @@ function apiHandleAction(payload) {
     // ========================================================================
     // INTELIGENCIA OPERATIVA (MECHEROS, VEHÍCULOS ROBADOS, SITUACIÓN CALLE, MAPA CALOR)
     // ========================================================================
-    if (action === "INTEL_SAVE_MECHERO") {
+    if (action === "INTEL_SAVE_MECHERO" || action === "INTEL_UPDATE_MECHERO") {
       const sh = ss.getSheetByName(SHEETS.INTEL_MECHEROS);
       const id = String(payload.id || ("MECH-" + String(Date.now()).slice(-6))).trim();
-      const fotoUrl = (payload.fotoBase64 && String(payload.fotoBase64).indexOf("data:") === 0)
-        ? guardarFotoEnDrive(payload.fotoBase64, id + "_Mechero.jpg")
-        : (payload.foto || "Sin foto");
+      const existingRow = findRowValuesById(sh, id, 11);
+      const existingFoto = existingRow ? String(existingRow[9] || "").trim() : "";
+      let fotoUrl = "Sin foto";
+      if (payload.eliminarFoto === true) {
+        fotoUrl = "Sin foto";
+      } else if (payload.fotoBase64 && String(payload.fotoBase64).indexOf("data:") === 0) {
+        fotoUrl = guardarFotoEnDrive(payload.fotoBase64, id + "_Mechero.jpg");
+      } else if (payload.foto && String(payload.foto).trim() && String(payload.foto).trim() !== "Sin foto") {
+        fotoUrl = String(payload.foto).trim();
+      } else if (existingFoto && existingFoto !== "Sin foto" && payload.foto !== "Sin foto") {
+        fotoUrl = existingFoto;
+      }
+      const fechaFinal = payload.fecha || (existingRow && existingRow[1]) || nowFormatted;
+      const regPorFinal = payload.registradoPor || (existingRow && existingRow[10]) || "";
       const rowVals = [
-        id, payload.fecha || nowFormatted, payload.alias || "", (payload.cuadrante || "252A").toUpperCase(),
+        id, fechaFinal, payload.alias || "", (payload.cuadrante || "252A").toUpperCase(),
         payload.sector || "", payload.senas || "", (payload.riesgo || "ALTO").toUpperCase(),
-        (payload.estado || "ACTIVO").toUpperCase(), payload.observaciones || "", fotoUrl, payload.registradoPor || ""
+        (payload.estado || "ACTIVO").toUpperCase(), payload.observaciones || "", fotoUrl, regPorFinal
       ];
       upsertRowById(sh, id, rowVals);
-      return { ok: true, action: action, id: id, foto: fotoUrl };
+      return { ok: true, action: action, id: id, updated: Boolean(existingRow), foto: fotoUrl };
     }
 
     if (action === "INTEL_DELETE_MECHERO") {
@@ -4752,20 +4763,31 @@ function apiHandleAction(payload) {
       return { ok: true, action: action, id: payload.id };
     }
 
-    if (action === "INTEL_SAVE_ROBADO") {
+    if (action === "INTEL_SAVE_ROBADO" || action === "INTEL_UPDATE_ROBADO") {
       const sh = ss.getSheetByName(SHEETS.INTEL_ROBADOS);
       const id = String(payload.id || ("ROB-" + String(Date.now()).slice(-6))).trim();
+      const existingRow = findRowValuesById(sh, id, 11);
+      const existingFoto = existingRow ? String(existingRow[9] || "").trim() : "";
       const patenteClean = String(payload.patente || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-      const fotoUrl = (payload.fotoBase64 && String(payload.fotoBase64).indexOf("data:") === 0)
-        ? guardarFotoEnDrive(payload.fotoBase64, id + "_" + (patenteClean || "Veh") + ".jpg")
-        : (payload.foto || "Sin foto");
+      let fotoUrl = "Sin foto";
+      if (payload.eliminarFoto === true) {
+        fotoUrl = "Sin foto";
+      } else if (payload.fotoBase64 && String(payload.fotoBase64).indexOf("data:") === 0) {
+        fotoUrl = guardarFotoEnDrive(payload.fotoBase64, id + "_" + (patenteClean || "Veh") + ".jpg");
+      } else if (payload.foto && String(payload.foto).trim() && String(payload.foto).trim() !== "Sin foto") {
+        fotoUrl = String(payload.foto).trim();
+      } else if (existingFoto && existingFoto !== "Sin foto" && payload.foto !== "Sin foto") {
+        fotoUrl = existingFoto;
+      }
+      const fechaFinal = payload.fecha || (existingRow && existingRow[1]) || nowFormatted;
+      const regPorFinal = payload.registradoPor || (existingRow && existingRow[10]) || "";
       const rowVals = [
-        id, payload.fecha || nowFormatted, patenteClean, payload.marcaModelo || "", payload.color || "",
+        id, fechaFinal, patenteClean, payload.marcaModelo || "", payload.color || "",
         payload.tipoEncargo || "ROBO VEHÍCULO", (payload.cuadrante || "252A").toUpperCase(),
-        (payload.estado || "ENCARGO VIGENTE").toUpperCase(), payload.observaciones || "", fotoUrl, payload.registradoPor || ""
+        (payload.estado || "ENCARGO VIGENTE").toUpperCase(), payload.observaciones || "", fotoUrl, regPorFinal
       ];
       upsertRowById(sh, id, rowVals);
-      return { ok: true, action: action, id: id, patente: patenteClean, foto: fotoUrl };
+      return { ok: true, action: action, id: id, patente: patenteClean, updated: Boolean(existingRow), foto: fotoUrl };
     }
 
     if (action === "INTEL_DELETE_ROBADO") {
@@ -5350,6 +5372,19 @@ function enviarNotificacionCorreo(payload, urlFoto, fechaHora) {
   ].join("\n");
 
   MailApp.sendEmail(destinatarios.join(","), subject, body);
+}
+
+function findRowValuesById(sh, id, numCols) {
+  if (!sh || sh.getLastRow() <= 1) return null;
+  const target = String(id || "").trim().toUpperCase();
+  if (!target) return null;
+  const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0] || "").trim().toUpperCase() === target) {
+      return sh.getRange(i + 2, 1, 1, numCols || sh.getLastColumn()).getValues()[0];
+    }
+  }
+  return null;
 }
 
 function upsertRowById(sh, id, rowVals) {
