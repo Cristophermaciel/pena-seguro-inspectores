@@ -281,8 +281,7 @@ function inicializarHojas() {
         "ID Evento", "Fecha/Hora", "Camara ID", "Camara Nombre", "Tipo Vehiculo",
         "Confianza", "Direccion", "Color", "Confianza Color", "Patente",
         "Patente Formateada", "Confianza Patente", "Formato CL Valido",
-        "Alerta Lista Negra", "Motivo Alerta", "Foto Vehiculo (URL)", "Foto Patente (URL)",
-        "Velocidad km/h"
+        "Alerta Lista Negra", "Motivo Alerta", "Foto Vehiculo (URL)", "Foto Patente (URL)"
       ]
     },
     {
@@ -1072,11 +1071,10 @@ function apiGetBootstrapData(forceRefresh) {
     rows.forEach(r => {
       if (String(r[0]).trim()) {
         const nombre = String(r[1]).trim();
-        const hasExplicitKm = r[6] !== "" && r[6] !== null && r[6] !== undefined && !isNaN(Number(r[6]));
-        const storedKm = hasExplicitKm ? Number(r[6]) : 0;
+        const storedKm = Number(r[6] || 0);
         const inferredKm = maxKmByVehicle[nombre.toUpperCase()] || 0;
-        // Config_Flota es la fuente oficial única (respeta incluso kmActual = 0 si fue guardado explícitamente)
-        const kmActual = hasExplicitKm ? storedKm : inferredKm;
+        // Config_Flota es la fuente oficial (permite al Administrador corregir kilometrajes a la baja sin que un error histórico en Turnos lo sobrescriba)
+        const kmActual = (!isNaN(storedKm) && storedKm > 0) ? storedKm : inferredKm;
         const rawUltima = r.length > 7 ? r[7] : "";
         const kmUltimaMantencion = (rawUltima !== "" && rawUltima !== null && rawUltima !== undefined && !isNaN(Number(rawUltima)))
           ? Number(rawUltima)
@@ -1141,64 +1139,37 @@ function apiGetBootstrapData(forceRefresh) {
   const shTurnos = ss.getSheetByName(SHEETS.TURNOS);
   const recentShifts = [];
   const nowMs = Date.now();
-  const MAX_SHIFT_AGE_MS = 10 * 60 * 60 * 1000; // 10 horas máximo de vigencia de turno activo (turnos son de 8h)
-  const sheetTz = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone();
-  const chileTz = "America/Santiago";
-  const chileOffsetStr = Utilities.formatDate(new Date(), chileTz, "XXX"); // ej. "-03:00" o "-04:00"
-  function extractWallClockParts(val) {
-    if (!val) return null;
-    let str = "";
-    if (val instanceof Date && !isNaN(val.getTime())) {
-      str = Utilities.formatDate(val, sheetTz, "dd-MM-yyyy HH:mm:ss");
-    } else {
-      str = String(val).replace(/\u00a0/g, " ").trim();
-    }
-    const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])\.?\s*m\.?)?)?/i);
-    if (!m) return null;
-    let hr = Number(m[4] || 0);
-    const ampm = (m[7] || "").toLowerCase();
-    if (ampm === "p" && hr < 12) hr += 12;
-    if (ampm === "a" && hr === 12) hr = 0;
-    const pad2 = (n) => (n < 10 ? "0" + n : String(n));
-    const y = Number(m[3]), mo = Number(m[2]), d = Number(m[1]), mi = Number(m[5] || 0), se = Number(m[6] || 0);
-    return {
-      display: pad2(d) + "-" + pad2(mo) + "-" + y + " " + pad2(hr) + ":" + pad2(mi) + ":" + pad2(se),
-      isoChile: y + "-" + pad2(mo) + "-" + pad2(d) + "T" + pad2(hr) + ":" + pad2(mi) + ":" + pad2(se) + chileOffsetStr
-    };
-  }
+  const MAX_SHIFT_AGE_MS = 14 * 60 * 60 * 1000; // 14 horas máximo de vigencia de turno activo
   function parseFechaTurnoMs(val) {
     if (!val) return NaN;
-    const parts = extractWallClockParts(val);
-    if (parts) {
-      const t = Date.parse(parts.isoChile);
-      if (!isNaN(t)) return t;
+    if (val instanceof Date && !isNaN(val.getTime())) return val.getTime();
+    const str = String(val).trim();
+    const m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) {
+      const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      if (!isNaN(d.getTime())) return d.getTime();
     }
-    const parsed = Date.parse(String(val).trim());
+    const parsed = Date.parse(str);
     return isNaN(parsed) ? NaN : parsed;
   }
   if (shTurnos && shTurnos.getLastRow() > 1) {
     const count = Math.min(80, shTurnos.getLastRow() - 1);
     const startRow = shTurnos.getLastRow() - count + 1;
     const rows = shTurnos.getRange(startRow, 1, count, 17).getValues();
-    const displayFechas = shTurnos.getRange(startRow, 2, count, 1).getDisplayValues();
-    rows.forEach((r, idx) => { r._displayFecha = String((displayFechas[idx] && displayFechas[idx][0]) || "").trim(); });
     rows.reverse().forEach(r => {
       const tid = String(r[0] || "").trim();
       const rawEstado = String(r[13] || "").trim().toUpperCase();
       const fechaFin = String(r[14] || "").trim();
       const kmFinVal = Number(r[15] || 0);
-      const rawFechaSrc = r._displayFecha || r[1];
-      const wallParts = extractWallClockParts(rawFechaSrc);
-      const startMs = parseFechaTurnoMs(rawFechaSrc);
+      const startMs = parseFechaTurnoMs(r[1]);
       const isExpired = !isNaN(startMs) && (nowMs - startMs > MAX_SHIFT_AGE_MS);
       const isClosed = rawEstado === "FINALIZADO" || rawEstado === "CERRADO" || Boolean(fechaFin) || kmFinVal > 0 || Boolean(tid && closedTurnoIds[tid]) || isExpired;
       const estadoChecklistStr = String(r[7] || "").trim();
       const detailChecklistStr = String(r[12] || "").trim();
-      const isManualRow = tid.toUpperCase().indexOf("MAN-") === 0 || estadoChecklistStr.toLowerCase().indexOf("manual") !== -1;
       recentShifts.push({
         turnoId: tid,
-        fechaInicio: wallParts ? wallParts.display : String(r[1]),
-        fechaInicioIso: wallParts ? wallParts.isoChile : (!isNaN(startMs) ? new Date(startMs).toISOString() : ""),
+        fechaInicio: String(r[1]),
+        fechaInicioIso: !isNaN(startMs) ? new Date(startMs).toISOString() : "",
         rut: String(r[2]),
         rangoHorario: String(r[3]),
         movil: String(r[4]),
@@ -1214,8 +1185,7 @@ function apiGetBootstrapData(forceRefresh) {
         estadoTurno: isClosed ? "FINALIZADO" : (rawEstado || "ACTIVO"),
         fechaTermino: fechaFin,
         kmTermino: r[15],
-        kmRecorridos: r[16],
-        origen: isManualRow ? "MANUAL_CENCO" : "AUTO_CHECKLIST"
+        kmRecorridos: r[16]
       });
     });
   }
@@ -1281,22 +1251,8 @@ function apiGetBootstrapData(forceRefresh) {
     const startRow = shCencoBit.getLastRow() - count + 1;
     const numCols = Math.min(24, Math.max(20, shCencoBit.getLastColumn()));
     const rows = shCencoBit.getRange(startRow, 1, count, numCols).getValues();
-    const seenCencoFolios = {};
-    const closedStatesMap = { FINALIZADO: true, CANCELADO: true, DESCARTADA: true };
     rows.reverse().forEach(r => {
-      const fId = String(r[0] || "").trim();
-      if (fId) {
-        const estRow = String(r[3] || "").trim().toUpperCase() || "PENDIENTE_DESPACHO";
-        if (seenCencoFolios[fId] !== undefined) {
-          // Si una fila duplicada más antigua estaba cerrada y la más reciente no, priorizar estado cerrado
-          const prevIdx = seenCencoFolios[fId];
-          if (closedStatesMap[estRow] && !closedStatesMap[cencoIncidents[prevIdx].estado]) {
-            cencoIncidents[prevIdx].estado = estRow;
-            cencoIncidents[prevIdx].horaCierre = cencoIncidents[prevIdx].horaCierre || String(r[18] || "").trim();
-            cencoIncidents[prevIdx].resolucion = cencoIncidents[prevIdx].resolucion || String(r[19] || "").trim();
-          }
-          return;
-        }
+      if (String(r[0]).trim()) {
         let historial = [];
         try {
           historial = r[23] ? JSON.parse(String(r[23])) : [];
@@ -1305,12 +1261,11 @@ function apiGetBootstrapData(forceRefresh) {
         const imagenes = rawImgs && rawImgs !== "Sin foto"
           ? rawImgs.split(/\s*\|\s*/).filter(Boolean)
           : [];
-        seenCencoFolios[fId] = cencoIncidents.length;
         cencoIncidents.push({
-          folioId: fId,
+          folioId: String(r[0]).trim(),
           fechaIngreso: String(r[1]).trim(),
           origen: String(r[2]).trim() || "LLAMADO 1410",
-          estado: estRow,
+          estado: String(r[3]).trim().toUpperCase() || "PENDIENTE_DESPACHO",
           prioridad: String(r[4]).trim().toUpperCase() || "MEDIA",
           categoria: String(r[5]).trim(),
           subcategoria: String(r[6]).trim(),
@@ -1368,120 +1323,6 @@ function apiGetBootstrapData(forceRefresh) {
       }
     });
   }
-
-  // Auto-saneamiento: solo puede existir 1 turno CENCO ACTIVO vigente (<10.5h) a la vez y los checklists activos deben corresponder a su rangoHorario y ventana
-  try {
-    const MAX_CENCO_SHIFT_AGE_MS = 10.5 * 60 * 60 * 1000;
-    const nowHealStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
-    const rawActiveCenco = cencoShifts.filter(s => s && String(s.estado || "").toUpperCase() === "ACTIVO" && String(s.turnoCencoId || "").indexOf("OP-FIN-") !== 0);
-    const staleCencoIds = {};
-    const validActiveCenco = [];
-    rawActiveCenco.forEach(s => {
-      const cStartMs = parseFechaTurnoMs(s.fechaInicio);
-      const isExpiredCenco = !isNaN(cStartMs) && (nowMs - cStartMs > MAX_CENCO_SHIFT_AGE_MS);
-      if (isExpiredCenco) {
-        staleCencoIds[s.turnoCencoId] = true;
-        s.estado = "FINALIZADO";
-        s.fechaCierre = s.fechaCierre || nowHealStr;
-      } else {
-        validActiveCenco.push(s);
-      }
-    });
-    if (validActiveCenco.length > 1) {
-      for (let ai = 1; ai < validActiveCenco.length; ai++) {
-        staleCencoIds[validActiveCenco[ai].turnoCencoId] = true;
-        validActiveCenco[ai].estado = "FINALIZADO";
-        validActiveCenco[ai].fechaCierre = validActiveCenco[ai].fechaCierre || nowHealStr;
-      }
-    }
-    const keepId = validActiveCenco.length > 0 ? validActiveCenco[0].turnoCencoId : "";
-    if (Object.keys(staleCencoIds).length > 0 && shCencoTurnos && shCencoTurnos.getLastRow() > 1) {
-      const allCencoRows = shCencoTurnos.getRange(2, 1, shCencoTurnos.getLastRow() - 1, 9).getValues();
-      for (let ri = 0; ri < allCencoRows.length; ri++) {
-        const cid = String(allCencoRows[ri][0] || "").trim();
-        const cest = String(allCencoRows[ri][8] || "").trim().toUpperCase();
-        if (cid && cid !== keepId && (staleCencoIds[cid] || cest === "ACTIVO")) {
-          shCencoTurnos.getRange(ri + 2, 9, 1, 2).setValues([["FINALIZADO", nowHealStr]]);
-        }
-      }
-    }
-    const curActiveCenco = validActiveCenco.length > 0 ? validActiveCenco[0] : null;
-    const curActiveRango = curActiveCenco ? String(curActiveCenco.rangoHorario || "").trim().toUpperCase() : "";
-    if (curActiveRango) {
-      const staleShiftIds = {};
-      recentShifts.forEach(rs => {
-        if (!rs || String(rs.estadoTurno || "").toUpperCase() !== "ACTIVO") return;
-        const rRango = String(rs.rangoHorario || "").trim().toUpperCase();
-        if (rRango && rRango !== curActiveRango) {
-          staleShiftIds[rs.turnoId] = true;
-          rs.estadoTurno = "FINALIZADO";
-          rs.fechaTermino = rs.fechaTermino || nowHealStr;
-        }
-      });
-      const staleKeys = Object.keys(staleShiftIds);
-      if (staleKeys.length > 0 && shTurnos && shTurnos.getLastRow() > 1) {
-        const allTRows = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 15).getValues();
-        for (let ti = 0; ti < allTRows.length; ti++) {
-          const tid = String(allTRows[ti][0] || "").trim();
-          const test = String(allTRows[ti][13] || "").trim().toUpperCase();
-          const tRango = String(allTRows[ti][3] || "").trim().toUpperCase();
-          if (test === "ACTIVO" && (staleShiftIds[tid] || (tRango && tRango !== curActiveRango))) {
-            shTurnos.getRange(ti + 2, 14, 1, 2).setValues([["FINALIZADO", nowHealStr]]);
-          }
-        }
-      }
-    }
-    // Auto-sanear también conformacion.moviles/motoristas del turno CENCO activo si contiene unidades de turnos ya cerrados/otro rango
-    if (curActiveCenco && curActiveCenco.conformacion && curActiveRango) {
-      const normK = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-      const normN = (v) => String(v || "").replace(/\s+/g, " ").trim().toUpperCase();
-      const closedTidsSrv = {};
-      const closedPairsSrv = {};
-      const activeChecklistMovsSrv = {};
-      recentShifts.forEach(rs => {
-        if (!rs) return;
-        const rEst = String(rs.estadoTurno || "").trim().toUpperCase();
-        const rRan = String(rs.rangoHorario || "").trim().toUpperCase();
-        const mk = normK(rs.movil);
-        const nk = normN(rs.rut);
-        if (rEst === "ACTIVO" && (!rRan || rRan === curActiveRango)) {
-          if (mk) activeChecklistMovsSrv[mk] = nk;
-        } else {
-          if (rs.turnoId) closedTidsSrv[String(rs.turnoId).trim()] = true;
-          if (mk && nk) closedPairsSrv[mk + "::" + nk] = true;
-        }
-      });
-      const filterConfArr = (arr) => {
-        if (!Array.isArray(arr)) return [];
-        return arr.filter(u => {
-          if (!u || !u.movil) return false;
-          const mk = normK(u.movil);
-          const nk = normN(u.nombre);
-          if (u.turnoId && closedTidsSrv[String(u.turnoId).trim()]) return false;
-          if (mk && nk && closedPairsSrv[mk + "::" + nk] && activeChecklistMovsSrv[mk] !== nk) return false;
-          if (mk && activeChecklistMovsSrv[mk] && nk && activeChecklistMovsSrv[mk] !== nk) return false;
-          return true;
-        });
-      };
-      const origMovLen = Array.isArray(curActiveCenco.conformacion.moviles) ? curActiveCenco.conformacion.moviles.length : 0;
-      const origMotoLen = Array.isArray(curActiveCenco.conformacion.motoristas) ? curActiveCenco.conformacion.motoristas.length : 0;
-      const cleanMovs = filterConfArr(curActiveCenco.conformacion.moviles);
-      const cleanMotos = filterConfArr(curActiveCenco.conformacion.motoristas);
-      if (cleanMovs.length !== origMovLen || cleanMotos.length !== origMotoLen) {
-        curActiveCenco.conformacion.moviles = cleanMovs;
-        curActiveCenco.conformacion.motoristas = cleanMotos;
-        if (shCencoTurnos && shCencoTurnos.getLastRow() > 1) {
-          const cIds = shCencoTurnos.getRange(2, 1, shCencoTurnos.getLastRow() - 1, 1).getValues();
-          for (let ci = cIds.length - 1; ci >= 0; ci--) {
-            if (String(cIds[ci][0] || "").trim() === String(curActiveCenco.turnoCencoId)) {
-              shCencoTurnos.getRange(ci + 2, 16).setValue(JSON.stringify(curActiveCenco.conformacion));
-              break;
-            }
-          }
-        }
-      }
-    }
-  } catch (ignoreHeal) {}
 
   const shCctv = ss.getSheetByName(SHEETS.CENCO_CCTV_ALERTAS);
   const cencoCctvAlerts = [];
@@ -1809,29 +1650,27 @@ function apiGetBootstrapData(forceRefresh) {
   const shBcEnt = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
   const bodycamEntregas = [];
   if (shBcEnt && shBcEnt.getLastRow() > 1) {
-    const totalBcRows = shBcEnt.getLastRow() - 1;
-    const allBcRows = shBcEnt.getRange(2, 1, totalBcRows, 12).getDisplayValues();
-    const recentCutoff = Math.max(0, totalBcRows - 250);
-    for (let i = allBcRows.length - 1; i >= 0; i--) {
-      const r = allBcRows[i];
-      if (!String(r[0] || "").trim()) continue;
-      const estBc = String(r[8] || "EN_TERRENO").trim().toUpperCase();
-      if (i < recentCutoff && estBc !== "EN_TERRENO") continue;
-      bodycamEntregas.push({
-        id: String(r[0]).trim(),
-        fechaEntrega: String(r[1] || "").trim(),
-        camId: String(r[2] || "").trim(),
-        codigo: String(r[3] || "").trim(),
-        serie: String(r[4] || "").trim(),
-        funcionario: String(r[5] || "").trim(),
-        turno: String(r[6] || "MANANA").trim().toUpperCase(),
-        entregadoPor: String(r[7] || "").trim(),
-        estado: estBc,
-        fechaDevolucion: String(r[9] || "").trim(),
-        observaciones: String(r[10] || "").trim(),
-        turnoCencoId: String(r[11] || "").trim()
-      });
-    }
+    const count = Math.min(120, shBcEnt.getLastRow() - 1);
+    const startRow = shBcEnt.getLastRow() - count + 1;
+    const rows = shBcEnt.getRange(startRow, 1, count, 12).getDisplayValues();
+    rows.reverse().forEach(r => {
+      if (String(r[0] || "").trim()) {
+        bodycamEntregas.push({
+          id: String(r[0]).trim(),
+          fechaEntrega: String(r[1] || "").trim(),
+          camId: String(r[2] || "").trim(),
+          codigo: String(r[3] || "").trim(),
+          serie: String(r[4] || "").trim(),
+          funcionario: String(r[5] || "").trim(),
+          turno: String(r[6] || "MANANA").trim().toUpperCase(),
+          entregadoPor: String(r[7] || "").trim(),
+          estado: String(r[8] || "EN_TERRENO").trim().toUpperCase(),
+          fechaDevolucion: String(r[9] || "").trim(),
+          observaciones: String(r[10] || "").trim(),
+          turnoCencoId: String(r[11] || "").trim()
+        });
+      }
+    });
   }
 
   const shFisc = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
@@ -1917,84 +1756,21 @@ function apiGetBootstrapData(forceRefresh) {
  * Procesa todas las acciones tanto de Inspectores como de Administradores.
  */
 function apiHandleAction(payload) {
-  const preAction = payload && payload.action ? String(payload.action) : "";
-  // Vía rápida sin bloqueo global para IA_SAVE_EVENT y MALLOQUITO_DEVOLVER_BODYCAM (hojas independientes, evita "Servidor ocupado")
-  if (preAction === "IA_SAVE_EVENT") {
-    try {
-      const ssFast = obtenerSpreadsheet();
-      return apiSaveIaEvent(ssFast, payload);
-    } catch (iaErr) {
-      return { ok: false, error: iaErr.toString() };
-    }
+  const action = payload && payload.action;
+
+  // Analítica IA sube fotos a Drive SIN mantener LockService global para no bloquear
+  // ni a otras cámaras paralelas ni a los inspectores/CENCO CAD 1410.
+  if (action === "IA_SAVE_EVENT") {
+    return apiSaveIaEventNoLock(payload);
   }
-  if (preAction === "MALLOQUITO_DEVOLVER_BODYCAM") {
-    const fastLock = LockService.getScriptLock();
-    const gotFastLock = fastLock.tryLock(5000);
-    try {
-      const ssFast = obtenerSpreadsheet();
-      const shBc = ssFast.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
-      const id = String(payload.id || "").trim();
-      const targetCode = String(payload.codigo || "").trim().toUpperCase();
-      if ((!id && !targetCode) || !shBc || shBc.getLastRow() <= 1) return { ok: false, error: "Entrega no encontrada" };
-      const nowFast = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
-      const rowsBc = shBc.getRange(2, 1, shBc.getLastRow() - 1, 11).getDisplayValues();
-      const fechaDev = String(payload.fechaDevolucion || nowFast);
-      const obsDev = payload.observaciones ? String(payload.observaciones).trim() : "";
-      let updatedCount = 0;
-      let resolvedCode = targetCode;
-      for (let i = rowsBc.length - 1; i >= 0; i--) {
-        const rowId = String(rowsBc[i][0] || "").trim();
-        const rowCode = String(rowsBc[i][3] || "").trim().toUpperCase();
-        if (id && rowId === id) {
-          if (!resolvedCode && rowCode) resolvedCode = rowCode;
-          const rowIdx = i + 2;
-          const rng = shBc.getRange(rowIdx, 9, 1, 2);
-          rng.setNumberFormat("@");
-          rng.setValues([["DEVUELTA", fechaDev]]);
-          if (obsDev) shBc.getRange(rowIdx, 11).setValue(obsDev);
-          updatedCount++;
-        }
-      }
-      if (resolvedCode) {
-        for (let i = rowsBc.length - 1; i >= 0; i--) {
-          const rowId = String(rowsBc[i][0] || "").trim();
-          const rowCode = String(rowsBc[i][3] || "").trim().toUpperCase();
-          const rowEst = String(rowsBc[i][8] || "").trim().toUpperCase();
-          if (rowCode === resolvedCode && rowEst === "EN_TERRENO" && (!id || rowId !== id)) {
-            const rowIdx = i + 2;
-            const rng = shBc.getRange(rowIdx, 9, 1, 2);
-            rng.setNumberFormat("@");
-            rng.setValues([["DEVUELTA", fechaDev]]);
-            if (obsDev) shBc.getRange(rowIdx, 11).setValue(obsDev);
-            updatedCount++;
-          }
-        }
-      }
-      if (updatedCount > 0) {
-        SpreadsheetApp.flush();
-        invalidateBootstrapCache();
-        return { ok: true, action: preAction, id: id, codigo: resolvedCode, updatedCount: updatedCount };
-      }
-      return { ok: false, error: "Entrega no encontrada" };
-    } catch (bcErr) {
-      return { ok: false, error: bcErr.toString() };
-    } finally {
-      if (gotFastLock) { try { fastLock.releaseLock(); } catch (ignoreL) {} }
-    }
+  if (action === "IA_CLEANUP_STORAGE") {
+    const dias = Number(payload && payload.diasFotos ? payload.diasFotos : 7);
+    const maxFilas = Number(payload && payload.maxFilasHoja ? payload.maxFilasHoja : 25000);
+    return limpiarEvidenciasAntiguasIA(dias, maxFilas);
   }
 
   const lock = LockService.getScriptLock();
-  const isRowUpdateAction = (
-    preAction === "CENCO_ACTUALIZAR_INCIDENTE" ||
-    preAction === "CENCO_ATENDER_ALERTA_CCTV" ||
-    preAction === "MALLOQUITO_ENTREGAR_BODYCAM" ||
-    preAction === "ADMIN_SAVE_INVENTARIO" ||
-    preAction === "ADMIN_DELETE_INVENTARIO" ||
-    preAction === "ADMIN_SAVE_VEHICLE" ||
-    preAction === "ADMIN_LOG_MAINTENANCE"
-  );
-  const gotMainLock = lock.tryLock(isRowUpdateAction ? 8000 : 25000);
-  if (!gotMainLock && !isRowUpdateAction) {
+  if (!lock.tryLock(25000)) {
     return { ok: false, error: "Servidor ocupado procesando otros registros. Reintente en unos segundos." };
   }
 
@@ -2005,17 +1781,9 @@ function apiHandleAction(payload) {
   try {
     ensureSheetsInitializedFast();
     invalidateBootstrapCache();
-    const action = payload.action;
     const ss = obtenerSpreadsheet();
     const nowFormatted = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
     const todayISO = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
-    const serverHourChk = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "H"));
-    const autoRangoChk = (serverHourChk >= 7 && serverHourChk < 15) ? "MANANA" : ((serverHourChk >= 15 && serverHourChk < 23) ? "TARDE" : "NOCHE");
-    const finalRangoChk = String(payload.rangoHorario || autoRangoChk).trim().toUpperCase();
-
-    if (action === "IA_SAVE_EVENT") {
-      return apiSaveIaEvent(ss, payload);
-    }
 
     if (action === "ADMIN_SAVE_USER") {
       const sheet = ss.getSheetByName(SHEETS.USUARIOS);
@@ -2712,15 +2480,6 @@ function apiHandleAction(payload) {
       let shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
       if (!shBc) { inicializarHojas(); shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS); }
       const id = String(payload.id || ("BC-ENT-" + Date.now().toString().slice(-6))).trim();
-      // Idempotencia: evitar filas duplicadas si la cola offline reintenta la misma entrega
-      if (shBc.getLastRow() > 1) {
-        const existIds = shBc.getRange(2, 1, shBc.getLastRow() - 1, 1).getDisplayValues();
-        for (let ei = existIds.length - 1; ei >= 0; ei--) {
-          if (String(existIds[ei][0] || "").trim() === id) {
-            return { ok: true, action: action, id: id, duplicate: true };
-          }
-        }
-      }
       const rowVals = [
         id,
         payload.fechaEntrega || nowFormatted,
@@ -2745,45 +2504,15 @@ function apiHandleAction(payload) {
     if (action === "MALLOQUITO_DEVOLVER_BODYCAM") {
       const shBc = ss.getSheetByName(SHEETS.BODYCAM_ENTREGAS);
       const id = String(payload.id || "").trim();
-      const targetCode = String(payload.codigo || "").trim().toUpperCase();
-      if ((!id && !targetCode) || !shBc || shBc.getLastRow() <= 1) return { ok: false, error: "Entrega no encontrada" };
-      const rowsBc = shBc.getRange(2, 1, shBc.getLastRow() - 1, 11).getDisplayValues();
-      const fechaDev = String(payload.fechaDevolucion || nowFormatted);
-      const obsDev = payload.observaciones ? String(payload.observaciones).trim() : "";
-      let updatedCount = 0;
-      let resolvedCode = targetCode;
-      // 1. Buscar primero coincidencia exacta por ID y detectar el código del equipo
-      for (let i = rowsBc.length - 1; i >= 0; i--) {
-        const rowId = String(rowsBc[i][0] || "").trim();
-        const rowCode = String(rowsBc[i][3] || "").trim().toUpperCase();
-        if (id && rowId === id) {
-          if (!resolvedCode && rowCode) resolvedCode = rowCode;
+      if (!id || !shBc || shBc.getLastRow() <= 1) return { ok: false, error: "Entrega no encontrada" };
+      const ids = shBc.getRange(2, 1, shBc.getLastRow() - 1, 1).getDisplayValues();
+      for (let i = ids.length - 1; i >= 0; i--) {
+        if (String(ids[i][0] || "").trim() === id) {
           const rowIdx = i + 2;
-          const rng = shBc.getRange(rowIdx, 9, 1, 2);
-          rng.setNumberFormat("@");
-          rng.setValues([["DEVUELTA", fechaDev]]);
-          if (obsDev) shBc.getRange(rowIdx, 11).setValue(obsDev);
-          updatedCount++;
+          shBc.getRange(rowIdx, 9, 1, 2).setValues([["DEVUELTA", payload.fechaDevolucion || nowFormatted]]);
+          if (payload.observaciones) shBc.getRange(rowIdx, 11).setValue(String(payload.observaciones).trim());
+          return { ok: true, action: action, id: id };
         }
-      }
-      // 2. Cerrar también cualquier fila duplicada que siga EN_TERRENO para el mismo código de equipo
-      if (resolvedCode) {
-        for (let i = rowsBc.length - 1; i >= 0; i--) {
-          const rowId = String(rowsBc[i][0] || "").trim();
-          const rowCode = String(rowsBc[i][3] || "").trim().toUpperCase();
-          const rowEst = String(rowsBc[i][8] || "").trim().toUpperCase();
-          if (rowCode === resolvedCode && rowEst === "EN_TERRENO" && (!id || rowId !== id)) {
-            const rowIdx = i + 2;
-            const rng = shBc.getRange(rowIdx, 9, 1, 2);
-            rng.setNumberFormat("@");
-            rng.setValues([["DEVUELTA", fechaDev]]);
-            if (obsDev) shBc.getRange(rowIdx, 11).setValue(obsDev);
-            updatedCount++;
-          }
-        }
-      }
-      if (updatedCount > 0) {
-        return { ok: true, action: action, id: id, codigo: resolvedCode, updatedCount: updatedCount };
       }
       return { ok: false, error: "Entrega no encontrada" };
     }
@@ -2807,21 +2536,6 @@ function apiHandleAction(payload) {
     if (action === "INICIO_TURNO_CHECKLIST") {
       const sheet = ss.getSheetByName(SHEETS.TURNOS);
 
-      // Cerrar cualquier turno ACTIVO previo del mismo móvil en Turnos_y_Checklist para evitar duplicados entre turnos
-      const normMovChk = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-      const targetMovKey = normMovChk(payload.movil);
-      if (sheet && targetMovKey && sheet.getLastRow() > 1) {
-        const prevT = sheet.getRange(2, 1, sheet.getLastRow() - 1, 15).getValues();
-        for (let pi = 0; pi < prevT.length; pi++) {
-          const pMov = normMovChk(prevT[pi][4]);
-          const pEst = String(prevT[pi][13] || "").trim().toUpperCase();
-          const pFin = String(prevT[pi][14] || "").trim();
-          if (pMov === targetMovKey && pEst === "ACTIVO" && !pFin) {
-            sheet.getRange(pi + 2, 14, 1, 2).setValues([["FINALIZADO", nowFormatted]]);
-          }
-        }
-      }
-
       const urlFotoGeneral = payload.fotoGeneralBase64
         ? guardarFotoEnDrive(payload.fotoGeneralBase64, `Turno_${payload.turnoId}_General.jpg`)
         : "Sin foto";
@@ -2834,7 +2548,7 @@ function apiHandleAction(payload) {
         payload.turnoId || `T-${Date.now()}`,
         payload.fechaInicio || nowFormatted,
         payload.rut || "",
-        finalRangoChk,
+        payload.rangoHorario || "",
         payload.movil || "",
         payload.cuadrante || "",
         Number(payload.kmInicial || 0),
@@ -2894,20 +2608,7 @@ function apiHandleAction(payload) {
 
     if (action === "REGISTRAR_PROCEDIMIENTO") {
       const sheet = ss.getSheetByName(SHEETS.PROCEDIMIENTOS);
-      const procId = String(payload.procId || `PROC-${Date.now()}`).trim();
-
-      // Idempotencia: si la cola offline reintenta el mismo procId, no duplicar fila ni fotos
-      if (sheet && sheet.getLastRow() > 1 && payload.procId) {
-        const lastRowP = sheet.getLastRow();
-        const checkCountP = Math.min(250, lastRowP - 1);
-        const startRowP = lastRowP - checkCountP + 1;
-        const existProcIds = sheet.getRange(startRowP, 1, checkCountP, 1).getDisplayValues();
-        for (let pi = existProcIds.length - 1; pi >= 0; pi--) {
-          if (String(existProcIds[pi][0] || "").trim() === procId) {
-            return { ok: true, action: action, procId: procId, duplicate: true };
-          }
-        }
-      }
+      const procId = payload.procId || `PROC-${Date.now()}`;
 
       const savedUrls = [];
       if (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0) {
@@ -2926,7 +2627,7 @@ function apiHandleAction(payload) {
         payload.fechaRegistro || nowFormatted,
         payload.turnoId || "",
         payload.rut || "",
-        finalRangoChk,
+        payload.rangoHorario || "",
         payload.movil || "",
         payload.cuadrante || "",
         payload.tipo || "",
@@ -2995,9 +2696,7 @@ function apiHandleAction(payload) {
         responsable: payload.rut || "Inspector Municipal",
         detalle: payload.detalle || "Sin observaciones",
         urlFotoDrive: urlFoto,
-        imagenesBase64: (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0)
-          ? payload.fotosBase64.filter(b => b && String(b).indexOf("data:") === 0).slice(0, 4)
-          : (payload.fotoBase64 ? [payload.fotoBase64] : [])
+        imagenesBase64: payload.fotoBase64 ? [payload.fotoBase64] : []
       };
       postLockTasks.push(() => enviarRespaldoTelegram(tgProc));
 
@@ -3028,7 +2727,7 @@ function apiHandleAction(payload) {
         payload.taskDesc || "",
         payload.turnoId || "",
         payload.rut || "",
-        finalRangoChk,
+        payload.rangoHorario || "",
         payload.movil || "",
         payload.cuadrante || "",
         payload.direccion || "",
@@ -3091,9 +2790,7 @@ function apiHandleAction(payload) {
         responsable: payload.rut || "Inspector Municipal",
         detalle: payload.detalle || "Visto bueno otorgado en terreno.",
         urlFotoDrive: urlFoto,
-        imagenesBase64: (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0)
-          ? payload.fotosBase64.filter(b => b && String(b).indexOf("data:") === 0).slice(0, 4)
-          : (payload.fotoBase64 ? [payload.fotoBase64] : [])
+        imagenesBase64: payload.fotoBase64 ? [payload.fotoBase64] : []
       };
       postLockTasks.push(() => enviarRespaldoTelegram(tgTar));
 
@@ -3112,7 +2809,7 @@ function apiHandleAction(payload) {
         payload.fechaTermino || nowFormatted,
         payload.turnoId || "",
         payload.rut || "",
-        finalRangoChk,
+        payload.rangoHorario || "",
         payload.movil || "",
         payload.cuadrante || "",
         kmIni,
@@ -3179,64 +2876,25 @@ function apiHandleAction(payload) {
     // ========================================================================
     if (action === "CENCO_INICIO_TURNO" || action === "CENCO_GUARDAR_CONFORMACION") {
       const shTurnos = ss.getSheetByName(SHEETS.CENCO_TURNOS);
-      const serverHourCenco = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "H"));
-      const autoRangoCenco = (serverHourCenco >= 7 && serverHourCenco < 15) ? "MANANA" : ((serverHourCenco >= 15 && serverHourCenco < 23) ? "TARDE" : "NOCHE");
-      const newRangoUp = autoRangoCenco;
-      let turnoCencoId = payload.turnoCencoId || ("CENCO-T-" + Date.now());
-      const confJsonObj = payload.conformacion ? Object.assign({}, payload.conformacion, { rangoHorario: newRangoUp }) : null;
-      const confJson = confJsonObj ? JSON.stringify(confJsonObj) : "";
-      const forceNewShift = Boolean(payload.forceNewShift);
+      const turnoCencoId = payload.turnoCencoId || ("CENCO-T-" + Date.now());
+      const confJson = payload.conformacion ? JSON.stringify(payload.conformacion) : "";
       let updatedRow = -1;
-      if (!forceNewShift && shTurnos.getLastRow() > 1) {
-        const metaRows = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 9).getValues();
-        for (let i = metaRows.length - 1; i >= 0; i--) {
-          const rId = String(metaRows[i][0] || "").trim();
-          const rRango = String(metaRows[i][6] || "").trim().toUpperCase();
-          const rEst = String(metaRows[i][8] || "").trim().toUpperCase();
-          if (rId === String(turnoCencoId)) {
-            // NUNCA sobrescribir un turno ya FINALIZADO ni un turno de otro rango horario
-            if (rEst === "ACTIVO" && rRango === newRangoUp) {
-              updatedRow = i + 2;
-            } else {
-              turnoCencoId = "CENCO-T-" + String(Date.now()).slice(-6);
-            }
+      if (shTurnos.getLastRow() > 1) {
+        const ids = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 1).getValues();
+        for (let i = ids.length - 1; i >= 0; i--) {
+          if (String(ids[i][0] || "").trim() === String(turnoCencoId)) {
+            updatedRow = i + 2;
             break;
           }
         }
       }
-
-      // Siempre cerrar checklists/móviles rezagados de otro rango horario (turno anterior) en Turnos_y_Checklist
-      const shInspClean = ss.getSheetByName(SHEETS.TURNOS);
-      if (shInspClean && shInspClean.getLastRow() > 1) {
-        const inspRows = shInspClean.getRange(2, 1, shInspClean.getLastRow() - 1, 15).getValues();
-        for (let ii = 0; ii < inspRows.length; ii++) {
-          const iEst = String(inspRows[ii][13] || "").trim().toUpperCase();
-          const iFin = String(inspRows[ii][14] || "").trim();
-          const iRango = String(inspRows[ii][3] || "").trim().toUpperCase();
-          if (iEst === "ACTIVO" && !iFin && iRango && iRango !== newRangoUp) {
-            shInspClean.getRange(ii + 2, 14, 1, 2).setValues([["FINALIZADO", nowFormatted]]);
-          }
-        }
-      }
-
       if (updatedRow > 0) {
         shTurnos.getRange(updatedRow, 7, 1, 2).setValues([[
-          newRangoUp,
+          (payload.rangoHorario || "MANANA").toUpperCase(),
           payload.novedadesInicio || "Conformación de turno actualizada"
         ]]);
         if (confJson) shTurnos.getRange(updatedRow, 16).setValue(confJson);
       } else {
-        // Cerrar cualquier turno CENCO anterior que haya quedado ACTIVO por error antes de abrir el nuevo
-        if (shTurnos.getLastRow() > 1) {
-          const prevRows = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 9).getValues();
-          for (let pi = 0; pi < prevRows.length; pi++) {
-            const pId = String(prevRows[pi][0] || "").trim();
-            const pEst = String(prevRows[pi][8] || "").trim().toUpperCase();
-            if (pEst === "ACTIVO" && pId !== String(turnoCencoId)) {
-              shTurnos.getRange(pi + 2, 9, 1, 2).setValues([["FINALIZADO", nowFormatted]]);
-            }
-          }
-        }
         shTurnos.appendRow([
           turnoCencoId,
           payload.fechaInicio || nowFormatted,
@@ -3244,7 +2902,7 @@ function apiHandleAction(payload) {
           payload.operador || "",
           (payload.rolCenco || "CENCO_DESPACHADOR").toUpperCase(),
           payload.puesto || "Central Peña Seguro — Despacho Radial",
-          newRangoUp,
+          (payload.rangoHorario || "MANANA").toUpperCase(),
           payload.novedadesInicio || "Conformación de turno CENCO",
           "ACTIVO",
           "",
@@ -3258,45 +2916,31 @@ function apiHandleAction(payload) {
       }
 
       // Registrar o actualizar en Turnos_y_Checklist los móviles y motoristas agregados manualmente por el despachador
-      // y cerrar cualquier unidad MANUAL (MAN-...) que haya sido retirada de la conformación
       if (payload.conformacion) {
         const shInspTurnos = ss.getSheetByName(SHEETS.TURNOS);
         const manualUnits = [].concat(
           Array.isArray(payload.conformacion.moviles) ? payload.conformacion.moviles : [],
           Array.isArray(payload.conformacion.motoristas) ? payload.conformacion.motoristas : []
         );
-        if (shInspTurnos) {
-          const keepManualIds = {};
-          manualUnits.forEach((u, idx) => {
-            if (!u || !u.movil || u.origen === "AUTO_CHECKLIST") return;
-            const mTid = String(u.turnoId || ("MAN-" + Date.now() + "-" + idx)).trim();
-            u._resolvedTid = mTid;
-            keepManualIds[mTid] = true;
-          });
+        if (shInspTurnos && manualUnits.length > 0) {
           const existingIdsMap = {};
           const lastInspRow = shInspTurnos.getLastRow();
           if (lastInspRow > 1) {
-            const existingRows = shInspTurnos.getRange(2, 1, lastInspRow - 1, 15).getValues();
-            for (let i = 0; i < existingRows.length; i++) {
-              const kId = String(existingRows[i][0] || "").trim();
+            const idsCol = shInspTurnos.getRange(2, 1, lastInspRow - 1, 1).getValues();
+            for (let i = 0; i < idsCol.length; i++) {
+              const kId = String(idsCol[i][0] || "").trim();
               if (kId) existingIdsMap[kId] = i + 2;
-              const rowEst = String(existingRows[i][13] || "").trim().toUpperCase();
-              const rowFin = String(existingRows[i][14] || "").trim();
-              const isManualSheetRow = kId.toUpperCase().indexOf("MAN-") === 0 || String(existingRows[i][7] || "").toLowerCase().indexOf("manual") !== -1;
-              if (isManualSheetRow && rowEst === "ACTIVO" && !rowFin && !keepManualIds[kId]) {
-                shInspTurnos.getRange(i + 2, 14, 1, 2).setValues([["FINALIZADO", nowFormatted]]);
-              }
             }
           }
           manualUnits.forEach((u, idx) => {
             if (!u || !u.movil || u.origen === "AUTO_CHECKLIST") return;
-            const mTid = u._resolvedTid || String(u.turnoId || ("MAN-" + Date.now() + "-" + idx)).trim();
+            const mTid = String(u.turnoId || ("MAN-" + Date.now() + "-" + idx)).trim();
             const obsStr = "Radio: " + (u.radio || "-") + " | Pila: " + (u.pila || "-") + " | Cám. Corporal: " + (u.camaraCorporal || "NO");
             const rowData = [
               mTid,
               nowFormatted,
               u.nombre || "Inspector",
-              newRangoUp,
+              (payload.rangoHorario || "MANANA").toUpperCase(),
               u.movil,
               u.cuadrante || "252A",
               Number(u.kmInicio || 0),
@@ -3347,8 +2991,6 @@ function apiHandleAction(payload) {
       const turnoCencoId = String(payload.turnoCencoId || "").trim();
       const fechaCierre = payload.fechaCierre || nowFormatted;
       const isIndividualOpClose = turnoCencoId.indexOf("OP-FIN-") === 0;
-      const serverHourClose = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "H"));
-      const autoRangoClose = (serverHourClose >= 7 && serverHourClose < 15) ? "MANANA" : ((serverHourClose >= 15 && serverHourClose < 23) ? "TARDE" : "NOCHE");
 
       // Salida individual de otros operadores (Call Center, CCTV, Malloquito, Supervisor):
       // Solo registra su hora/fecha de término de turno SIN cerrar el turno oficial del Despachador ni los móviles
@@ -3361,7 +3003,7 @@ function apiHandleAction(payload) {
             payload.operador || "",
             (payload.rolCenco || "CENCO_TELEFONISTA").toUpperCase(),
             payload.puesto || "Operador CENCO",
-            autoRangoClose,
+            (payload.rangoHorario || "MANANA").toUpperCase(),
             "",
             "FINALIZADO",
             fechaCierre,
@@ -3373,53 +3015,21 @@ function apiHandleAction(payload) {
         return { ok: true, action: action, turnoCencoId: turnoCencoId, individualClose: true };
       }
 
-      // PROTECCIÓN ANTI-CIERRE CRUZADO:
-      // Si el turnoCencoId enviado YA estaba FINALIZADO (ej. sesión rezagada del turno anterior) o NO coincide con el turno ACTIVO vigente,
-      // abortar sin tocar el turno nuevo ni los móviles en terreno del turno actual.
-      let targetCloseRango = String(payload.rangoHorario || autoRangoClose).trim().toUpperCase();
-      if (shTurnos && shTurnos.getLastRow() > 1) {
-        const checkRows = shTurnos.getRange(2, 1, shTurnos.getLastRow() - 1, 9).getValues();
-        let activeRowId = "";
-        let activeRowRango = "";
-        let requestedRowState = "";
-        for (let ci = checkRows.length - 1; ci >= 0; ci--) {
-          const cId = String(checkRows[ci][0] || "").trim();
-          const cRango = String(checkRows[ci][6] || "").trim().toUpperCase();
-          const cEst = String(checkRows[ci][8] || "").trim().toUpperCase();
-          if (!activeRowId && cEst === "ACTIVO" && cId.indexOf("OP-FIN-") !== 0) {
-            activeRowId = cId;
-            activeRowRango = cRango;
-          }
-          if (turnoCencoId && cId === turnoCencoId && !requestedRowState) {
-            requestedRowState = cEst;
-          }
-        }
-        if (turnoCencoId && requestedRowState && requestedRowState !== "ACTIVO") {
-          return { ok: true, action: action, turnoCencoId: turnoCencoId, alreadyClosed: true, skippedStaleClose: true };
-        }
-        if (turnoCencoId && activeRowId && activeRowId !== turnoCencoId) {
-          return { ok: false, action: action, error: "El turno " + turnoCencoId + " no corresponde al turno activo vigente (" + activeRowId + "). Cierre bloqueado para proteger el turno en curso." };
-        }
-        if (activeRowRango) targetCloseRango = activeRowRango;
-      }
-
       let pdfUrl = "";
       if (payload.pdfBase64) {
         const safeName = ("Acta_Turno_CENCO_" + (turnoCencoId || Date.now()) + ".pdf").replace(/[^a-zA-Z0-9._-]/g, "_");
         pdfUrl = guardarPdfCencoEnDrive(payload.pdfBase64, safeName);
       }
 
-      // Cierre oficial del Despachador: cerrar SOLO el turno indicado (o el activo del mismo rango si no vino ID)
+      // Cierre oficial del Despachador: cerrar el turno indicado Y cualquier otra fila que haya quedado ACTIVO en CENCO_Turnos
       let updated = false;
       if (shTurnos && shTurnos.getLastRow() > 1) {
         const numRows = shTurnos.getLastRow() - 1;
         const rowsMeta = shTurnos.getRange(2, 1, numRows, 9).getValues();
         for (let i = rowsMeta.length - 1; i >= 0; i--) {
           const rowId = String(rowsMeta[i][0] || "").trim();
-          const rowRango = String(rowsMeta[i][6] || "").trim().toUpperCase();
           const rowEstado = String(rowsMeta[i][8] || "").trim().toUpperCase();
-          const matchesTarget = (turnoCencoId && rowId === turnoCencoId) || (!turnoCencoId && rowEstado === "ACTIVO" && (!rowRango || rowRango === targetCloseRango));
-          if (matchesTarget && rowEstado === "ACTIVO") {
+          if ((turnoCencoId && rowId === turnoCencoId) || rowEstado === "ACTIVO") {
             shTurnos.getRange(i + 2, 9, 1, 7).setValues([[
               "FINALIZADO",
               fechaCierre,
@@ -3473,22 +3083,33 @@ function apiHandleAction(payload) {
 
       if (shInspTurnos && shInspTurnos.getLastRow() > 1) {
         const lastRowT = shInspTurnos.getLastRow();
-        const startRowT = 2;
-        const scanT = lastRowT - 1;
+        const scanT = Math.min(80, lastRowT - 1);
+        const startRowT = lastRowT - scanT + 1;
         const rowsT = shInspTurnos.getRange(startRowT, 1, scanT, 17).getValues();
+        const closingRango = String(payload.rangoHorario || "").trim().toUpperCase();
+        const nowCloseMs = Date.now();
         for (let i = 0; i < rowsT.length; i++) {
           const r = rowsT[i];
           const tid = String(r[0] || "").trim();
           const est = String(r[13] || "").trim().toUpperCase();
           const fFin = String(r[14] || "").trim();
-          const rRangoT = String(r[3] || "").trim().toUpperCase();
           if (est === "FINALIZADO" || est === "CERRADO" || fFin) continue;
-          if (targetCloseRango && rRangoT && rRangoT !== targetCloseRango) continue;
           const mov = String(r[4] || "").trim();
           const nk = normVeh(mov);
+          const rowRango = String(r[3] || "").trim().toUpperCase();
           const matchExactTid = (tid && cierreByTid[tid]) ? cierreByTid[tid] : null;
           const movCand = (!matchExactTid && nk && cierreByMov[nk]) ? cierreByMov[nk] : null;
-          const match = matchExactTid || movCand || null;
+          // Solo usar match por nombre de móvil si pertenece al MISMO rango horario y no tiene un turnoId distinto
+          const matchByMovSafe = (movCand && (!movCand.turnoId || String(movCand.turnoId).trim() === tid) && (!closingRango || !rowRango || rowRango === closingRango)) ? movCand : null;
+          const match = matchExactTid || matchByMovSafe || null;
+          // Proteger checklists del turno entrante (otro rango horario o iniciados hace < 2h) si no están en vehiculosCierre por turnoId exacto
+          if (!match) {
+            if (closingRango && rowRango && rowRango !== closingRango) continue;
+            if (tid.indexOf("T-") === 0) {
+              const tStartMs = (r[1] instanceof Date) ? r[1].getTime() : Date.parse(String(r[1] || ""));
+              if (!isNaN(tStartMs) && (nowCloseMs - tStartMs) < 2 * 60 * 60 * 1000) continue;
+            }
+          }
           const kmIni = Number(r[6] || (match ? match.kmInicial : 0) || 0);
           const kmTerm = match && Number(match.kmTermino || 0) > 0 ? Number(match.kmTermino) : kmIni;
           const kmRec = kmTerm > kmIni ? (kmTerm - kmIni) : 0;
@@ -3673,16 +3294,7 @@ function apiHandleAction(payload) {
 
     if (action === "CENCO_CREAR_INCIDENTE") {
       const shBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
-      const folioId = String(payload.folioId || ("CAD-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd") + "-" + String(Date.now()).slice(-4))).trim();
-      // Idempotencia: si el folioId ya existe en CENCO_Bitacora_CAD, no duplicar la fila en reintentos de red/cola offline
-      if (shBit && shBit.getLastRow() > 1 && payload.folioId) {
-        const existFolios = shBit.getRange(2, 1, shBit.getLastRow() - 1, 1).getDisplayValues();
-        for (let fi = existFolios.length - 1; fi >= 0; fi--) {
-          if (String(existFolios[fi][0] || "").trim() === folioId) {
-            return { ok: true, action: action, folioId: folioId, duplicate: true };
-          }
-        }
-      }
+      const folioId = payload.folioId || ("CAD-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd") + "-" + String(Date.now()).slice(-4));
       const movilesStrPre = String(payload.movilesAsignados || "").trim();
       const origenUp = String(payload.origen || "").trim().toUpperCase();
       const isGpsGeoAlert = origenUp === "ALERTA GPS GEOCERCA" || String(folioId).indexOf("CAD-GPS-") === 0;
@@ -3747,7 +3359,7 @@ function apiHandleAction(payload) {
         estadoInit === "FINALIZADO" ? nowFormatted : "",
         payload.resolucion || "",
         imgsStr,
-        obtenerTurnoCencoActivoId(ss, payload.turnoCencoId) || "",
+        payload.turnoCencoId || "",
         payload.procInspectorId || "",
         JSON.stringify(historial)
       ]);
@@ -3969,13 +3581,13 @@ function apiHandleAction(payload) {
       }
 
       const ids = shBit.getRange(2, 1, shBit.getLastRow() - 1, 1).getValues();
-      const matchedRows = [];
+      let rowIndex = -1;
       for (let i = ids.length - 1; i >= 0; i--) {
         if (String(ids[i][0]).trim() === folioId) {
-          matchedRows.push(i + 2);
+          rowIndex = i + 2;
+          break;
         }
       }
-      const rowIndex = matchedRows.length > 0 ? matchedRows[0] : -1;
       if (rowIndex < 0) return { ok: false, error: "Folio CAD no encontrado: " + folioId };
 
       const currentRow = shBit.getRange(rowIndex, 1, 1, 24).getValues()[0];
@@ -4040,15 +3652,6 @@ function apiHandleAction(payload) {
         allImgs.length > 0 ? allImgs.join(" | ") : "Sin foto"
       ]]);
       shBit.getRange(rowIndex, 24).setValue(JSON.stringify(historial));
-      // Sincronizar también cualquier fila duplicada con el mismo folioId para que nunca reviva como abierta
-      if (matchedRows.length > 1) {
-        for (let mi = 1; mi < matchedRows.length; mi++) {
-          const dupRow = matchedRows[mi];
-          shBit.getRange(dupRow, 4).setValue(newEstado);
-          if (newHoraCierre) shBit.getRange(dupRow, 19).setValue(newHoraCierre);
-          if (newResolucion) shBit.getRange(dupRow, 20).setValue(newResolucion);
-        }
-      }
 
       // Confirmar escritura e invalidar caché RAM inmediatamente (ANTES de Telegram) para que ningún puesto CENCO reciba el estado antiguo
       try { SpreadsheetApp.flush(); } catch (ignoreFlush) {}
@@ -4217,7 +3820,7 @@ function apiHandleAction(payload) {
           "",
           "",
           imgsStr,
-          obtenerTurnoCencoActivoId(ss, payload.turnoCencoId) || "",
+          payload.turnoCencoId || "",
           alertaId,
           JSON.stringify(hist)
         ]);
@@ -4732,30 +4335,19 @@ function apiHandleAction(payload) {
     // ========================================================================
     // INTELIGENCIA OPERATIVA (MECHEROS, VEHÍCULOS ROBADOS, SITUACIÓN CALLE, MAPA CALOR)
     // ========================================================================
-    if (action === "INTEL_SAVE_MECHERO" || action === "INTEL_UPDATE_MECHERO") {
+    if (action === "INTEL_SAVE_MECHERO") {
       const sh = ss.getSheetByName(SHEETS.INTEL_MECHEROS);
       const id = String(payload.id || ("MECH-" + String(Date.now()).slice(-6))).trim();
-      const existingRow = findRowValuesById(sh, id, 11);
-      const existingFoto = existingRow ? String(existingRow[9] || "").trim() : "";
-      let fotoUrl = "Sin foto";
-      if (payload.eliminarFoto === true) {
-        fotoUrl = "Sin foto";
-      } else if (payload.fotoBase64 && String(payload.fotoBase64).indexOf("data:") === 0) {
-        fotoUrl = guardarFotoEnDrive(payload.fotoBase64, id + "_Mechero.jpg");
-      } else if (payload.foto && String(payload.foto).trim() && String(payload.foto).trim() !== "Sin foto") {
-        fotoUrl = String(payload.foto).trim();
-      } else if (existingFoto && existingFoto !== "Sin foto" && payload.foto !== "Sin foto") {
-        fotoUrl = existingFoto;
-      }
-      const fechaFinal = payload.fecha || (existingRow && existingRow[1]) || nowFormatted;
-      const regPorFinal = payload.registradoPor || (existingRow && existingRow[10]) || "";
+      const fotoUrl = (payload.fotoBase64 && String(payload.fotoBase64).indexOf("data:") === 0)
+        ? guardarFotoEnDrive(payload.fotoBase64, id + "_Mechero.jpg")
+        : (payload.foto || "Sin foto");
       const rowVals = [
-        id, fechaFinal, payload.alias || "", (payload.cuadrante || "252A").toUpperCase(),
+        id, payload.fecha || nowFormatted, payload.alias || "", (payload.cuadrante || "252A").toUpperCase(),
         payload.sector || "", payload.senas || "", (payload.riesgo || "ALTO").toUpperCase(),
-        (payload.estado || "ACTIVO").toUpperCase(), payload.observaciones || "", fotoUrl, regPorFinal
+        (payload.estado || "ACTIVO").toUpperCase(), payload.observaciones || "", fotoUrl, payload.registradoPor || ""
       ];
       upsertRowById(sh, id, rowVals);
-      return { ok: true, action: action, id: id, updated: Boolean(existingRow), foto: fotoUrl };
+      return { ok: true, action: action, id: id, foto: fotoUrl };
     }
 
     if (action === "INTEL_DELETE_MECHERO") {
@@ -4763,31 +4355,20 @@ function apiHandleAction(payload) {
       return { ok: true, action: action, id: payload.id };
     }
 
-    if (action === "INTEL_SAVE_ROBADO" || action === "INTEL_UPDATE_ROBADO") {
+    if (action === "INTEL_SAVE_ROBADO") {
       const sh = ss.getSheetByName(SHEETS.INTEL_ROBADOS);
       const id = String(payload.id || ("ROB-" + String(Date.now()).slice(-6))).trim();
-      const existingRow = findRowValuesById(sh, id, 11);
-      const existingFoto = existingRow ? String(existingRow[9] || "").trim() : "";
       const patenteClean = String(payload.patente || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-      let fotoUrl = "Sin foto";
-      if (payload.eliminarFoto === true) {
-        fotoUrl = "Sin foto";
-      } else if (payload.fotoBase64 && String(payload.fotoBase64).indexOf("data:") === 0) {
-        fotoUrl = guardarFotoEnDrive(payload.fotoBase64, id + "_" + (patenteClean || "Veh") + ".jpg");
-      } else if (payload.foto && String(payload.foto).trim() && String(payload.foto).trim() !== "Sin foto") {
-        fotoUrl = String(payload.foto).trim();
-      } else if (existingFoto && existingFoto !== "Sin foto" && payload.foto !== "Sin foto") {
-        fotoUrl = existingFoto;
-      }
-      const fechaFinal = payload.fecha || (existingRow && existingRow[1]) || nowFormatted;
-      const regPorFinal = payload.registradoPor || (existingRow && existingRow[10]) || "";
+      const fotoUrl = (payload.fotoBase64 && String(payload.fotoBase64).indexOf("data:") === 0)
+        ? guardarFotoEnDrive(payload.fotoBase64, id + "_" + (patenteClean || "Veh") + ".jpg")
+        : (payload.foto || "Sin foto");
       const rowVals = [
-        id, fechaFinal, patenteClean, payload.marcaModelo || "", payload.color || "",
+        id, payload.fecha || nowFormatted, patenteClean, payload.marcaModelo || "", payload.color || "",
         payload.tipoEncargo || "ROBO VEHÍCULO", (payload.cuadrante || "252A").toUpperCase(),
-        (payload.estado || "ENCARGO VIGENTE").toUpperCase(), payload.observaciones || "", fotoUrl, regPorFinal
+        (payload.estado || "ENCARGO VIGENTE").toUpperCase(), payload.observaciones || "", fotoUrl, payload.registradoPor || ""
       ];
       upsertRowById(sh, id, rowVals);
-      return { ok: true, action: action, id: id, patente: patenteClean, updated: Boolean(existingRow), foto: fotoUrl };
+      return { ok: true, action: action, id: id, patente: patenteClean, foto: fotoUrl };
     }
 
     if (action === "INTEL_DELETE_ROBADO") {
@@ -5110,129 +4691,6 @@ function apiHandleAction(payload) {
       return { ok: restored, action: action, turnoId: targetTid };
     }
 
-    if (action === "CENCO_NORMALIZAR_BOLETAS_CORRELATIVOS") {
-      const shF = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
-      if (!shF || shF.getLastRow() <= 1) return { ok: true, updated: 0 };
-      const totalRows = shF.getLastRow() - 1;
-      const numCols = Math.min(17, Math.max(15, shF.getLastColumn()));
-      const rows = shF.getRange(2, 1, totalRows, numCols).getValues();
-      const usedFolios = {};
-      const candidates = [];
-
-      for (let i = 0; i < rows.length; i++) {
-        const r = rows[i];
-        let datosObj = {};
-        try { datosObj = r[14] ? JSON.parse(String(r[14])) : {}; } catch (ignore) { datosObj = {}; }
-        const curFolio = String(datosObj.folio || r[1] || "").trim();
-        const isPfl = /^PFL-\d{4}-\d+/i.test(curFolio);
-        if (isPfl) {
-          usedFolios[curFolio.toUpperCase()] = true;
-        } else {
-          const fechaRaw = String(datosObj.fechaInfraccion || (r[4] instanceof Date ? Utilities.formatDate(r[4], "America/Santiago", "yyyy-MM-dd") : (r[4] || ""))).trim();
-          const horaRaw = String(datosObj.horaInfraccion || (r[5] instanceof Date ? Utilities.formatDate(r[5], "America/Santiago", "HH:mm") : (r[5] || ""))).trim();
-          const ym = fechaRaw.match(/^(\d{4})/);
-          const year = ym ? ym[1] : String(new Date().getFullYear());
-          candidates.push({
-            idx: i,
-            year: year,
-            sortKey: (fechaRaw || "0000-00-00") + " " + (horaRaw || "00:00") + " " + String(i).padStart(6, "0"),
-            oldFolio: curFolio,
-            datosObj: datosObj
-          });
-        }
-      }
-
-      candidates.sort((a, b) => a.sortKey < b.sortKey ? -1 : (a.sortKey > b.sortKey ? 1 : 0));
-      const seqByYear = {};
-      let updatedVeh = 0;
-      let updatedCom = 0;
-      const colFolioOut = rows.map(r => [r[1]]);
-      const colJsonOut = rows.map(r => [r[14]]);
-
-      candidates.forEach(c => {
-        if (!seqByYear[c.year]) seqByYear[c.year] = 0;
-        let nextFolio = "";
-        do {
-          seqByYear[c.year]++;
-          nextFolio = "PFL-" + c.year + "-" + String(seqByYear[c.year]).padStart(4, "0");
-        } while (usedFolios[nextFolio.toUpperCase()]);
-        usedFolios[nextFolio.toUpperCase()] = true;
-
-        const d = c.datosObj;
-        if (!String(d.numeroBoleta || "").trim() && c.oldFolio && !/^PFL-/i.test(c.oldFolio)) {
-          d.numeroBoleta = c.oldFolio;
-        }
-        d.folio = nextFolio;
-        colFolioOut[c.idx] = [nextFolio];
-        colJsonOut[c.idx] = [JSON.stringify(d)];
-        const mod = String(d.modulo || rows[c.idx][2] || "Vehicular").trim();
-        if (mod === "Comercial") updatedCom++; else updatedVeh++;
-      });
-
-      if (payload.renumerarNuevos2026) {
-        // Continuar correlativo 2026 de forma estricta (PFL-2026-1123, 1124, ...) para los registros FISC-* con saltos (ej. 002104..002809)
-        const fiscNew = [];
-        let maxNorm2026 = 0;
-        for (let i = 0; i < rows.length; i++) {
-          const r = rows[i];
-          const recId = String(r[0] || "").trim();
-          let dObj = {};
-          try { dObj = r[14] ? JSON.parse(String(r[14])) : {}; } catch (ignore) { dObj = {}; }
-          const curF = String(dObj.folio || r[1] || "").trim();
-          const m26 = curF.match(/^PFL-2026-(\d+)$/i);
-          if (recId.indexOf("FISC-") === 0 && m26 && Number(m26[1]) > 1500) {
-            fiscNew.push({ idx: i, recId: recId, oldNum: m26[1], datosObj: dObj });
-          } else if (m26) {
-            maxNorm2026 = Math.max(maxNorm2026, Number(m26[1]));
-          }
-        }
-        // Ordenar por orden de creación (timestamp en FISC-<ms>, luego índice de fila)
-        fiscNew.sort((a, b) => {
-          const ta = Number(a.recId.replace(/^FISC-/, "")) || a.idx;
-          const tb = Number(b.recId.replace(/^FISC-/, "")) || b.idx;
-          return ta - tb;
-        });
-        const colF2 = rows.map(r => [r[1]]);
-        const colJ2 = rows.map(r => [r[14]]);
-        const renumbered = [];
-        fiscNew.forEach(item => {
-          maxNorm2026++;
-          const newFolio = "PFL-2026-" + String(maxNorm2026).padStart(4, "0");
-          const d = item.datosObj;
-          if (!String(d.numeroBoleta || "").trim() && item.oldNum) {
-            d.numeroBoleta = item.oldNum;
-          }
-          d.folio = newFolio;
-          colF2[item.idx] = [newFolio];
-          colJ2[item.idx] = [JSON.stringify(d)];
-          renumbered.push({ id: item.recId, folio: newFolio, numeroBoleta: d.numeroBoleta || "" });
-        });
-        if (fiscNew.length > 0) {
-          shF.getRange(2, 2, totalRows, 1).setNumberFormat("@").setValues(colF2);
-          shF.getRange(2, 15, totalRows, 1).setValues(colJ2);
-          SpreadsheetApp.flush();
-          invalidateBootstrapCache();
-        }
-        return { ok: true, action: action, renumberedCount: fiscNew.length, nextFolio2026: "PFL-2026-" + String(maxNorm2026 + 1).padStart(4, "0"), renumbered: renumbered };
-      }
-
-      if (candidates.length > 0) {
-        shF.getRange(2, 2, totalRows, 1).setNumberFormat("@").setValues(colFolioOut);
-        shF.getRange(2, 15, totalRows, 1).setValues(colJsonOut);
-        SpreadsheetApp.flush();
-        invalidateBootstrapCache();
-      }
-      return {
-        ok: true,
-        action: action,
-        totalRows: totalRows,
-        updatedTotal: candidates.length,
-        updatedVehicular: updatedVeh,
-        updatedComercial: updatedCom,
-        seqByYear: seqByYear
-      };
-    }
-
     if (action === "CENCO_ELIMINAR_FISCALIZACION") {
       const shF = ss.getSheetByName(SHEETS.CENCO_FISCALIZACIONES);
       const recId = String(payload.id || "").trim();
@@ -5247,9 +4705,7 @@ function apiHandleAction(payload) {
   } catch (err) {
     return { ok: false, error: err.toString() };
   } finally {
-    try { SpreadsheetApp.flush(); } catch (ignoreFlush) {}
-    try { invalidateBootstrapCache(); } catch (ignoreCache) {}
-    if (gotMainLock) { try { lock.releaseLock(); } catch (ignoreLock) {} }
+    try { lock.releaseLock(); } catch (ignoreLock) {}
     if (postLockTasks.length > 0) {
       for (let t = 0; t < postLockTasks.length; t++) {
         try { postLockTasks[t](); } catch (postErr) {}
@@ -5296,7 +4752,7 @@ function actualizarKmFlota(ss, movilNombre, kmNuevo) {
   } catch (ignore) {}
 }
 
-function guardarFotoEnDrive(dataUrl, fileName) {
+function guardarFotoEnDrive(dataUrl, fileName, inheritFolderSharing) {
   try {
     const folder = obtenerCarpetaEvidencias();
     const parts = dataUrl.split(",");
@@ -5308,8 +4764,11 @@ function guardarFotoEnDrive(dataUrl, fileName) {
     const blob = Utilities.newBlob(decoded, contentType, fileName);
     const file = folder.createFile(blob);
 
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    return file.getUrl();
+    // Si la carpeta ya tiene permiso ANYONE_WITH_LINK, los archivos heredan el acceso sin gastar ~2s extra por foto
+    if (!inheritFolderSharing) {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    }
+    return "https://drive.google.com/file/d/" + file.getId() + "/view";
   } catch (e) {
     return "Error al guardar foto: " + e.toString();
   }
@@ -5319,11 +4778,31 @@ function obtenerCarpetaEvidencias() {
   if (CONFIG.FOLDER_ID_FOTOS && CONFIG.FOLDER_ID_FOTOS.trim() !== "") {
     return DriveApp.getFolderById(CONFIG.FOLDER_ID_FOTOS.trim());
   }
-  const folders = DriveApp.getFoldersByName(CONFIG.FOLDER_NAME_AUTO);
-  if (folders.hasNext()) {
-    return folders.next();
+  const cache = CacheService.getScriptCache();
+  const cachedId = cache.get("EVIDENCIAS_FOLDER_ID");
+  if (cachedId) {
+    try {
+      return DriveApp.getFolderById(cachedId);
+    } catch (ignore) {}
   }
-  return DriveApp.createFolder(CONFIG.FOLDER_NAME_AUTO);
+  const props = PropertiesService.getScriptProperties();
+  const savedId = props.getProperty("EVIDENCIAS_FOLDER_ID");
+  if (savedId) {
+    try {
+      const fSaved = DriveApp.getFolderById(savedId);
+      cache.put("EVIDENCIAS_FOLDER_ID", savedId, 21600);
+      return fSaved;
+    } catch (ignore) {}
+  }
+  const folders = DriveApp.getFoldersByName(CONFIG.FOLDER_NAME_AUTO);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(CONFIG.FOLDER_NAME_AUTO);
+  try {
+    folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (ignore) {}
+  const fid = folder.getId();
+  props.setProperty("EVIDENCIAS_FOLDER_ID", fid);
+  cache.put("EVIDENCIAS_FOLDER_ID", fid, 21600);
+  return folder;
 }
 
 function obtenerCarpetaPdfCenco() {
@@ -5372,19 +4851,6 @@ function enviarNotificacionCorreo(payload, urlFoto, fechaHora) {
   ].join("\n");
 
   MailApp.sendEmail(destinatarios.join(","), subject, body);
-}
-
-function findRowValuesById(sh, id, numCols) {
-  if (!sh || sh.getLastRow() <= 1) return null;
-  const target = String(id || "").trim().toUpperCase();
-  if (!target) return null;
-  const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
-  for (let i = 0; i < ids.length; i++) {
-    if (String(ids[i][0] || "").trim().toUpperCase() === target) {
-      return sh.getRange(i + 2, 1, 1, numCols || sh.getLastColumn()).getValues()[0];
-    }
-  }
-  return null;
 }
 
 function upsertRowById(sh, id, rowVals) {
@@ -6287,6 +5753,87 @@ function _driveUrlToDirectImg(driveUrl) {
   return driveUrl;
 }
 
+function apiSaveIaEventNoLock(payload) {
+  const ev = payload.event || payload;
+  const nowStrRaw = ev.created_at || Utilities.formatDate(new Date(), "America/Santiago", "yyyy-MM-dd HH:mm:ss");
+  const nowStr = String(nowStrRaw || "").replace(/^'+/, "").trim();
+  const evId = String(ev.id || ("IA-" + Date.now()));
+
+  // 1) Subir fotos a Google Drive FUERA del LockService (permite múltiples cámaras en paralelo)
+  let cropUrl = "";
+  if (payload.crop_base64 && String(payload.crop_base64).length > 30) {
+    const rawUrl = guardarFotoEnDrive(payload.crop_base64, "IA_" + (ev.camera_id || "CAM") + "_" + evId + ".jpg", true);
+    if (rawUrl && rawUrl.indexOf("Error") !== 0) {
+      cropUrl = _driveUrlToDirectImg(rawUrl);
+    }
+  }
+
+  let plateCropUrl = "";
+  if (payload.plate_crop_base64 && String(payload.plate_crop_base64).length > 30) {
+    const rawPlateUrl = guardarFotoEnDrive(payload.plate_crop_base64, "LPR_" + (ev.plate || evId) + ".jpg", true);
+    if (rawPlateUrl && rawPlateUrl.indexOf("Error") !== 0) {
+      plateCropUrl = _driveUrlToDirectImg(rawPlateUrl);
+    }
+  }
+
+  // 2) Adquirir LockService SOLO para el appendRow rápido en Google Sheets (~150ms)
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return { ok: false, error: "Lock ocupado al registrar fila IA" };
+  }
+  try {
+    const ss = obtenerSpreadsheet();
+    let sheet = ss.getSheetByName(SHEETS.IA_ANALITICA);
+    if (!sheet) {
+      inicializarHojas();
+      sheet = ss.getSheetByName(SHEETS.IA_ANALITICA);
+    }
+    sheet.appendRow([
+      evId,
+      "'" + nowStr,
+      String(ev.camera_id || ""),
+      String(ev.camera_name || ev.camera_id || ""),
+      String(ev.vehicle_type || "auto"),
+      Number(ev.confidence || 0),
+      String(ev.direction || "IN"),
+      String(ev.color || "desconocido"),
+      Number(ev.color_conf || 0),
+      String(ev.plate || ""),
+      String(ev.plate_formatted || ""),
+      Number(ev.plate_conf || 0),
+      ev.plate_valid_cl ? "SI" : "NO",
+      ev.watchlist_hit ? "SI" : "NO",
+      String(ev.watchlist_note || ""),
+      cropUrl,
+      plateCropUrl,
+      Number(ev.speed_kmh || 0)
+    ]);
+
+    if (ev.watchlist_hit) {
+      try {
+        invalidateBootstrapCache();
+        const shAlert = ss.getSheetByName(SHEETS.CENCO_CCTV_ALERTAS);
+        if (shAlert) {
+          shAlert.appendRow([
+            "IA-WL-" + Date.now(),
+            nowStr,
+            String(ev.camera_id || ""),
+            String(ev.camera_name || ""),
+            "P1 - ALERTA PATENTE IA",
+            "Patente " + (ev.plate_formatted || ev.plate) + " (" + (ev.vehicle_type || "") + " " + (ev.color || "") + ") — " + (ev.watchlist_note || ""),
+            cropUrl,
+            "PENDIENTE"
+          ]);
+        }
+      } catch (ignore) {}
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  return { ok: true, id: evId, cropUrl: cropUrl, plateCropUrl: plateCropUrl };
+}
+
 function apiSaveIaEvent(ss, payload) {
   let sheet = ss.getSheetByName(SHEETS.IA_ANALITICA);
   if (!sheet) {
@@ -6300,7 +5847,7 @@ function apiSaveIaEvent(ss, payload) {
 
   let cropUrl = "";
   if (payload.crop_base64 && String(payload.crop_base64).length > 30) {
-    const rawUrl = guardarFotoEnDrive(payload.crop_base64, "IA_" + (ev.camera_id || "CAM") + "_" + evId + ".jpg");
+    const rawUrl = guardarFotoEnDrive(payload.crop_base64, "IA_" + (ev.camera_id || "CAM") + "_" + evId + ".jpg", true);
     if (rawUrl && rawUrl.indexOf("Error") !== 0) {
       cropUrl = _driveUrlToDirectImg(rawUrl);
     }
@@ -6308,7 +5855,7 @@ function apiSaveIaEvent(ss, payload) {
 
   let plateCropUrl = "";
   if (payload.plate_crop_base64 && String(payload.plate_crop_base64).length > 30) {
-    const rawPlateUrl = guardarFotoEnDrive(payload.plate_crop_base64, "LPR_" + (ev.plate || evId) + ".jpg");
+    const rawPlateUrl = guardarFotoEnDrive(payload.plate_crop_base64, "LPR_" + (ev.plate || evId) + ".jpg", true);
     if (rawPlateUrl && rawPlateUrl.indexOf("Error") !== 0) {
       plateCropUrl = _driveUrlToDirectImg(rawPlateUrl);
     }
@@ -6342,22 +5889,15 @@ function apiSaveIaEvent(ss, payload) {
     try {
       const shAlert = ss.getSheetByName(SHEETS.CENCO_CCTV_ALERTAS);
       if (shAlert) {
-        const iaAlertImgs = [cropUrl, plateCropUrl].filter(Boolean).join(" | ");
         shAlert.appendRow([
           "IA-WL-" + Date.now(),
           nowStr,
           String(ev.camera_id || ""),
-          String(ev.camera_name || ev.camera_id || ""),
-          String(ev.cuadrante || "SRA1"),
-          "ALERTA PATENTE IA (LISTA NEGRA)",
-          "P1",
+          String(ev.camera_name || ""),
+          "P1 - ALERTA PATENTE IA",
           "Patente " + (ev.plate_formatted || ev.plate) + " (" + (ev.vehicle_type || "") + " " + (ev.color || "") + ") — " + (ev.watchlist_note || ""),
-          "MOTOR IA LPR",
-          iaAlertImgs,
-          "PENDIENTE",
-          "",
-          "",
-          ""
+          cropUrl,
+          "PENDIENTE"
         ]);
       }
     } catch (ignore) {}
@@ -6379,7 +5919,13 @@ function apiGetIaEventos(params) {
   }
 
   const lastRow = sheet.getLastRow();
-  const maxRows = Math.min(lastRow - 1, 300);
+  const latestId = String(sheet.getRange(lastRow, 1).getValue() || "");
+  const sinceId = params && params.since_id ? String(params.since_id).trim() : "";
+  if (sinceId && latestId && sinceId === latestId) {
+    return { ok: true, unchanged: true, latest_id: latestId };
+  }
+  const reqLimit = Number(params && params.limit ? params.limit : 180) || 180;
+  const maxRows = Math.min(lastRow - 1, Math.max(20, Math.min(300, reqLimit)));
   const startRow = Math.max(2, lastRow - maxRows + 1);
   const maxCols = Math.min(Math.max(sheet.getLastColumn(), 17), 18);
   const rows = sheet.getRange(startRow, 1, lastRow - startRow + 1, maxCols).getValues();
@@ -6445,6 +5991,7 @@ function apiGetIaEventos(params) {
 
   return {
     ok: true,
+    latest_id: latestId,
     total: items.length,
     items: items,
     stats: {
@@ -6457,6 +6004,134 @@ function apiGetIaEventos(params) {
       hourly: hourly
     }
   };
+}
+
+/**
+ * Carpeta exclusiva en Drive para respaldos históricos CSV de Analítica IA
+ * (cuando se depuran filas antiguas de la hoja IA_Analitica_Eventos).
+ */
+function obtenerCarpetaCsvHistoricoIA() {
+  const folderName = "Peña_Seguro_1410_IA_Historial_CSV";
+  const it = DriveApp.getFoldersByName(folderName);
+  if (it.hasNext()) return it.next();
+  return DriveApp.createFolder(folderName);
+}
+
+/**
+ * Limpieza automática EXCLUSIVA del sistema de Analítica IA en Google Drive y Google Sheets:
+ * 1) Envía a papelera SOLO imágenes antiguas cuyo nombre comienza con "IA_" o "LPR_"
+ *    (nunca toca fotos de Inspectores, CENCO ni Fiscalizaciones).
+ * 2) Si la hoja IA_Analitica_Eventos supera `maxFilasHoja`, archiva las filas más antiguas
+ *    en un archivo CSV en Drive ("Peña_Seguro_1410_IA_Historial_CSV") antes de eliminarlas de la hoja.
+ *
+ * Para automatizarlo diariamente, ejecutar una vez la función `instalarTriggerLimpiezaIA()`.
+ */
+function limpiarEvidenciasAntiguasIA(diasFotos, maxFilasHoja) {
+  const t0 = Date.now();
+  const MAX_RUN_MS = 230000; // Cortar antes del límite de 6 min de Apps Script
+  const keepDays = Math.max(1, Number(diasFotos || 7));
+  const keepRows = Math.max(2000, Number(maxFilasHoja || 25000));
+  const cutoffMs = Date.now() - keepDays * 24 * 60 * 60 * 1000;
+
+  let deletedFiles = 0;
+  let archivedRows = 0;
+  let csvFileName = "";
+  let partial = false;
+
+  // 1) Depurar imágenes antiguas IA_ y LPR_ en la carpeta de evidencias de Drive
+  try {
+    const folder = obtenerCarpetaEvidencias();
+    const files = folder.getFiles();
+    while (files.hasNext()) {
+      if (Date.now() - t0 > MAX_RUN_MS) {
+        partial = true;
+        break;
+      }
+      const f = files.next();
+      const name = String(f.getName() || "");
+      if (name.indexOf("IA_") !== 0 && name.indexOf("LPR_") !== 0) continue;
+      try {
+        const updated = f.getLastUpdated().getTime();
+        if (updated < cutoffMs) {
+          f.setTrashed(true);
+          deletedFiles++;
+        }
+      } catch (ignoreFile) {}
+    }
+  } catch (errDrive) {
+    Logger.log("limpiarEvidenciasAntiguasIA Drive error: " + errDrive);
+  }
+
+  // 2) Archivar a CSV en Drive y depurar filas más antiguas si IA_Analitica_Eventos excede maxFilasHoja
+  if (Date.now() - t0 < MAX_RUN_MS) {
+    const lock = LockService.getScriptLock();
+    if (lock.tryLock(15000)) {
+      try {
+        const ss = obtenerSpreadsheet();
+        const sheet = ss.getSheetByName(SHEETS.IA_ANALITICA);
+        if (sheet) {
+          const lastRow = sheet.getLastRow();
+          const dataRows = lastRow - 1;
+          if (dataRows > keepRows) {
+            const toArchive = Math.min(dataRows - keepRows, 8000);
+            const numCols = Math.max(17, sheet.getLastColumn());
+            const headers = sheet.getRange(1, 1, 1, numCols).getValues()[0];
+            const oldRows = sheet.getRange(2, 1, toArchive, numCols).getValues();
+            const escCsv = (v) => {
+              const s = (v instanceof Date)
+                ? Utilities.formatDate(v, ss.getSpreadsheetTimeZone() || "America/Santiago", "yyyy-MM-dd HH:mm:ss")
+                : String(v === null || v === undefined ? "" : v).replace(/^'+/, "");
+              return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+            };
+            const lines = [headers.map(escCsv).join(",")];
+            for (let i = 0; i < oldRows.length; i++) {
+              lines.push(oldRows[i].map(escCsv).join(","));
+            }
+            const stamp = Utilities.formatDate(new Date(), "America/Santiago", "yyyy-MM-dd_HHmm");
+            csvFileName = "IA_Analitica_Archivo_" + stamp + ".csv";
+            const csvFolder = obtenerCarpetaCsvHistoricoIA();
+            csvFolder.createFile(csvFileName, "\ufeff" + lines.join("\r\n"), MimeType.CSV);
+            sheet.deleteRows(2, toArchive);
+            archivedRows = toArchive;
+          }
+        }
+      } catch (errSheet) {
+        Logger.log("limpiarEvidenciasAntiguasIA Sheet error: " + errSheet);
+      } finally {
+        lock.releaseLock();
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    keepDays: keepDays,
+    keepRows: keepRows,
+    deletedDriveFiles: deletedFiles,
+    archivedSheetRows: archivedRows,
+    csvFileName: csvFileName,
+    partial: partial,
+    elapsedMs: Date.now() - t0
+  };
+}
+
+/**
+ * Ejecutar UNA VEZ desde el editor de Apps Script para activar la limpieza automática
+ * diaria de Analítica IA (todos los días a las 03:00 AM).
+ */
+function instalarTriggerLimpiezaIA() {
+  const existing = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === "limpiarEvidenciasAntiguasIA") {
+      ScriptApp.deleteTrigger(existing[i]);
+    }
+  }
+  ScriptApp.newTrigger("limpiarEvidenciasAntiguasIA")
+    .timeBased()
+    .everyDays(1)
+    .atHour(3)
+    .create();
+  return { ok: true, message: "Trigger diario instalado para limpiarEvidenciasAntiguasIA (03:00 AM)" };
 }
 
 /**
