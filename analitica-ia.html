@@ -75,6 +75,10 @@
           <span id="engine-status-text" class="font-semibold text-slate-200">Conectando...</span>
         </div>
 
+        <button onclick="openStorageModal()" id="btn-storage-modal" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-emerald-300" title="Auto-limpieza de imágenes y respaldo histórico CSV">
+          <i class="fa-solid fa-hard-drive text-emerald-400 mr-1"></i> <span id="storage-btn-label">Disco &amp; CSV</span>
+        </button>
+
         <button onclick="openServerModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200" title="Cambiar IP del Motor IA Local">
           <i class="fa-solid fa-server text-cyan-400 mr-1"></i> Servidor IA
         </button>
@@ -140,7 +144,7 @@
             <span id="gallery-active-filters" class="text-slate-400"></span>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="loadEvents()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
+            <button onclick="manualRefreshEvents()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
               <i class="fa-solid fa-rotate mr-1"></i>Actualizar
             </button>
             <button onclick="exportCsv()" class="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-xs font-bold text-emerald-300">
@@ -372,15 +376,35 @@
                 <option value="in">Solo Entrada (IN)</option>
                 <option value="out">Solo Salida (OUT)</option>
               </select>
-              <label class="flex items-center gap-1 text-[11px] text-slate-300 bg-slate-950 border border-slate-700 rounded px-2 py-1" title="Distancia real visible en metros para calibrar velocidad">
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 bg-slate-950 border border-slate-700 rounded px-2 py-1" title="Distancia real en metros entre la Línea A (cyan) y la Línea B (naranja) sobre la calzada">
                 <i class="fa-solid fa-ruler-horizontal text-cyan-400"></i>
-                <input id="line-cal-meters" type="number" min="5" max="120" step="1" value="25" class="w-11 bg-transparent text-white font-mono text-xs text-center outline-none" />
+                <input id="line-cal-meters" type="number" min="3" max="120" step="1" value="12" oninput="onRadarParamsChange()" class="w-11 bg-transparent text-white font-mono text-xs text-center outline-none" />
                 <span class="text-slate-400">m</span>
+              </label>
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 bg-slate-950 border border-slate-700 rounded px-2 py-1" title="Separación visual (%) entre la Línea A y la Línea B del tramo radar">
+                <i class="fa-solid fa-arrows-up-down text-orange-400"></i>
+                <input id="line-zone-offset" type="number" min="6" max="45" step="2" value="22" oninput="onRadarParamsChange()" class="w-10 bg-transparent text-white font-mono text-xs text-center outline-none" />
+                <span class="text-slate-400">%</span>
               </label>
               <label class="flex items-center gap-1 text-[11px] text-slate-300 bg-slate-950 border border-slate-700 rounded px-2 py-1" title="Límite de velocidad en km/h para alerta visual en rojo">
                 <i class="fa-solid fa-gauge-high text-amber-400"></i>
                 <input id="line-speed-limit" type="number" min="20" max="150" step="5" value="50" class="w-11 bg-transparent text-white font-mono text-xs text-center outline-none" />
                 <span class="text-slate-400">km/h</span>
+              </label>
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 bg-slate-950 border border-slate-700 rounded px-2 py-1" title="Rotación de nivelación para cámaras inclinadas (mejora detección IA de personas y vehículos)">
+                <i class="fa-solid fa-rotate text-purple-400"></i>
+                <select id="line-rotate-deg" class="bg-slate-950 text-white font-mono text-xs outline-none">
+                  <option value="0">0°</option>
+                  <option value="30">+30°</option>
+                  <option value="45">+45°</option>
+                  <option value="60">+60°</option>
+                  <option value="90">+90°</option>
+                  <option value="-30">-30°</option>
+                  <option value="-45">-45°</option>
+                  <option value="-60">-60°</option>
+                  <option value="-90">-90°</option>
+                  <option value="180">180°</option>
+                </select>
               </label>
               <button onclick="saveCurrentLine()" class="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">
                 <i class="fa-solid fa-floppy-disk mr-1"></i>Guardar Línea
@@ -552,6 +576,87 @@
     </div>
   </div>
 
+  <!-- Modal Almacenamiento, Auto-Limpieza y Respaldo CSV -->
+  <div id="storage-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel rounded-2xl max-w-2xl w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-black text-white">
+          <i class="fa-solid fa-hard-drive text-emerald-400 mr-1.5"></i>Auto-Limpieza de Memoria &amp; Respaldo Histórico CSV (Analítica IA)
+        </h3>
+        <button onclick="document.getElementById('storage-modal').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <div id="storage-stats-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-bold">Imágenes Captures</p>
+          <p id="st-captures" class="text-base font-black text-amber-300 mt-0.5">--</p>
+          <p id="st-captures-files" class="text-[10px] text-slate-500">-- archivos</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-bold">Disco Libre</p>
+          <p id="st-disk-free" class="text-base font-black text-emerald-400 mt-0.5">--</p>
+          <p id="st-disk-pct" class="text-[10px] text-slate-500">--% libre</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-bold">BD Local SQLite</p>
+          <p id="st-db" class="text-base font-black text-cyan-300 mt-0.5">--</p>
+          <p id="st-events" class="text-[10px] text-slate-500">-- eventos</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <p class="text-[10px] text-slate-400 uppercase font-bold">Respaldo CSV</p>
+          <p id="st-csv" class="text-base font-black text-indigo-300 mt-0.5">--</p>
+          <p id="st-csv-count" class="text-[10px] text-slate-500">-- archivos</p>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+        <p class="text-xs font-black text-slate-200"><i class="fa-solid fa-sliders text-cyan-400 mr-1.5"></i>Reglas de Auto-Borrado (corre cada 15 min automáticamente)</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+          <label class="space-y-1">
+            <span class="text-[10px] text-slate-400 font-bold">Frames grandes (horas)</span>
+            <input id="st-in-frames-h" type="number" min="1" max="168" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-[10px] text-slate-400 font-bold">Recortes fotos (días)</span>
+            <input id="st-in-imgs-d" type="number" step="0.5" min="0.5" max="30" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-[10px] text-slate-400 font-bold">Tope fotos (MB)</span>
+            <input id="st-in-max-mb" type="number" min="200" max="50000" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-[10px] text-slate-400 font-bold">Mínimo libre disco (GB)</span>
+            <input id="st-in-free-gb" type="number" min="3" max="200" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" />
+          </label>
+          <label class="space-y-1">
+            <span class="text-[10px] text-slate-400 font-bold">Días en SQLite (resto CSV)</span>
+            <input id="st-in-db-d" type="number" min="1" max="365" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono" />
+          </label>
+          <label class="flex items-center gap-2 pt-4">
+            <input id="st-in-protect-wl" type="checkbox" class="rounded bg-slate-900 border-slate-700" />
+            <span class="text-[11px] text-slate-300 font-bold">Proteger alertas robo</span>
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <span id="st-last-run" class="text-[11px] text-slate-400">Última limpieza: --</span>
+          <div class="flex gap-2">
+            <button onclick="saveStorageSettings()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">
+              <i class="fa-solid fa-floppy-disk mr-1"></i>Guardar Reglas
+            </button>
+            <button id="btn-run-cleanup-now" onclick="runStorageCleanupNow()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">
+              <i class="fa-solid fa-broom mr-1"></i>Limpiar Ahora
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+        <p class="text-xs font-black text-slate-200"><i class="fa-solid fa-file-csv text-emerald-400 mr-1.5"></i>Respaldos Históricos CSV Mensuales (se conservan siempre)</p>
+        <div id="st-csv-list" class="flex flex-wrap gap-2 text-xs text-slate-400">Cargando...</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Configuración Servidor IA -->
   <div id="server-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
     <div class="panel rounded-xl max-w-md w-full p-5 space-y-3">
@@ -579,10 +684,12 @@
     let cloudMode = false;
     let cloudEventsCache = [];
     let cloudStatsCache = null;
+    let cloudLatestId = '';
+    let lastGallerySignature = '';
     let ws = null;
     let camerasCache = [];
     let selectedCameraId = null;
-    let currentLine = { x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both', cal_meters: 25, speed_limit: 50 };
+    let currentLine = { x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both', cal_meters: 12, speed_limit: 50, zone_offset: 0.22 };
     let isDrawingLine = false;
     let currentModalEvent = null;
     let mosaicLayout = 2; // 1 = 1x1, 2 = 2x2, 3 = 3x3
@@ -683,19 +790,24 @@
         cloudMode = false;
         dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
         txt.textContent = `Motor Local + Nube OK (${h.device.startsWith('cuda') ? 'GPU' : 'CPU'} · ${h.plate_detector || 'LPR'})`;
+        if (typeof h.disk_free_gb === 'number') {
+          const stLbl = document.getElementById('storage-btn-label');
+          if (stLbl) stLbl.textContent = `Disco ${h.disk_free_gb} GB libres`;
+        }
         updateDemoButtonUI();
         connectWebSocket();
         await Promise.all([loadCameras(), loadEvents(), loadWatchlist(), loadStats(), loadCencoWebhook()]);
       } catch (err) {
         // Si no hay Motor Local en este PC/celular, conectar automáticamente a la Nube (Google Sheets/Drive)
         try {
-          const rCloud = await fetch(`${CLOUD_URL}?action=iaEventos`, { signal: AbortSignal.timeout(8000) });
+          const rCloud = await fetch(`${CLOUD_URL}?action=iaEventos&limit=150`, { signal: AbortSignal.timeout(10000) });
           const dCloud = await rCloud.json();
           if (dCloud && dCloud.ok) {
             demoMode = false;
             cloudMode = true;
             cloudEventsCache = dCloud.items || [];
             cloudStatsCache = dCloud.stats || null;
+            cloudLatestId = dCloud.latest_id || (cloudEventsCache[0] ? String(cloudEventsCache[0].id) : '');
             dot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400';
             txt.textContent = `Modo Web Nube (${cloudEventsCache.length} registros en vivo)`;
             updateDemoButtonUI();
@@ -714,27 +826,47 @@
       }
     }
 
-    async function refreshCloudData() {
-      if (!cloudMode || demoMode) return;
+    async function refreshCloudData(forceFull = false) {
+      if (!cloudMode || demoMode) return false;
       try {
-        const r = await fetch(`${CLOUD_URL}?action=iaEventos`, { signal: AbortSignal.timeout(8000) });
+        const qs = new URLSearchParams({ action: 'iaEventos', limit: '150' });
+        if (!forceFull && cloudLatestId) qs.set('since_id', cloudLatestId);
+        const r = await fetch(`${CLOUD_URL}?${qs.toString()}`, { signal: AbortSignal.timeout(10000) });
         const d = await r.json();
         if (d && d.ok) {
-          cloudEventsCache = d.items || [];
+          if (d.unchanged) return false;
+          const nextItems = d.items || [];
+          const nextLatest = d.latest_id || (nextItems[0] ? String(nextItems[0].id) : '');
+          const changed = forceFull || !cloudLatestId || nextLatest !== cloudLatestId || nextItems.length !== cloudEventsCache.length;
+          cloudEventsCache = nextItems;
           cloudStatsCache = d.stats || null;
+          cloudLatestId = nextLatest;
           document.getElementById('engine-status-text').textContent = `Modo Web Nube (${cloudEventsCache.length} registros en vivo)`;
+          return changed;
         }
       } catch {}
+      return false;
     }
 
-    // Auto-refresco cada 15s cuando se visualiza desde la web (Modo Nube)
-    setInterval(async () => {
-      if (cloudMode && !demoMode) {
-        await refreshCloudData();
-        loadEvents();
-        loadStats();
+    function toThumbUrl(url) {
+      if (!url || typeof url !== 'string') return url;
+      // Reducir tamaño de miniaturas de Google Drive de w640 a w320 para carga 4x más rápida por internet
+      if (url.includes('lh3.googleusercontent.com/d/')) {
+        return url.replace(/=w\d+$/i, '=w320');
       }
-    }, 15000);
+      return url;
+    }
+
+    // Auto-refresco incremental cada 8s cuando se visualiza desde la web (solo re-renderiza si llegaron eventos nuevos)
+    setInterval(async () => {
+      if (cloudMode && !demoMode && !document.hidden) {
+        const changed = await refreshCloudData(false);
+        if (changed) {
+          loadEvents();
+          loadStats();
+        }
+      }
+    }, 8000);
 
     function toggleDemoMode() {
       demoMode = !demoMode;
@@ -886,6 +1018,15 @@
       return p;
     }
 
+    async function manualRefreshEvents() {
+      lastGallerySignature = '';
+      if (cloudMode && !demoMode) {
+        await refreshCloudData(true);
+      }
+      await loadEvents();
+      await loadStats();
+    }
+
     async function loadEvents() {
       let data;
       if (demoMode || cloudMode) {
@@ -919,14 +1060,23 @@
       const empty = document.getElementById('events-empty');
 
       if (!data.items.length) {
+        lastGallerySignature = 'empty';
         grid.innerHTML = '';
         empty.classList.remove('hidden');
         return;
       }
       empty.classList.add('hidden');
 
+      const sig = `${data.total}|${data.items[0]?.id || ''}|${data.items[data.items.length - 1]?.id || ''}|${data.items.length}|${buildFilterParams().toString()}`;
+      if (sig === lastGallerySignature && grid.children.length > 0) {
+        return;
+      }
+      lastGallerySignature = sig;
+
       grid.innerHTML = data.items.map(ev => {
-        const imgSrc = ev.crop_url || (ev.crop_path ? `${API_URL}/captures/${ev.crop_path}` : makeDemoSvg('#1e293b', ev.vehicle_type.toUpperCase(), ev.plate_formatted));
+        const fallbackSvg = makeDemoSvg('#1e293b', ev.vehicle_type.toUpperCase(), ev.plate_formatted);
+        const rawCrop = ev.crop_url || (ev.crop_path ? `${API_URL}/captures/${ev.crop_path}` : fallbackSvg);
+        const imgSrc = toThumbUrl(rawCrop);
         const colorObj = COLOR_PALETTE.find(c => c.id === ev.color) || { hex: '#64748b', label: ev.color };
         const dirBadge = ev.direction === 'IN'
           ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black">IN</span>'
@@ -942,7 +1092,7 @@
           <article onclick='openEvidenceModal(${JSON.stringify(ev).replace(/'/g, "&#39;")})'
             class="bg-slate-900 border ${wlBorder} rounded-xl overflow-hidden cursor-pointer transition group flex flex-col">
             <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
-              <img src="${imgSrc}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" alt="Crop" />
+              <img src="${imgSrc}" onerror="this.onerror=null;this.src='${fallbackSvg}'" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" alt="Crop" />
               <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-bold text-cyan-300">${Math.round((ev.confidence || 0) * 100)}%</span>
               ${ev.watchlist_hit ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black watchlist-pulse">ALERTA</span>' : ''}
               ${ev.plate_formatted ? `<span class="plate-badge absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded text-[11px] font-black">${ev.plate_formatted}</span>` : ''}
@@ -971,8 +1121,11 @@
       currentModalEvent = ev;
       document.getElementById('ev-modal-title').textContent =
         `${VEHICLE_LABEL[ev.vehicle_type] || ev.vehicle_type} · ${ev.camera_name || ev.camera_id} · ${ev.created_at}`;
-      const frameSrc = ev.frame_url || (ev.frame_path ? `${API_URL}/captures/${ev.frame_path}` : (ev.crop_path ? `${API_URL}/captures/${ev.crop_path}` : ''));
-      document.getElementById('ev-modal-frame').src = frameSrc;
+      const modalFallback = makeDemoSvg('#1e293b', (ev.vehicle_type || 'AUTO').toUpperCase(), ev.plate_formatted || '');
+      const frameSrc = ev.frame_url || (ev.frame_path ? `${API_URL}/captures/${ev.frame_path}` : (ev.crop_path ? `${API_URL}/captures/${ev.crop_path}` : modalFallback));
+      const modalImg = document.getElementById('ev-modal-frame');
+      modalImg.onerror = () => { modalImg.onerror = null; modalImg.src = modalFallback; };
+      modalImg.src = frameSrc;
 
       const pBox = document.getElementById('ev-modal-plate-box');
       if (ev.plate) {
@@ -1207,10 +1360,58 @@
       if (pillsEl) pillsEl.innerHTML = pillsHtml;
     }
 
+    let mosaicStreamToken = 0;
+    const mosaicRetryTimers = new Map();
+
     function clearMosaicStreams() {
+      mosaicStreamToken++;
+      mosaicRetryTimers.forEach(t => clearTimeout(t));
+      mosaicRetryTimers.clear();
       document.querySelectorAll('#mosaic-grid img[data-mjpeg-cam]').forEach(img => {
+        img.onload = null;
+        img.onerror = null;
         img.src = '';
       });
+    }
+
+    function scheduleMosaicMjpegReconnect(camId, token) {
+      if (token !== mosaicStreamToken) return;
+      if (mosaicRetryTimers.has(camId)) clearTimeout(mosaicRetryTimers.get(camId));
+      const t = setTimeout(() => {
+        if (token !== mosaicStreamToken) return;
+        const tabHidden = document.getElementById('tab-mosaic').classList.contains('hidden');
+        if (tabHidden) return;
+        const img = document.querySelector(`#mosaic-grid img[data-mjpeg-cam="${camId}"]`);
+        if (img) {
+          img.src = `${API_URL}/api/cameras/${encodeURIComponent(camId)}/mjpeg?t=${Date.now()}`;
+        }
+      }, 2200);
+      mosaicRetryTimers.set(camId, t);
+    }
+
+    function startMosaicSnapshotTile(camId, token) {
+      const step = () => {
+        if (token !== mosaicStreamToken || demoMode || cloudMode) return;
+        const tabHidden = document.getElementById('tab-mosaic').classList.contains('hidden');
+        if (tabHidden) {
+          mosaicRetryTimers.set(camId, setTimeout(step, 800));
+          return;
+        }
+        const img = document.querySelector(`#mosaic-grid img[data-mjpeg-cam="${camId}"]`);
+        if (!img) return;
+        const loader = new Image();
+        loader.onload = () => {
+          if (token !== mosaicStreamToken) return;
+          img.src = loader.src;
+          mosaicRetryTimers.set(camId, setTimeout(step, 420));
+        };
+        loader.onerror = () => {
+          if (token !== mosaicStreamToken) return;
+          mosaicRetryTimers.set(camId, setTimeout(step, 1500));
+        };
+        loader.src = `${API_URL}/api/cameras/${encodeURIComponent(camId)}/snapshot?t=${Date.now()}`;
+      };
+      step();
     }
 
     function updateMosaicStatusLabels() {
@@ -1235,6 +1436,8 @@
     }
 
     function renderMosaicView() {
+      clearMosaicStreams();
+      const token = mosaicStreamToken;
       renderMosaicSelector();
       setMosaicLayout(mosaicLayout);
       const grid = document.getElementById('mosaic-grid');
@@ -1252,11 +1455,16 @@
       }
       empty?.classList.add('hidden');
 
+      const runningCount = selectedCams.filter(c => c.runtime && c.runtime.running).length;
+      // En HTTP/1.1 los navegadores limitan a 6 conexiones simultáneas al mismo host:
+      // usar MJPEG directo hasta 3 cámaras activas y polling snapshot adaptativo para 4+ cámaras (nunca se congela)
+      const useSnapshotMode = runningCount >= 4;
+
       grid.innerHTML = selectedCams.map(c => {
         const rt = c.runtime || {};
         const running = !!rt.running;
         const lim = Number((c.line && c.line.speed_limit) || 50);
-        const streamSrc = (!demoMode && !cloudMode && running)
+        const streamSrc = (!demoMode && !cloudMode && running && !useSnapshotMode)
           ? `${API_URL}/api/cameras/${encodeURIComponent(c.id)}/mjpeg?t=${Date.now()}`
           : '';
         return `
@@ -1283,8 +1491,8 @@
               </div>
             </div>
             <div class="relative aspect-video bg-slate-950 flex items-center justify-center overflow-hidden">
-              ${streamSrc
-                ? `<img data-mjpeg-cam="${c.id}" src="${streamSrc}" class="w-full h-full object-contain" alt="${c.name}" />`
+              ${(!demoMode && !cloudMode && running)
+                ? `<img data-mjpeg-cam="${c.id}" ${streamSrc ? `src="${streamSrc}"` : ''} class="w-full h-full object-contain" alt="${c.name}" />`
                 : `<div class="text-center p-4 text-slate-500 text-xs">
                      <i class="fa-solid fa-video-slash text-2xl mb-1.5 text-slate-700"></i>
                      <p class="font-bold text-slate-400">${cloudMode ? 'Stream en vivo disponible en Motor IA Local (PC)' : 'Cámara detenida'}</p>
@@ -1295,6 +1503,18 @@
           </div>
         `;
       }).join('');
+
+      if (!demoMode && !cloudMode) {
+        selectedCams.filter(c => c.runtime && c.runtime.running).forEach((c, idx) => {
+          const img = document.querySelector(`#mosaic-grid img[data-mjpeg-cam="${c.id}"]`);
+          if (!img) return;
+          if (useSnapshotMode) {
+            setTimeout(() => startMosaicSnapshotTile(c.id, token), idx * 110);
+          } else {
+            img.onerror = () => scheduleMosaicMjpegReconnect(c.id, token);
+          }
+        });
+      }
     }
 
     async function toggleMosaicSingle(camId, start) {
@@ -1391,12 +1611,16 @@
       selectedCameraId = camId;
       const cam = camerasCache.find(c => c.id === camId);
       if (!cam) return;
-      currentLine = Object.assign({ x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both', cal_meters: 25, speed_limit: 50 }, cam.line || {});
+      currentLine = Object.assign({ x1: 0.15, y1: 0.62, x2: 0.85, y2: 0.62, mode: 'both', cal_meters: 12, speed_limit: 50, zone_offset: 0.22, rotate_deg: 0 }, cam.line || {});
       document.getElementById('line-mode-select').value = currentLine.mode || 'both';
       const calEl = document.getElementById('line-cal-meters');
       const limEl = document.getElementById('line-speed-limit');
-      if (calEl) calEl.value = currentLine.cal_meters || 25;
+      const zoneEl = document.getElementById('line-zone-offset');
+      const rotEl = document.getElementById('line-rotate-deg');
+      if (calEl) calEl.value = currentLine.cal_meters || 12;
       if (limEl) limEl.value = currentLine.speed_limit || 50;
+      if (zoneEl) zoneEl.value = Math.round((currentLine.zone_offset || 0.22) * 100);
+      if (rotEl) rotEl.value = String(Math.round(Number(currentLine.rotate_deg || 0)));
       document.getElementById('editor-cam-subtitle').textContent = `Editando: ${cam.name}`;
 
       const img = document.getElementById('editor-stream-img');
@@ -1641,6 +1865,12 @@
       window.addEventListener('resize', drawLineOverlay);
     }
 
+    function onRadarParamsChange() {
+      currentLine.cal_meters = Math.max(3, Math.min(120, Number(document.getElementById('line-cal-meters')?.value || 12)));
+      currentLine.zone_offset = Math.max(0.06, Math.min(0.45, Number(document.getElementById('line-zone-offset')?.value || 22) / 100));
+      drawLineOverlay();
+    }
+
     function drawLineOverlay() {
       const canvas = document.getElementById('line-canvas');
       if (!canvas) return;
@@ -1656,33 +1886,70 @@
       const x2 = currentLine.x2 * canvas.width;
       const y2 = currentLine.y2 * canvas.height;
 
+      // Calcular Línea B paralela (Zona Radar de Velocidad, igual que compute_speed_zone en backend)
+      const dx = x2 - x1, dy = y2 - y1;
+      const llen = Math.hypot(dx, dy) || canvas.width * 0.7;
+      let nx = -dy / llen, ny = dx / llen;
+      if (ny > 0 || (Math.abs(ny) < 1e-6 && nx < 0)) { nx = -nx; ny = -ny; }
+      const midY = (y1 + y2) * 0.5;
+      const signDir = midY >= canvas.height * 0.32 ? 1 : -1;
+      nx *= signDir; ny *= signDir;
+      const zOff = Math.max(0.06, Math.min(0.45, Number(currentLine.zone_offset || 0.22)));
+      const zonePx = Math.max(16, zOff * canvas.height);
+      const bx1 = x1 + nx * zonePx, by1 = y1 + ny * zonePx;
+      const bx2 = x2 + nx * zonePx, by2 = y2 + ny * zonePx;
+
+      // Sombreado de la Zona Radar entre Línea A y Línea B
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(bx2, by2); ctx.lineTo(bx1, by1);
+      ctx.closePath();
+      ctx.fill();
+
+      // Línea B (Referencia Radar, naranja)
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(bx1, by1); ctx.lineTo(bx2, by2); ctx.stroke();
+
+      // Línea A (Conteo IN/OUT, cyan)
       ctx.strokeStyle = '#22d3ee';
       ctx.lineWidth = 3;
       ctx.setLineDash([8, 4]);
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       ctx.setLineDash([]);
 
-      // Puntos extremos
+      // Puntos extremos Línea A
       [ [x1, y1], [x2, y2] ].forEach(([px, py]) => {
         ctx.fillStyle = '#facc15';
         ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
       });
 
-      // Etiqueta IN / OUT
+      // Etiqueta Línea A + Tramo Radar
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.fillRect(mx - 48, my - 13, 96, 22);
+      const calM = Number(currentLine.cal_meters || 12);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(mx - 62, my - 13, 124, 22);
       ctx.fillStyle = '#38bdf8';
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('LÍNEA IN / OUT', mx, my + 2);
+      ctx.fillText('LÍNEA A · IN / OUT', mx, my + 2);
+
+      const bmx = (bx1 + bx2) / 2, bmy = (by1 + by2) / 2;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(bmx - 68, bmy - 11, 136, 20);
+      ctx.fillStyle = '#fdba74';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText(`LÍNEA B · RADAR (${calM} m)`, bmx, bmy + 2);
     }
 
     async function saveCurrentLine() {
       if (!selectedCameraId) return;
       currentLine.mode = document.getElementById('line-mode-select').value;
-      currentLine.cal_meters = Math.max(5, Math.min(120, Number(document.getElementById('line-cal-meters')?.value || 25)));
+      currentLine.cal_meters = Math.max(3, Math.min(120, Number(document.getElementById('line-cal-meters')?.value || 12)));
+      currentLine.zone_offset = Math.max(0.06, Math.min(0.45, Number(document.getElementById('line-zone-offset')?.value || 22) / 100));
       currentLine.speed_limit = Math.max(20, Math.min(150, Number(document.getElementById('line-speed-limit')?.value || 50)));
+      currentLine.rotate_deg = Number(document.getElementById('line-rotate-deg')?.value || 0);
       if (demoMode) {
         const c = DEMO_CAMERAS.find(x => x.id === selectedCameraId);
         if (c) c.line = { ...currentLine };
@@ -1695,7 +1962,7 @@
         body: JSON.stringify(currentLine),
       });
       await loadCameras();
-      alert(`Línea y calibración (${currentLine.cal_meters}m / Lím ${currentLine.speed_limit} km/h) guardadas en ${selectedCameraId}`);
+      alert(`Línea y zona radar (${currentLine.cal_meters}m / ${Math.round(currentLine.zone_offset*100)}% / Lím ${currentLine.speed_limit} km/h) guardadas en ${selectedCameraId}`);
     }
 
     // ==================== ANÁLISIS VIDEO MP4 ====================
@@ -1936,6 +2203,99 @@
 
       renderBars('stats-by-vehicle', s.by_vehicle, () => '#22d3ee');
       renderBars('stats-by-color', s.by_color, (k) => (COLOR_PALETTE.find(c => c.id === k)?.hex || '#64748b'));
+    }
+
+    // ==================== ALMACENAMIENTO / AUTO-LIMPIEZA MODAL ====================
+    async function openStorageModal() {
+      if (demoMode || cloudMode) {
+        alert('El panel de auto-limpieza local solo está disponible cuando el portal está conectado al Motor IA Local (puerto 8090).');
+        return;
+      }
+      document.getElementById('storage-modal').classList.remove('hidden');
+      await refreshStorageStatus();
+    }
+
+    async function refreshStorageStatus() {
+      try {
+        const res = await fetch(`${API_URL}/api/storage/status`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const s = await res.json();
+        document.getElementById('st-captures').textContent = `${s.captures_mb} MB`;
+        document.getElementById('st-captures-files').textContent = `${Number(s.captures_files || 0).toLocaleString()} archivos`;
+        document.getElementById('st-disk-free').textContent = `${s.disk_free_gb} GB`;
+        document.getElementById('st-disk-pct').textContent = `${s.disk_free_pct}% libre de ${s.disk_total_gb} GB`;
+        document.getElementById('st-db').textContent = `${s.db_mb} MB`;
+        document.getElementById('st-events').textContent = `${Number(s.events_in_db || 0).toLocaleString()} eventos`;
+        document.getElementById('st-csv').textContent = `${s.csv_mb} MB`;
+        document.getElementById('st-csv-count').textContent = `${s.csv_files_count || 0} archivo(s) CSV`;
+
+        const stLbl = document.getElementById('storage-btn-label');
+        if (stLbl) stLbl.textContent = `Disco ${s.disk_free_gb} GB libres`;
+
+        const cfg = s.settings || {};
+        document.getElementById('st-in-frames-h').value = cfg.retention_frames_hours ?? 24;
+        document.getElementById('st-in-imgs-d').value = cfg.retention_images_days ?? 2;
+        document.getElementById('st-in-max-mb').value = cfg.retention_max_captures_mb ?? 1500;
+        document.getElementById('st-in-free-gb').value = cfg.retention_min_free_gb ?? 10;
+        document.getElementById('st-in-db-d').value = cfg.retention_db_days ?? 30;
+        document.getElementById('st-in-protect-wl').checked = cfg.retention_protect_watchlist !== false;
+
+        const lm = s.last_maintenance || {};
+        document.getElementById('st-last-run').textContent = lm.ran_at
+          ? `Última limpieza: ${lm.ran_at} (borrados ${lm.deleted_files || 0} arch. / ${lm.deleted_mb || 0} MB · CSV +${lm.archived_csv_rows || 0})`
+          : 'Última limpieza: pendiente de primera ejecución automática';
+
+        const csvBox = document.getElementById('st-csv-list');
+        const csvFiles = Array.isArray(s.csv_files) ? s.csv_files : [];
+        csvBox.innerHTML = csvFiles.length
+          ? csvFiles.map(f => `
+              <a href="${API_URL}/api/storage/csv/${encodeURIComponent(f.name)}" target="_blank"
+                class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] font-bold">
+                <i class="fa-solid fa-download mr-1"></i>${f.name} (${f.size_mb} MB)
+              </a>
+            `).join('')
+          : '<span class="text-slate-500">Se creará automáticamente con los registros de Analítica IA.</span>';
+      } catch (e) {
+        document.getElementById('st-last-run').textContent = 'No se pudo consultar el estado de disco: ' + e.message;
+      }
+    }
+
+    async function saveStorageSettings() {
+      const payload = {
+        retention_frames_hours: Number(document.getElementById('st-in-frames-h').value || 24),
+        retention_images_days: Number(document.getElementById('st-in-imgs-d').value || 2),
+        retention_max_captures_mb: Number(document.getElementById('st-in-max-mb').value || 1500),
+        retention_min_free_gb: Number(document.getElementById('st-in-free-gb').value || 10),
+        retention_db_days: Number(document.getElementById('st-in-db-d').value || 30),
+        retention_protect_watchlist: Boolean(document.getElementById('st-in-protect-wl').checked),
+      };
+      const res = await fetch(`${API_URL}/api/storage/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        await refreshStorageStatus();
+        alert('Reglas de auto-limpieza guardadas.');
+      }
+    }
+
+    async function runStorageCleanupNow() {
+      const btn = document.getElementById('btn-run-cleanup-now');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Limpiando...';
+      try {
+        const res = await fetch(`${API_URL}/api/storage/cleanup`, { method: 'POST' });
+        const data = await res.json();
+        await refreshStorageStatus();
+        const r = data.report || {};
+        alert(`Limpieza completada: ${r.deleted_files || 0} archivos borrados (${r.deleted_mb || 0} MB liberados). Disco libre: ${r.disk_free_gb || '--'} GB.`);
+      } catch (e) {
+        alert('Error al ejecutar limpieza: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-broom mr-1"></i>Limpiar Ahora';
+      }
     }
 
     // ==================== SERVIDOR MODAL ====================
