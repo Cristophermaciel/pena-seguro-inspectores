@@ -12,6 +12,7 @@ import socket
 import threading
 import time
 import uuid
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -57,6 +58,51 @@ VEHICLE_COLORS_BGR = {
 }
 
 
+def _prepare_frame_for_ai(frame: np.ndarray, rotate_deg: float = 0.0) -> np.ndarray:
+    """
+    Normaliza relación de aspecto anamórfica (ej. CIF 352x240/352x288 o 1080N 960x1080 de XVR Dahua)
+    a 16:9 limpio y aplica rotación opcional de nivelación (rotate_deg en sentido antihorario)
+    dentro de un lienzo 16:9 para que YOLO, LPR y la línea de conteo operen con objetos verticales.
+    """
+    h, w = frame.shape[:2]
+    # Corregir sub-streams CIF/D1 muy pequeños y comprimidos (ej. 352x240 -> 640x360)
+    if w <= 420 and h <= 288:
+        frame = cv2.resize(frame, (640, 360), interpolation=cv2.INTER_CUBIC)
+        h, w = frame.shape[:2]
+    # Corregir 1080N anamórfico (960x1080 -> 1280x720)
+    elif w == 960 and h == 1080:
+        frame = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
+        h, w = frame.shape[:2]
+
+    ang = float(rotate_deg or 0.0) % 360.0
+    if ang > 180.0:
+        ang -= 360.0
+    if abs(ang) < 1.0:
+        return frame
+
+    cx, cy = w / 2.0, h / 2.0
+    M = cv2.getRotationMatrix2D((cx, cy), ang, 1.0)
+    cos = abs(M[0, 0])
+    sin = abs(M[0, 1])
+    nw = max(1, int(np.ceil(h * sin + w * cos)))
+    nh = max(1, int(np.ceil(h * cos + w * sin)))
+
+    # Encajar el frame rotado completo dentro de un lienzo 16:9 (sin recortar calzada ni desfasar el canvas UI)
+    canvas_h = max(480, min(720, h))
+    canvas_w = int(round(canvas_h * 16.0 / 9.0))
+    scale = min(canvas_w / float(nw), canvas_h / float(nh))
+    M_fit = cv2.getRotationMatrix2D((cx, cy), ang, scale)
+    M_fit[0, 2] += (canvas_w / 2.0) - cx
+    M_fit[1, 2] += (canvas_h / 2.0) - cy
+    return cv2.warpAffine(
+        frame,
+        M_fit,
+        (canvas_w, canvas_h),
+        flags=cv2.INTER_LINEAR,
+        borderValue=(15, 23, 42),
+    )
+
+
 def _side_of_line(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
     return (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1)
 
@@ -72,13 +118,18 @@ def _segments_intersect(
     )
 
 
-def _save_jpeg(img: np.ndarray, rel_prefix: str, quality: int = 85) -> str:
+def _save_jpeg(img: np.ndarray, rel_prefix: str, quality: int = 85, max_width: int = 0) -> str:
     day = datetime.now().strftime("%Y-%m-%d")
     folder = db.CAPTURES_DIR / day
     folder.mkdir(parents=True, exist_ok=True)
+    out = img
+    if max_width > 0 and img is not None and img.size > 0:
+        h, w = img.shape[:2]
+        if w > max_width:
+            out = cv2.resize(img, (max_width, max(1, int(h * (max_width / float(w))))), interpolation=cv2.INTER_AREA)
     fname = f"{rel_prefix}_{uuid.uuid4().hex[:8]}.jpg"
     full_path = folder / fname
-    cv2.imwrite(str(full_path), img, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    cv2.imwrite(str(full_path), out, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
     return f"{day}/{fname}"
 
 
@@ -87,57 +138,111 @@ DEFAULT_CLOUD_SCRIPT_URL = (
     "AKfycbzA-qJkVTWhnL_0YKPb3uA3k_-Pr7Wlp-gQUZXxQJjBacM5eHTJ7PiCh7eeTKN2LjxroA/exec"
 )
 
-_cloud_queue: "queue.Queue[Tuple[Dict[str, Any], Optional[np.ndarray], Optional[np.ndarray]]]" = queue.Queue(maxsize=200)
-_cloud_worker_started = False
+CLOUD_SYNC_WORKERS = 3
+CLOUD_QUEUE_MAX = 250
+_cloud_deque: "deque[Tuple[Dict[str, Any], Optional[np.ndarray], Optional[np.ndarray]]]" = deque()
+_cloud_cond = threading.Condition()
+_cloud_workers_started = False
+_cloud_stats_lock = threading.Lock()
+_cloud_stats: Dict[str, Any] = {
+    "sent_ok": 0,
+    "sent_err": 0,
+    "dropped": 0,
+    "last_latency_ms": 0,
+    "last_sent_ts": 0.0,
+}
 
 
-def _encode_jpg_b64(img: Optional[np.ndarray], max_w: int = 420, quality: int = 72) -> str:
+def get_cloud_sync_stats() -> Dict[str, Any]:
+    with _cloud_cond:
+        pending = len(_cloud_deque)
+    with _cloud_stats_lock:
+        out = dict(_cloud_stats)
+    out["pending"] = pending
+    return out
+
+
+def _encode_jpg_b64(img: Optional[np.ndarray], max_w: int = 340, quality: int = 66) -> str:
     if img is None or img.size == 0:
         return ""
     h, w = img.shape[:2]
     if w > max_w:
-        img = cv2.resize(img, (max_w, max(1, int(h * (max_w / float(w))))))
+        img = cv2.resize(img, (max_w, max(1, int(h * (max_w / float(w))))), interpolation=cv2.INTER_AREA)
     ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
     if not ok:
         return ""
     return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
 
 
-def _cloud_sync_loop() -> None:
+def _cloud_sync_worker(worker_idx: int) -> None:
+    session = requests.Session()
     while True:
-        ev, crop_img, plate_img = _cloud_queue.get()
+        with _cloud_cond:
+            while not _cloud_deque:
+                _cloud_cond.wait()
+            ev, crop_img, plate_img = _cloud_deque.popleft()
         try:
             url = db.get_setting("cenco_apps_script_url", "").strip() or DEFAULT_CLOUD_SCRIPT_URL
             if not url:
                 continue
+            has_plate = bool(ev.get("plate"))
             payload = {
                 "action": "IA_SAVE_EVENT",
                 "event": ev,
-                "crop_base64": _encode_jpg_b64(crop_img, max_w=420, quality=72),
-                "plate_crop_base64": _encode_jpg_b64(plate_img, max_w=240, quality=85),
+                "crop_base64": _encode_jpg_b64(crop_img, max_w=340, quality=66),
+                "plate_crop_base64": _encode_jpg_b64(plate_img, max_w=200, quality=78) if has_plate else "",
             }
-            requests.post(url, json=payload, timeout=18)
+            t0 = time.time()
+            resp = session.post(url, json=payload, timeout=32)
+            dt_ms = int((time.time() - t0) * 1000)
+            with _cloud_stats_lock:
+                if resp.ok:
+                    _cloud_stats["sent_ok"] += 1
+                    _cloud_stats["last_latency_ms"] = dt_ms
+                    _cloud_stats["last_sent_ts"] = time.time()
+                else:
+                    _cloud_stats["sent_err"] += 1
         except Exception:
-            pass
-        finally:
-            _cloud_queue.task_done()
+            with _cloud_stats_lock:
+                _cloud_stats["sent_err"] += 1
 
 
 def enqueue_cloud_sync(ev: Dict[str, Any], crop_img: Optional[np.ndarray], plate_img: Optional[np.ndarray]) -> None:
-    global _cloud_worker_started
-    if not _cloud_worker_started:
-        _cloud_worker_started = True
-        threading.Thread(target=_cloud_sync_loop, daemon=True, name="cloud-sync").start()
-    try:
-        _cloud_queue.put_nowait(
-            (
-                ev,
-                crop_img.copy() if crop_img is not None and crop_img.size > 0 else None,
-                plate_img.copy() if plate_img is not None and plate_img.size > 0 else None,
-            )
-        )
-    except queue.Full:
-        pass
+    global _cloud_workers_started
+    if not _cloud_workers_started:
+        _cloud_workers_started = True
+        for i in range(CLOUD_SYNC_WORKERS):
+            threading.Thread(
+                target=_cloud_sync_worker,
+                args=(i + 1,),
+                daemon=True,
+                name=f"cloud-sync-{i + 1}",
+            ).start()
+    item = (
+        dict(ev),
+        crop_img.copy() if crop_img is not None and crop_img.size > 0 else None,
+        plate_img.copy() if plate_img is not None and plate_img.size > 0 else None,
+    )
+    is_priority = bool(ev.get("watchlist_hit") or ev.get("plate_valid_cl"))
+    with _cloud_cond:
+        if len(_cloud_deque) >= CLOUD_QUEUE_MAX:
+            # Descartar el evento más antiguo sin alerta/patente para que lo reciente llegue sin demora
+            dropped = False
+            for idx in range(len(_cloud_deque)):
+                old_ev = _cloud_deque[idx][0]
+                if not old_ev.get("watchlist_hit") and not old_ev.get("plate"):
+                    del _cloud_deque[idx]
+                    dropped = True
+                    break
+            if not dropped:
+                _cloud_deque.popleft()
+            with _cloud_stats_lock:
+                _cloud_stats["dropped"] += 1
+        if is_priority and ev.get("watchlist_hit"):
+            _cloud_deque.appendleft(item)
+        else:
+            _cloud_deque.append(item)
+        _cloud_cond.notify()
 
 
 def sync_watchlist_from_intel_cloud() -> Dict[str, Any]:
@@ -294,15 +399,16 @@ class RTSPFrameGrabber(threading.Thread):
         self._lock = threading.Lock()
         self._frame: Optional[np.ndarray] = None
         self._frame_id = 0
+        self._frame_ts = 0.0
         self.connected = False
         self.last_frame_ts = 0.0
         self.last_error = ""
 
-    def get_latest(self, last_seen_id: int) -> Tuple[Optional[np.ndarray], int]:
+    def get_latest(self, last_seen_id: int) -> Tuple[Optional[np.ndarray], int, float]:
         with self._lock:
             if self._frame is None or self._frame_id == last_seen_id:
-                return None, last_seen_id
-            return self._frame.copy(), self._frame_id
+                return None, last_seen_id, 0.0
+            return self._frame.copy(), self._frame_id, self._frame_ts
 
     def _open_capture(self) -> cv2.VideoCapture:
         # Pasar SOLO los timeouts nativos soportados por VideoCapture.open() en OpenCV 5.1
@@ -362,6 +468,7 @@ class RTSPFrameGrabber(threading.Thread):
                 with self._lock:
                     self._frame = frame
                     self._frame_id += 1
+                    self._frame_ts = now
                     self.last_frame_ts = now
         finally:
             try:
@@ -371,24 +478,110 @@ class RTSPFrameGrabber(threading.Thread):
             self.connected = False
 
 
+def compute_speed_zone(
+    line: Dict[str, Any], w: int, h: int
+) -> Tuple[Tuple[float, float, float, float], Tuple[float, float, float, float], Tuple[float, float], float, float]:
+    """
+    Calcula la geometría de la zona radar de 2 líneas:
+    - Línea A (Conteo IN/OUT): (lx1, ly1, lx2, ly2)
+    - Línea B (Referencia velocidad paralela): (bx1, by1, bx2, by2)
+    - Vector unitario normal (nx, ny) apuntando desde A hacia B
+    - Distancia perpendicular en píxeles (zone_px) entre A y B
+    - Distancia real calibrada en metros (cal_meters) entre A y B
+    """
+    lx1 = float(line.get("x1", 0.15)) * w
+    ly1 = float(line.get("y1", 0.62)) * h
+    lx2 = float(line.get("x2", 0.85)) * w
+    ly2 = float(line.get("y2", 0.62)) * h
+
+    dx, dy = lx2 - lx1, ly2 - ly1
+    llen = float(np.hypot(dx, dy))
+    if llen < 1e-3:
+        dx, dy, llen = float(w) * 0.7, 0.0, float(w) * 0.7
+
+    # Normal unitaria (preferimos apuntar hacia arriba en la imagen, ny <= 0, para consistencia)
+    nx, ny = -dy / llen, dx / llen
+    if ny > 0 or (abs(ny) < 1e-6 and nx < 0):
+        nx, ny = -nx, -ny
+
+    # Si la línea A está muy arriba en la imagen, proyectar la línea B hacia abajo
+    mid_y = (ly1 + ly2) * 0.5
+    zone_offset = float(line.get("zone_offset") or 0.22)
+    zone_offset = max(0.06, min(0.45, zone_offset))
+    sign_dir = 1.0 if mid_y >= h * 0.32 else -1.0
+
+    # Si el usuario definió explícitamente sx1/sy1/sx2/sy2, usar su separación real
+    has_explicit_b = all(k in line and line[k] is not None for k in ("sx1", "sy1", "sx2", "sy2"))
+    if has_explicit_b:
+        bx1 = float(line["sx1"]) * w
+        by1 = float(line["sy1"]) * h
+        bx2 = float(line["sx2"]) * w
+        by2 = float(line["sy2"]) * h
+        bmid_x, bmid_y = (bx1 + bx2) * 0.5, (by1 + by2) * 0.5
+        proj = (bmid_x - lx1) * nx + (bmid_y - ly1) * ny
+        if proj < 0:
+            nx, ny = -nx, -ny
+            proj = -proj
+        zone_px = max(24.0, float(proj))
+    else:
+        nx *= sign_dir
+        ny *= sign_dir
+        zone_px = max(24.0, zone_offset * float(h))
+        bx1, by1 = lx1 + nx * zone_px, ly1 + ny * zone_px
+        bx2, by2 = lx2 + nx * zone_px, ly2 + ny * zone_px
+
+    # Default 12m para tramos radar urbanos con zoom LPR (si no fue configurado)
+    raw_cal = line.get("cal_meters")
+    cal_meters = float(raw_cal) if (raw_cal is not None and float(raw_cal) > 0) else 12.0
+    cal_meters = max(3.0, min(120.0, cal_meters))
+    return (lx1, ly1, lx2, ly2), (bx1, by1, bx2, by2), (nx, ny), zone_px, cal_meters
+
+
 class TrackSpeedEstimator:
     """
-    Estimador de velocidad vehicular en km/h compensado por perspectiva.
-    Usa el desplazamiento del track en el tiempo y la escala local del vehículo
-    ajustada por la calibración de distancia visible de la cámara (cal_meters).
+    Estimador de velocidad vehicular en km/h por zona calibrada de 2 líneas (radar óptico).
+    1) Método exacto (preferido): interpolación sub-frame del tiempo exacto al cruzar
+       Línea A (u=0) y Línea B (u=1) separadas por `cal_meters` reales -> v = (D / dt) * 3.6.
+       Es 100% independiente del zoom, tamaño del auto o compresión frontal.
+    2) Método instantáneo calibrado (mientras avanza por la calzada): usa desplazamiento
+       proyectivo en coordenada normalizada `u` sobre el tramo calibrado con timestamps
+       reales de captura RTSP y mediana móvil de las últimas muestras válidas.
     """
 
-    REF_DIAG_METERS = {
-        "auto": 3.8,
-        "moto": 2.0,
-        "camion": 6.8,
-        "bus": 8.5,
-        "persona": 1.6,
-    }
-
     def __init__(self):
-        self._history: Dict[int, List[Tuple[float, float, float, float]]] = {}
+        # tid -> lista de (ts, u_norm, p_par_px)
+        self._history: Dict[int, List[Tuple[float, float, float]]] = {}
+        # tid -> tiempos interpolados de cruce de línea A (u=0) y línea B (u=1)
+        self._cross_a: Dict[int, float] = {}
+        self._cross_b: Dict[int, float] = {}
+        # tid -> velocidad exacta bloqueada al completar tramo A <-> B
+        self._locked_speed: Dict[int, float] = {}
+        # tid -> últimas lecturas instantáneas (> 0) para mediana móvil estable
+        self._recent_speeds: Dict[int, List[float]] = {}
         self._smoothed: Dict[int, float] = {}
+        self._still_streak: Dict[int, int] = {}
+
+    @staticmethod
+    def _u_to_meters(u: float, cal_meters: float, k_persp: float = 1.25) -> float:
+        """
+        Mapeo proyectivo 1D desde coordenada normalizada u (0 en Línea A, 1 en Línea B)
+        a metros reales s(u) con s(0)=0 y s(1)=cal_meters.
+        Usa proyección suave dentro de [0, 1] y extrapolación lineal controlada fuera del tramo.
+        """
+        if u <= 0.0:
+            # Pendiente en u=0 es 1/k_persp (zona cercana a cámara: más px por metro)
+            return cal_meters * (u / k_persp)
+        if u >= 1.0:
+            # Pendiente en u=1 es k_persp (zona más lejana: menos px por metro)
+            return cal_meters * (1.0 + (u - 1.0) * k_persp)
+        denom = u + k_persp * (1.0 - u)
+        return cal_meters * (u / denom)
+
+    def sample_count(self, tid: int) -> int:
+        return len(self._history.get(tid, ()))
+
+    def has_exact_speed(self, tid: int) -> bool:
+        return tid in self._locked_speed
 
     def update(
         self,
@@ -396,61 +589,125 @@ class TrackSpeedEstimator:
         ts: float,
         cx: float,
         cy: float,
-        box_w: float,
-        box_h: float,
-        vehicle_type: str,
-        cal_meters: float = 25.0,
+        line_a: Tuple[float, float, float, float],
+        normal_ab: Tuple[float, float],
+        zone_px: float,
+        cal_meters: float = 12.0,
     ) -> float:
-        if tid <= 0:
+        if tid <= 0 or zone_px < 10.0:
             return 0.0
-        diag_px = float(np.hypot(max(1.0, box_w), max(1.0, box_h)))
-        hist = self._history.setdefault(tid, [])
-        hist.append((ts, cx, cy, diag_px))
-        # Conservar últimas 10 muestras (~1.5 a 3 segundos)
-        if len(hist) > 10:
-            del hist[:-10]
 
-        # Buscar muestra previa separada al menos 0.28s (máx 2.0s)
+        lx1, ly1, lx2, ly2 = line_a
+        nx, ny = normal_ab
+        # Vector tangente unitario a lo largo de Línea A
+        tx, ty = -ny, nx
+
+        rx, ry = cx - lx1, cy - ly1
+        u_now = (rx * nx + ry * ny) / zone_px
+        p_par = rx * tx + ry * ty
+
+        hist = self._history.setdefault(tid, [])
+        # Evitar duplicar muestras con mismo timestamp (ej. frame repetido)
+        if hist and (ts - hist[-1][0]) < 0.02:
+            return self._locked_speed.get(tid, self._smoothed.get(tid, 0.0))
+
+        # Detectar cruces sub-frame exactos de Línea A (u=0) y Línea B (u=1)
+        if hist:
+            t_prev, u_prev, _ = hist[-1]
+            du = u_now - u_prev
+            if abs(du) > 1e-5:
+                # Cruce de u = 0 (Línea A)
+                if tid not in self._cross_a and ((u_prev <= 0.0 <= u_now) or (u_now <= 0.0 <= u_prev)):
+                    alpha = (0.0 - u_prev) / du
+                    self._cross_a[tid] = t_prev + max(0.0, min(1.0, alpha)) * (ts - t_prev)
+                # Cruce de u = 1 (Línea B)
+                if tid not in self._cross_b and ((u_prev <= 1.0 <= u_now) or (u_now <= 1.0 <= u_prev)):
+                    alpha = (1.0 - u_prev) / du
+                    self._cross_b[tid] = t_prev + max(0.0, min(1.0, alpha)) * (ts - t_prev)
+
+            # Si ya cruzó ambas líneas, calcular velocidad exacta del tramo completo
+            if tid in self._cross_a and tid in self._cross_b and tid not in self._locked_speed:
+                dt_zone = abs(self._cross_b[tid] - self._cross_a[tid])
+                if 0.08 <= dt_zone <= 25.0:
+                    exact_kmh = (cal_meters / dt_zone) * 3.6
+                    if 4.0 <= exact_kmh <= 190.0:
+                        exact_kmh = round(exact_kmh, 1)
+                        self._locked_speed[tid] = exact_kmh
+                        self._smoothed[tid] = exact_kmh
+
+        hist.append((ts, u_now, p_par))
+        if len(hist) > 14:
+            del hist[:-14]
+
+        # Si ya tenemos velocidad exacta de tramo completo A <-> B, priorizarla siempre
+        if tid in self._locked_speed:
+            return self._locked_speed[tid]
+
+        # Buscar muestra previa óptima mirando desde la más reciente hacia atrás (0.22s .. 1.4s, ideal ~0.55s)
         ref_pt = None
-        for pt in hist[:-1]:
+        best_score = 999.0
+        for pt in reversed(hist[:-1]):
             dt_cand = ts - pt[0]
-            if 0.28 <= dt_cand <= 2.0:
-                ref_pt = pt
+            if dt_cand < 0.22:
+                continue
+            if dt_cand > 1.5:
                 break
+            score = abs(dt_cand - 0.55)
+            if score < best_score:
+                best_score = score
+                ref_pt = pt
         if ref_pt is None:
-            return self._smoothed.get(tid, 0.0)
+            # Si todavía no alcanza 0.22s pero hay al menos 1 muestra anterior > 0.10s, usarla como estimación inicial
+            if len(hist) >= 2 and (ts - hist[0][0]) >= 0.10:
+                ref_pt = hist[0]
+            else:
+                return self._smoothed.get(tid, 0.0)
 
         dt = ts - ref_pt[0]
-        if dt <= 0.05:
+        if dt <= 0.06:
             return self._smoothed.get(tid, 0.0)
 
-        dist_px = float(np.hypot(cx - ref_pt[1], cy - ref_pt[2]))
-        avg_diag = (diag_px + ref_pt[3]) * 0.5
-        ref_m = self.REF_DIAG_METERS.get(vehicle_type, 3.8)
-        cal_factor = max(0.25, min(4.0, float(cal_meters or 25.0) / 25.0))
-        meters_per_px = (ref_m / max(24.0, avg_diag)) * cal_factor
-        raw_kmh = (dist_px * meters_per_px / dt) * 3.6
+        s_now = self._u_to_meters(u_now, cal_meters)
+        s_ref = self._u_to_meters(ref_pt[1], cal_meters)
+        ds_perp = s_now - s_ref
+        # Componente lateral con escala reducida por relación de aspecto típica frontal
+        ds_par = ((p_par - ref_pt[2]) / zone_px) * cal_meters * 0.45
+        dist_m = float(np.hypot(ds_perp, ds_par))
 
-        if raw_kmh < 3.5:
-            raw_kmh = 0.0
-        elif raw_kmh > 210.0:
-            raw_kmh = 210.0
+        raw_kmh = (dist_m / dt) * 3.6
+        if raw_kmh < 4.0:
+            streak = self._still_streak.get(tid, 0) + 1
+            self._still_streak[tid] = streak
+            if streak >= 2:
+                self._smoothed[tid] = 0.0
+                return 0.0
+            return self._smoothed.get(tid, 0.0)
 
-        prev_sm = self._smoothed.get(tid)
-        sm = raw_kmh if prev_sm is None else (0.45 * raw_kmh + 0.55 * prev_sm)
-        sm = round(sm, 1)
+        self._still_streak[tid] = 0
+        raw_kmh = min(185.0, raw_kmh)
+        buf = self._recent_speeds.setdefault(tid, [])
+        buf.append(raw_kmh)
+        if len(buf) > 5:
+            del buf[:-5]
+
+        sm = round(float(np.median(buf)), 1)
         self._smoothed[tid] = sm
         return sm
 
     def get(self, tid: int) -> float:
-        return self._smoothed.get(tid, 0.0)
+        return self._locked_speed.get(tid, self._smoothed.get(tid, 0.0))
 
     def prune(self, now_ts: float, max_age: float = 20.0) -> None:
         for tid in list(self._history.keys()):
             pts = self._history[tid]
             if not pts or (now_ts - pts[-1][0]) > max_age:
                 self._history.pop(tid, None)
+                self._cross_a.pop(tid, None)
+                self._cross_b.pop(tid, None)
+                self._locked_speed.pop(tid, None)
+                self._recent_speeds.pop(tid, None)
                 self._smoothed.pop(tid, None)
+                self._still_streak.pop(tid, None)
 
 
 class CameraWorker(threading.Thread):
@@ -468,16 +725,30 @@ class CameraWorker(threading.Thread):
         self.on_event = on_event
         self.stop_flag = threading.Event()
         self.latest_jpeg: Optional[bytes] = None
+        self.latest_jpeg_seq: int = 0
         self.latest_lock = threading.Lock()
         self.status = "starting"
         self.last_error = ""
         self.fps_measured = 0.0
         self._recent_plates: Dict[str, float] = {}
+        self._last_lpr_ts: Dict[int, float] = {}
+        self._prev_centers_ts: Dict[int, float] = {}
+        self._crossed_event_ids: Dict[int, Tuple[int, float]] = {}
+        self._cam_cache_ts: float = 0.0
+        self._cam_dirty = threading.Event()
+        self._frames_processed: int = 0
         self.speed_estimator = TrackSpeedEstimator()
 
     def get_latest_jpeg(self) -> Optional[bytes]:
         with self.latest_lock:
             return self.latest_jpeg
+
+    def get_latest_jpeg_with_seq(self) -> Tuple[Optional[bytes], int]:
+        with self.latest_lock:
+            return self.latest_jpeg, self.latest_jpeg_seq
+
+    def invalidate_camera_cache(self) -> None:
+        self._cam_dirty.set()
 
     def stop(self) -> None:
         self.stop_flag.set()
@@ -504,7 +775,7 @@ class CameraWorker(threading.Thread):
             self.last_error = f"No se pudo cargar YOLO: {exc}"
             return
 
-        plate_tracker = PlateConsensusTracker()
+        plate_tracker = PlateConsensusTracker(max_tracks=120)
         prev_centers: Dict[int, Tuple[float, float]] = {}
         crossed_ids: Dict[int, float] = {}
         active_p2p_serial: Optional[str] = None
@@ -525,11 +796,17 @@ class CameraWorker(threading.Thread):
                 self.status = "connecting"
                 p2p_mode = is_p2p_url(stream_url)
                 if p2p_mode:
-                    if active_p2p_local_url and active_p2p_source_url == stream_url:
+                    tunnel_ok = bool(
+                        active_p2p_local_url
+                        and active_p2p_source_url == stream_url
+                        and active_p2p_serial
+                        and p2p_manager.is_tunnel_alive(active_p2p_serial)
+                    )
+                    if tunnel_ok:
                         effective_url = active_p2p_local_url
                     else:
                         if active_p2p_serial:
-                            p2p_manager.release_tunnel(active_p2p_serial)
+                            p2p_manager.release_tunnel(active_p2p_serial, force=True)
                             active_p2p_serial = None
                             active_p2p_local_url = None
                             active_p2p_source_url = None
@@ -552,10 +829,12 @@ class CameraWorker(threading.Thread):
                         continue
 
                 grab_stop = threading.Event()
+                # En CPU decodificar al ritmo útil (~5 FPS) para no saturar decodificando 1080p a 12 FPS
+                decode_fps = 5.0 if self.shared.device == "cpu" else 12.0
                 grabber = RTSPFrameGrabber(
                     effective_url,
                     grab_stop,
-                    target_decode_fps=12.0,
+                    target_decode_fps=decode_fps,
                     timeout_ms=22000 if p2p_mode else 10000,
                 )
                 grabber.start()
@@ -566,7 +845,7 @@ class CameraWorker(threading.Thread):
                 last_fid = 0
                 first_frame = None
                 while not self.stop_flag.is_set() and (time.time() - wait_t0) < wait_limit:
-                    first_frame, last_fid = grabber.get_latest(last_fid)
+                    first_frame, last_fid, _ = grabber.get_latest(last_fid)
                     if first_frame is not None:
                         break
                     if not grabber.is_alive():
@@ -578,7 +857,7 @@ class CameraWorker(threading.Thread):
                     # Esperar siempre a que cierre el socket anterior para NO acumular sesiones RTSP huérfanas
                     grabber.join(timeout=7.5)
                     if p2p_mode and active_p2p_serial:
-                        p2p_manager.release_tunnel(active_p2p_serial)
+                        p2p_manager.release_tunnel(active_p2p_serial, force=True)
                         active_p2p_serial = None
                         active_p2p_local_url = None
                         active_p2p_source_url = None
@@ -601,9 +880,10 @@ class CameraWorker(threading.Thread):
                 frame_count = 0
                 fps_t0 = time.time()
                 freeze_limit = 15.0 if p2p_mode else 7.0
+                self._cam_cache_ts = time.time()
 
                 while not self.stop_flag.is_set() and grabber.is_alive():
-                    frame, last_fid = grabber.get_latest(last_fid)
+                    frame, last_fid, captured_ts = grabber.get_latest(last_fid)
                     if frame is None:
                         if grabber.last_frame_ts and (time.time() - grabber.last_frame_ts) > freeze_limit:
                             self.status = "reconnecting"
@@ -612,10 +892,15 @@ class CameraWorker(threading.Thread):
                         time.sleep(0.03)
                         continue
 
-                    cam = db.get_camera(self.camera_id) or cam
-                    raw_fps = max(1.0, float(cam.get("fps_limit") or 6.0))
-                    fps_limit = min(raw_fps, 3.0) if self.shared.device == "cpu" else raw_fps
                     now = time.time()
+                    # Refrescar configuración de cámara cada 2.5s (o al editar línea) en vez de abrir SQLite en cada frame
+                    if self._cam_dirty.is_set() or (now - self._cam_cache_ts) >= 2.5:
+                        self._cam_dirty.clear()
+                        cam = db.get_camera(self.camera_id) or cam
+                        self._cam_cache_ts = now
+
+                    raw_fps = max(1.0, float(cam.get("fps_limit") or 6.0))
+                    fps_limit = min(raw_fps, 4.0) if self.shared.device == "cpu" else raw_fps
                     if now - last_infer_ts < (1.0 / fps_limit):
                         continue
                     last_infer_ts = now
@@ -629,17 +914,19 @@ class CameraWorker(threading.Thread):
                             prev_centers=prev_centers,
                             crossed_ids=crossed_ids,
                             source_type="rtsp",
+                            frame_ts=captured_ts or now,
                         )
                     except Exception as exc:
                         self.last_error = f"Error inferencia: {exc}"
                         continue
 
                     ph, pw = annotated.shape[:2]
-                    preview = cv2.resize(annotated, (960, int(ph * (960.0 / pw)))) if pw > 960 else annotated
-                    ok_jpg, buf = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 72])
+                    preview = cv2.resize(annotated, (960, int(ph * (960.0 / pw))), interpolation=cv2.INTER_AREA) if pw > 960 else annotated
+                    ok_jpg, buf = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 70])
                     if ok_jpg:
                         with self.latest_lock:
                             self.latest_jpeg = buf.tobytes()
+                            self.latest_jpeg_seq += 1
 
                     frame_count += 1
                     if now - fps_t0 >= 2.0:
@@ -649,6 +936,11 @@ class CameraWorker(threading.Thread):
 
                 grab_stop.set()
                 grabber.join(timeout=7.5)
+                if p2p_mode and active_p2p_serial and not p2p_manager.is_tunnel_alive(active_p2p_serial):
+                    p2p_manager.release_tunnel(active_p2p_serial, force=True)
+                    active_p2p_serial = None
+                    active_p2p_local_url = None
+                    active_p2p_source_url = None
                 # Si el stream HD se cortó en menos de 25s repetidamente, activar respaldo SD temporal
                 if prefer_hd and not use_fallback_sd and not self.stop_flag.is_set():
                     if (time.time() - session_started_ts) < 25.0:
@@ -676,18 +968,22 @@ class CameraWorker(threading.Thread):
         source_type: str = "rtsp",
         frame_ts: Optional[float] = None,
     ) -> np.ndarray:
-        h, w = frame.shape[:2]
         line = cam.get("line") or {"x1": 0.15, "y1": 0.62, "x2": 0.85, "y2": 0.62, "mode": "both"}
-        lx1, ly1 = float(line.get("x1", 0.15)) * w, float(line.get("y1", 0.62)) * h
-        lx2, ly2 = float(line.get("x2", 0.85)) * w, float(line.get("y2", 0.62)) * h
+        rotate_deg = float(line.get("rotate_deg") or 0.0)
+        frame = _prepare_frame_for_ai(frame, rotate_deg=rotate_deg)
+        h, w = frame.shape[:2]
+        line_a, line_b, normal_ab, zone_px, cal_meters = compute_speed_zone(line, w, h)
+        lx1, ly1, lx2, ly2 = line_a
+        bx1, by1, bx2, by2 = line_b
         line_mode = str(line.get("mode", "both"))
-        cal_meters = float(line.get("cal_meters") or 25.0)
         speed_limit = float(line.get("speed_limit") or 50.0)
 
         annotated = frame.copy()
-        cv2.line(annotated, (int(lx1), int(ly1)), (int(lx2), int(ly2)), (0, 230, 255), 2)
-        # HUD superior izquierdo con límite de velocidad calibrado
-        hud_txt = f"{cam.get('id', 'CAM')} | LIM: {int(speed_limit)} km/h"
+        # Dibujar Línea A (Conteo IN/OUT, amarilla) y Línea B (Referencia Radar, naranja)
+        cv2.line(annotated, (int(bx1), int(by1)), (int(bx2), int(by2)), (0, 150, 255), 1, cv2.LINE_AA)
+        cv2.line(annotated, (int(lx1), int(ly1)), (int(lx2), int(ly2)), (0, 230, 255), 2, cv2.LINE_AA)
+        # HUD superior izquierdo con límite y tramo radar calibrado
+        hud_txt = f"{cam.get('id', 'CAM')} | RADAR: {cal_meters:.0f}m | LIM: {int(speed_limit)} km/h"
         cv2.rectangle(annotated, (8, 8), (8 + len(hud_txt) * 9 + 14, 32), (15, 23, 42), -1)
         cv2.putText(annotated, hud_txt, (14, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (56, 189, 248), 1, cv2.LINE_AA)
 
@@ -697,7 +993,7 @@ class CameraWorker(threading.Thread):
             tracker="bytetrack.yaml",
             classes=TRACKED_CLASSES,
             imgsz=640,
-            conf=0.35,
+            conf=0.25,
             verbose=False,
         )
 
@@ -711,39 +1007,88 @@ class CameraWorker(threading.Thread):
         xyxys = boxes.xyxy.cpu().tolist()
 
         now = float(frame_ts) if frame_ts is not None else time.time()
+        self._frames_processed += 1
         self.speed_estimator.prune(now, max_age=20.0)
         # Limpiar cruces antiguos (> 45s) para permitir re-detección
         for tid in list(crossed_ids.keys()):
             if now - crossed_ids[tid] > 45.0:
                 crossed_ids.pop(tid, None)
+                self._crossed_event_ids.pop(tid, None)
+                self._last_lpr_ts.pop(tid, None)
                 plate_tracker.clear_track(cam["id"], tid)
+
+        # Evitar fuga de RAM en operación 24/7: purgar cachés de tracks inactivos y ByteTrack removed_stracks
+        if self._frames_processed % 150 == 0:
+            for tid in list(self._prev_centers_ts.keys()):
+                if now - self._prev_centers_ts[tid] > 60.0:
+                    self._prev_centers_ts.pop(tid, None)
+                    prev_centers.pop(tid, None)
+                    self._last_lpr_ts.pop(tid, None)
+                    plate_tracker.clear_track(cam["id"], tid)
+            for tid in list(self._last_lpr_ts.keys()):
+                if now - self._last_lpr_ts[tid] > 60.0:
+                    self._last_lpr_ts.pop(tid, None)
+            try:
+                predictor = getattr(model, "predictor", None)
+                trackers = getattr(predictor, "trackers", None) if predictor is not None else None
+                if trackers:
+                    for tr in trackers:
+                        rem = getattr(tr, "removed_stracks", None)
+                        if isinstance(rem, list) and len(rem) > 200:
+                            rem.clear()
+            except Exception:
+                pass
+
+        # Limitar lecturas LPR simultáneas por frame en CPU para evitar congelar el stream
+        lpr_budget = 2 if self.shared.device == "cpu" else 6
+        lpr_used = 0
 
         for tid, cls_id, conf, (x1, y1, x2, y2) in zip(ids, clss, confs, xyxys):
             vehicle_type = COCO_TO_VEHICLE.get(cls_id, "auto")
             ix1, iy1, ix2, iy2 = max(0, int(x1)), max(0, int(y1)), min(w, int(x2)), min(h, int(y2))
-            cx, cy = (ix1 + ix2) / 2.0, iy2 - (iy2 - iy1) * 0.15  # Punto inferior-central
+            # Punto de contacto con el pavimento (base inferior central) para máxima precisión en perspectiva
+            cx, cy = (ix1 + ix2) / 2.0, iy2 - (iy2 - iy1) * 0.05
+            had_exact_before = self.speed_estimator.has_exact_speed(tid)
             speed_kmh = self.speed_estimator.update(
                 tid=tid,
                 ts=now,
                 cx=cx,
                 cy=cy,
-                box_w=float(ix2 - ix1),
-                box_h=float(iy2 - iy1),
-                vehicle_type=vehicle_type,
+                line_a=line_a,
+                normal_ab=normal_ab,
+                zone_px=zone_px,
                 cal_meters=cal_meters,
             )
+            # Si el track ya había generado evento al cruzar Línea A y acaba de completar Línea B,
+            # actualizar el registro en BD con la velocidad exacta medida en el tramo completo.
+            if (
+                not had_exact_before
+                and self.speed_estimator.has_exact_speed(tid)
+                and tid in self._crossed_event_ids
+                and speed_kmh >= 4.0
+            ):
+                ev_id_prev, _ = self._crossed_event_ids[tid]
+                try:
+                    db.update_event_speed(ev_id_prev, speed_kmh)
+                except Exception:
+                    pass
+
             is_speeding = speed_kmh > speed_limit and vehicle_type != "persona"
 
             crop = frame[iy1:iy2, ix1:ix2]
 
-            # Lectura continua de patente mientras el vehículo se acerca (saltar si ya está confirmada)
+            # Lectura continua de patente mientras el vehículo se acerca (con presupuesto en CPU)
             if (
-                cam.get("lpr_enabled")
+                lpr_used < lpr_budget
+                and cam.get("lpr_enabled")
                 and vehicle_type in ("auto", "camion", "bus", "moto")
                 and tid > 0
                 and not plate_tracker.is_locked(cam["id"], tid)
+                and (now - self._last_lpr_ts.get(tid, 0.0)) >= (0.30 if self.shared.device == "cpu" else 0.0)
             ):
                 if (ix2 - ix1) >= 75 and (iy2 - iy1) >= 55:
+                    self._last_lpr_ts[tid] = now
+                    lpr_used += 1
                     p_clean, p_fmt, p_conf, p_valid, p_crop = self.shared.lpr_engine.read_plate(crop)
                     if p_clean:
                         plate_tracker.add_reading(cam["id"], tid, p_clean, p_fmt, p_conf, p_valid, p_crop)
@@ -779,6 +1124,7 @@ class CameraWorker(threading.Thread):
             # Verificar cruce de línea O captura directa de patente chilena válida de alta confianza
             prev = prev_centers.get(tid)
             prev_centers[tid] = (cx, cy)
+            self._prev_centers_ts[tid] = now
 
             crossed = False
             direction = "IN"
@@ -788,8 +1134,13 @@ class CameraWorker(threading.Thread):
                     direction = "IN" if side_before < 0 else "OUT"
                     if not (line_mode == "in" and direction != "IN") and not (line_mode == "out" and direction != "OUT"):
                         crossed = True
-                elif best_valid and best_pconf >= 0.78 and vehicle_type != "persona":
-                    # Captura automática LPR si se leyó una patente chilena válida de alta precisión
+                elif (
+                    best_valid
+                    and best_pconf >= 0.78
+                    and vehicle_type != "persona"
+                    and (speed_kmh >= 4.0 or self.speed_estimator.sample_count(tid) >= 3)
+                ):
+                    # Captura automática LPR esperando al menos 2-3 muestras para llevar velocidad medida
                     side_now = _side_of_line(cx, cy, lx1, ly1, lx2, ly2)
                     direction = "IN" if side_now < 0 else "OUT"
                     crossed = True
@@ -817,11 +1168,11 @@ class CameraWorker(threading.Thread):
                 if not best_plate and cam.get("lpr_enabled") and vehicle_type != "persona":
                     best_plate, best_fmt, best_pconf, best_valid, best_pcrop = self.shared.lpr_engine.read_plate(crop)
 
-                # Guardar evidencia fotográfica (recorte vehículo + frame + recorte exacto de patente)
-                crop_path = _save_jpeg(crop, f"{cam['id']}_crop") if crop.size > 0 else ""
-                frame_path = _save_jpeg(annotated, f"{cam['id']}_frame", quality=80)
+                # Guardar evidencia fotográfica comprimida (reduce ~75% el uso de disco sin perder legibilidad)
+                crop_path = _save_jpeg(crop, f"{cam['id']}_crop", quality=78, max_width=480) if crop.size > 0 else ""
+                frame_path = _save_jpeg(annotated, f"{cam['id']}_frame", quality=72, max_width=960)
                 plate_crop_path = (
-                    _save_jpeg(best_pcrop, f"{cam['id']}_plate", quality=92)
+                    _save_jpeg(best_pcrop, f"{cam['id']}_plate", quality=88, max_width=260)
                     if best_pcrop is not None and best_pcrop.size > 0
                     else ""
                 )
@@ -850,6 +1201,7 @@ class CameraWorker(threading.Thread):
                     "speed_kmh": round(float(speed_kmh or 0.0), 1),
                 }
                 saved = db.insert_event(ev_payload)
+                self._crossed_event_ids[tid] = (int(saved["id"]), now)
                 if self.on_event:
                     self.on_event(saved)
                 # Sincronizar automáticamente hacia la web (Google Sheets + Drive) en segundo plano
@@ -912,23 +1264,32 @@ class AnalyticsManager:
             return {"running": False, "status": "stopped", "fps": 0.0, "error": ""}
         return {"running": True, "status": w.status, "fps": w.fps_measured, "error": w.last_error}
 
+    def invalidate_camera_cache(self, camera_id: str) -> None:
+        w = self.workers.get(camera_id)
+        if w:
+            w.invalidate_camera_cache()
+
     def get_snapshot(self, camera_id: str) -> Optional[bytes]:
         w = self.workers.get(camera_id)
         if w:
             return w.get_latest_jpeg()
         # Si está detenida, comprobar conectividad TCP en 1.5s antes de abrir OpenCV
         cam = db.get_camera(camera_id)
-        if not cam or not _is_rtsp_reachable(cam["rtsp_url"], timeout=1.5):
+        if not cam or is_p2p_url(cam["rtsp_url"]) or not _is_rtsp_reachable(cam["rtsp_url"], timeout=1.5):
             return None
-        os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
-        cap = cv2.VideoCapture(cam["rtsp_url"], cv2.CAP_FFMPEG)
+        params: List[int] = []
+        if hasattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC"):
+            params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 5000])
+        if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
+            params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 5000])
+        cap = cv2.VideoCapture(cam["rtsp_url"], cv2.CAP_FFMPEG, params) if params else cv2.VideoCapture(cam["rtsp_url"], cv2.CAP_FFMPEG)
         ok, frame = cap.read()
         cap.release()
         if not ok or frame is None:
             return None
         ph, pw = frame.shape[:2]
         if pw > 960:
-            frame = cv2.resize(frame, (960, int(ph * (960.0 / pw))))
+            frame = cv2.resize(frame, (960, int(ph * (960.0 / pw))), interpolation=cv2.INTER_AREA)
         ok_jpg, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
         return buf.tobytes() if ok_jpg else None
 
