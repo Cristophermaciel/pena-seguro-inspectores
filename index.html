@@ -23939,21 +23939,43 @@
             fillStaffSelect('conf-prad-cctv1', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.lasPraderas?.cctv1 || '') : '', '-- Elegir Operador CCTV 1 --');
             fillStaffSelect('conf-prad-cctv2', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.lasPraderas?.cctv2 || '') : '', '-- Elegir Operador CCTV 2 --');
 
-            // 4. Porterías
-            fillStaffSelect('conf-port-muni', ['PORTERO'], isSameActiveShift ? (conf.porterias?.municipalidad || '') : '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-bodega', ['PORTERO'], isSameActiveShift ? (conf.porterias?.bodegaMunicipal || '') : '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-trapiche', ['PORTERO'], isSameActiveShift ? (conf.porterias?.parqueTrapiche || '') : '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-espacio', ['PORTERO'], isSameActiveShift ? (conf.porterias?.espacioPenaflor || '') : '', '-- Elegir Portero --');
+            // Detectar checklists activos reales del turno actual y separar Porterías de Móviles/Motos
+            const normNameK = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+            const isPorteriaShift = (sh) => {
+                if (!sh) return false;
+                const mUp = String(sh.movil || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                const cUp = String(sh.cuadrante || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                const eUp = String(sh.estadoChecklist || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                return mUp.startsWith('INSTALACION:') || eUp.includes('PORTERIA') ||
+                    ['BODEGA MUNICIPAL', 'MUNICIPALIDAD DE PENAFLOR', 'PARQUE TRAPICHE', 'ESPACIO PENAFLOR'].includes(cUp);
+            };
+            const curRangoUp = String(targetRango || getCurrentAutoShiftRango(refNow)).trim().toUpperCase();
+            const allLiveShifts = getActiveCheckedInShifts({ targetRango: curRangoUp, excludeManual: true })
+                .filter(sh => sh && !isManualChecklistShift(sh));
 
-            // 5 y 6. Móviles y Motoristas: prioridad ABSOLUTA a checklists REALES activos del turno actual (mismo rango + ventana horaria);
-            // nunca arrastrar unidades manuales ni checklists de turnos anteriores o cerrados.
+            const autoPort = { muni: '', bodega: '', trapiche: '', espacio: '' };
+            allLiveShifts.filter(isPorteriaShift).forEach(sh => {
+                const instUp = String(sh.cuadrante || sh.movil || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+                const nombrePort = String(sh.rut || '').trim();
+                if (!nombrePort) return;
+                if (instUp.includes('MUNICIPALIDAD')) autoPort.muni = nombrePort;
+                else if (instUp.includes('BODEGA')) autoPort.bodega = nombrePort;
+                else if (instUp.includes('TRAPICHE')) autoPort.trapiche = nombrePort;
+                else if (instUp.includes('ESPACIO')) autoPort.espacio = nombrePort;
+            });
+
+            // 4. Porterías (prioridad a ingreso real de turno de Portero Municipal en la instalación)
+            fillStaffSelect('conf-port-muni', ['PORTERO'], autoPort.muni || (isSameActiveShift ? (conf.porterias?.municipalidad || '') : ''), '-- Elegir Portero --');
+            fillStaffSelect('conf-port-bodega', ['PORTERO'], autoPort.bodega || (isSameActiveShift ? (conf.porterias?.bodegaMunicipal || '') : ''), '-- Elegir Portero --');
+            fillStaffSelect('conf-port-trapiche', ['PORTERO'], autoPort.trapiche || (isSameActiveShift ? (conf.porterias?.parqueTrapiche || '') : ''), '-- Elegir Portero --');
+            fillStaffSelect('conf-port-espacio', ['PORTERO'], autoPort.espacio || (isSameActiveShift ? (conf.porterias?.espacioPenaflor || '') : ''), '-- Elegir Portero --');
+
+            // 5 y 6. Móviles y Motoristas: prioridad ABSOLUTA a checklists REALES activos del turno actual (excluyendo Porterías)
             const movWrap = document.getElementById('conf-moviles-rows');
             const motoWrap = document.getElementById('conf-motoristas-rows');
             if (movWrap) movWrap.innerHTML = '';
             if (motoWrap) motoWrap.innerHTML = '';
 
-            const normNameK = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
-            const curRangoUp = String(targetRango || getCurrentAutoShiftRango(refNow)).trim().toUpperCase();
             const closedTidsConf = new Set();
             const closedMovNameConf = new Set();
             (AppState.cloudRecentShifts || []).forEach(s => {
@@ -23969,12 +23991,11 @@
                 }
             });
 
-            // Solo checklists REALES (no MAN- / manuales) estrictamente filtrados al rango horario targetRango y ventana actual
-            const liveChecklists = getActiveCheckedInShifts({ targetRango: curRangoUp, excludeManual: true })
-                .filter(sh => sh && !isManualChecklistShift(sh));
+            // Solo checklists REALES de Móviles y Motos (nunca Porterías)
+            const liveChecklists = allLiveShifts.filter(sh => !isPorteriaShift(sh));
 
-            const savedMovs = isSameActiveShift && Array.isArray(conf.moviles) ? conf.moviles : [];
-            const savedMotos = isSameActiveShift && Array.isArray(conf.motoristas) ? conf.motoristas : [];
+            const savedMovs = isSameActiveShift && Array.isArray(conf.moviles) ? conf.moviles.filter(u => !isPorteriaShift(u)) : [];
+            const savedMotos = isSameActiveShift && Array.isArray(conf.motoristas) ? conf.motoristas.filter(u => !isPorteriaShift(u)) : [];
             const savedByMov = new Map();
             [...savedMovs, ...savedMotos].forEach(u => {
                 if (!u || !u.movil) return;
