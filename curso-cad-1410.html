@@ -1,0 +1,2954 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Academia CAD 1410 — Curso Interactivo de Capacitación | Peña Seguro · I. Municipalidad de Peñaflor</title>
+  <link rel="icon" type="image/png" href="logo-pena-seguro-1410.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy-950: #04102b;
+      --navy-900: #0a2463;
+      --navy-800: #13357d;
+      --navy-700: #1e40af;
+      --sky-400: #38bdf8;
+      --gold-400: #fbbf24;
+      --gold-500: #d97706;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    .hero-gradient {
+      background:
+        radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.22), transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(251, 191, 36, 0.16), transparent 38%),
+        linear-gradient(135deg, #04102b 0%, #0a2463 52%, #13357d 100%);
+    }
+
+    .glass-dark {
+      background: rgba(10, 24, 62, 0.72);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 12px 32px -12px rgba(10, 36, 99, 0.14);
+    }
+
+    .role-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .role-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 32px -12px rgba(10, 36, 99, 0.22);
+      border-color: #38bdf8;
+    }
+    .role-card.selected {
+      border-color: #0a2463;
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.35), 0 16px 32px -12px rgba(10, 36, 99, 0.24);
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+    }
+
+    .module-nav-btn {
+      transition: all 0.16s ease;
+      border-left: 3px solid transparent;
+    }
+    .module-nav-btn.active {
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.14), rgba(14, 165, 233, 0.03));
+      border-left-color: #0284c7;
+      color: #0a2463;
+    }
+    .module-nav-btn.completed {
+      border-left-color: #10b981;
+    }
+
+    /* Realistic Device / CAD Mockup Frame */
+    .mockup-browser {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 20px 45px -18px rgba(15, 23, 42, 0.35);
+      background: #0f172a;
+    }
+    .mockup-phone {
+      max-width: 390px;
+      margin: 0 auto;
+      border-radius: 30px;
+      border: 8px solid #0f172a;
+      overflow: hidden;
+      box-shadow: 0 24px 48px -16px rgba(10, 36, 99, 0.45);
+      background: #f8fafc;
+    }
+
+    .hotspot-pulse {
+      animation: pulseRing 2s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.65); }
+      70% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+
+    /* Official Diploma / Certificate Styling */
+    .cert-font-serif {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+    .certificate-frame {
+      position: relative;
+      background: #ffffff;
+      border: 12px solid #0a2463;
+      box-shadow: inset 0 0 0 3px #d97706, inset 0 0 0 8px #ffffff, inset 0 0 0 10px #0a2463;
+      width: 100%;
+      max-width: 1050px;
+      min-height: 700px;
+      margin: 0 auto;
+      padding: 40px 52px;
+      overflow: hidden;
+    }
+    .certificate-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0.065;
+      z-index: 0;
+    }
+    .certificate-watermark img {
+      width: 420px;
+      height: 420px;
+      object-fit: contain;
+    }
+    .certificate-content {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Print Security: ONLY authorized ADMIN can print the official certificate */
+    #non-admin-print-block {
+      display: none;
+    }
+
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body {
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      body:not(.admin-print-authorized) #app-root,
+      body:not(.admin-print-authorized) #admin-cert-print-area {
+        display: none !important;
+      }
+      body:not(.admin-print-authorized) #non-admin-print-block {
+        display: flex !important;
+        min-height: 85vh;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 40px;
+      }
+      body.admin-print-authorized #app-root {
+        display: none !important;
+      }
+      body.admin-print-authorized #admin-cert-print-area {
+        display: block !important;
+        position: static !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+      }
+      body.admin-print-authorized .certificate-frame {
+        max-width: none !important;
+        width: 100% !important;
+        min-height: 185mm !important;
+        box-shadow: inset 0 0 0 3px #d97706, inset 0 0 0 8px #ffffff, inset 0 0 0 10px #0a2463 !important;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- BLOQUEO DE IMPRESIÓN PARA NO ADMINISTRADORES -->
+  <div id="non-admin-print-block">
+    <div style="border: 2px solid #0a2463; border-radius: 16px; padding: 36px; max-width: 620px;">
+      <h1 style="font-size: 22px; font-weight: 800; color: #0a2463; margin-bottom: 10px;">IMPRESIÓN DE CERTIFICADO RESTRINGIDA</h1>
+      <p style="font-size: 14px; color: #334155; line-height: 1.6;">
+        Por disposición de la Dirección de Seguridad Pública — I. Municipalidad de Peñaflor (Peña Seguro 1410),
+        los certificados oficiales de capacitación del Sistema CAD solo pueden ser emitidos e impresos desde el
+        <strong>Panel Administrador</strong>. Los resultados de evaluación son remitidos automáticamente a
+        <strong>cristopher.maciel@penaflor.cl</strong>.
+      </p>
+    </div>
+  </div>
+
+  <!-- ÁREA EXCLUSIVA DE IMPRESIÓN DE CERTIFICADO (SOLO ADMIN) -->
+  <div id="admin-cert-print-area" class="hidden"></div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-root" class="flex-1 flex flex-col">
+
+    <!-- HEADER INSTITUCIONAL -->
+    <header class="hero-gradient text-white sticky top-0 z-40 shadow-lg border-b border-white/10 no-print">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <!-- Logos Institucionales Duales -->
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 bg-white/95 rounded-xl px-2.5 py-1.5 shadow-sm">
+            <img src="logo-municipalidad-penaflor.jpg" alt="Ilustre Municipalidad de Peñaflor" class="h-9 w-auto object-contain rounded" />
+            <div class="w-px h-7 bg-slate-300"></div>
+            <img src="logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="h-9 w-auto object-contain" />
+          </div>
+          <div class="hidden sm:block">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-black tracking-tight text-white">ACADEMIA CAD 1410</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-300 text-[10px] font-extrabold uppercase">Módulo Independiente</span>
+            </div>
+            <p class="text-[11px] text-sky-200/90 font-medium">Dirección de Seguridad Pública • Ilustre Municipalidad de Peñaflor</p>
+          </div>
+        </div>
+
+        <!-- Barra de Estado y Controles -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div id="header-timer-badge" class="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 text-xs font-bold">
+            <i class="fa-solid fa-clock text-sky-300"></i>
+            <span id="header-timer-text" class="font-mono text-white">00:00</span>
+            <span class="text-[10px] text-sky-200 hidden md:inline">/ 30:00 min</span>
+          </div>
+
+          <div id="header-date-badge" class="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-[11px] text-sky-100 font-semibold">
+            <i class="fa-regular fa-calendar text-amber-300"></i>
+            <span id="header-current-date"></span>
+          </div>
+
+          <button type="button" onclick="openAdminModal()" id="btn-admin-portal" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-award"></i>
+            <span id="btn-admin-label">Solo Admin: Certificados</span>
+          </button>
+
+          <a href="./index.html" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition" title="Abrir Sistema CAD Principal en nueva pestaña">
+            <i class="fa-solid fa-arrow-up-right-from-square text-sky-300"></i>
+            <span class="hidden md:inline">Ir al CAD</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENIDO DINÁMICO -->
+    <main class="flex-1">
+
+      <!-- ========================================================= -->
+      <!-- VISTA 1: PORTADA, REGISTRO DE PARTICIPANTE Y SELECCIÓN ROL -->
+      <!-- ========================================================= -->
+      <section id="view-landing" class="no-print">
+        <!-- Hero Banner -->
+        <div class="hero-gradient text-white py-10 sm:py-12 border-b border-sky-400/20">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-7 space-y-4">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-200 text-xs font-bold">
+                <i class="fa-solid fa-graduation-cap text-amber-300"></i>
+                Programa Oficial de Capacitación Interactiva • Sistema CAD Peña Seguro 1410
+              </div>
+              <h1 class="text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+                Curso Interactivo con Mockups Reales para Todos los Roles Operativos
+              </h1>
+              <p class="text-sm sm:text-base text-slate-200/90 leading-relaxed max-w-2xl">
+                Capacitación guiada de <strong>35 minutos</strong> (mínimo 30 minutos explicativos y prácticos) diseñada específicamente para el ecosistema <strong>Peña Seguro 1410</strong>. Practica en simuladores fieles de tu consola antes de operar en vivo, sin interferir con los registros productivos del CAD.
+              </p>
+
+              <!-- Métricas del Curso -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                <div class="glass-dark rounded-2xl p-3">
+                  <div class="text-xl font-black text-sky-300">8 Roles</div>
+                  <div class="text-[11px] text-slate-300 font-medium">Todos menos Admin</div>
+                </div>
+                <div class="glass-dark rounded-2xl p-3">
+                  <div class="text-xl font-black text-amber-300">35 min</div>
+                  <div class="text-[11px] text-slate-300 font-medium">6 Módulos + Mockup</div>
+                </div>
+                <div class="glass-dark rounded-2xl p-3">
+                  <div class="text-xl font-black text-emerald-300">100%</div>
+                  <div class="text-[11px] text-slate-300 font-medium">Módulo Independiente</div>
+                </div>
+                <div class="glass-dark rounded-2xl p-3">
+                  <div class="text-xl font-black text-white"><i class="fa-solid fa-envelope-circle-check text-sky-300"></i></div>
+                  <div class="text-[11px] text-slate-300 font-medium">Envío directo a Admin</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tarjeta de Registro del Funcionario -->
+            <div class="lg:col-span-5">
+              <div class="bg-white text-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200">
+                <div class="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+                  <div>
+                    <h2 class="text-lg font-black text-[#0a2463] flex items-center gap-2">
+                      <i class="fa-solid fa-id-card text-sky-600"></i> Registro para Certificación
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Datos obligatorios para emitir tu certificado oficial.</p>
+                  </div>
+                  <img src="logo-pena-seguro-1410.png" alt="Peña Seguro" class="h-11 w-auto object-contain" />
+                </div>
+
+                <form id="form-register" onsubmit="startCourse(event)" class="space-y-4">
+                  <div>
+                    <label for="reg-nombre" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1">
+                      Nombre Completo <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" id="reg-nombre" required minlength="6" placeholder="Ej: Juan Carlos Pérez González"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-sm font-semibold" />
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label for="reg-rut" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1">
+                        RUT Chileno <span class="text-red-500">*</span>
+                      </label>
+                      <input type="text" id="reg-rut" required maxlength="12" placeholder="12.345.678-9"
+                        oninput="handleRutInput(this)"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-sm font-mono font-bold" />
+                      <p id="reg-rut-msg" class="text-[11px] mt-1 font-semibold text-slate-500">Validación automática Módulo 11.</p>
+                    </div>
+                    <div>
+                      <label for="reg-fecha" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1">
+                        Fecha de Capacitación
+                      </label>
+                      <input type="text" id="reg-fecha" readonly
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 text-sm font-bold" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="reg-unidad" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1">
+                      Unidad / Turno (Opcional)
+                    </label>
+                    <input type="text" id="reg-unidad" placeholder="Ej: Turno Mañana / Cuadrante 252A / Central CENCO"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-sm font-medium" />
+                  </div>
+
+                  <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-info text-blue-600 mt-0.5"></i>
+                    <div>
+                      <strong>Rol seleccionado:</strong>
+                      <span id="selected-role-preview" class="font-black text-[#0a2463]">Selecciona tu rol en el catálogo inferior</span>
+                      <p class="text-[11px] text-blue-800/80 mt-0.5">Al finalizar la prueba, el resultado llegará automáticamente a <strong>cristopher.maciel@penaflor.cl</strong>. Solo el Administrador puede imprimir certificados.</p>
+                    </div>
+                  </div>
+
+                  <div id="reg-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700"></div>
+
+                  <button type="submit" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-[#0a2463] via-[#13357d] to-[#0284c7] hover:brightness-110 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                    <i class="fa-solid fa-play-circle text-amber-300 text-base"></i>
+                    INICIAR CURSO INTERACTIVO (35 MIN)
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Catálogo de 8 Roles (Todos menos Administrador) -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+            <div>
+              <span class="text-xs font-black uppercase tracking-wider text-sky-700">Paso 1 • Elige tu Perfil Operativo</span>
+              <h2 class="text-2xl font-black text-[#0a2463] mt-0.5">Roles Disponibles en el Sistema CAD Peña Seguro 1410</h2>
+              <p class="text-sm text-slate-600 mt-1">Selecciona el rol que desempeñas. El curso, los mockups interactivos y la evaluación se adaptan 100% a tus pantallas reales. <em>(Perfil Administrador excluido de capacitación operativa; exclusivo para emisión de certificados).</em></p>
+            </div>
+          </div>
+
+          <div id="roles-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+          <!-- Arquitectura del Curso -->
+          <div class="mt-10 glass-card rounded-3xl p-6 sm:p-8">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+              <div>
+                <h3 class="text-lg font-black text-[#0a2463] flex items-center gap-2">
+                  <i class="fa-solid fa-route text-sky-600"></i> Estructura Pedagógica del Programa (35 Minutos)
+                </h3>
+                <p class="text-xs text-slate-500 mt-1">Diseñado con enfoque práctico: teoría normativa + simulador interactivo fiel al CAD + casos reales de Peñaflor + evaluación certificatoria.</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+                <i class="fa-solid fa-shield-check"></i> Sin impacto en la BD productiva del CAD
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 mt-5 text-xs">
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-black text-sky-700 uppercase">Módulo 1 • 5 min</div>
+                <div class="font-extrabold text-slate-900 mt-1">Ecosistema CAD 1410</div>
+                <p class="text-slate-600 mt-1">Cadena operativa en tiempo real, Google Sheets/Drive y flujo entre consolas.</p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-black text-sky-700 uppercase">Módulo 2 • 6 min</div>
+                <div class="font-extrabold text-slate-900 mt-1">Acceso y Apertura</div>
+                <p class="text-slate-600 mt-1">Inicio de sesión, validación de turno, cuadrante y entorno inicial.</p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+                <div class="text-[10px] font-black text-sky-700 uppercase">Módulo 3 • 7 min</div>
+                <div class="font-extrabold text-[#0a2463] mt-1">Mockup Interactivo</div>
+                <p class="text-slate-700 mt-1">Simulador real de tu pantalla CAD con prácticas guiadas paso a paso.</p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-black text-sky-700 uppercase">Módulo 4 • 6 min</div>
+                <div class="font-extrabold text-slate-900 mt-1">Protocolos y Evidencia</div>
+                <p class="text-slate-600 mt-1">Prioridades P1–P4, compresión fotográfica, correo oficial y modo offline.</p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-black text-sky-700 uppercase">Módulo 5 • 6 min</div>
+                <div class="font-extrabold text-slate-900 mt-1">Casos de Peñaflor</div>
+                <p class="text-slate-600 mt-1">Resolución de escenarios reales y contingencias operativas en terreno.</p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                <div class="text-[10px] font-black text-amber-800 uppercase">Módulo 6 • 5 min</div>
+                <div class="font-extrabold text-amber-950 mt-1">Evaluación Final</div>
+                <p class="text-amber-900/80 mt-1">10 preguntas (≥70% aprobación) con envío directo a cristopher.maciel@penaflor.cl.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 2: AULA INTERACTIVA DEL CURSO                       -->
+      <!-- ========================================================= -->
+      <section id="view-course" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-6 no-print">
+        <!-- Barra Superior del Estudiante -->
+        <div class="glass-card rounded-2xl p-4 mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div id="course-role-icon-box" class="w-12 h-12 rounded-2xl bg-[#0a2463] text-white flex items-center justify-center text-xl shadow">
+              <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="course-role-badge" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[11px] font-black uppercase">ROL</span>
+                <span class="text-xs text-slate-500 font-semibold">Duración oficial: 35 min</span>
+              </div>
+              <h2 id="course-student-banner" class="text-base sm:text-lg font-black text-[#0a2463] mt-0.5">Participante</h2>
+              <p id="course-student-meta" class="text-xs text-slate-500 font-medium"></p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- Progreso -->
+            <div class="min-w-[190px]">
+              <div class="flex justify-between text-[11px] font-extrabold text-slate-600 mb-1">
+                <span>Progreso del Curso</span>
+                <span id="course-progress-pct" class="text-[#0a2463]">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="course-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <button type="button" onclick="confirmExitCourse()" class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
+              <i class="fa-solid fa-arrow-left mr-1"></i> Cambiar Rol
+            </button>
+          </div>
+        </div>
+
+        <!-- Layout Sidebar + Contenido del Módulo -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Sidebar Módulos -->
+          <aside class="lg:col-span-3 space-y-4 lg:sticky lg:top-24">
+            <div class="glass-card rounded-2xl p-4">
+              <h3 class="text-xs font-black uppercase tracking-wider text-slate-500 mb-3 flex items-center justify-between">
+                <span>Plan de Estudios</span>
+                <span class="text-sky-700">6 Módulos</span>
+              </h3>
+              <nav id="module-sidebar-list" class="space-y-1.5"></nav>
+            </div>
+
+            <!-- Tarjeta Referente Técnico -->
+            <div class="bg-[#0a2463] text-white rounded-2xl p-4 shadow-lg">
+              <div class="flex items-center gap-2 text-amber-300 text-xs font-black uppercase tracking-wide">
+                <i class="fa-solid fa-book-bookmark"></i> Referente Operativo
+              </div>
+              <p id="sidebar-ref-text" class="text-xs text-sky-100/90 mt-2 leading-relaxed"></p>
+              <div class="mt-3 pt-3 border-t border-white/15 flex items-center justify-between text-[11px] text-sky-200">
+                <span>Tiempo de estudio:</span>
+                <span id="sidebar-timer" class="font-mono font-black text-amber-300">00:00</span>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Panel Principal del Módulo -->
+          <div class="lg:col-span-9">
+            <div id="module-content-stage" class="glass-card rounded-3xl p-6 sm:p-8"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 3: RESULTADO FINAL (ESTUDIANTE - SIN IMPRESIÓN)     -->
+      <!-- ========================================================= -->
+      <section id="view-result" class="hidden max-w-4xl mx-auto px-4 sm:px-6 py-10 no-print">
+        <div id="result-card-container" class="glass-card rounded-3xl overflow-hidden"></div>
+      </section>
+
+    </main>
+
+    <!-- FOOTER INSTITUCIONAL -->
+    <footer class="bg-[#04102b] text-slate-300 py-5 border-t border-white/10 mt-10 no-print">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-3">
+          <img src="logo-pena-seguro-horizontal.png" alt="Peña Seguro 1410" class="h-7 w-auto object-contain bg-white/95 rounded px-2 py-0.5" />
+          <span class="text-slate-400">Ilustre Municipalidad de Peñaflor • Dirección de Seguridad Pública</span>
+        </div>
+        <div class="text-slate-400 text-center sm:text-right">
+          Módulo de Capacitación CAD Independiente • Certificados exclusivos de Administración (<span class="text-sky-300">cristopher.maciel@penaflor.cl</span>)
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL EXCLUSIVO ADMINISTRADOR: EMISIÓN E IMPRESIÓN CERT.  -->
+  <!-- ========================================================= -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm overflow-y-auto p-4 sm:p-6 no-print">
+    <div class="max-w-6xl mx-auto bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-4">
+      <!-- Header Modal Admin -->
+      <div class="hero-gradient text-white px-6 py-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center text-lg font-black shadow">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <div>
+            <h2 class="text-base sm:text-lg font-black">Centro Administrador de Certificados CAD 1410</h2>
+            <p class="text-xs text-sky-200">Acceso exclusivo para perfil ADMIN • Emisión e impresión oficial A4</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-admin-logout" onclick="logoutAdmin()" class="hidden px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/35 border border-red-400/40 text-red-100 text-xs font-bold">
+            <i class="fa-solid fa-right-from-bracket mr-1"></i> Cerrar Sesión Admin
+          </button>
+          <button type="button" onclick="closeAdminModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cuerpo Modal: Login Admin -->
+      <div id="admin-login-panel" class="p-6 sm:p-10 max-w-lg mx-auto">
+        <div class="text-center mb-6">
+          <div class="inline-flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2 mb-3">
+            <img src="logo-municipalidad-penaflor.jpg" alt="Municipalidad de Peñaflor" class="h-10 w-auto object-contain rounded" />
+            <div class="w-px h-8 bg-slate-300"></div>
+            <img src="logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="h-10 w-auto object-contain" />
+          </div>
+          <h3 class="text-xl font-black text-[#0a2463]">Autenticación Exclusiva Administrador</h3>
+          <p class="text-xs text-slate-600 mt-1">Valida tus credenciales con rol <strong>ADMIN</strong> del Sistema CAD Peña Seguro 1410 para visualizar e imprimir certificados oficiales.</p>
+        </div>
+
+        <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1">Usuario / RUT Administrador</label>
+            <input type="text" id="admin-login-user" required placeholder="Ej: admin"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 uppercase mb-1">Contraseña</label>
+            <input type="password" id="admin-login-pass" required placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none text-sm font-bold" />
+          </div>
+          <div id="admin-login-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700"></div>
+          <button type="submit" id="btn-admin-login-submit" class="w-full py-3 rounded-xl bg-[#0a2463] hover:bg-[#13357d] text-white font-black text-sm shadow-lg transition">
+            <i class="fa-solid fa-lock-open mr-1.5 text-amber-300"></i> Validar Acceso Administrador
+          </button>
+        </form>
+      </div>
+
+      <!-- Cuerpo Modal: Panel Admin Autenticado -->
+      <div id="admin-dashboard-panel" class="hidden p-6 space-y-6">
+        <!-- Barra de herramientas Admin -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+          <div>
+            <div class="text-xs font-black text-emerald-700 uppercase flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-check"></i> Sesión Administrador Activa
+            </div>
+            <div id="admin-active-user" class="text-sm font-black text-[#0a2463] mt-0.5"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="admin-search-cert" oninput="renderAdminCertTable()" placeholder="Buscar por nombre, RUT o folio..."
+              class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold w-56" />
+            <button type="button" onclick="toggleManualImportBox()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+              <i class="fa-solid fa-file-import mr-1"></i> Cargar desde Correo / Código
+            </button>
+          </div>
+        </div>
+
+        <!-- Caja para importar código recibido en correo cristopher.maciel@penaflor.cl -->
+        <div id="admin-import-box" class="hidden p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-black text-[#0a2463] uppercase"><i class="fa-solid fa-envelope-open-text mr-1 text-sky-600"></i> Importar Certificado desde Código de Correo</h4>
+            <button type="button" onclick="toggleManualImportBox()" class="text-xs text-slate-500 hover:text-slate-800 font-bold">Cerrar</button>
+          </div>
+          <p class="text-xs text-slate-700">Pega aquí el <strong>Código de Certificado</strong> o el <strong>Enlace Admin</strong> que llegó al correo <code>cristopher.maciel@penaflor.cl</code> para cargarlo e imprimirlo desde este equipo:</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="admin-import-token" placeholder="Pega el código CERT_... o la URL completa..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            <button type="button" onclick="importCertificateToken()" class="px-4 py-2 rounded-xl bg-[#0a2463] text-white text-xs font-black">Cargar Certificado</button>
+          </div>
+          <div id="admin-import-feedback" class="hidden text-xs font-bold"></div>
+        </div>
+
+        <!-- Tabla de Resultados / Certificados -->
+        <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#0a2463] text-white uppercase text-[11px]">
+              <tr>
+                <th class="px-4 py-3">Folio / Fecha</th>
+                <th class="px-4 py-3">Nombre Completo y RUT</th>
+                <th class="px-4 py-3">Rol Capacitado</th>
+                <th class="px-4 py-3">Resultado</th>
+                <th class="px-4 py-3">Correo Enviado</th>
+                <th class="px-4 py-3 text-right">Acción Admin</th>
+              </tr>
+            </thead>
+            <tbody id="admin-cert-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+
+        <!-- Vista Previa del Certificado Oficial para Imprimir -->
+        <div id="admin-cert-preview-wrapper" class="hidden space-y-4 pt-4 border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-black text-[#0a2463] flex items-center gap-2">
+                <i class="fa-solid fa-certificate text-amber-500"></i> Vista Previa del Certificado Oficial (A4 Horizontal)
+              </h4>
+              <p class="text-xs text-slate-500">Verifica Nombre Completo, RUT, Rol y Fechas antes de imprimir o guardar como PDF.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="printAuthorizedCertificate()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-lg flex items-center gap-2">
+                <i class="fa-solid fa-print"></i> IMPRIMIR / GUARDAR PDF OFICIAL
+              </button>
+              <button type="button" onclick="hideCertPreview()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                Ocultar
+              </button>
+            </div>
+          </div>
+          <div id="admin-cert-preview-mount" class="bg-slate-100 p-4 sm:p-6 rounded-2xl overflow-x-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ============================================================================
+// CONFIGURACIÓN GLOBAL — MÓDULO INDEPENDIENTE ACADEMIA CAD PEÑA SEGURO 1410
+// No modifica ni interrumpe ninguna función ni tabla del sistema CAD productivo
+// ============================================================================
+const DEFAULT_GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzA-qJkVTWhnL_0YKPb3uA3k_-Pr7Wlp-gQUZXxQJjBacM5eHTJ7PiCh7eeTKN2LjxroA/exec';
+const ADMIN_NOTIFY_EMAIL = 'cristopher.maciel@penaflor.cl';
+const STORAGE_CERTS_KEY = 'pena_seguro_academia_cad_certs_v1';
+const STORAGE_ADMIN_KEY = 'pena_seguro_academia_admin_session_v1';
+const MIN_PASS_PERCENT = 70;
+
+function getScriptUrl() {
+  return localStorage.getItem('pena_seguro_google_script_url') || DEFAULT_GOOGLE_SCRIPT_URL;
+}
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatDateCL(dateObj) {
+  const d = dateObj instanceof Date ? dateObj : new Date();
+  return d.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function formatDateLongCL(dateObj) {
+  const d = dateObj instanceof Date ? dateObj : new Date();
+  return d.toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function formatDateTimeCL(dateObj) {
+  const d = dateObj instanceof Date ? dateObj : new Date();
+  return d.toLocaleString('es-CL', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+}
+
+// ============================================================================
+// VALIDACIÓN Y FORMATEO DE RUT CHILENO (MÓDULO 11)
+// ============================================================================
+function cleanRut(val) {
+  return String(val || '').replace(/[^0-9kK]/g, '').toUpperCase();
+}
+
+function formatRut(val) {
+  const clean = cleanRut(val);
+  if (clean.length <= 1) return clean;
+  const body = clean.slice(0, -1);
+  const dv = clean.slice(-1);
+  const formattedBody = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${formattedBody}-${dv}`;
+}
+
+function validateRutCL(val) {
+  const clean = cleanRut(val);
+  if (clean.length < 7 || clean.length > 9) return false;
+  const body = clean.slice(0, -1);
+  const dv = clean.slice(-1);
+  if (!/^\d+$/.test(body)) return false;
+  let sum = 0;
+  let mul = 2;
+  for (let i = body.length - 1; i >= 0; i--) {
+    sum += parseInt(body[i], 10) * mul;
+    mul = mul === 7 ? 2 : mul + 1;
+  }
+  const rest = 11 - (sum % 11);
+  const expected = rest === 11 ? '0' : rest === 10 ? 'K' : String(rest);
+  return dv === expected;
+}
+
+function handleRutInput(inputEl) {
+  inputEl.value = formatRut(inputEl.value);
+  const msgEl = document.getElementById('reg-rut-msg');
+  if (!inputEl.value) {
+    msgEl.textContent = 'Validación automática Módulo 11.';
+    msgEl.className = 'text-[11px] mt-1 font-semibold text-slate-500';
+    return;
+  }
+  if (validateRutCL(inputEl.value)) {
+    msgEl.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i>RUT válido para certificado oficial.';
+    msgEl.className = 'text-[11px] mt-1 font-bold text-emerald-700';
+  } else {
+    msgEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i>RUT incompleto o dígito verificador inválido.';
+    msgEl.className = 'text-[11px] mt-1 font-bold text-amber-700';
+  }
+}
+
+// ============================================================================
+// DEFINICIÓN COMPLETA DE LOS 8 ROLES OPERATIVOS CAD (EXCLUYENDO ADMIN)
+// ============================================================================
+const ROLES_CATALOG = [
+  {
+    id: 'INSPECTOR',
+    name: 'Inspector Municipal (Móvil)',
+    shortName: 'Inspector Terreno',
+    code: 'INSPECTOR',
+    icon: 'fa-car-side',
+    accent: 'from-blue-700 to-sky-600',
+    badgeColor: 'bg-blue-100 text-blue-900',
+    duration: '35 minutos',
+    platform: 'App Móvil PWA (index.html)',
+    referente: 'Manual Operativo de Patrullaje Preventivo 1410, Checklist Vehicular de 24 puntos, Escáner LPR y Registro en Terreno con Cola Offline.',
+    summary: 'Apertura de turno, Checklist 24 puntos, Tareas del Cuadrante, Procedimientos con fotos, Escáner LPR y Cierre con kilometraje.',
+    mockupType: 'mobile-inspector',
+    module2: {
+      title: 'Acceso Privado, Selección de Cuadrante y Checklist de 24 Puntos',
+      objectives: [
+        'Ingresar con RUT/usuario y clave personal asignada por Administración.',
+        'Seleccionar correctamente el Móvil asignado (Camioneta JMC, SUV Chery o Moto Honda 189cc) y el Cuadrante operativo (252A, 252B, 253, etc.).',
+        'Completar el Checklist Técnico Exhaustivo de 24 puntos antes de iniciar patrullaje, marcando hallazgos y fotografías de daños previos.'
+      ],
+      steps: [
+        { label: '1. Apertura de Turno', desc: 'Al iniciar sesión en la App PWA desde tu celular institucional, verifica tu nombre, cargo "INSPECTOR MUNICIPAL", móvil asignado, kilometraje inicial exacto del odómetro y cuadrante.' },
+        { label: '2. Revisión de 24 Puntos', desc: 'Inspecciona neumáticos, luces, baliza, sirena, radio, niveles, carrocería, botiquín y documentación. Cualquier falla marcada genera automáticamente una Alerta en el Portal de Mantenimiento de Flota.' },
+        { label: '3. Evidencia Inicial', desc: 'Si detectas abolladuras previas o faltantes, adjunta fotografía y descríbelo en "Observaciones Generales de Inspección" para resguardo administrativo.' }
+      ],
+      tip: 'Si un vehículo fue bloqueado por Mantenimiento de Flota debido a falla crítica, el sistema impedirá seleccionarlo hasta su liberación oficial.'
+    },
+    module4: {
+      title: 'Procedimientos en Terreno, Escáner LPR, Evidencia y Cola Offline',
+      objectives: [
+        'Registrar procedimientos completos con categoría, subcategoría, dirección exacta y fotografía comprimida.',
+        'Utilizar el módulo de Inteligencia y Escáner LPR (Lista Negra LPR, AutoSeguro, PatenteChile).',
+        'Operar sin pérdida de datos en zonas sin señal mediante la Cola Offline automática.'
+      ],
+      protocols: [
+        { title: 'Espejo Automático con CENCO', desc: 'Cada procedimiento que guardas en terreno llega automáticamente a CENCO_Bitacora_CAD con tus fotografías respaldadas en Google Drive (Peña_Seguro_1410_Evidencias).' },
+        { title: 'Compresión Inteligente de Fotos', desc: 'La App comprime las fotos en tu navegador a máx. 1024px JPEG para subir en 1–2 segundos incluso con señal móvil 3G/4G débil.' },
+        { title: 'Cola Offline (localStorage)', desc: 'Si estás en un sector sin cobertura (ej. sectores rurales de Peñaflor), guarda el procedimiento igual: quedará en la Cola Offline y se sincronizará automáticamente apenas recuperes señal.' },
+        { title: 'Cierre de Turno Obligatorio', desc: 'Al terminar tu jornada, registra el Kilometraje Final y observaciones. Esto actualiza la salud preventiva de la flota en tiempo real.' }
+      ]
+    },
+    cases: [
+      {
+        title: 'Caso 1: Falla mecánica detectada al iniciar turno',
+        scenario: 'Al tomar la camioneta JMC Vigus en turno mañana, notas luz de freno trasera quemada y un neumático delantero con desgaste crítico.',
+        options: [
+          'Iniciar patrullaje igual y avisar verbalmente al final del turno.',
+          'Marcar ambos puntos como CON FALLA en el Checklist de 24 puntos, adjuntar foto y dejar observación para activar Alerta automática a Flota.',
+          'Borrar el registro del celular y pedir otro auto sin dejar constancia.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. El Checklist de 24 puntos envía alertas automáticas a la pestaña Alertas_Flota y al Portal de Mantenimiento, dejando respaldo fotográfico y protegiendo la seguridad del inspector.'
+      },
+      {
+        title: 'Caso 2: Procedimiento en sector sin señal móvil',
+        scenario: 'Atiendes un procedimiento preventivo en un sector rural del cuadrante 252B donde el teléfono queda sin datos móviles.',
+        options: [
+          'Registrar el procedimiento normalmente en la App: se guardará en la Cola Offline y se sincronizará al volver la señal.',
+          'Cerrar la aplicación y esperar hasta mañana para anotarlo.',
+          'Enviar solo un audio por WhatsApp sin usar el sistema CAD.'
+        ],
+        correct: 0,
+        explanation: 'Exacto. La App PWA está diseñada con Cola Offline (localStorage) para no perder nunca la hora exacta, relato ni evidencia fotográfica.'
+      }
+    ],
+    exam: [
+      { q: '¿Cuántos puntos técnicos contempla el Checklist Vehicular de apertura de turno para móviles?', opts: ['10 puntos básicos', '24 puntos técnicos exhaustivos', '5 puntos visuales', 'No existe checklist en la app'], a: 1 },
+      { q: '¿Qué ocurre automáticamente cuando un Inspector registra un procedimiento en terreno?', opts: ['Solo queda en el teléfono', 'Se replica automáticamente en CENCO_Bitacora_CAD con sus fotos en Drive', 'Se borra a las 24 horas', 'Solo lo ve Mantenimiento'], a: 1 },
+      { q: '¿Qué debes hacer si te quedas sin señal móvil durante un procedimiento en terreno?', opts: ['Registrar igual en la App para que quede en la Cola Offline y sincronice luego', 'Apagar el celular', 'No registrar el procedimiento', 'Reinstalar el navegador'], a: 0 },
+      { q: '¿Para qué sirve el botón "Inteligencia y Escáner LPR" en el menú del Inspector?', opts: ['Cambiar la clave de administrador', 'Consultar Lista Negra LPR, AutoSeguro y PatenteChile en terreno', 'Imprimir certificados del curso', 'Crear nuevos usuarios'], a: 1 },
+      { q: '¿Por qué es obligatorio registrar el Kilometraje Final en el Cierre de Turno?', opts: ['Es solo decorativo', 'Actualiza intervalos de mantención preventiva de la flota municipal', 'Sirve para activar cámaras CCTV', 'Para cambiar de cuadrante'], a: 1 },
+      { q: '¿Qué sucede si reportas una falla en el Checklist de 24 puntos?', opts: ['Se ignora hasta fin de mes', 'Genera automáticamente una alerta en Alertas_Flota para el Encargado de Mantenimiento', 'Bloquea tu usuario', 'Elimina el vehículo'], a: 1 },
+      { q: '¿Cómo optimiza la App las fotografías tomadas en terreno?', opts: ['Las sube en 4K sin comprimir', 'Las comprime en el navegador (canvas JPEG máx. 1024px) para subir rápido', 'No permite subir fotografías', 'Las envía solo por Bluetooth'], a: 1 },
+      { q: 'En la sección "Tareas del Cuadrante", ¿cuál es la acción del Inspector?', opts: ['Crear tareas para otros municipios', 'Revisar agendamientos/villas/colegios asignados y dar Visto Bueno con evidencia', 'Editar la clave del servidor', 'Eliminar registros de CENCO'], a: 1 },
+      { q: '¿Cuál es el nivel de prioridad más alto en el Sistema CAD Peña Seguro 1410?', opts: ['P4 — Informativo', 'P3 — Preventivo', 'P1 — Emergencia Crítica / Riesgo Vital', 'P0 — Sin clasificar'], a: 2 },
+      { q: '¿Quién es el único perfil autorizado para imprimir certificados oficiales de este curso?', opts: ['Cualquier Inspector', 'El Telefonista 1410', 'Exclusivamente el Administrador del Sistema CAD', 'El Operador CCTV'], a: 2 }
+    ]
+  },
+  {
+    id: 'CENCO_TELEFONISTA',
+    name: 'Telefonista 1410 (Central CENCO)',
+    shortName: 'Telefonista 1410',
+    code: 'CENCO_TELEFONISTA',
+    icon: 'fa-headset',
+    accent: 'from-cyan-700 to-blue-600',
+    badgeColor: 'bg-cyan-100 text-cyan-900',
+    duration: '35 minutos',
+    platform: 'Consola CENCO — Pestaña Telefonista 1410',
+    referente: 'Protocolo de Atención Ciudadana 1410, Matriz de Priorización P1–P4, Georreferenciación de Cuadrantes Peñaflor y Derivación Instantánea a Despacho.',
+    summary: 'Recepción de llamados 1410, categorización P1–P4, georreferenciación por cuadrante y derivación inmediata al Despachador.',
+    mockupType: 'cenco-telefonista',
+    module2: {
+      title: 'Ingreso a Consola Telefonista 1410 y Apertura de Turno CENCO',
+      objectives: [
+        'Acceder con credenciales CENCO_TELEFONISTA a la vista Central CENCO CAD 1410.',
+        'Verificar el estado de turno activo (CENCO_Turnos) y la conformación de operadores en sala.',
+        'Reconocer los canales de entrada: Línea 1410, emergencias derivadas, WhatsApp vecinal y llamados internos.'
+      ],
+      steps: [
+        { label: '1. Verificación de Consola', desc: 'Al autenticarte como Telefonista, el sistema abre directamente tu consola optimizada de recepción rápida con foco en el formulario de ingreso de incidentes.' },
+        { label: '2. Escucha Activa y Toma de Datos', desc: 'Obtén en menos de 45 segundos: ¿Qué ocurre? (Categoría), ¿Dónde exactamente? (Dirección + intersección/villa + Cuadrante), ¿Hay riesgo vital? (Prioridad P1–P4) y datos del denunciante.' },
+        { label: '3. Derivación en Cadena', desc: 'Al presionar "Enviar a Cola del Despachador", el folio se crea en CENCO_Bitacora_CAD y suena/parpadea en tiempo real en la pantalla del Despachador.' }
+      ],
+      tip: 'Nunca retengas un incidente P1 (riesgo vital, violencia intrafamiliar activa, robo en curso o incendio) por falta de un dato menor: despacha primero la ubicación y actualiza el folio en línea.'
+    },
+    module4: {
+      title: 'Matriz de Prioridades P1–P4, Cuadrantes y Calidad del Relato',
+      objectives: [
+        'Clasificar sin ambigüedad entre P1 (Crítica), P2 (Alta), P3 (Media) y P4 (Preventiva/Informativa).',
+        'Asignar el Cuadrante correcto (252A, 252B, 253, etc.) y referencias claras de Peñaflor.',
+        'Adjuntar imágenes o antecedentes que el denunciante proporcione sin retrasar la derivación.'
+      ],
+      protocols: [
+        { title: 'Prioridad P1 — Emergencia Crítica', desc: 'Riesgo vital inminente, delito flagrante violento, accidente con lesionados graves, incendio estructural o alerta de pánico confirmada. Derivación inmediata (< 30 seg).' },
+        { title: 'Prioridad P2 — Urgencia Operativa', desc: 'Riñas en vía pública, sospechosos merodeando, accidente sin lesionados graves, vehículo sospechoso o requerimiento urgente de apoyo a Carabineros/Bomberos.' },
+        { title: 'Prioridad P3 / P4 — Incivilidades y Preventivos', desc: 'Ruidos molestos, vehículos mal estacionados, comercio ambulante, rondas preventivas o consultas ciudadanas.' },
+        { title: 'Relato Objetivo y Trazable', desc: 'Escribe en tercera persona, sin juicios personales, indicando vestimenta, dirección de huida, patentes y teléfono de contacto verificable.' }
+      ]
+    },
+    cases: [
+      {
+        title: 'Caso 1: Llamado por robo en lugar habitado en curso',
+        scenario: 'Una vecina llama al 1410 muy nerviosa indicando que dos sujetos acaban de saltar la reja de su casa en Villa Las Praderas (Cuadrante 252A).',
+        options: [
+          'Clasificar como P4 y pedirle que llame mañana a la municipalidad.',
+          'Clasificar como P1 (Emergencia Crítica), registrar dirección exacta + cuadrante 252A + descripción breve y derivar de inmediato al Despachador.',
+          'Esperar 10 minutos a ver si la vecina vuelve a llamar.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. Delito flagrante en vivienda es Prioridad P1. La derivación inmediata permite al Despachador enviar el móvil más cercano y coordinar con Carabineros y CCTV.'
+      },
+      {
+        title: 'Caso 2: Denunciante no recuerda el cuadrante',
+        scenario: 'Un ciudadano reporta un accidente de tránsito en Vicuña Mackenna frente al CESFAM, pero no sabe qué cuadrante es.',
+        options: [
+          'Cortar el llamado porque el cuadrante es obligatorio.',
+          'Usar el selector de referencia/villas/puntos críticos de la consola para ubicar el cuadrante correcto y derivar el incidente.',
+          'Poner cualquier cuadrante al azar.'
+        ],
+        correct: 1,
+        explanation: 'Excelente. El Telefonista nunca debe exigir al vecino conocer el cuadrante; usa las referencias comunales (CESFAM, plazas, avenidas) del sistema para asignarlo con precisión.'
+      }
+    ],
+    exam: [
+      { q: '¿Cuál es la función principal del Telefonista 1410 dentro de la cadena CENCO?', opts: ['Reparar vehículos en taller', 'Recibir llamados 1410, categorizar (P1–P4), georreferenciar y derivar a la cola del Despachador', 'Imprimir certificados de cursos', 'Autorizar licencias médicas'], a: 1 },
+      { q: '¿Qué prioridad corresponde a un delito flagrante violento o incendio con riesgo vital?', opts: ['P4', 'P3', 'P2', 'P1 — Emergencia Crítica'], a: 3 },
+      { q: '¿En qué pestaña de Google Sheets se registra el folio creado por el Telefonista?', opts: ['CENCO_Bitacora_CAD', 'Mantenciones', 'Config_Flota', 'Catalogo_Tareas'], a: 0 },
+      { q: 'Si un vecino reporta un hecho urgente pero desconoce su cuadrante, ¿qué debe hacer el Telefonista?', opts: ['Cortar el llamado', 'Identificar el cuadrante usando la dirección y referencias comunales del sistema', 'Dejar la dirección en blanco', 'Marcarlo como cerrado'], a: 1 },
+      { q: '¿Qué característica debe tener el relato registrado en el folio CAD?', opts: ['Opiniones personales del operador', 'Objetivo, claro, en tercera persona, con datos clave (dirección, involucrados, patentes)', 'Solo emojis', 'Dejarlo vacío'], a: 1 },
+      { q: '¿Qué ocurre apenas el Telefonista envía un incidente a despacho?', opts: ['Llega al día siguiente por correo', 'Aparece en tiempo real en la cola del Despachador CAD', 'Se elimina del sistema', 'Solo queda en borrador local'], a: 1 },
+      { q: '¿Cuál de los siguientes casos corresponde a Prioridad P3/P4?', opts: ['Robo con intimidación en curso', 'Incendio estructural activo', 'Vehículo mal estacionado sin obstrucción crítica o ruido molesto', 'Persona inconsciente en vía pública'], a: 2 },
+      { q: '¿Puede el Telefonista adjuntar imágenes enviadas por el denunciante en el folio?', opts: ['Sí, el sistema permite adjuntar evidencia visual al incidente', 'No, solo los mecánicos pueden', 'Solo los días lunes', 'Nunca'], a: 0 },
+      { q: '¿Qué se recomienda ante un llamado P1 donde faltan datos secundarios?', opts: ['Retener el folio 15 minutos hasta completar todo', 'Derivar de inmediato con ubicación y hecho crítico, y luego complementar el folio', 'No crear folio', 'Pasarlo a P4'], a: 1 },
+      { q: '¿Quién puede imprimir los certificados oficiales de esta capacitación?', opts: ['El Telefonista', 'Exclusivamente el Administrador del Sistema CAD', 'Cualquier vecino', 'El Inspector en terreno'], a: 1 }
+    ]
+  },
+  {
+    id: 'CENCO_DESPACHADOR',
+    name: 'Despachador CAD (Central CENCO)',
+    shortName: 'Despachador CAD',
+    code: 'CENCO_DESPACHADOR',
+    icon: 'fa-tower-broadcast',
+    accent: 'from-indigo-700 to-blue-700',
+    badgeColor: 'bg-indigo-100 text-indigo-900',
+    duration: '35 minutos',
+    platform: 'Consola CENCO — Pestaña Despachador CAD',
+    referente: 'Protocolo de Despacho de Unidades 1410, Gestión de Cola Unificada (Telefonista + CCTV + Comercio), Tiempos de Respuesta y Autorización de Cuadrante.',
+    summary: 'Gestión de cola unificada, despacho de móviles por cuadrante, atención de alertas CCTV y control del ciclo completo del procedimiento.',
+    mockupType: 'cenco-despachador',
+    module2: {
+      title: 'Centro de Mando del Despachador y Radar de Móviles Activos',
+      objectives: [
+        'Monitorear simultáneamente los incidentes derivados por Telefonista 1410, Alertas Visuales de CCTV y Botones de Pánico de Comercio.',
+        'Visualizar en vivo los móviles activos por cuadrante (disponibles, en procedimiento o en apoyo).',
+        'Gestionar autorizaciones de desplazamiento entre cuadrantes (CENCO_AUTORIZAR_CUADRANTE).'
+      ],
+      steps: [
+        { label: '1. Revisión de Flota en Turno', desc: 'Al asumir la consola, verifica qué móviles iniciaron turno con checklist aprobado, su tripulación (conductor/acompañante) y cuadrante base.' },
+        { label: '2. Priorización de Cola', desc: 'Atiende siempre de mayor a menor criticidad: P1 y Alertas de Pánico Comercio/CCTV tienen prioridad absoluta sobre requerimientos P3/P4.' },
+        { label: '3. Asignación y Despacho', desc: 'Selecciona el móvil más cercano disponible, registra el despacho en CENCO_Despachos y comunica vía radial/app la dirección, categoría y riesgos.' }
+      ],
+      tip: 'Si un móvil debe salir de su cuadrante base para apoyar una emergencia P1 en un sector vecino, utiliza la función "Autorizar Cuadrante" para dejar trazabilidad oficial.'
+    },
+    module4: {
+      title: 'Ciclo de Vida del Folio, Tiempos de Respuesta y Bitácora Unificada',
+      objectives: [
+        'Controlar cada hito temporal: Ingreso → Despacho → En Lugar → Resolución → Cierre.',
+        'Integrar alertas de Operadores CCTV y despachar el móvil sugerido por cercanía a la cámara.',
+        'Enviar copias oficiales por correo (central1410@penaflor.cl) cuando corresponda a jefaturas o instituciones.'
+      ],
+      protocols: [
+        { title: 'Trazabilidad de Tiempos', desc: 'Cada cambio de estado (PENDIENTE → DESPACHADO → EN PROCEDIMIENTO → CERRADO) queda estampado con usuario y hora exacta en el historial del folio.' },
+        { title: 'Atención de Alertas CCTV', desc: 'Cuando CCTV envía una alerta con captura fotográfica y móvil sugerido, el Despachador la convierte en despacho o la vincula a un folio abierto en 1 clic.' },
+        { title: 'Resolución Clara al Cierre', desc: 'Ningún folio puede cerrarse sin una Resolución concreta (ej. "Verificado sin novedad", "Derivado a Carabineros", "Infracción cursada", "Apoyo SAMU").' },
+        { title: 'Coordinación Interinstitucional', desc: 'Registra en la bitácora si se coordinó con Carabineros (56ª Comisaría Peñaflor), Bomberos o SAMU para respaldo estadístico y legal.' }
+      ]
+    },
+    cases: [
+      {
+        title: 'Caso 1: Alerta CCTV simultánea con incidente P3',
+        scenario: 'Tienes un folio P3 por vehículo mal estacionado y en ese instante ingresa una Alerta CCTV con foto de dos individuos forzando un vehículo en Plaza Peñaflor.',
+        options: [
+          'Atender primero el P3 por orden de llegada.',
+          'Priorizar de inmediato la Alerta CCTV (delito flagrante P1), despachar el móvil más cercano sugerido por el radar y notificar a Carabineros.',
+          'Ignorar la alerta CCTV porque no llegó por teléfono.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. El despacho se rige por criticidad (P1 primero), no por estricto orden de llegada. Las alertas CCTV con flagrancia requieren acción inmediata.'
+      },
+      {
+        title: 'Caso 2: Apoyo entre cuadrantes',
+        scenario: 'El móvil del cuadrante 252A está ocupado en un accidente y llega un P1 en 252A. El móvil de 252B está libre a 3 minutos.',
+        options: [
+          'Dejar el P1 en espera hasta que se desocupe el móvil de 252A.',
+          'Despachar el móvil de 252B registrando la Autorización de Cuadrante en el sistema CAD.',
+          'Cerrar el incidente por falta de móviles.'
+        ],
+        correct: 1,
+        explanation: 'Exacto. La autorización de cuadrante permite cobertura rápida ante emergencias manteniendo trazabilidad completa de dónde operó cada móvil.'
+      }
+    ],
+    exam: [
+      { q: '¿Qué fuentes de incidentes convergen en la consola del Despachador CAD?', opts: ['Solo llamadas telefónicas', 'Telefonista 1410, Alertas Visuales CCTV, Procedimientos en terreno y Alertas Comercio', 'Solo correos electrónicos', 'Solo mantenciones de taller'], a: 1 },
+      { q: '¿Cuál es el criterio principal para despachar incidentes en cola?', opts: ['Orden alfabético de calles', 'Nivel de prioridad (P1 > P2 > P3 > P4) y disponibilidad/cercanía de móviles', 'El apellido del denunciante', 'Al azar'], a: 1 },
+      { q: '¿Qué pestaña de Google Sheets registra el detalle de unidades despachadas y tiempos?', opts: ['CENCO_Despachos', 'Usuarios', 'Catalogo_Tareas', 'Mantenciones'], a: 0 },
+      { q: '¿Para qué sirve la función "Autorizar Cuadrante"?', opts: ['Para dar vacaciones', 'Para autorizar y registrar formalmente que un móvil apoye fuera de su cuadrante base', 'Para borrar cámaras', 'Para crear claves'], a: 1 },
+      { q: '¿Qué requisito es indispensable antes de pasar un folio a estado CERRADO?', opts: ['Dejar el campo resolución en blanco', 'Registrar una Resolución clara y verificable del procedimiento', 'Eliminar las fotografías', 'Reiniciar el computador'], a: 1 },
+      { q: 'Cuando un Operador CCTV envía una alerta visual, ¿qué incluye para facilitar el despacho?', opts: ['Solo un número sin texto', 'Captura fotográfica, cámara/cuadrante y móvil cercano sugerido', 'Un archivo de audio vacío', 'Una boleta de bencina'], a: 1 },
+      { q: '¿Qué ocurre con cada cambio de estado que realiza el Despachador en un folio?', opts: ['Se sobrescribe sin rastro', 'Queda guardado en el historial/bitácora con fecha, hora y usuario', 'Se borra al cerrar sesión', 'Solo se ve en el celular'], a: 1 },
+      { q: 'Si ocurre un delito flagrante P1, ¿con quién debe coordinar además del móvil municipal?', opts: ['Con Carabineros de Chile (56ª Comisaría) y CCTV para seguimiento', 'Con nadie', 'Solo con taller mecánico', 'Al día siguiente por carta'], a: 0 },
+      { q: '¿Cuál es el correo oficial emisor de copias de procedimientos desde Central 1410?', opts: ['central1410@penaflor.cl', 'soporte@gmail.com', 'info@ejemplo.cl', 'no existe correo'], a: 0 },
+      { q: '¿Quién tiene facultad exclusiva para imprimir los certificados de este curso?', opts: ['El Despachador', 'El Administrador del Sistema CAD', 'El Operador CCTV', 'El Fiscalizador'], a: 1 }
+    ]
+  },
+  {
+    id: 'CENCO_CCTV',
+    name: 'Operador CCTV (Central CENCO)',
+    shortName: 'Operador CCTV',
+    code: 'CENCO_CCTV',
+    icon: 'fa-video',
+    accent: 'from-violet-700 to-purple-600',
+    badgeColor: 'bg-violet-100 text-violet-900',
+    duration: '35 minutos',
+    platform: 'Consola CENCO — Pestaña Operador CCTV',
+    referente: 'Protocolo de Televigilancia Comunal, Catálogo de Cámaras por Cuadrante, Radar de Móviles Cercanos y Emisión de Alertas Visuales con Evidencia.',
+    summary: 'Monitoreo del catálogo de cámaras por cuadrante, radar de móviles cercanos y envío de alertas visuales con capturas al Despachador.',
+    mockupType: 'cenco-cctv',
+    module2: {
+      title: 'Catálogo de Cámaras por Cuadrante y Radar de Móviles Cercanos',
+      objectives: [
+        'Navegar el Catálogo de Cámaras CCTV (CENCO_Catalogo_Camaras) organizado por cuadrante y puntos críticos de Peñaflor.',
+        'Consultar el Radar de Móviles Cercanos a cada cámara para sugerir al Despachador la unidad óptima.',
+        'Mantener el estado operativo de cámaras (operativa, intermitente, sin señal) reportado oportunamente.'
+      ],
+      steps: [
+        { label: '1. Selección de Cuadrante y Cámaras', desc: 'Filtra las cámaras activas por cuadrante (252A, 252B, 253, Malloco, Plaza Peñaflor, accesos comunales) y prioriza horarios de mayor riesgo.' },
+        { label: '2. Radar de Proximidad', desc: 'Al detectar una situación anómala en una cámara, consulta el panel de móviles cercanos para identificar qué patrulla puede llegar en menos tiempo.' },
+        { label: '3. Emisión de Alerta Visual', desc: 'Adjunta la captura nítida del evento, selecciona la cámara, describe vestimenta/dirección de desplazamiento y pulsa "Enviar Alerta al Despachador".' }
+      ],
+      tip: 'Una buena captura CCTV muestra contexto (ubicación/entorno) y detalle clave (vehículo, patente o vestimenta) sin perder el seguimiento en vivo.'
+    },
+    module4: {
+      title: 'Cadena de Evidencia Visual, Seguimiento en Vivo y Analítica',
+      objectives: [
+        'Registrar alertas en CENCO_Alertas_CCTV con respaldo automático en Google Drive.',
+        'Apoyar al Despachador e Inspectores guiando la ruta de huida en tiempo real.',
+        'Resguardar la privacidad y uso estrictamente institucional de las grabaciones.'
+      ],
+      protocols: [
+        { title: 'Captura + Descripción Precisa', desc: 'Nunca envíes una alerta vacía: indica cámara exacta, cantidad de personas, colores de vestimenta, tipo/color de vehículo y sentido de tránsito.' },
+        { title: 'Seguimiento Posta entre Cámaras', desc: 'Cuando un sospechoso o vehículo abandona el ángulo de una cámara, salta de inmediato a la cámara contigua del cuadrante para mantener línea visual.' },
+        { title: 'Integración con Analítica IA / LPR', desc: 'Las alertas de patentes de interés (LPR) o eventos de analítica se validan visualmente antes de despachar para evitar falsos positivos.' },
+        { title: 'Confidencialidad Estricta', desc: 'Está estrictamente prohibido grabar pantallas con teléfonos personales o compartir imágenes CCTV fuera de los canales oficiales del CAD.' }
+      ]
+    },
+    cases: [
+      {
+        title: 'Caso 1: Detección de persona sospechosa intentando abrir vehículos',
+        scenario: 'Observas por la Cámara 04 (Plaza Peñaflor) a un sujeto probando manillas de autos estacionados.',
+        options: [
+          'Esperar a que robe un auto antes de avisar.',
+          'Tomar captura nítida, consultar el radar de móviles cercanos y enviar Alerta Visual CCTV al Despachador con descripción de vestimenta y ubicación exacta.',
+          'Sacarle foto con tu celular personal y subirla a un grupo externo.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. La prevención temprana mediante Alerta Visual CCTV con captura y móvil sugerido permite interceptar antes de que se consume el delito.'
+      },
+      {
+        title: 'Caso 2: Cámara sin señal o con ángulo obstruido',
+        scenario: 'Al iniciar turno detectas que la Cámara 11 está congelada sin señal.',
+        options: [
+          'No decir nada para no generar problemas.',
+          'Registrar la novedad en el estado de cámara/bitácora de turno para gestión técnica y cubrir el sector con cámaras adyacentes.',
+          'Eliminar la cámara del catálogo.'
+        ],
+        correct: 1,
+        explanation: 'Exacto. Reportar fallas técnicas oportunamente asegura continuidad del monitoreo y trazabilidad del servicio.'
+      }
+    ],
+    exam: [
+      { q: '¿A qué consola llegan directamente las Alertas Visuales emitidas por el Operador CCTV?', opts: ['Al Portal de Flota', 'A la cola en tiempo real del Despachador CAD', 'A ningún lugar', 'Solo al celular del operador'], a: 1 },
+      { q: '¿En qué pestaña de Google Sheets se almacenan las alertas emitidas por CCTV?', opts: ['CENCO_Alertas_CCTV', 'Cierres_Turno', 'Mantenciones', 'Catalogo_Tareas'], a: 0 },
+      { q: '¿Para qué sirve el "Radar de Móviles Cercanos" en la consola CCTV?', opts: ['Para apagar motores', 'Para identificar y sugerir al Despachador el móvil más cercano a la cámara', 'Para cambiar turnos', 'Para editar usuarios'], a: 1 },
+      { q: '¿Qué información clave debe acompañar una captura de Alerta CCTV?', opts: ['Solo la palabra "alerta"', 'Cámara, cuadrante, vestimenta/vehículo, cantidad de involucrados y dirección de desplazamiento', 'El nombre del operador solamente', 'Ningún texto'], a: 1 },
+      { q: '¿Está permitido fotografiar monitores CCTV con celulares personales para compartirlos fuera del sistema?', opts: ['Sí, siempre', 'No, está estrictamente prohibido por confidencialidad y cadena de custodia', 'Solo en turno noche', 'Sí, si es un amigo'], a: 1 },
+      { q: '¿Dónde se respaldan las capturas adjuntadas a las Alertas CCTV?', opts: ['En la carpeta oficial de Google Drive de Peña Seguro 1410', 'En redes sociales', 'No se respaldan', 'En un pendrive personal'], a: 0 },
+      { q: '¿Qué debe hacer el Operador si un vehículo sospechoso sale del ángulo de una cámara?', opts: ['Dar por terminado el turno', 'Realizar seguimiento posta con las cámaras contiguas del cuadrante informando al Despachador', 'Apagar el monitor', 'Esperar una hora'], a: 1 },
+      { q: '¿Qué hace el Operador ante una alerta automática de Analítica IA o LPR?', opts: ['Despachar sin mirar', 'Validar visualmente en la cámara antes de confirmar la alerta al Despachador', 'Borrar la alerta siempre', 'Desconectar el sistema'], a: 1 },
+      { q: '¿Cuál es el catálogo precargado que organiza las cámaras por sector en el CAD?', opts: ['CENCO_Catalogo_Camaras', 'Config_Flota', 'Usuarios', 'Tareas_Cuadrante'], a: 0 },
+      { q: '¿Quién es el único autorizado para imprimir los certificados oficiales de este curso?', opts: ['El Operador CCTV', 'El Administrador del Sistema CAD', 'El Telefonista', 'El Encargado de Flota'], a: 1 }
+    ]
+  },
+  {
+    id: 'CENCO_MALLOQUITO',
+    name: 'Inspector Malloquito (Patrullaje Virtual)',
+    shortName: 'Inspector Malloquito',
+    code: 'CENCO_MALLOQUITO',
+    icon: 'fa-eye',
+    accent: 'from-teal-700 to-emerald-600',
+    badgeColor: 'bg-teal-100 text-teal-900',
+    duration: '35 minutos',
+    platform: 'Consola CENCO — Módulo Malloquito & Bodycam',
+    referente: 'Protocolo de Patrullaje Virtual CCTV Sector Malloquito (Cuadrante 252B), Categorías Específicas Malloquito y Control de Entrega/Devolución de Bodycam.',
+    summary: 'Patrullaje virtual CCTV en sector Malloquito (252B), registro en categorías dedicadas y control de entrega/devolución de Bodycams.',
+    mockupType: 'cenco-malloquito',
+    module2: {
+      title: 'Patrullaje Virtual Focalizado Malloquito (252B) y Control Bodycam',
+      objectives: [
+        'Ejecutar rondas sistemáticas de patrullaje virtual sobre los puntos críticos y cámaras del sector Malloquito / Cuadrante 252B.',
+        'Utilizar las categorías y subcategorías exclusivas del módulo Malloquito configuradas en el CAD.',
+        'Administrar la entrega y devolución de Bodycams y equipamiento asignado (MALLOQUITO_ENTREGAR_BODYCAM / DEVOLVER_BODYCAM).'
+      ],
+      steps: [
+        { label: '1. Control de Equipamiento Bodycam', desc: 'Al inicio del turno, registra la entrega de cada Bodycam operativa vinculándola al Inspector asignado. Los ítems marcados en falla/mantenimiento se excluyen automáticamente.' },
+        { label: '2. Rondas de Patrullaje Virtual', desc: 'Recorre periódicamente cámaras de accesos, plazas, comercio y colegios del sector Malloquito, registrando hallazgos preventivos o incivilidades.' },
+        { label: '3. Devolución y Novedades', desc: 'Al término de turno, registra la devolución de cada Bodycam verificando estado físico, batería y carga de respaldo.' }
+      ],
+      tip: 'Si una Bodycam presenta daño o falla al devolverse, repórtala de inmediato para que Administración la deshabilite y quede excluida automáticamente de futuras entregas.'
+    },
+    module4: {
+      title: 'Categorías Malloquito, Coordinación con Móviles y Trazabilidad',
+      objectives: [
+        'Clasificar correctamente cada hallazgo usando el catálogo sincronizado de Categorías Malloquito.',
+        'Escalar incidentes relevantes en vivo al Despachador y móviles del Cuadrante 252B.',
+        'Mantener inventario de Bodycams 100% cuadrado entre turnos.'
+      ],
+      protocols: [
+        { title: 'Sincronización de Categorías', desc: 'Las categorías y subcategorías de Malloquito se sincronizan desde Administración a todas las consolas para mantener estadísticas limpias del sector.' },
+        { title: 'Entrega/Devolución Trazable', desc: 'Cada entrega (MALLOQUITO_ENTREGAR_BODYCAM) y devolución (MALLOQUITO_DEVOLVER_BODYCAM) registra fecha, hora, serie del equipo y funcionario responsable.' },
+        { title: 'Exclusión Automática por Falla', desc: 'Ítems deshabilitados por mantenimiento no aparecen disponibles para entrega, evitando asignar equipos defectuosos a terreno.' },
+        { title: 'Apoyo Directo al Cuadrante 252B', desc: 'Cuando detectas riesgo en patrullaje virtual, emite alerta inmediata al Despachador para enviar el móvil asignado al sector Malloquito.' }
+      ]
+    },
+    cases: [
+      {
+        title: 'Caso 1: Inspector devuelve Bodycam con lente trizado',
+        scenario: 'Al cierre del turno, un inspector devuelve la Bodycam #07 con el lente golpeado y batería sin carga.',
+        options: [
+          'Guardarla sin anotar nada para el siguiente turno.',
+          'Registrar la devolución en el módulo Malloquito detallando la observación de daño para que sea derivada a mantenimiento y excluida de entregas.',
+          'Entregársela igual al siguiente inspector.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. Registrar la observación al devolver asegura trazabilidad del equipamiento municipal y evita que un inspector salga a terreno con una cámara inoperativa.'
+      },
+      {
+        title: 'Caso 2: Incivilidad reiterada en plaza de Malloquito',
+        scenario: 'Durante tu patrullaje virtual ves consumo de alcohol y desórdenes en una plaza del cuadrante 252B.',
+        options: [
+          'Registrar el evento en la categoría Malloquito correspondiente y alertar al Despachador con captura visual.',
+          'Solo anotarlo en un cuaderno de papel.',
+          'Esperar a que termine el turno para avisar.'
+        ],
+        correct: 0,
+        explanation: 'Excelente. El registro en el módulo Malloquito + alerta al Despachador genera acción inmediata y estadística real del cuadrante 252B.'
+      }
+    ],
+    exam: [
+      { q: '¿En qué cuadrante y sector se focaliza principalmente el rol Inspector Malloquito?', opts: ['Solo fuera de Peñaflor', 'Patrullaje Virtual CCTV en Sector Malloquito / Cuadrante 252B', 'Solo taller mecánico', 'Solo pagos municipales'], a: 1 },
+      { q: 'Además del patrullaje virtual CCTV, ¿qué control clave gestiona el módulo Malloquito?', opts: ['Entrega y devolución de Bodycams al personal', 'Venta de vehículos', 'Impresión de certificados', 'Cambio de contraseñas de Gmail'], a: 0 },
+      { q: '¿Qué ocurre con una Bodycam o ítem marcado como deshabilitado por falla/mantenimiento?', opts: ['Se entrega igual', 'Se excluye automáticamente de Malloquito y Conformación de turno', 'Se borra de la historia', 'Se duplica'], a: 1 },
+      { q: '¿De dónde provienen las categorías y subcategorías específicas de Malloquito?', opts: ['Se inventan distinto cada día', 'Del catálogo gestionado por Administración y sincronizado a todas las consolas', 'De redes sociales', 'No existen categorías'], a: 1 },
+      { q: '¿Qué acción debes ejecutar cuando un inspector finaliza su turno con una Bodycam asignada?', opts: ['Dejarla asignada indefinidamente', 'Registrar su devolución formal en el módulo Malloquito verificando su estado', 'Eliminar al inspector', 'Nada'], a: 1 },
+      { q: 'Si durante el patrullaje virtual detectas un delito o desorden activo, ¿cuál es el paso inmediato?', opts: ['Emitir alerta con captura al Despachador para coordinar móvil en 252B', 'Apagar la pantalla', 'Esperar al día siguiente', 'Cerrar sesión'], a: 0 },
+      { q: '¿Qué respaldo deja la entrega de una Bodycam en el sistema CAD?', opts: ['Ninguno', 'Fecha, hora, equipo asignado y funcionario responsable', 'Solo un color', 'Un mensaje borrado'], a: 1 },
+      { q: '¿Puede el Inspector Malloquito operar sin interrumpir el registro de los demás roles?', opts: ['Sí, trabaja sincronizado en tiempo real con CENCO y Bitácora', 'No, debe apagar el resto del CAD', 'Solo los domingos', 'No tiene conexión'], a: 0 },
+      { q: '¿Cuál es el porcentaje mínimo de aprobación de esta evaluación?', opts: ['30%', '50%', '70%', '100%'], a: 2 },
+      { q: '¿Quién puede imprimir los certificados oficiales de este curso?', opts: ['El Inspector Malloquito', 'Solo el Administrador del Sistema CAD', 'Cualquier usuario', 'El Despachador'], a: 1 }
+    ]
+  },
+  {
+    id: 'CENCO_SUPERVISOR',
+    name: 'Supervisor CENCO CAD',
+    shortName: 'Supervisor CENCO',
+    code: 'CENCO_SUPERVISOR',
+    icon: 'fa-user-tie',
+    accent: 'from-slate-800 to-blue-900',
+    badgeColor: 'bg-slate-200 text-slate-900',
+    duration: '35 minutos',
+    platform: 'Consola CENCO — Supervisión Integral & Actas PDF',
+    referente: 'Protocolo de Supervisión de Sala CENCO, Conformación de Turno, Auditoría de Bitácora Unificada, Correos Oficiales y Actas PDF en Google Drive.',
+    summary: 'Supervisión de las 3 consolas CENCO, Conformación de Turno, Auditoría de Bitácora, Correos Oficiales y Actas PDF de Cierre.',
+    mockupType: 'cenco-supervisor',
+    module2: {
+      title: 'Conformación de Turno CENCO y Supervisión de las 3 Consolas',
+      objectives: [
+        'Conformar formalmente el turno CENCO (CENCO_Turnos) asignando Telefonista, Despachador, CCTV y móviles disponibles.',
+        'Supervisar en vivo las consolas de Telefonista, Despachador y Operador CCTV desde un panel unificado.',
+        'Auditar calidad de relatos, tiempos de respuesta y cierre correcto de folios.'
+      ],
+      steps: [
+        { label: '1. Apertura y Conformación de Turno', desc: 'Al iniciar el turno, registra la conformación oficial del equipo en sala y valida que no existan folios P1/P2 abandonados del turno saliente.' },
+        { label: '2. Monitoreo de Carga y Tiempos', desc: 'Supervisa la cola de incidentes pendientes, alertas CCTV sin atender y cobertura efectiva de cuadrantes.' },
+        { label: '3. Respaldo y Cierre con Acta PDF', desc: 'Al finalizar el turno, genera el Acta Oficial de Cierre de Turno CENCO en PDF, la cual se guarda automáticamente en Google Drive (Peña_Seguro_1410_Actas_CENCO_PDF).' }
+      ],
+      tip: 'Antes de cerrar el turno CENCO, verifica que todos los folios resueltos tengan su campo "Resolución" completo y que los folios pendientes queden formalmente traspasados al turno entrante.'
+    },
+    module4: {
+      title: 'Auditoría de Bitácora Unificada, Correos Oficiales y Actas PDF',
+      objectives: [
+        'Revisar y auditar CENCO_Bitacora_CAD (incluyendo el espejo de procedimientos de Inspectores en terreno).',
+        'Remitir copias oficiales de procedimientos relevantes vía central1410@penaflor.cl con evidencias incrustadas.',
+        'Asegurar la emisión íntegra del Acta PDF de Cierre de Turno.'
+      ],
+      protocols: [
+        { title: 'Bitácora Unificada', desc: 'Todo procedimiento ingresado por Telefonista, Despachador, CCTV o Inspectores confluye en CENCO_Bitacora_CAD con trazabilidad completa.' },
+        { title: 'Correo Oficial Central 1410', desc: 'Usa la función "Enviar por Correo" para remitir copias formales a Dirección de Seguridad Pública, Alcaldía o unidades municipales, dejando constancia automática en el historial del folio.' },
+        { title: 'Acta PDF Oficial en Drive', desc: 'El cierre de turno genera un documento PDF institucional con resumen estadístico, dotación y novedades, archivado en Peña_Seguro_1410_Actas_CENCO_PDF.' },
+        { title: 'Escalado de Incidentes Críticos', desc: 'Ante eventos de alta connotación (P1 graves, accidentes de móviles municipales o emergencias comunales), notifica inmediatamente a Jefatura/Dirección.' }
+      ]
+    },
+    cases: [
+      {
+        title: 'Caso 1: Traspaso de turno con folios abiertos',
+        scenario: 'Faltan 10 minutos para cerrar tu turno CENCO y existen 2 folios P2 aún en desarrollo con móviles en terreno.',
+        options: [
+          'Cerrarlos a la fuerza aunque el móvil siga en el lugar.',
+          'Verificar su estado actualizado en bitácora, dejar constancia en las novedades del Acta de Cierre PDF y traspasarlos formalmente al Supervisor entrante.',
+          'Eliminar los folios para entregar la cola en cero.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. Nunca se cierra artificialmente un procedimiento activo; se documenta su continuidad en el Acta de Cierre y se traspasa en línea.'
+      },
+      {
+        title: 'Caso 2: Solicitud de respaldo formal de un procedimiento relevante',
+        scenario: 'La Dirección solicita el respaldo oficial con fotografías de un procedimiento grave ocurrido en la madrugada.',
+        options: [
+          'Tomar pantallazos borrosos con el celular.',
+          'Ubicar el folio en la Bitácora Unificada y utilizar "Enviar Copia por Correo Oficial" (central1410@penaflor.cl) con evidencias incrustadas.',
+          'Reescribirlo de memoria en un correo personal.'
+        ],
+        correct: 1,
+        explanation: 'Excelente. El envío oficial desde el CAD adjunta las imágenes de Drive, incluye el historial completo y deja huella de auditoría en el folio.'
+      }
+    ],
+    exam: [
+      { q: '¿A qué consolas tiene acceso integral el Supervisor CENCO CAD?', opts: ['Solo Telefonista', 'Telefonista 1410, Despachador, CCTV, Bitácora Unificada y Actas de Turno', 'Solo taller mecánico', 'Solo comercio'], a: 1 },
+      { q: '¿Dónde se almacenan automáticamente las Actas PDF de Cierre de Turno CENCO?', opts: ['En la carpeta Peña_Seguro_1410_Actas_CENCO_PDF en Google Drive', 'Solo en la impresora', 'En un correo personal', 'No se almacenan'], a: 0 },
+      { q: '¿Qué debe hacer el Supervisor si al terminar su turno quedan procedimientos activos en terreno?', opts: ['Cerrar los folios sin resolución', 'Mantenerlos activos, documentarlos en novedades y traspasarlos al turno entrante', 'Borrarlos de la planilla', 'Apagar el sistema'], a: 1 },
+      { q: '¿Qué queda registrado en el historial de un folio cuando se envía una copia por Correo Oficial?', opts: ['Nada', 'Fecha, usuario que envió, destinatarios y nota adicional', 'Solo un número', 'Se borra el folio'], a: 1 },
+      { q: '¿Qué pestaña almacena el inicio, conformación y cierre de turnos de Central CENCO?', opts: ['CENCO_Turnos', 'Mantenciones', 'Alertas_Flota', 'Catalogo_Tareas'], a: 0 },
+      { q: '¿Llegan los procedimientos de Inspectores en terreno a la Bitácora Unificada que audita el Supervisor?', opts: ['No, son sistemas separados', 'Sí, llegan automáticamente como espejo con su evidencia fotográfica', 'Solo los viernes', 'Solo si se imprimen'], a: 1 },
+      { q: '¿Cuál es el propósito de la Conformación de Turno al inicio de jornada?', opts: ['Registrar formalmente operadores en consola, móviles operativos y equipamiento asignado', 'Cambiar el logo municipal', 'Eliminar usuarios', 'Bloquear cámaras'], a: 0 },
+      { q: '¿Qué debe auditar el Supervisor antes de aprobar cierres de folios críticos?', opts: ['Que tengan relato objetivo, tiempos consistentes, evidencias y resolución clara', 'Que el relato esté vacío', 'Que no tenga cuadrante', 'Que sea solo P4'], a: 0 },
+      { q: '¿A qué correo llegan automáticamente los resultados de esta evaluación?', opts: ['cristopher.maciel@penaflor.cl', 'nadie@penaflor.cl', 'test@gmail.com', 'No se envían'], a: 0 },
+      { q: '¿Quién puede imprimir los certificados oficiales de capacitación?', opts: ['El Supervisor CENCO', 'Exclusivamente el Administrador del Sistema CAD', 'Cualquier operador', 'El Inspector'], a: 1 }
+    ]
+  },
+  {
+    id: 'FISCALIZADOR',
+    name: 'Fiscalizador Municipal',
+    shortName: 'Fiscalizador',
+    code: 'FISCALIZADOR',
+    icon: 'fa-file-signature',
+    accent: 'from-amber-600 to-orange-600',
+    badgeColor: 'bg-amber-100 text-amber-900',
+    duration: '35 minutos',
+    platform: 'Módulo Exclusivo de Fiscalización (index.html)',
+    referente: 'Protocolo de Fiscalización Municipal, Emisión de Partes/Infracciones, Registro de Inspector Testigo y Respaldo Probatorio para Juzgado de Policía Local.',
+    summary: 'Módulo exclusivo de fiscalización, emisión de partes e infracciones, registro de inspector testigo y respaldo fotográfico oficial.',
+    mockupType: 'fiscalizador',
+    module2: {
+      title: 'Acceso al Módulo Exclusivo de Fiscalización y Subcampos Normativos',
+      objectives: [
+        'Acceder con perfil FISCALIZADOR directamente al módulo dedicado de Fiscalización.',
+        'Completar todos los subcampos normativos de Parte/Infracción (N° de parte/citación, patente/RUT infractor, normativa infringida, lugar exacto).',
+        'Registrar siempre al Inspector Testigo cuando corresponda para validez probatoria.'
+      ],
+      steps: [
+        { label: '1. Apertura del Formulario de Fiscalización', desc: 'Tu perfil abre focalizado en fiscalizaciones (tránsito, comercio ambulante, ordenanzas municipales, patentes comerciales, aseo y ornato).' },
+        { label: '2. Subcampos de Parte / Infracción', desc: 'Completa datos exactos del infractor o vehículo, artículo/ordenanza infringida, fecha/hora exacta y nombre del Inspector Testigo.' },
+        { label: '3. Evidencia Fotográfica Probatoria', desc: 'Adjunta fotografías claras que acrediten la infracción (ej. señalética de prohibición + vehículo/patente visible) antes de guardar en bitácora.' }
+      ],
+      tip: 'Una fotografía probatoria sólida debe mostrar en el mismo encuadre la conducta/vehículo infractor y el contexto del lugar (señalética, numeración o punto de referencia).'
+    },
+    module4: {
+      title: 'Validez Probatoria, Historial de Fiscalizaciones y Envío de Respaldo',
+      objectives: [
+        'Garantizar la consistencia de datos para eventuales descargos ante el Juzgado de Policía Local (JPL).',
+        'Consultar el historial de fiscalizaciones (fiscalizacionesHistory) para detectar reincidencias.',
+        'Remitir copias oficiales con respaldo fotográfico cuando sea requerido.'
+      ],
+      protocols: [
+        { title: 'Exactitud de Datos Legales', desc: 'Verifica patente, RUT, dirección y numeración antes de guardar. Un error en patente o fecha puede invalidar una citación ante el JPL.' },
+        { title: 'Inspector Testigo', desc: 'El campo "Inspector Testigo" fortalece el valor probatorio del acta ante reclamos o audiencias.' },
+        { title: 'Respaldo Automático en Drive', desc: 'Las fotografías adjuntas se guardan en Google Drive vinculadas al registro, evitando que se pierdan al cambiar o formatear el celular.' },
+        { title: 'Trato Respetuoso y Seguridad', desc: 'Ante hostilidad o riesgo físico durante una fiscalización, prioriza tu integridad, aléjate y solicita apoyo inmediato a Central 1410 / Carabineros.' }
+      ]
+    },
+    cases: [
+      {
+        title: 'Caso 1: Vehículo estacionado en zona de grifo / acceso de emergencia',
+        scenario: 'Fiscalizas un vehículo estacionado bloqueando un grifo en calle principal sin conductor presente.',
+        options: [
+          'Cursar el registro sin foto ni dirección exacta.',
+          'Completar subcampos de Fiscalización/Parte (patente, dirección exacta, ordenanza/ley, Inspector Testigo) y tomar foto clara donde se vea la patente junto al grifo.',
+          'Dejar solo una nota en papel sin ingresar al sistema.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. La foto contextual (patente + grifo) junto con el Inspector Testigo y datos exactos asegura plena validez ante el Juzgado de Policía Local.'
+      },
+      {
+        title: 'Caso 2: Infractor reacciona de forma agresiva durante control',
+        scenario: 'Durante una fiscalización de comercio ilegal, una persona comienza a amenazar verbalmente al equipo.',
+        options: [
+          'Discutir a gritos y forcejear para retener mercadería.',
+          'Mantener la calma, resguardar integridad física, solicitar apoyo inmediato a Central 1410 / Carabineros y dejar registro detallado del hecho.',
+          'Apagar el teléfono y no informar a nadie.'
+        ],
+        correct: 1,
+        explanation: 'Exacto. La seguridad personal del fiscalizador es prioridad absoluta; el apoyo de Central 1410 y Carabineros asegura un procedimiento seguro y documentado.'
+      }
+    ],
+    exam: [
+      { q: '¿A qué módulo accede directamente el perfil FISCALIZADOR en el sistema CAD?', opts: ['Solo al módulo de Fiscalización / Partes', 'Al panel de Administrador General', 'Al taller de mantenimiento', 'A cámaras CCTV de otras comunas'], a: 0 },
+      { q: '¿Qué campo específico fortalece el respaldo probatorio de una fiscalización?', opts: ['Color favorito', 'Inspector Testigo y evidencia fotográfica contextual', 'Solo un emoji', 'Ninguno'], a: 1 },
+      { q: '¿Qué debe mostrar idealmente la fotografía de una infracción de tránsito?', opts: ['Solo el suelo', 'El vehículo/patente legible junto con la señalética o elemento que acredita la falta', 'Una foto borrosa de lejos', 'No se requieren fotos'], a: 1 },
+      { q: '¿Por qué es crítica la precisión en fecha, hora, patente y dirección del registro?', opts: ['Porque sirve como respaldo oficial ante el Juzgado de Policía Local (JPL)', 'Solo por estética', 'Para ocupar más espacio', 'No tiene importancia'], a: 0 },
+      { q: '¿Qué debes hacer si durante una fiscalización surge una amenaza o agresión?', opts: ['Confrontar físicamente', 'Resguardar tu integridad, solicitar apoyo a Central 1410 / Carabineros y documentar el incidente', 'No reportarlo', 'Borrar el registro'], a: 1 },
+      { q: '¿Dónde se respaldan las imágenes adjuntadas en el formulario de fiscalización?', opts: ['En la carpeta oficial de evidencias en Google Drive vinculada al sistema', 'En redes sociales', 'Se pierden al cerrar el navegador', 'En la memoria SIM'], a: 0 },
+      { q: '¿Para qué sirve consultar el historial de fiscalizaciones?', opts: ['Para detectar reincidencias y verificar trazabilidad de partes cursados', 'Para borrar turnos', 'Para despachar ambulancias', 'Para editar contraseñas'], a: 0 },
+      { q: '¿Se replica la información registrada al sistema de reportes y bitácora oficial?', opts: ['Sí, mantiene trazabilidad institucional en Google Sheets/Drive', 'No, se borra cada noche', 'Solo si se envía por fax', 'Nunca'], a: 0 },
+      { q: '¿A qué correo se envía automáticamente el resultado al terminar esta prueba?', opts: ['cristopher.maciel@penaflor.cl', 'soporte@ejemplo.cl', 'jpl@test.cl', 'A ningún correo'], a: 0 },
+      { q: '¿Quién puede imprimir el certificado oficial de este curso?', opts: ['El Fiscalizador', 'Exclusivamente el Administrador del Sistema CAD', 'El Telefonista', 'Cualquier inspector'], a: 1 }
+    ]
+  },
+  {
+    id: 'MANTENIMIENTO',
+    name: 'Encargado de Mantenimiento de Flota',
+    shortName: 'Mantenimiento Flota',
+    code: 'MANTENIMIENTO',
+    icon: 'fa-screwdriver-wrench',
+    accent: 'from-emerald-700 to-teal-700',
+    badgeColor: 'bg-emerald-100 text-emerald-900',
+    duration: '35 minutos',
+    platform: 'Portal Privado de Flota (mantenimiento.html)',
+    referente: 'Manual de Gestión de Flota Municipal (JMC Vigus, Chery Tiggo, Honda 189cc), Alertas desde Checklists, Bloqueo Preventivo e Historial de Mantenciones.',
+    summary: 'Control de camionetas, SUV y motos; gestión de alertas de checklists, bloqueo/liberación de unidades, registros de taller y fichas PDF.',
+    mockupType: 'mantenimiento-flota',
+    module2: {
+      title: 'Portal Privado de Flota: Estado Vehicular y Alertas desde Terreno',
+      objectives: [
+        'Acceder al Portal Privado de Mantenimiento (mantenimiento.html) con credenciales MANTENIMIENTO.',
+        'Monitorear el estado de camionetas JMC Vigus, SUV Chery Tiggo y Motocicletas Honda 189cc.',
+        'Atender las Alertas generadas automáticamente por los Inspectores en el Checklist de 24 puntos.'
+      ],
+      steps: [
+        { label: '1. Panel Estado de Flota', desc: 'Revisa kilometrajes actuales (actualizados en cada cierre de turno), próximos intervalos de mantención preventiva (cambio de aceite, frenos, neumáticos) y semáforo de salud.' },
+        { label: '2. Bandeja de Alertas y Resoluciones', desc: 'Cada vez que un Inspector marca una falla en su Checklist, aparece aquí con fotografía y descripción. Evalúa si requiere bloqueo inmediato.' },
+        { label: '3. Bloqueo Preventivo de Unidad', desc: 'Si la falla compromete la seguridad (frenos, dirección, neumáticos críticos), activa el Bloqueo de Flota (ADMIN_SET_FLEET_BLOCK) para impedir que la unidad salga a patrullar hasta reparar.' }
+      ],
+      tip: 'Al bloquear un móvil en mantenimiento, automáticamente desaparece como opción disponible para apertura de turno de Inspectores y se refleja en CENCO.'
+    },
+    module4: {
+      title: 'Registro de Mantenciones, Resolución de Alertas y Fichas Oficiales PDF',
+      objectives: [
+        'Documentar ingresos a taller, repuestos, costos/observaciones y kilometraje de intervención (Mantenciones).',
+        'Resolver alertas cerrando el ciclo y liberando el móvil cuando esté 100% operativo.',
+        'Generar Fichas Oficiales listas para Correo Institucional, WhatsApp y PDF.'
+      ],
+      protocols: [
+        { title: 'Mantención Preventiva vs Correctiva', desc: 'Registra correctamente si la intervención es preventiva (por kilometraje) o correctiva (por falla/siniestro) para controlar indicadores de disponibilidad.' },
+        { title: 'Resolución Documentada', desc: 'Al resolver una alerta (ADMIN_RESOLVE_ALERT), detalla el trabajo efectuado, taller/mecánico y fecha de retorno a servicio.' },
+        { title: 'Auditoría de Checklists', desc: 'La pestaña Checklists te permite revisar inspecciones históricas por móvil para detectar daños no reportados o patrones de desgaste.' },
+        { title: 'Fichas Oficiales PDF / Correo', desc: 'Exporta reportes claros de estado de flota y mantenciones para respaldo administrativo y presupuestario de la Dirección.' }
+      ]
+    },
+    cases: [
+      {
+        title: 'Caso 1: Alerta crítica de frenos desde Checklist matutino',
+        scenario: 'A las 08:15 llega una alerta desde el Checklist de la Camioneta M-03 indicando pedal de freno esponjoso y testigo encendido.',
+        options: [
+          'Dejarla patrullando hasta el fin de semana.',
+          'Activar de inmediato el Bloqueo de Unidad en el Portal de Flota, coordinar ingreso a taller y registrar la mantención correctiva antes de liberarla.',
+          'Borrar la alerta sin revisar el vehículo.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. Una falla de frenos es riesgo crítico: bloquear la unidad evita accidentes y asegura que nadie la tome hasta certificar su reparación.'
+      },
+      {
+        title: 'Caso 2: Móvil alcanza kilometraje de mantención preventiva',
+        scenario: 'El Chery Tiggo M-05 supera los 10.000 km desde su última mantención preventiva según los cierres de turno.',
+        options: [
+          'Programar mantención preventiva en el Portal, registrar el ingreso/trabajo realizado y actualizar el próximo intervalo de kilometraje.',
+          'Esperar a que el motor falle en terreno.',
+          'Desconectar el odómetro.'
+        ],
+        correct: 0,
+        explanation: 'Exacto. La mantención preventiva oportuna maximiza la disponibilidad operativa de la flota y reduce costos mayores.'
+      }
+    ],
+    exam: [
+      { q: '¿En qué archivo/portal independiente opera el Encargado de Mantenimiento de Flota?', opts: ['mantenimiento.html (Portal Privado de Flota)', 'comercio.html', 'Solo en WhatsApp', 'No tiene portal'], a: 0 },
+      { q: '¿De dónde provienen automáticamente muchas de las Alertas de Flota?', opts: ['De los Checklists Técnicos de 24 puntos completados por Inspectores en terreno', 'De llamadas ciudadanas al 1410', 'De cámaras CCTV', 'De boletas de agua'], a: 0 },
+      { q: '¿Qué efecto inmediato tiene bloquear un vehículo en el Portal de Mantenimiento?', opts: ['Se borra su historial', 'Queda inhabilitado para apertura de turno de Inspectores hasta ser liberado', 'Se vende automáticamente', 'No tiene ningún efecto'], a: 1 },
+      { q: '¿Qué vehículos componen la flota gestionada en el portal Peña Seguro 1410?', opts: ['Solo bicicletas', 'Camionetas JMC Vigus, SUV Chery Tiggo y Motocicletas Honda 189cc', 'Aviones y barcos', 'Solo buses'], a: 1 },
+      { q: '¿Cómo se actualiza el kilometraje de cada vehículo en el sistema?', opts: ['Adivinando cada mes', 'Automáticamente con los registros de Apertura y Cierre de Turno de los Inspectores', 'No se registra kilometraje', 'Solo una vez al año'], a: 1 },
+      { q: '¿Qué información debe quedar registrada al resolver una alerta y cerrar una mantención?', opts: ['Solo "listo"', 'Tipo (preventiva/correctiva), detalle de trabajos, fecha, kilometraje y liberación de unidad', 'Nada', 'Solo el nombre del taller sin fecha'], a: 1 },
+      { q: '¿Qué formatos de salida permite el portal para informar a Dirección?', opts: ['Fichas oficiales para Correo Institucional, WhatsApp y PDF', 'Solo notas de voz', 'Solo fax', 'Ninguno'], a: 0 },
+      { q: '¿Qué pestañas de Google Sheets respaldan la gestión de flota?', opts: ['Config_Flota, Mantenciones y Alertas_Flota', 'Solo CENCO_Catalogo_Camaras', 'Solo Usuarios', 'Ninguna'], a: 0 },
+      { q: '¿A qué correo llegan directamente los resultados al completar este examen?', opts: ['cristopher.maciel@penaflor.cl', 'taller@ejemplo.cl', 'flota@test.com', 'No se envían'], a: 0 },
+      { q: '¿Quién es el único autorizado para imprimir los certificados oficiales de capacitación?', opts: ['El Encargado de Flota', 'Exclusivamente el Administrador del Sistema CAD', 'El Inspector', 'El Supervisor'], a: 1 }
+    ]
+  }
+];
+
+// ============================================================================
+// ESTADO DE LA APLICACIÓN
+// ============================================================================
+const AppState = {
+  selectedRoleId: null,
+  student: null, // { nombre, rut, unidad, roleId, fechaInicio, startTimestamp }
+  currentModuleIdx: 0, // 0..5
+  completedModules: new Set(),
+  mockupDone: false,
+  casesDone: {}, // { 0: true, 1: true }
+  examAnswers: {}, // { qIdx: optIdx }
+  elapsedSeconds: 0,
+  timerInterval: null,
+  lastResult: null,
+  adminUser: null, // { rut, nombre, rol: 'ADMIN' }
+  previewCert: null
+};
+
+// ============================================================================
+// INICIALIZACIÓN
+// ============================================================================
+document.addEventListener('DOMContentLoaded', () => {
+  const todayStr = formatDateCL(new Date());
+  document.getElementById('header-current-date').textContent = formatDateLongCL(new Date());
+  document.getElementById('reg-fecha').value = todayStr;
+
+  renderRolesGrid();
+  checkExistingAdminSession();
+  checkUrlCertificateParam();
+});
+
+function renderRolesGrid() {
+  const grid = document.getElementById('roles-grid');
+  grid.innerHTML = ROLES_CATALOG.map(role => {
+    const isSel = AppState.selectedRoleId === role.id;
+    return `
+      <button type="button" onclick="selectRole('${role.id}')"
+        class="role-card text-left rounded-2xl p-5 bg-white border-2 ${isSel ? 'selected' : 'border-slate-200'} flex flex-col justify-between gap-3">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br ${role.accent} text-white flex items-center justify-center text-lg shadow">
+              <i class="fa-solid ${role.icon}"></i>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${role.badgeColor}">${role.duration}</span>
+          </div>
+          <h3 class="text-sm font-black text-[#0a2463] leading-snug">${escapeHtml(role.name)}</h3>
+          <p class="text-[11px] font-bold text-sky-700 mt-1"><i class="fa-solid fa-desktop mr-1"></i>${escapeHtml(role.platform)}</p>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">${escapeHtml(role.summary)}</p>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-extrabold ${isSel ? 'text-[#0a2463]' : 'text-slate-500'}">
+          <span>${isSel ? '<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Rol Seleccionado' : 'Seleccionar rol'}</span>
+          <i class="fa-solid fa-chevron-right"></i>
+        </div>
+      </button>
+    `;
+  }).join('');
+}
+
+function selectRole(roleId) {
+  AppState.selectedRoleId = roleId;
+  const role = ROLES_CATALOG.find(r => r.id === roleId);
+  renderRolesGrid();
+  const preview = document.getElementById('selected-role-preview');
+  if (role && preview) {
+    preview.textContent = role.name;
+    preview.className = 'font-black text-emerald-700';
+  }
+}
+
+function startCourse(e) {
+  e.preventDefault();
+  const errEl = document.getElementById('reg-error');
+  errEl.classList.add('hidden');
+
+  const nombre = document.getElementById('reg-nombre').value.trim();
+  const rut = formatRut(document.getElementById('reg-rut').value.trim());
+  const unidad = document.getElementById('reg-unidad').value.trim();
+
+  if (nombre.split(/\s+/).length < 2) {
+    errEl.textContent = 'Ingresa tu Nombre Completo (al menos nombre y apellido) para el certificado.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  if (!validateRutCL(rut)) {
+    errEl.textContent = 'El RUT ingresado no es válido. Verifica el dígito verificador (Ej: 12.345.678-9).';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  if (!AppState.selectedRoleId) {
+    errEl.textContent = 'Debes seleccionar tu Rol Operativo en el catálogo antes de iniciar el curso.';
+    errEl.classList.remove('hidden');
+    document.getElementById('roles-grid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  const now = new Date();
+  AppState.student = {
+    nombre,
+    rut,
+    unidad: unidad || 'Dirección de Seguridad Pública',
+    roleId: AppState.selectedRoleId,
+    fechaInicio: formatDateTimeCL(now),
+    fechaCorta: formatDateCL(now),
+    startTimestamp: Date.now()
+  };
+  AppState.currentModuleIdx = 0;
+  AppState.completedModules = new Set();
+  AppState.mockupDone = false;
+  AppState.casesDone = {};
+  AppState.examAnswers = {};
+  AppState.elapsedSeconds = 0;
+
+  startStudyTimer();
+  enterCourseView();
+}
+
+function startStudyTimer() {
+  if (AppState.timerInterval) clearInterval(AppState.timerInterval);
+  const badge = document.getElementById('header-timer-badge');
+  badge.classList.remove('hidden');
+  badge.classList.add('flex');
+  updateTimerUI();
+  AppState.timerInterval = setInterval(() => {
+    AppState.elapsedSeconds++;
+    updateTimerUI();
+  }, 1000);
+}
+
+function formatTimer(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function updateTimerUI() {
+  const txt = formatTimer(AppState.elapsedSeconds);
+  const h = document.getElementById('header-timer-text');
+  const sb = document.getElementById('sidebar-timer');
+  if (h) h.textContent = txt;
+  if (sb) sb.textContent = `${txt} / 30:00`;
+}
+
+function getCurrentRole() {
+  return ROLES_CATALOG.find(r => r.id === AppState.student.roleId);
+}
+
+function enterCourseView() {
+  const role = getCurrentRole();
+  document.getElementById('view-landing').classList.add('hidden');
+  document.getElementById('view-result').classList.add('hidden');
+  document.getElementById('view-course').classList.remove('hidden');
+
+  document.getElementById('course-role-icon-box').className = `w-12 h-12 rounded-2xl bg-gradient-to-br ${role.accent} text-white flex items-center justify-center text-xl shadow`;
+  document.getElementById('course-role-icon-box').innerHTML = `<i class="fa-solid ${role.icon}"></i>`;
+  document.getElementById('course-role-badge').textContent = role.name;
+  document.getElementById('course-student-banner').textContent = `${AppState.student.nombre} — RUT ${AppState.student.rut}`;
+  document.getElementById('course-student-meta').textContent = `${AppState.student.unidad} • Inicio: ${AppState.student.fechaInicio} • Plataforma: ${role.platform}`;
+  document.getElementById('sidebar-ref-text').textContent = role.referente;
+
+  renderModuleSidebar();
+  renderCurrentModule();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function confirmExitCourse() {
+  if (confirm('¿Deseas volver a la portada para cambiar de rol? Se reiniciará el avance actual.')) {
+    if (AppState.timerInterval) clearInterval(AppState.timerInterval);
+    document.getElementById('header-timer-badge').classList.add('hidden');
+    document.getElementById('view-course').classList.add('hidden');
+    document.getElementById('view-result').classList.add('hidden');
+    document.getElementById('view-landing').classList.remove('hidden');
+  }
+}
+
+const MODULE_META = [
+  { num: 1, title: 'Arquitectura CAD 1410', mins: '5 min', icon: 'fa-network-wired' },
+  { num: 2, title: 'Acceso y Configuración', mins: '6 min', icon: 'fa-key' },
+  { num: 3, title: 'Simulador Mockup Real', mins: '7 min', icon: 'fa-laptop-code' },
+  { num: 4, title: 'Protocolos y Evidencia', mins: '6 min', icon: 'fa-shield-halved' },
+  { num: 5, title: 'Casos Prácticos Peñaflor', mins: '6 min', icon: 'fa-map-location-dot' },
+  { num: 6, title: 'Evaluación Final (10 preg.)', mins: '5 min', icon: 'fa-clipboard-check' }
+];
+
+function renderModuleSidebar() {
+  const nav = document.getElementById('module-sidebar-list');
+  nav.innerHTML = MODULE_META.map((m, idx) => {
+    const isActive = AppState.currentModuleIdx === idx;
+    const isDone = AppState.completedModules.has(idx);
+    const isExamLocked = idx === 5 && AppState.completedModules.size < 5;
+    return `
+      <button type="button" onclick="goToModule(${idx})" ${isExamLocked ? 'title="Completa los 5 módulos formativos para desbloquear la evaluación"' : ''}
+        class="module-nav-btn w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-xs font-bold ${isActive ? 'active' : 'text-slate-600 hover:bg-slate-50'} ${isDone ? 'completed' : ''} ${isExamLocked ? 'opacity-60' : ''}">
+        <span class="flex items-center gap-2.5 min-w-0">
+          <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 text-[11px] ${isDone ? 'bg-emerald-100 text-emerald-700' : isActive ? 'bg-[#0a2463] text-white' : 'bg-slate-100 text-slate-600'}">
+            ${isDone ? '<i class="fa-solid fa-check"></i>' : isExamLocked ? '<i class="fa-solid fa-lock"></i>' : m.num}
+          </span>
+          <span class="truncate">${m.title}</span>
+        </span>
+        <span class="text-[10px] text-slate-400 shrink-0">${m.mins}</span>
+      </button>
+    `;
+  }).join('');
+
+  const pct = Math.round((AppState.completedModules.size / 6) * 100);
+  document.getElementById('course-progress-pct').textContent = `${pct}%`;
+  document.getElementById('course-progress-bar').style.width = `${pct}%`;
+}
+
+function goToModule(idx) {
+  if (idx === 5 && AppState.completedModules.size < 5) {
+    alert('Primero completa los 5 módulos explicativos y el simulador mockup para desbloquear la Evaluación Final.');
+    return;
+  }
+  AppState.currentModuleIdx = idx;
+  renderModuleSidebar();
+  renderCurrentModule();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function completeAndNext(idx) {
+  if (idx === 2 && !AppState.mockupDone) {
+    alert('Completa primero la práctica interactiva dentro del Mockup del Sistema CAD para avanzar.');
+    return;
+  }
+  const role = getCurrentRole();
+  if (idx === 4 && Object.keys(AppState.casesDone).length < role.cases.length) {
+    alert('Responde todos los Casos Prácticos de Peñaflor antes de avanzar a la Evaluación Final.');
+    return;
+  }
+  AppState.completedModules.add(idx);
+  if (idx < 5) {
+    AppState.currentModuleIdx = idx + 1;
+  }
+  renderModuleSidebar();
+  renderCurrentModule();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ============================================================================
+// RENDERIZADO DE LOS 6 MÓDULOS EXPLICATIVOS + MOCKUPS INTERACTIVOS
+// ============================================================================
+function renderCurrentModule() {
+  const stage = document.getElementById('module-content-stage');
+  const role = getCurrentRole();
+  const idx = AppState.currentModuleIdx;
+
+  if (idx === 0) stage.innerHTML = buildModule1HTML(role);
+  else if (idx === 1) stage.innerHTML = buildModule2HTML(role);
+  else if (idx === 2) stage.innerHTML = buildModule3MockupHTML(role);
+  else if (idx === 3) stage.innerHTML = buildModule4HTML(role);
+  else if (idx === 4) stage.innerHTML = buildModule5CasesHTML(role);
+  else if (idx === 5) stage.innerHTML = buildModule6ExamHTML(role);
+}
+
+function buildModuleHeader(num, mins, title, subtitle) {
+  return `
+    <div class="pb-5 mb-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-sky-700">
+          <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900">Módulo ${num} de 6</span>
+          <span><i class="fa-regular fa-clock mr-1"></i>Tiempo estimado: ${mins}</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-black text-[#0a2463] mt-1.5">${title}</h2>
+        <p class="text-xs sm:text-sm text-slate-600 mt-1">${subtitle}</p>
+      </div>
+    </div>
+  `;
+}
+
+function buildModuleFooter(idx, nextLabel) {
+  return `
+    <div class="mt-8 pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      ${idx > 0
+        ? `<button type="button" onclick="goToModule(${idx - 1})" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold"><i class="fa-solid fa-arrow-left mr-1.5"></i> Módulo Anterior</button>`
+        : `<div></div>`}
+      <button type="button" onclick="completeAndNext(${idx})" class="px-6 py-3 rounded-xl bg-gradient-to-r from-[#0a2463] to-[#0284c7] hover:brightness-110 text-white text-xs sm:text-sm font-black shadow-lg flex items-center gap-2 transition">
+        <span>${nextLabel}</span> <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </div>
+  `;
+}
+
+// --- MÓDULO 1: ARQUITECTURA CAD ---
+function buildModule1HTML(role) {
+  return `
+    ${buildModuleHeader(1, '5 minutos', 'Ecosistema y Cadena Operativa del Sistema CAD Peña Seguro 1410', `Cómo se integra tu rol (${role.name}) con el resto de la Dirección de Seguridad Pública.`)}
+
+    <div class="space-y-6 text-sm text-slate-700 leading-relaxed">
+      <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200">
+        <h3 class="text-sm font-black text-[#0a2463] flex items-center gap-2">
+          <i class="fa-solid fa-sitemap text-sky-600"></i> ¿Qué es el Sistema CAD Peña Seguro 1410?
+        </h3>
+        <p class="mt-1.5 text-xs sm:text-sm text-slate-700">
+          Es la plataforma integral de <strong>Despacho Asistido por Computador (CAD)</strong>, Patrullaje Municipal, Televigilancia CCTV, Fiscalización y Control de Flota de la <strong>Ilustre Municipalidad de Peñaflor</strong>. Conecta en tiempo real a todos los roles operativos sobre una base sincronizada en <strong>Google Sheets (14 pestañas)</strong>, respaldo automático de evidencias en <strong>Google Drive</strong> y correo institucional <strong>central1410@penaflor.cl</strong>.
+        </p>
+      </div>
+
+      <!-- Diagrama Visual de Flujo en Cadena -->
+      <div>
+        <h3 class="text-sm font-black text-[#0a2463] mb-3">Flujo Operativo en Cadena (Tiempo Real)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+          <div class="p-3.5 rounded-2xl border ${role.id === 'CENCO_TELEFONISTA' ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-300' : 'border-slate-200 bg-slate-50'}">
+            <div class="font-black text-sky-700 mb-1"><i class="fa-solid fa-headset mr-1"></i> 1. Telefonista 1410</div>
+            <p class="text-slate-600">Recibe llamado 1410, clasifica prioridad P1–P4 y deriva a despacho.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl border ${role.id === 'CENCO_CCTV' || role.id === 'CENCO_MALLOQUITO' ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-300' : 'border-slate-200 bg-slate-50'}">
+            <div class="font-black text-violet-700 mb-1"><i class="fa-solid fa-video mr-1"></i> 2. CCTV / Malloquito</div>
+            <p class="text-slate-600">Detecta incidentes en cámaras, ubica móvil cercano y envía alerta visual.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl border ${role.id === 'CENCO_DESPACHADOR' ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-300' : 'border-slate-200 bg-slate-50'}">
+            <div class="font-black text-indigo-700 mb-1"><i class="fa-solid fa-tower-broadcast mr-1"></i> 3. Despachador CAD</div>
+            <p class="text-slate-600">Asigna móviles por cuadrante, controla tiempos y actualiza bitácora.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl border ${role.id === 'INSPECTOR' || role.id === 'FISCALIZADOR' ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-300' : 'border-slate-200 bg-slate-50'}">
+            <div class="font-black text-blue-700 mb-1"><i class="fa-solid fa-car-side mr-1"></i> 4. Terreno / Fiscaliz.</div>
+            <p class="text-slate-600">Atiende en terreno, adjunta evidencia fotográfica y cierra turno/km.</p>
+          </div>
+          <div class="p-3.5 rounded-2xl border ${role.id === 'CENCO_SUPERVISOR' || role.id === 'MANTENIMIENTO' ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-300' : 'border-slate-200 bg-slate-50'}">
+            <div class="font-black text-emerald-700 mb-1"><i class="fa-solid fa-user-tie mr-1"></i> 5. Supervisión / Flota</div>
+            <p class="text-slate-600">Audita bitácora, emite Actas PDF y mantiene vehículos operativos.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Referente Normativo del Rol -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <h4 class="text-xs font-black uppercase text-[#0a2463] mb-2"><i class="fa-solid fa-database text-sky-600 mr-1.5"></i> Repositorios Clave en la Nube</h4>
+          <ul class="space-y-1.5 text-xs text-slate-600">
+            <li>• <strong>CENCO_Bitacora_CAD:</strong> Bitácora unificada de todos los procedimientos + espejo de Inspectores.</li>
+            <li>• <strong>CENCO_Turnos & Actas PDF:</strong> Conformación y cierre oficial en Drive.</li>
+            <li>• <strong>Turnos_y_Checklist / Alertas_Flota:</strong> Salud vehicular y alertas en vivo.</li>
+            <li>• <strong>Evidencias Fotográficas:</strong> Carpeta segura <code>Peña_Seguro_1410_Evidencias</code>.</li>
+          </ul>
+        </div>
+        <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+          <h4 class="text-xs font-black uppercase text-amber-900 mb-2"><i class="fa-solid fa-book-open text-amber-600 mr-1.5"></i> Referente Técnico de tu Rol</h4>
+          <p class="text-xs text-amber-950 leading-relaxed">${escapeHtml(role.referente)}</p>
+          <p class="text-[11px] text-amber-800 mt-2 font-semibold">Plataforma asignada: ${escapeHtml(role.platform)}</p>
+        </div>
+      </div>
+    </div>
+
+    ${buildModuleFooter(0, 'Marcar Módulo 1 Completado y Continuar')}
+  `;
+}
+
+// --- MÓDULO 2: ACCESO Y APERTURA ---
+function buildModule2HTML(role) {
+  const m2 = role.module2;
+  return `
+    ${buildModuleHeader(2, '6 minutos', m2.title, `Procedimiento estándar de ingreso, verificación y preparación operativa para ${role.name}.`)}
+
+    <div class="space-y-6">
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+        <h3 class="text-xs font-black uppercase tracking-wider text-sky-700 mb-2">Objetivos de Aprendizaje</h3>
+        <ul class="space-y-2 text-xs sm:text-sm text-slate-700">
+          ${m2.objectives.map(o => `<li class="flex items-start gap-2"><i class="fa-solid fa-check-circle text-emerald-600 mt-0.5"></i><span>${escapeHtml(o)}</span></li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="space-y-3">
+        <h3 class="text-sm font-black text-[#0a2463]">Secuencia Paso a Paso en Pantalla</h3>
+        ${m2.steps.map(st => `
+          <div class="p-4 rounded-2xl border border-slate-200 bg-white hover:border-sky-300 transition">
+            <div class="text-sm font-black text-[#0a2463]">${escapeHtml(st.label)}</div>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">${escapeHtml(st.desc)}</p>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
+        <i class="fa-solid fa-lightbulb text-emerald-600 text-lg mt-0.5"></i>
+        <div>
+          <div class="text-xs font-black uppercase text-emerald-900">Buena Práctica Operativa</div>
+          <p class="text-xs sm:text-sm text-emerald-950 mt-0.5">${escapeHtml(m2.tip)}</p>
+        </div>
+      </div>
+    </div>
+
+    ${buildModuleFooter(1, 'Continuar al Simulador Mockup Interactivo')}
+  `;
+}
+
+// --- MÓDULO 3: MOCKUP INTERACTIVO REAL DEL SISTEMA CAD POR ROL ---
+function buildModule3MockupHTML(role) {
+  let mockupBody = '';
+
+  if (role.mockupType === 'mobile-inspector') {
+    mockupBody = `
+      <div class="mockup-phone">
+        <div class="bg-[#0a2463] text-white px-4 py-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <img src="logo-pena-seguro-1410.png" class="h-7 w-7 object-contain bg-white rounded-lg p-0.5" />
+            <div>
+              <div class="text-xs font-black leading-none">PEÑA SEGURO 1410</div>
+              <div class="text-[10px] text-amber-300 font-bold">APP INSPECTOR — SIMULADOR</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">ONLINE</span>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 font-semibold">
+            <i class="fa-solid fa-bullseye text-sky-600 mr-1"></i> <strong>Misión Práctica:</strong> Selecciona Cuadrante <strong>252B</strong>, marca <strong>Checklist OK</strong> y registra un procedimiento con evidencia.
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">1. Cuadrante Asignado</label>
+            <select id="mk-insp-cuad" class="w-full p-2 rounded-xl border border-slate-300 font-bold bg-white">
+              <option value="">Seleccione cuadrante...</option>
+              <option value="252A">252A — Peñaflor Centro</option>
+              <option value="252B">252B — Sector Malloquito / Sur</option>
+              <option value="253">253 — Malloco / Norte</option>
+            </select>
+          </div>
+          <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+            <div class="font-extrabold text-[#0a2463]"><i class="fa-solid fa-clipboard-check text-amber-500 mr-1"></i> 2. Checklist Vehicular (Muestra)</div>
+            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mk-insp-chk1" class="accent-[#0a2463]" /> Luces, Baliza y Sirena operativas</label>
+            <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mk-insp-chk2" class="accent-[#0a2463]" /> Neumáticos y Frenos verificados (sin falla)</label>
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">3. Categoría de Procedimiento</label>
+            <select id="mk-insp-cat" class="w-full p-2 rounded-xl border border-slate-300 font-bold bg-white">
+              <option value="">Elegir categoría...</option>
+              <option value="PATRULLAJE">PATRULLAJE PREVENTIVO</option>
+              <option value="INCIVILIDAD">INCIVILIDAD EN VÍA PÚBLICA</option>
+              <option value="APOYO">APOYO A EMERGENCIA</option>
+            </select>
+          </div>
+          <button type="button" onclick="validateMockup('mobile-inspector')" class="w-full py-2.5 rounded-xl bg-[#0a2463] hover:bg-[#13357d] text-white font-black shadow">
+            <i class="fa-solid fa-cloud-arrow-up mr-1"></i> GUARDAR EN BITÁCORA CAD (SIMULADO)
+          </button>
+          <div id="mockup-feedback" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
+        </div>
+      </div>
+    `;
+  } else if (role.mockupType === 'cenco-telefonista') {
+    mockupBody = `
+      <div class="mockup-browser">
+        <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between border-b border-slate-700 text-xs text-slate-300">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-red-500"></span><span class="w-3 h-3 rounded-full bg-amber-400"></span><span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+            <span class="ml-2 font-mono text-sky-300 font-bold">CENCO CAD 1410 — CONSOLA TELEFONISTA (SIMULADOR)</span>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold text-[10px]">LÍNEA 1410 ACTIVA</span>
+        </div>
+        <div class="bg-slate-50 p-5 space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-950 font-semibold">
+            <i class="fa-solid fa-phone-volume text-cyan-700 mr-1"></i> <strong>Llamado Simulado:</strong> Vecino reporta <em>robo en lugar habitado en curso</em> en Villa Las Praderas (Cuadrante 252A). Clasifica la prioridad correcta y deriva al Despachador.
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Prioridad CAD *</label>
+              <select id="mk-tel-prio" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                <option value="">Seleccionar...</option>
+                <option value="P1">P1 — EMERGENCIA CRÍTICA</option>
+                <option value="P2">P2 — URGENCIA ALTA</option>
+                <option value="P3">P3 — MEDIA / INCIVILIDAD</option>
+                <option value="P4">P4 — PREVENTIVO / INFO</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Cuadrante *</label>
+              <select id="mk-tel-cuad" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                <option value="">Seleccionar...</option>
+                <option value="252A">252A — Peñaflor Centro</option>
+                <option value="252B">252B — Malloquito</option>
+                <option value="253">253 — Malloco</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Dirección / Referencia *</label>
+              <input type="text" id="mk-tel-dir" placeholder="Ej: Villa Las Praderas #140" class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold bg-white" />
+            </div>
+          </div>
+          <button type="button" onclick="validateMockup('cenco-telefonista')" class="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-black shadow">
+            <i class="fa-solid fa-paper-plane mr-1.5"></i> DERIVAR A COLA DEL DESPACHADOR
+          </button>
+          <div id="mockup-feedback" class="hidden p-3 rounded-xl text-xs font-bold"></div>
+        </div>
+      </div>
+    `;
+  } else if (role.mockupType === 'cenco-despachador') {
+    mockupBody = `
+      <div class="mockup-browser">
+        <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between border-b border-slate-700 text-xs text-slate-300">
+          <span class="font-mono text-indigo-300 font-bold"><i class="fa-solid fa-tower-broadcast mr-1.5"></i>CONSOLA DESPACHADOR CAD 1410 — SIMULADOR</span>
+          <span class="px-2 py-0.5 rounded bg-red-500/20 text-red-300 font-bold text-[10px]">1 P1 PENDIENTE</span>
+        </div>
+        <div class="bg-slate-50 p-5 space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-950 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-red-600 text-white font-black text-[10px]">P1 CRÍTICA</span>
+              <strong class="ml-1">FOLIO CAD-SIM-104:</strong> Alerta CCTV — Sujetos forzando vehículo en Plaza Peñaflor (Cuadrante 252A).
+            </div>
+            <span class="font-mono font-bold text-red-700">T0: 00:24</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Seleccionar Móvil Disponible más Cercano</label>
+              <select id="mk-desp-movil" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                <option value="">Elegir móvil...</option>
+                <option value="M-01">Móvil M-01 (JMC Vigus) — Cuadrante 252A — DISPONIBLE (2 min)</option>
+                <option value="M-04">Móvil M-04 (Chery Tiggo) — Cuadrante 253 — EN PROCEDIMIENTO</option>
+                <option value="M-09">Móvil M-09 (Moto Honda) — BLOQUEADO EN TALLER</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">Nuevo Estado del Folio</label>
+              <select id="mk-desp-estado" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                <option value="">Seleccionar estado...</option>
+                <option value="DESPACHADO">DESPACHADO (En ruta al lugar)</option>
+                <option value="CERRADO">CERRADO SIN RESOLUCIÓN</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" onclick="validateMockup('cenco-despachador')" class="px-5 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-black shadow">
+            <i class="fa-solid fa-truck-fast mr-1.5"></i> CONFIRMAR DESPACHO EN BITÁCORA
+          </button>
+          <div id="mockup-feedback" class="hidden p-3 rounded-xl text-xs font-bold"></div>
+        </div>
+      </div>
+    `;
+  } else if (role.mockupType === 'cenco-cctv') {
+    mockupBody = `
+      <div class="mockup-browser">
+        <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between border-b border-slate-700 text-xs text-slate-300">
+          <span class="font-mono text-violet-300 font-bold"><i class="fa-solid fa-video mr-1.5"></i>CONSOLA OPERADOR CCTV 1410 — SIMULADOR</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">15 CÁMARAS EN LÍNEA</span>
+        </div>
+        <div class="bg-slate-950 p-5 space-y-4 text-xs text-slate-200">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-violet-500/40 bg-slate-900 p-4 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-[11px] text-violet-300 font-mono">
+                <span>CAM-04 • PLAZA PEÑAFLOR (252A)</span>
+                <span class="text-red-400 font-bold">● REC</span>
+              </div>
+              <div class="my-4 p-4 rounded-lg bg-slate-800/80 border border-slate-700 text-center text-slate-300">
+                <i class="fa-solid fa-car-burst text-2xl text-amber-400 mb-1"></i>
+                <div class="font-bold">Detección Simulada: Sujeto intentando abrir puertas de vehículo</div>
+              </div>
+              <div class="text-[11px] text-emerald-300 font-bold"><i class="fa-solid fa-radar mr-1"></i> Radar Cercano: Móvil M-02 a 350m (Cuadrante 252A)</div>
+            </div>
+            <div class="space-y-3 bg-white text-slate-800 p-4 rounded-xl">
+              <div class="font-black text-[#0a2463]">Emitir Alerta Visual al Despachador</div>
+              <div>
+                <label class="font-bold block mb-1">Móvil Cercano Sugerido</label>
+                <select id="mk-cctv-movil" class="w-full p-2 rounded-lg border border-slate-300 font-bold">
+                  <option value="">Seleccionar...</option>
+                  <option value="M-02">Móvil M-02 (350m — 252A)</option>
+                  <option value="M-08">Móvil M-08 (4.2 km — 253)</option>
+                </select>
+              </div>
+              <div>
+                <label class="font-bold block mb-1">Descripción de Vestimenta / Hecho *</label>
+                <input type="text" id="mk-cctv-desc" placeholder="Ej: Sujeto polerón negro probando manillas..." class="w-full p-2 rounded-lg border border-slate-300 font-semibold" />
+              </div>
+              <label class="flex items-center gap-2 font-bold text-violet-800"><input type="checkbox" id="mk-cctv-cap" class="accent-violet-700" /> Adjuntar captura visual de CAM-04</label>
+              <button type="button" onclick="validateMockup('cenco-cctv')" class="w-full py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-black">
+                <i class="fa-solid fa-bell mr-1"></i> ENVIAR ALERTA VISUAL CCTV
+              </button>
+              <div id="mockup-feedback" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (role.mockupType === 'cenco-malloquito') {
+    mockupBody = `
+      <div class="mockup-browser">
+        <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between border-b border-slate-700 text-xs text-slate-300">
+          <span class="font-mono text-teal-300 font-bold"><i class="fa-solid fa-eye mr-1.5"></i>MÓDULO INSPECTOR MALLOQUITO (252B) — SIMULADOR</span>
+          <span class="px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 font-bold text-[10px]">PATRULLAJE VIRTUAL</span>
+        </div>
+        <div class="bg-slate-50 p-5 space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 font-semibold">
+            <strong>Misión Práctica:</strong> Entrega una <strong>Bodycam operativa</strong> a un Inspector (evitando equipos en mantenimiento) y registra un hallazgo de patrullaje virtual en 252B.
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">1. Asignar Bodycam Operativa</label>
+              <select id="mk-mal-bc" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                <option value="">Seleccionar equipo...</option>
+                <option value="BC-03">Bodycam #03 — OPERATIVA (100% batería)</option>
+                <option value="BC-07">Bodycam #07 — DESHABILITADA (Falla lente)</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">2. Categoría Patrullaje Virtual Malloquito</label>
+              <select id="mk-mal-cat" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                <option value="">Elegir categoría...</option>
+                <option value="INCIVILIDAD_252B">Incivilidad / Consumo en Plaza (252B)</option>
+                <option value="RONDA_PREVENTIVA">Ronda Preventiva Sin Novedad (252B)</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" onclick="validateMockup('cenco-malloquito')" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-black shadow">
+            <i class="fa-solid fa-check-double mr-1.5"></i> REGISTRAR BODYCAM Y PATRULLAJE VIRTUAL
+          </button>
+          <div id="mockup-feedback" class="hidden p-3 rounded-xl text-xs font-bold"></div>
+        </div>
+      </div>
+    `;
+  } else if (role.mockupType === 'cenco-supervisor') {
+    mockupBody = `
+      <div class="mockup-browser">
+        <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between border-b border-slate-700 text-xs text-slate-300">
+          <span class="font-mono text-amber-300 font-bold"><i class="fa-solid fa-user-tie mr-1.5"></i>CONSOLA SUPERVISOR CENCO CAD — SIMULADOR</span>
+          <span class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold text-[10px]">CIERRE Y AUDITORÍA</span>
+        </div>
+        <div class="bg-slate-50 p-5 space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-slate-200/70 border border-slate-300 text-slate-800 font-semibold">
+            <strong>Misión Práctica:</strong> Audita los controles previos antes de emitir el <strong>Acta PDF Oficial de Cierre de Turno CENCO</strong> hacia Google Drive.
+          </div>
+          <div class="space-y-2 bg-white p-4 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-2 font-bold"><input type="checkbox" id="mk-sup-1" class="accent-[#0a2463]" /> Conformación de turno (Telefonista, Despachador, CCTV) verificada</label>
+            <label class="flex items-center gap-2 font-bold"><input type="checkbox" id="mk-sup-2" class="accent-[#0a2463]" /> Folios cerrados revisados con Resolución y folios activos traspasados al turno entrante</label>
+            <label class="flex items-center gap-2 font-bold"><input type="checkbox" id="mk-sup-3" class="accent-[#0a2463]" /> Copias de procedimientos críticos remitidas por correo oficial central1410@penaflor.cl</label>
+          </div>
+          <button type="button" onclick="validateMockup('cenco-supervisor')" class="px-5 py-2.5 rounded-xl bg-[#0a2463] hover:bg-[#13357d] text-white font-black shadow">
+            <i class="fa-solid fa-file-pdf mr-1.5 text-amber-300"></i> EMITIR ACTA PDF DE CIERRE EN DRIVE (SIMULADO)
+          </button>
+          <div id="mockup-feedback" class="hidden p-3 rounded-xl text-xs font-bold"></div>
+        </div>
+      </div>
+    `;
+  } else if (role.mockupType === 'fiscalizador') {
+    mockupBody = `
+      <div class="mockup-phone">
+        <div class="bg-amber-600 text-white px-4 py-3 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-black">MÓDULO FISCALIZACIÓN 1410</div>
+            <div class="text-[10px] text-amber-100 font-bold">SIMULADOR DE PARTE / INFRACCIÓN</div>
+          </div>
+          <i class="fa-solid fa-file-signature text-lg"></i>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold">
+            <strong>Misión Práctica:</strong> Completa un registro válido para JPL con Patente, Inspector Testigo y evidencia fotográfica contextual.
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Patente / Infractor *</label>
+            <input type="text" id="mk-fisc-pat" placeholder="Ej: ABCD-12" class="w-full p-2 rounded-xl border border-slate-300 font-mono font-bold uppercase bg-white" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Inspector Testigo *</label>
+            <input type="text" id="mk-fisc-test" placeholder="Nombre del Inspector Testigo" class="w-full p-2 rounded-xl border border-slate-300 font-semibold bg-white" />
+          </div>
+          <label class="flex items-center gap-2 font-bold text-slate-700"><input type="checkbox" id="mk-fisc-foto" class="accent-amber-600" /> Foto contextual adjunta (Patente + señalética/grifo)</label>
+          <button type="button" onclick="validateMockup('fiscalizador')" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black shadow">
+            <i class="fa-solid fa-gavel mr-1"></i> REGISTRAR FISCALIZACIÓN OFICIAL
+          </button>
+          <div id="mockup-feedback" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
+        </div>
+      </div>
+    `;
+  } else {
+    // mantenimiento-flota
+    mockupBody = `
+      <div class="mockup-browser">
+        <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between border-b border-slate-700 text-xs text-slate-300">
+          <span class="font-mono text-emerald-300 font-bold"><i class="fa-solid fa-screwdriver-wrench mr-1.5"></i>PORTAL PRIVADO MANTENIMIENTO DE FLOTA 1410 — SIMULADOR</span>
+          <span class="px-2 py-0.5 rounded bg-red-500/20 text-red-300 font-bold text-[10px]">1 ALERTA CRÍTICA</span>
+        </div>
+        <div class="bg-slate-50 p-5 space-y-4 text-xs">
+          <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-950 font-semibold">
+            <i class="fa-solid fa-triangle-exclamation text-red-600 mr-1"></i> <strong>Alerta Checklist M-03 (JMC Vigus):</strong> Testigo de frenos encendido y desgaste crítico en pastillas delanteras.
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">1. Acción de Seguridad Inmediata</label>
+              <select id="mk-flota-block" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                <option value="">Seleccionar acción...</option>
+                <option value="BLOQUEAR">BLOQUEAR UNIDAD (Inhabilitar para patrullaje)</option>
+                <option value="IGNORAR">Mantener operativa sin revisar</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">2. Tipo de Intervención en Taller</label>
+              <select id="mk-flota-tipo" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
+                <option value="">Seleccionar...</option>
+                <option value="CORRECTIVA">Mantención Correctiva — Sistema de Frenos</option>
+                <option value="LAVADO">Solo lavado exterior</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" onclick="validateMockup('mantenimiento-flota')" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black shadow">
+            <i class="fa-solid fa-shield-check mr-1.5"></i> APLICAR BLOQUEO Y REGISTRAR MANTENCIÓN
+          </button>
+          <div id="mockup-feedback" class="hidden p-3 rounded-xl text-xs font-bold"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    ${buildModuleHeader(3, '7 minutos', `Simulador Interactivo (Mockup) — ${role.shortName}`, 'Practica directamente sobre una réplica interactiva de tu pantalla real del CAD sin afectar datos productivos.')}
+
+    <div class="space-y-5">
+      ${mockupBody}
+      ${AppState.mockupDone ? `<div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-extrabold flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-600 text-base"></i> ¡Práctica en Mockup completada con éxito! Ya puedes avanzar al Módulo 4.</div>` : ''}
+    </div>
+
+    ${buildModuleFooter(2, 'Continuar a Protocolos y Evidencia')}
+  `;
+}
+
+function validateMockup(type) {
+  const fb = document.getElementById('mockup-feedback');
+  let ok = false;
+  let msg = '';
+
+  if (type === 'mobile-inspector') {
+    const cuad = document.getElementById('mk-insp-cuad').value;
+    const c1 = document.getElementById('mk-insp-chk1').checked;
+    const c2 = document.getElementById('mk-insp-chk2').checked;
+    const cat = document.getElementById('mk-insp-cat').value;
+    if (cuad === '252B' && c1 && c2 && cat) {
+      ok = true;
+      msg = '✅ Excelente: Cuadrante 252B seleccionado, Checklist técnico verificado y procedimiento simulado enviado a CENCO_Bitacora_CAD.';
+    } else {
+      msg = '⚠️ Revisa la misión: selecciona Cuadrante 252B, marca ambos puntos del Checklist y elige una categoría de procedimiento.';
+    }
+  } else if (type === 'cenco-telefonista') {
+    const prio = document.getElementById('mk-tel-prio').value;
+    const cuad = document.getElementById('mk-tel-cuad').value;
+    const dir = document.getElementById('mk-tel-dir').value.trim();
+    if (prio === 'P1' && cuad === '252A' && dir.length >= 4) {
+      ok = true;
+      msg = '✅ ¡Perfecto! Incidente clasificado como P1 (Emergencia Crítica) en Cuadrante 252A y derivado en tiempo real a la cola del Despachador.';
+    } else {
+      msg = '⚠️ Verifica: un robo en lugar habitado en curso es Prioridad P1, Cuadrante 252A, y debes ingresar la dirección/referencia.';
+    }
+  } else if (type === 'cenco-despachador') {
+    const mov = document.getElementById('mk-desp-movil').value;
+    const est = document.getElementById('mk-desp-estado').value;
+    if (mov === 'M-01' && est === 'DESPACHADO') {
+      ok = true;
+      msg = '✅ ¡Despacho correcto! Asignaste la unidad disponible más cercana (M-01 en 252A) y actualizaste el folio a DESPACHADO.';
+    } else {
+      msg = '⚠️ Selecciona el móvil disponible más cercano en 252A (M-01) y el estado DESPACHADO (nunca cierres sin resolución).';
+    }
+  } else if (type === 'cenco-cctv') {
+    const mov = document.getElementById('mk-cctv-movil').value;
+    const desc = document.getElementById('mk-cctv-desc').value.trim();
+    const cap = document.getElementById('mk-cctv-cap').checked;
+    if (mov === 'M-02' && desc.length >= 6 && cap) {
+      ok = true;
+      msg = '✅ ¡Alerta Visual CCTV enviada! Sugeriste el móvil más cercano (M-02 a 350m), adjuntaste captura y describiste el hecho.';
+    } else {
+      msg = '⚠️ Selecciona el móvil cercano (M-02), escribe una descripción clara y marca la casilla para adjuntar la captura visual.';
+    }
+  } else if (type === 'cenco-malloquito') {
+    const bc = document.getElementById('mk-mal-bc').value;
+    const cat = document.getElementById('mk-mal-cat').value;
+    if (bc === 'BC-03' && cat) {
+      ok = true;
+      msg = '✅ ¡Correcto! Asignaste la Bodycam operativa (#03), evitando el equipo en falla, y registraste tu patrullaje virtual en 252B.';
+    } else {
+      msg = '⚠️ Elige la Bodycam #03 (OPERATIVA) y una categoría de patrullaje virtual para el sector Malloquito.';
+    }
+  } else if (type === 'cenco-supervisor') {
+    const s1 = document.getElementById('mk-sup-1').checked;
+    const s2 = document.getElementById('mk-sup-2').checked;
+    const s3 = document.getElementById('mk-sup-3').checked;
+    if (s1 && s2 && s3) {
+      ok = true;
+      msg = '✅ ¡Auditoría aprobada! Acta PDF oficial de Cierre de Turno generada y respaldada en Peña_Seguro_1410_Actas_CENCO_PDF.';
+    } else {
+      msg = '⚠️ Debes verificar los 3 controles de supervisión antes de emitir el Acta PDF oficial de cierre.';
+    }
+  } else if (type === 'fiscalizador') {
+    const pat = document.getElementById('mk-fisc-pat').value.trim();
+    const test = document.getElementById('mk-fisc-test').value.trim();
+    const foto = document.getElementById('mk-fisc-foto').checked;
+    if (pat.length >= 4 && test.length >= 4 && foto) {
+      ok = true;
+      msg = '✅ ¡Fiscalización registrada con plena validez probatoria! Patente, Inspector Testigo y fotografía contextual respaldados.';
+    } else {
+      msg = '⚠️ Completa Patente, nombre del Inspector Testigo y marca la fotografía contextual adjunta.';
+    }
+  } else if (type === 'mantenimiento-flota') {
+    const blk = document.getElementById('mk-flota-block').value;
+    const tip = document.getElementById('mk-flota-tipo').value;
+    if (blk === 'BLOQUEAR' && tip === 'CORRECTIVA') {
+      ok = true;
+      msg = '✅ ¡Gestión de flota impecable! Bloqueaste preventivamente la unidad M-03 y registraste la mantención correctiva de frenos.';
+    } else {
+      msg = '⚠️ Ante falla crítica de frenos debes BLOQUEAR la unidad y registrar una Mantención Correctiva.';
+    }
+  }
+
+  fb.textContent = msg;
+  fb.classList.remove('hidden');
+  fb.className = ok
+    ? 'p-3 rounded-xl text-xs font-bold bg-emerald-100 border border-emerald-300 text-emerald-900'
+    : 'p-3 rounded-xl text-xs font-bold bg-amber-100 border border-amber-300 text-amber-900';
+
+  if (ok) {
+    AppState.mockupDone = true;
+    AppState.completedModules.add(2);
+    renderModuleSidebar();
+  }
+}
+
+// --- MÓDULO 4: PROTOCOLOS Y EVIDENCIA ---
+function buildModule4HTML(role) {
+  const m4 = role.module4;
+  return `
+    ${buildModuleHeader(4, '6 minutos', m4.title, `Estándares operativos, calidad de registro y trazabilidad exigidos para ${role.name}.`)}
+
+    <div class="space-y-6">
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+        <h3 class="text-xs font-black uppercase tracking-wider text-sky-700 mb-2">Puntos Clave del Módulo</h3>
+        <ul class="space-y-2 text-xs sm:text-sm text-slate-700">
+          ${m4.objectives.map(o => `<li class="flex items-start gap-2"><i class="fa-solid fa-shield-check text-sky-600 mt-0.5"></i><span>${escapeHtml(o)}</span></li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        ${m4.protocols.map(p => `
+          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <h4 class="text-sm font-black text-[#0a2463] flex items-center gap-2">
+              <i class="fa-solid fa-bookmark text-amber-500"></i> ${escapeHtml(p.title)}
+            </h4>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">${escapeHtml(p.desc)}</p>
+          </div>
+        `).join('')}
+      </div>
+
+      <!-- Tabla Transversal de Prioridades CAD -->
+      <div class="rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="bg-[#0a2463] text-white px-4 py-2.5 text-xs font-black uppercase">Escala Transversal de Prioridades CAD Peña Seguro 1410</div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 text-xs bg-white">
+          <div class="p-3"><span class="px-2 py-0.5 rounded bg-red-600 text-white font-black">P1</span><div class="font-bold mt-1">Crítica / Riesgo Vital</div><p class="text-slate-600 mt-0.5">Delito violento en curso, incendio, lesionados graves. Acción inmediata.</p></div>
+          <div class="p-3"><span class="px-2 py-0.5 rounded bg-orange-500 text-white font-black">P2</span><div class="font-bold mt-1">Urgencia Alta</div><p class="text-slate-600 mt-0.5">Riñas, sospechosos, accidente leve, apoyo policial urgente.</p></div>
+          <div class="p-3"><span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-black">P3</span><div class="font-bold mt-1">Media / Incivilidad</div><p class="text-slate-600 mt-0.5">Ruidos molestos, infracciones menores, conflictos vecinales.</p></div>
+          <div class="p-3"><span class="px-2 py-0.5 rounded bg-sky-500 text-white font-black">P4</span><div class="font-bold mt-1">Preventiva / Info</div><p class="text-slate-600 mt-0.5">Rondas preventivas, orientación ciudadana y tareas programadas.</p></div>
+        </div>
+      </div>
+    </div>
+
+    ${buildModuleFooter(3, 'Continuar a Casos Prácticos de Peñaflor')}
+  `;
+}
+
+// --- MÓDULO 5: CASOS PRÁCTICOS ---
+function buildModule5CasesHTML(role) {
+  return `
+    ${buildModuleHeader(5, '6 minutos', 'Casos Prácticos de Peñaflor y Toma de Decisiones', 'Resuelve situaciones reales de tu rol y revisa la retroalimentación normativa antes de rendir la evaluación final.')}
+
+    <div class="space-y-5">
+      ${role.cases.map((c, cIdx) => {
+        const answered = AppState.casesDone[cIdx];
+        return `
+          <div class="p-5 rounded-2xl border ${answered ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-white'} space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm sm:text-base font-black text-[#0a2463]">${escapeHtml(c.title)}</h3>
+              ${answered ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">RESUELTO</span>' : ''}
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-200">${escapeHtml(c.scenario)}</p>
+            <div class="space-y-2">
+              ${c.options.map((opt, oIdx) => `
+                <button type="button" onclick="answerCase(${cIdx}, ${oIdx})"
+                  class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50 text-xs sm:text-sm font-semibold transition flex items-start gap-2.5">
+                  <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + oIdx)}</span>
+                  <span>${escapeHtml(opt)}</span>
+                </button>
+              `).join('')}
+            </div>
+            <div id="case-fb-${cIdx}" class="${answered ? '' : 'hidden'} p-3.5 rounded-xl text-xs font-bold ${answered ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : ''}">
+              ${answered ? `<i class="fa-solid fa-circle-check mr-1"></i> ${escapeHtml(c.explanation)}` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+
+    ${buildModuleFooter(4, 'Desbloquear e Ir a la Evaluación Final')}
+  `;
+}
+
+function answerCase(cIdx, oIdx) {
+  const role = getCurrentRole();
+  const c = role.cases[cIdx];
+  const fb = document.getElementById(`case-fb-${cIdx}`);
+  fb.classList.remove('hidden');
+  if (oIdx === c.correct) {
+    AppState.casesDone[cIdx] = true;
+    fb.className = 'p-3.5 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300';
+    fb.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> ${escapeHtml(c.explanation)}`;
+    if (Object.keys(AppState.casesDone).length === role.cases.length) {
+      AppState.completedModules.add(4);
+      renderModuleSidebar();
+    }
+  } else {
+    fb.className = 'p-3.5 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300';
+    fb.innerHTML = `<i class="fa-solid fa-rotate-left mr-1"></i> Esa opción no sigue el protocolo oficial CAD 1410. Intenta nuevamente seleccionando la alternativa que garantiza seguridad, trazabilidad y respuesta oportuna.`;
+  }
+}
+
+// --- MÓDULO 6: EVALUACIÓN FINAL (10 PREGUNTAS) ---
+function buildModule6ExamHTML(role) {
+  return `
+    ${buildModuleHeader(6, '5 minutos', `Evaluación Final Certificatoria — ${role.name}`, `Responde las 10 preguntas (aprobación mínima ${MIN_PASS_PERCENT}%). Al enviar, tu resultado llegará automáticamente a ${ADMIN_NOTIFY_EMAIL}.`)}
+
+    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 mb-6 flex items-start gap-2.5">
+      <i class="fa-solid fa-envelope-circle-check text-amber-600 text-base mt-0.5"></i>
+      <div>
+        <strong>Importante sobre Certificación:</strong> Tus datos registrados son <strong>${escapeHtml(AppState.student.nombre)}</strong> (RUT <strong>${escapeHtml(AppState.student.rut)}</strong>).
+        Al completar la prueba, el resultado se enviará automáticamente a <strong>${ADMIN_NOTIFY_EMAIL}</strong>. Solo el <strong>Administrador</strong> podrá emitir e imprimir el certificado oficial.
+      </div>
+    </div>
+
+    <form id="form-exam" onsubmit="submitFinalExam(event)" class="space-y-5">
+      ${role.exam.map((item, qIdx) => `
+        <div class="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white space-y-3">
+          <div class="text-xs sm:text-sm font-black text-[#0a2463]">
+            <span class="inline-block px-2 py-0.5 rounded bg-sky-100 text-sky-900 mr-1.5">P${qIdx + 1}</span>
+            ${escapeHtml(item.q)}
+          </div>
+          <div class="space-y-2">
+            ${item.opts.map((opt, oIdx) => `
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm font-medium">
+                <input type="radio" name="exam_q_${qIdx}" value="${oIdx}" required class="mt-0.5 accent-[#0a2463]"
+                  onchange="AppState.examAnswers[${qIdx}] = ${oIdx}" ${AppState.examAnswers[qIdx] === oIdx ? 'checked' : ''} />
+                <span>${escapeHtml(opt)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('')}
+
+      <div class="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onclick="goToModule(4)" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">
+          <i class="fa-solid fa-arrow-left mr-1"></i> Revisar Módulos
+        </button>
+        <button type="submit" id="btn-submit-exam" class="px-7 py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white font-black text-sm shadow-lg flex items-center gap-2 transition">
+          <i class="fa-solid fa-paper-plane"></i> FINALIZAR PRUEBA Y ENVIAR RESULTADO A ADMINISTRACIÓN
+        </button>
+      </div>
+    </form>
+  `;
+}
+
+// ============================================================================
+// PROCESAMIENTO DE EVALUACIÓN + ENVÍO AUTOMÁTICO A cristopher.maciel@penaflor.cl
+// ============================================================================
+function generateCertFolio() {
+  const now = new Date();
+  const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+  const rnd = Math.floor(1000 + Math.random() * 9000);
+  return `CERT-CAD-${ymd}-${rnd}`;
+}
+
+function encodeCertToken(record) {
+  try {
+    const json = JSON.stringify({
+      f: record.folio,
+      n: record.nombre,
+      r: record.rut,
+      u: record.unidad,
+      ri: record.roleId,
+      rn: record.roleName,
+      c: record.correctCount,
+      t: record.totalCount,
+      p: record.percent,
+      a: record.passed ? 1 : 0,
+      d: record.fechaEmision,
+      dl: record.fechaEmisionLarga,
+      v: record.fechaVigencia,
+      s: record.elapsedFormatted
+    });
+    return btoa(unescape(encodeURIComponent(json)));
+  } catch (e) {
+    return '';
+  }
+}
+
+function decodeCertToken(rawInput) {
+  let token = String(rawInput || '').trim();
+  if (token.includes('cert=')) {
+    const match = token.match(/[?&]cert=([^&#\s]+)/);
+    if (match) token = decodeURIComponent(match[1]);
+  }
+  if (token.startsWith('CERT_TOKEN:')) token = token.replace('CERT_TOKEN:', '').trim();
+  const obj = JSON.parse(decodeURIComponent(escape(atob(token))));
+  return {
+    folio: obj.f,
+    nombre: obj.n,
+    rut: obj.r,
+    unidad: obj.u || 'Dirección de Seguridad Pública',
+    roleId: obj.ri,
+    roleName: obj.rn,
+    correctCount: obj.c,
+    totalCount: obj.t,
+    percent: obj.p,
+    passed: obj.a === 1,
+    fechaEmision: obj.d,
+    fechaEmisionLarga: obj.dl || obj.d,
+    fechaVigencia: obj.v,
+    elapsedFormatted: obj.s || '35:00',
+    emailStatus: 'IMPORTADO_DESDE_CORREO'
+  };
+}
+
+function getStoredCertificates() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(STORAGE_CERTS_KEY) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCertificateRecord(record) {
+  const list = getStoredCertificates();
+  const idx = list.findIndex(x => x.folio === record.folio);
+  if (idx >= 0) list[idx] = record;
+  else list.unshift(record);
+  localStorage.setItem(STORAGE_CERTS_KEY, JSON.stringify(list));
+}
+
+async function submitFinalExam(e) {
+  e.preventDefault();
+  const role = getCurrentRole();
+  let correctCount = 0;
+  const breakdown = [];
+
+  role.exam.forEach((item, idx) => {
+    const chosen = Number(AppState.examAnswers[idx]);
+    const isRight = chosen === item.a;
+    if (isRight) correctCount++;
+    breakdown.push(`P${idx + 1}: ${isRight ? 'OK' : 'ERROR'}`);
+  });
+
+  const totalCount = role.exam.length;
+  const percent = Math.round((correctCount / totalCount) * 100);
+  const passed = percent >= MIN_PASS_PERCENT;
+
+  if (AppState.timerInterval) clearInterval(AppState.timerInterval);
+  AppState.completedModules.add(5);
+
+  const now = new Date();
+  const nextYear = new Date(now);
+  nextYear.setFullYear(nextYear.getFullYear() + 1);
+
+  const record = {
+    folio: generateCertFolio(),
+    nombre: AppState.student.nombre,
+    rut: AppState.student.rut,
+    unidad: AppState.student.unidad,
+    roleId: role.id,
+    roleName: role.name,
+    correctCount,
+    totalCount,
+    percent,
+    passed,
+    fechaInicio: AppState.student.fechaInicio,
+    fechaEmision: formatDateTimeCL(now),
+    fechaCorta: formatDateCL(now),
+    fechaEmisionLarga: formatDateLongCL(now),
+    fechaVigencia: formatDateCL(nextYear),
+    elapsedFormatted: formatTimer(AppState.elapsedSeconds),
+    breakdown: breakdown.join(' | '),
+    emailStatus: 'ENVIANDO'
+  };
+  record.token = encodeCertToken(record);
+  const baseUrl = window.location.href.split('?')[0].split('#')[0];
+  record.adminPrintUrl = `${baseUrl}?cert=${encodeURIComponent(record.token)}`;
+
+  AppState.lastResult = record;
+  saveCertificateRecord(record);
+
+  document.getElementById('view-course').classList.add('hidden');
+  document.getElementById('view-result').classList.remove('hidden');
+  renderStudentResultView(record, 'sending');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  // Envío automático directo a cristopher.maciel@penaflor.cl usando el puente oficial ya desplegado
+  await sendExamResultToAdminEmail(record);
+}
+
+async function sendExamResultToAdminEmail(record) {
+  const estadoTxt = record.passed ? 'APROBADO' : 'REPROBADO';
+  const payload = {
+    action: 'CENCO_ENVIAR_CORREO_PROCEDIMIENTO',
+    recipients: [ADMIN_NOTIFY_EMAIL],
+    folioId: record.folio,
+    enviadoPor: `Academia CAD 1410 — ${record.nombre} (${record.rut})`,
+    notaAdicional:
+      `RESULTADO EVALUACIÓN CURSO INTERACTIVO CAD 1410 | Estado: ${estadoTxt} (${record.percent}% - ${record.correctCount}/${record.totalCount}) | ` +
+      `Participante: ${record.nombre} | RUT: ${record.rut} | Rol: ${record.roleName} | Fecha: ${record.fechaEmision} | Tiempo Estudio: ${record.elapsedFormatted} | ` +
+      `Código para Impresión Exclusiva Admin: CERT_TOKEN:${record.token}`,
+    incident: {
+      folioId: record.folio,
+      fechaIngreso: record.fechaEmision,
+      estado: `${estadoTxt} (${record.percent}%)`,
+      prioridad: record.passed ? 'CERTIFICABLE (SOLO ADMIN)' : 'REQUIERE REFORZAMIENTO',
+      categoria: 'CAPACITACIÓN INTERACTIVA SISTEMA CAD 1410',
+      subcategoria: record.roleName,
+      cuadrante: 'PEÑAFLOR',
+      direccion: `RUT: ${record.rut} | Unidad: ${record.unidad}`,
+      origen: 'Módulo Independiente Academia CAD 1410',
+      movilesAsignados: `Puntaje: ${record.correctCount}/${record.totalCount} (${record.percent}%) • Estudio: ${record.elapsedFormatted}`,
+      despachador: record.nombre,
+      ingresadoPor: `${record.nombre} (${record.rut})`,
+      detalle:
+        `Nombre Completo: ${record.nombre}\n` +
+        `RUT: ${record.rut}\n` +
+        `Rol Capacitado: ${record.roleName}\n` +
+        `Unidad/Turno: ${record.unidad}\n` +
+        `Fecha Inicio: ${record.fechaInicio}\n` +
+        `Fecha Finalización: ${record.fechaEmision}\n` +
+        `Vigencia Certificado: ${record.fechaVigencia}\n` +
+        `Desglose Respuestas: ${record.breakdown}\n\n` +
+        `ENLACE DIRECTO DE IMPRESIÓN (SOLO ADMINISTRADOR):\n${record.adminPrintUrl}\n\n` +
+        `CÓDIGO DE IMPORTACIÓN ADMIN:\nCERT_TOKEN:${record.token}`,
+      resolucion: record.passed
+        ? `APROBADO con ${record.percent}% (${record.correctCount}/${record.totalCount}). Listo para emisión e impresión oficial exclusiva por Administrador.`
+        : `REPROBADO con ${record.percent}% (${record.correctCount}/${record.totalCount}). Mínimo requerido: ${MIN_PASS_PERCENT}%.`
+    }
+  };
+
+  try {
+    const url = getScriptUrl();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json().catch(() => ({ ok: res.ok }));
+    if (json && json.ok) {
+      record.emailStatus = 'ENVIADO';
+      saveCertificateRecord(record);
+      renderStudentResultView(record, 'sent');
+    } else {
+      throw new Error((json && json.error) || `HTTP ${res.status}`);
+    }
+  } catch (err) {
+    record.emailStatus = 'ERROR_RED';
+    saveCertificateRecord(record);
+    renderStudentResultView(record, 'error', err.message || 'Sin conexión con servidor de correo');
+  }
+}
+
+function buildMailtoFallback(record) {
+  const subject = encodeURIComponent(`[Academia CAD 1410] Resultado ${record.passed ? 'APROBADO' : 'REPROBADO'} — ${record.nombre} (${record.rut})`);
+  const body = encodeURIComponent(
+    `RESULTADO CURSO INTERACTIVO CAD PEÑA SEGURO 1410\n` +
+    `------------------------------------------------\n` +
+    `Folio: ${record.folio}\n` +
+    `Nombre Completo: ${record.nombre}\n` +
+    `RUT: ${record.rut}\n` +
+    `Rol Capacitado: ${record.roleName}\n` +
+    `Puntaje: ${record.correctCount}/${record.totalCount} (${record.percent}%)\n` +
+    `Estado: ${record.passed ? 'APROBADO' : 'REPROBADO'}\n` +
+    `Fecha: ${record.fechaEmision}\n` +
+    `Tiempo Estudio: ${record.elapsedFormatted}\n\n` +
+    `Código para Impresión Exclusiva Admin:\nCERT_TOKEN:${record.token}\n`
+  );
+  return `mailto:${ADMIN_NOTIFY_EMAIL}?subject=${subject}&body=${body}`;
+}
+
+function renderStudentResultView(record, mailState, errMsg = '') {
+  const box = document.getElementById('result-card-container');
+  const mailBanner =
+    mailState === 'sending'
+      ? `<div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-bold flex items-center gap-2.5"><i class="fa-solid fa-spinner fa-spin text-sky-600 text-base"></i> Enviando resultado automáticamente al correo <strong>${ADMIN_NOTIFY_EMAIL}</strong>...</div>`
+      : mailState === 'sent'
+      ? `<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2.5"><i class="fa-solid fa-envelope-circle-check text-emerald-600 text-lg"></i> <div>¡Resultado enviado directamente a <strong>${ADMIN_NOTIFY_EMAIL}</strong>! El Administrador ya cuenta con tus datos y folio <strong>${escapeHtml(record.folio)}</strong> para emitir e imprimir tu certificado.</div></div>`
+      : `<div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-2">
+           <div class="font-bold flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-amber-600"></i> No se pudo conectar automáticamente con el servidor de correo (${escapeHtml(errMsg)}).</div>
+           <div class="flex flex-wrap gap-2">
+             <button type="button" onclick="retrySendEmail()" class="px-3.5 py-2 rounded-xl bg-[#0a2463] text-white font-black text-xs"><i class="fa-solid fa-rotate-right mr-1"></i> Reintentar Envío Automático</button>
+             <a href="${buildMailtoFallback(record)}" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-black text-xs"><i class="fa-solid fa-envelope mr-1"></i> Enviar desde mi Cliente de Correo</a>
+           </div>
+         </div>`;
+
+  box.innerHTML = `
+    <div class="${record.passed ? 'bg-gradient-to-r from-emerald-700 to-teal-700' : 'bg-gradient-to-r from-amber-700 to-red-700'} text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <div class="text-xs font-black uppercase tracking-wider opacity-90">Evaluación Final Completada • ${escapeHtml(record.folio)}</div>
+        <h2 class="text-2xl sm:text-3xl font-black mt-1">
+          ${record.passed ? '<i class="fa-solid fa-circle-check mr-2"></i>CAPACITACIÓN APROBADA' : '<i class="fa-solid fa-circle-xmark mr-2"></i>REQUIERE REFORZAMIENTO'}
+        </h2>
+        <p class="text-xs sm:text-sm opacity-90 mt-1">${escapeHtml(record.nombre)} • RUT ${escapeHtml(record.rut)} • ${escapeHtml(record.roleName)}</p>
+      </div>
+      <div class="bg-white/15 border border-white/25 rounded-2xl px-6 py-3 text-center shrink-0">
+        <div class="text-3xl font-black">${record.percent}%</div>
+        <div class="text-xs font-bold">${record.correctCount} de ${record.totalCount} correctas</div>
+      </div>
+    </div>
+
+    <div class="p-6 sm:p-8 space-y-5">
+      ${mailBanner}
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-slate-500 font-bold uppercase text-[10px]">Fecha y Hora</div>
+          <div class="font-black text-[#0a2463] mt-1">${escapeHtml(record.fechaEmision)}</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-slate-500 font-bold uppercase text-[10px]">Tiempo de Estudio</div>
+          <div class="font-black text-[#0a2463] mt-1">${escapeHtml(record.elapsedFormatted)} (Programa 35 min)</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-slate-500 font-bold uppercase text-[10px]">Folio de Registro</div>
+          <div class="font-mono font-black text-[#0a2463] mt-1">${escapeHtml(record.folio)}</div>
+        </div>
+      </div>
+
+      <!-- Aviso Explícito de Restricción de Impresión -->
+      <div class="p-5 rounded-2xl bg-slate-900 text-white flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 text-lg">
+          <i class="fa-solid fa-lock"></i>
+        </div>
+        <div class="text-xs leading-relaxed">
+          <div class="font-black text-amber-300 uppercase text-xs">Impresión de Certificado Exclusiva para Administrador</div>
+          <p class="text-slate-200 mt-1">
+            Por normativa interna de Peña Seguro 1410, los participantes no pueden imprimir directamente el diploma.
+            Tu evaluación ya fue registrada y remitida a <strong>${ADMIN_NOTIFY_EMAIL}</strong> para que el <strong>Administrador del Sistema CAD</strong> emita e imprima tu certificado oficial con tu Nombre Completo, RUT, Fecha y timbres institucionales.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <button type="button" onclick="resetToLanding()" class="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">
+          <i class="fa-solid fa-house mr-1.5"></i> Volver al Inicio de la Academia
+        </button>
+        ${!record.passed ? `<button type="button" onclick="retryCourse()" class="px-5 py-2.5 rounded-xl bg-[#0a2463] hover:bg-[#13357d] text-white text-xs font-black"><i class="fa-solid fa-rotate-left mr-1.5"></i> Repetir Evaluación</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function retrySendEmail() {
+  if (!AppState.lastResult) return;
+  renderStudentResultView(AppState.lastResult, 'sending');
+  sendExamResultToAdminEmail(AppState.lastResult);
+}
+
+function retryCourse() {
+  AppState.examAnswers = {};
+  AppState.currentModuleIdx = 5;
+  document.getElementById('view-result').classList.add('hidden');
+  document.getElementById('view-course').classList.remove('hidden');
+  renderModuleSidebar();
+  renderCurrentModule();
+}
+
+function resetToLanding() {
+  document.getElementById('header-timer-badge').classList.add('hidden');
+  document.getElementById('view-result').classList.add('hidden');
+  document.getElementById('view-course').classList.add('hidden');
+  document.getElementById('view-landing').classList.remove('hidden');
+}
+
+// ============================================================================
+// PANEL ADMINISTRADOR EXCLUSIVO (AUTENTICACIÓN ESTRICTA ROL === 'ADMIN')
+// ============================================================================
+function checkExistingAdminSession() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_ADMIN_KEY) || 'null');
+    if (saved && saved.rut && String(saved.rol || '').toUpperCase() === 'ADMIN') {
+      AppState.adminUser = saved;
+      updateAdminHeaderButton();
+      return;
+    }
+    const mainSess = JSON.parse(localStorage.getItem('pena_seguro_active_session_v4') || 'null');
+    if (mainSess && mainSess.isLoggedIn && String(mainSess.userRole || '').toUpperCase() === 'ADMIN') {
+      AppState.adminUser = { rut: mainSess.userRut, nombre: mainSess.userName || mainSess.userRut, rol: 'ADMIN' };
+      updateAdminHeaderButton();
+    }
+  } catch (e) {}
+}
+
+function updateAdminHeaderButton() {
+  const lbl = document.getElementById('btn-admin-label');
+  if (AppState.adminUser) {
+    lbl.textContent = `Admin: ${AppState.adminUser.nombre.split(' ')[0]} (Certificados)`;
+  } else {
+    lbl.textContent = 'Solo Admin: Certificados';
+  }
+}
+
+function checkUrlCertificateParam() {
+  const params = new URLSearchParams(window.location.search);
+  const certParam = params.get('cert');
+  if (!certParam) return;
+  try {
+    const rec = decodeCertToken(certParam);
+    saveCertificateRecord(rec);
+    openAdminModal();
+    if (AppState.adminUser) {
+      previewCertificate(rec.folio);
+    }
+  } catch (e) {
+    console.warn('Token de certificado inválido en URL');
+  }
+}
+
+function openAdminModal() {
+  document.getElementById('admin-modal').classList.remove('hidden');
+  if (AppState.adminUser) {
+    showAdminDashboard();
+  } else {
+    document.getElementById('admin-login-panel').classList.remove('hidden');
+    document.getElementById('admin-dashboard-panel').classList.add('hidden');
+    document.getElementById('btn-admin-logout').classList.add('hidden');
+  }
+}
+
+function closeAdminModal() {
+  document.getElementById('admin-modal').classList.add('hidden');
+  document.body.classList.remove('admin-print-authorized');
+}
+
+async function handleAdminLogin(e) {
+  e.preventDefault();
+  const uIn = String(document.getElementById('admin-login-user').value || '').trim().toLowerCase();
+  const pIn = String(document.getElementById('admin-login-pass').value || '').trim();
+  const errEl = document.getElementById('admin-login-error');
+  const btn = document.getElementById('btn-admin-login-submit');
+  errEl.classList.add('hidden');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Verificando perfil ADMIN...';
+
+  try {
+    const url = getScriptUrl();
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}action=bootstrap&t=${Date.now()}`, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store' });
+    if (!res.ok) throw new Error(`Error HTTP ${res.status}`);
+    const data = await res.json();
+    const users = Array.isArray(data.users) ? data.users : [];
+    const cleanId = x => String(x || '').replace(/[.\-\s]/g, '').toLowerCase();
+
+    const found = users.find(u =>
+      (String(u.rut || '').trim().toLowerCase() === uIn || cleanId(u.rut) === cleanId(uIn)) &&
+      String(u.password || '') === pIn &&
+      String(u.estado || 'ACTIVO').toUpperCase() === 'ACTIVO'
+    );
+
+    if (!found) throw new Error('Usuario o contraseña incorrectos.');
+    if (String(found.rol || '').toUpperCase() !== 'ADMIN') {
+      throw new Error('Acceso denegado: la emisión e impresión de certificados es exclusiva para el perfil ADMIN.');
+    }
+
+    AppState.adminUser = { rut: found.rut, nombre: found.nombre || found.rut, rol: 'ADMIN' };
+    localStorage.setItem(STORAGE_ADMIN_KEY, JSON.stringify(AppState.adminUser));
+    updateAdminHeaderButton();
+    showAdminDashboard();
+  } catch (err) {
+    errEl.textContent = err.message || 'No se pudo validar el acceso de Administrador.';
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-lock-open mr-1.5 text-amber-300"></i> Validar Acceso Administrador';
+  }
+}
+
+function logoutAdmin() {
+  AppState.adminUser = null;
+  localStorage.removeItem(STORAGE_ADMIN_KEY);
+  document.body.classList.remove('admin-print-authorized');
+  updateAdminHeaderButton();
+  document.getElementById('admin-dashboard-panel').classList.add('hidden');
+  document.getElementById('admin-login-panel').classList.remove('hidden');
+  document.getElementById('btn-admin-logout').classList.add('hidden');
+}
+
+function showAdminDashboard() {
+  document.getElementById('admin-login-panel').classList.add('hidden');
+  document.getElementById('admin-dashboard-panel').classList.remove('hidden');
+  document.getElementById('btn-admin-logout').classList.remove('hidden');
+  document.getElementById('admin-active-user').textContent = `${AppState.adminUser.nombre} (${AppState.adminUser.rut}) — Rol: ADMIN`;
+  renderAdminCertTable();
+}
+
+function toggleManualImportBox() {
+  document.getElementById('admin-import-box').classList.toggle('hidden');
+}
+
+function importCertificateToken() {
+  const inp = document.getElementById('admin-import-token');
+  const fb = document.getElementById('admin-import-feedback');
+  fb.classList.remove('hidden');
+  try {
+    const rec = decodeCertToken(inp.value);
+    if (!rec.folio || !rec.nombre || !rec.rut) throw new Error('Datos incompletos');
+    saveCertificateRecord(rec);
+    inp.value = '';
+    fb.className = 'text-xs font-bold text-emerald-700';
+    fb.textContent = `✅ Certificado ${rec.folio} (${rec.nombre} - ${rec.rut}) cargado correctamente.`;
+    renderAdminCertTable();
+    previewCertificate(rec.folio);
+  } catch (e) {
+    fb.className = 'text-xs font-bold text-red-700';
+    fb.textContent = '❌ Código o enlace de certificado inválido. Copia el código CERT_TOKEN:... completo desde el correo.';
+  }
+}
+
+function renderAdminCertTable() {
+  const tbody = document.getElementById('admin-cert-tbody');
+  const q = String(document.getElementById('admin-search-cert').value || '').trim().toLowerCase();
+  const list = getStoredCertificates().filter(r => {
+    if (!q) return true;
+    return [r.folio, r.nombre, r.rut, r.roleName].some(v => String(v || '').toLowerCase().includes(q));
+  });
+
+  if (list.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="px-4 py-8 text-center text-slate-500 font-semibold">
+          No hay evaluaciones registradas en este navegador todavía. Usa <strong>"Cargar desde Correo / Código"</strong> para importar cualquier resultado llegado a <strong>${ADMIN_NOTIFY_EMAIL}</strong>.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = list.map(r => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-4 py-3">
+        <div class="font-mono font-black text-[#0a2463]">${escapeHtml(r.folio)}</div>
+        <div class="text-[11px] text-slate-500">${escapeHtml(r.fechaEmision)}</div>
+      </td>
+      <td class="px-4 py-3">
+        <div class="font-extrabold text-slate-900">${escapeHtml(r.nombre)}</div>
+        <div class="font-mono text-[11px] text-slate-600">RUT: ${escapeHtml(r.rut)}</div>
+      </td>
+      <td class="px-4 py-3 font-bold text-slate-700">${escapeHtml(r.roleName)}</td>
+      <td class="px-4 py-3">
+        <span class="px-2.5 py-1 rounded-full text-[10px] font-black ${r.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+          ${r.passed ? 'APROBADO' : 'REPROBADO'} • ${r.percent}% (${r.correctCount}/${r.totalCount})
+        </span>
+      </td>
+      <td class="px-4 py-3 text-[11px] font-bold ${r.emailStatus === 'ENVIADO' ? 'text-emerald-700' : 'text-sky-700'}">
+        ${escapeHtml(r.emailStatus || 'REGISTRADO')}
+      </td>
+      <td class="px-4 py-3 text-right">
+        ${r.passed
+          ? `<button type="button" onclick="previewCertificate('${escapeHtml(r.folio)}')" class="px-3 py-1.5 rounded-lg bg-[#0a2463] hover:bg-[#13357d] text-white font-black text-[11px]">
+               <i class="fa-solid fa-print mr-1 text-amber-300"></i> Ver / Imprimir
+             </button>`
+          : `<span class="text-[11px] text-slate-400 font-bold">No certificable</span>`}
+      </td>
+    </tr>
+  `).join('');
+}
+
+function buildOfficialCertificateHTML(rec) {
+  return `
+    <div class="certificate-frame">
+      <div class="certificate-watermark">
+        <img src="escudo-pena-seguro-watermark.png" alt="Marca de agua Peña Seguro 1410" />
+      </div>
+      <div class="certificate-content flex flex-col justify-between h-full">
+        <!-- Encabezado Dual de Logos -->
+        <div class="flex items-center justify-between gap-4 pb-4 border-b-2 border-[#0a2463]/20">
+          <div class="flex items-center gap-3">
+            <img src="logo-municipalidad-penaflor.jpg" alt="Ilustre Municipalidad de Peñaflor" class="h-20 w-auto object-contain" />
+            <div>
+              <div class="text-xs font-black uppercase tracking-widest text-[#0a2463]">Ilustre Municipalidad de Peñaflor</div>
+              <div class="text-[11px] font-bold text-slate-600">Dirección de Seguridad Pública</div>
+            </div>
+          </div>
+          <div class="text-right flex items-center gap-3">
+            <div>
+              <div class="text-xs font-black uppercase tracking-widest text-[#0a2463]">Peña Seguro 1410</div>
+              <div class="text-[11px] font-bold text-amber-700">Sistema CAD • Central CENCO</div>
+            </div>
+            <img src="logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="h-20 w-auto object-contain" />
+          </div>
+        </div>
+
+        <!-- Cuerpo Principal del Diploma -->
+        <div class="text-center my-6 space-y-3">
+          <div class="text-xs font-black uppercase tracking-[0.28em] text-amber-700">Certificado Oficial de Capacitación Operativa</div>
+          <h1 class="cert-font-serif text-4xl font-black text-[#0a2463] tracking-tight">CERTIFICADO DE APROBACIÓN</h1>
+          <p class="text-sm text-slate-600">La Dirección de Seguridad Pública de la Ilustre Municipalidad de Peñaflor certifica que:</p>
+
+          <div class="py-2">
+            <div class="cert-font-serif text-3xl font-extrabold text-slate-900 border-b-2 border-amber-500/70 inline-block px-8 pb-1">
+              ${escapeHtml(rec.nombre.toUpperCase())}
+            </div>
+            <div class="text-sm font-mono font-black text-[#0a2463] mt-2 tracking-wider">
+              RUT: ${escapeHtml(rec.rut)}
+            </div>
+          </div>
+
+          <p class="text-sm text-slate-700 max-w-3xl mx-auto leading-relaxed">
+            Ha completado y aprobado satisfactoriamente el <strong>Curso Interactivo de Operación del Sistema CAD Peña Seguro 1410</strong>
+            con simuladores prácticos, protocolo normativo y evaluación final para el perfil operativo:
+          </p>
+
+          <div class="inline-block px-6 py-2 rounded-full bg-[#0a2463] text-white text-sm font-black uppercase tracking-wide shadow">
+            ${escapeHtml(rec.roleName)}
+          </div>
+
+          <div class="grid grid-cols-4 gap-3 max-w-3xl mx-auto pt-3 text-xs">
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Calificación</div>
+              <div class="font-black text-emerald-700 mt-0.5">${rec.percent}% (${rec.correctCount}/${rec.totalCount})</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Duración Acreditada</div>
+              <div class="font-black text-[#0a2463] mt-0.5">35 min (1 Hr Ped.)</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Fecha de Emisión</div>
+              <div class="font-black text-[#0a2463] mt-0.5">${escapeHtml(rec.fechaCorta || rec.fechaEmision)}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Vigencia</div>
+              <div class="font-black text-[#0a2463] mt-0.5">${escapeHtml(rec.fechaVigencia)}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Firmas y Pie de Validación -->
+        <div class="pt-6 mt-4 border-t border-slate-200">
+          <div class="grid grid-cols-2 gap-12 max-w-2xl mx-auto text-center">
+            <div>
+              <div class="h-10 border-b border-slate-400 mb-1.5"></div>
+              <div class="text-xs font-black text-[#0a2463] uppercase">Administración Sistema CAD 1410</div>
+              <div class="text-[11px] text-slate-600">Peña Seguro • Seguridad Pública Peñaflor</div>
+            </div>
+            <div>
+              <div class="h-10 border-b border-slate-400 mb-1.5"></div>
+              <div class="text-xs font-black text-[#0a2463] uppercase">Dirección de Seguridad Pública</div>
+              <div class="text-[11px] text-slate-600">Ilustre Municipalidad de Peñaflor</div>
+            </div>
+          </div>
+
+          <div class="mt-5 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+            <span>Peñaflor, ${escapeHtml(rec.fechaEmisionLarga || rec.fechaEmision)}</span>
+            <span>FOLIO OFICIAL: ${escapeHtml(rec.folio)}</span>
+            <span>Emitido por ADMIN: ${escapeHtml(AppState.adminUser ? AppState.adminUser.nombre : 'Administrador')}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function previewCertificate(folio) {
+  if (!AppState.adminUser || AppState.adminUser.rol !== 'ADMIN') {
+    alert('Solo el Administrador autenticado puede visualizar o imprimir certificados.');
+    return;
+  }
+  const rec = getStoredCertificates().find(x => x.folio === folio);
+  if (!rec) return;
+  AppState.previewCert = rec;
+  const html = buildOfficialCertificateHTML(rec);
+  document.getElementById('admin-cert-preview-mount').innerHTML = html;
+  document.getElementById('admin-cert-print-area').innerHTML = html;
+  document.getElementById('admin-cert-preview-wrapper').classList.remove('hidden');
+  document.getElementById('admin-cert-preview-wrapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideCertPreview() {
+  document.getElementById('admin-cert-preview-wrapper').classList.add('hidden');
+  document.body.classList.remove('admin-print-authorized');
+}
+
+function printAuthorizedCertificate() {
+  if (!AppState.adminUser || AppState.adminUser.rol !== 'ADMIN' || !AppState.previewCert) {
+    alert('Acceso restringido: solo el Administrador autenticado puede imprimir certificados.');
+    return;
+  }
+  document.body.classList.add('admin-print-authorized');
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => {
+      document.body.classList.remove('admin-print-authorized');
+    }, 500);
+  }, 150);
+}
+</script>
+</body>
+</html>
