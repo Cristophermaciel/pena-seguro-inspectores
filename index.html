@@ -1307,6 +1307,20 @@
                         </div>
                         <i class="fa-solid fa-chevron-right text-violet-200 text-sm"></i>
                     </button>
+
+                    <!-- 0.4 SEMÁFORO DE CHECKLISTS 24 PUNTOS (SOLO JEFE DE TURNO) -->
+                    <button type="button" id="btn-menu-jefe-semaforo" onclick="openJefeSemaforoView()" class="hidden w-full bg-gradient-to-r from-rose-700 via-amber-700 to-orange-700 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-amber-300/40">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-amber-200 text-xl border border-white/25 shadow-inner">
+                                <i class="fa-solid fa-traffic-light"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-base font-extrabold leading-tight">Semáforo Checklists (Jefe de Turno)</p>
+                                <p class="text-xs text-amber-100 font-normal mt-0.5">Verifica en vivo qué móviles/motos hicieron Checklist</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-amber-200 text-sm"></i>
+                    </button>
                     
                     <!-- 1. PROCEDIMIENTOS -->
                     <button id="btn-menu-procedimiento" onclick="openNewProcedure()" class="w-full bg-gradient-to-r from-[#0a2463] via-[#0d47a1] to-[#1552c2] text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-blue-800/40">
@@ -1874,7 +1888,10 @@
                             </div>
                             <div>
                                 <label class="block font-bold text-slate-700 mb-1" for="pv-rut">RUT Conductor <span class="text-red-500">*</span></label>
-                                <input type="text" id="pv-rut" required placeholder="Ej: 15.234.567-8" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold" />
+                                <div class="flex gap-1.5">
+                                    <input type="text" id="pv-rut" required placeholder="Ej: 15.234.567-8" class="flex-1 p-2.5 rounded-xl border border-slate-300 font-mono font-bold" />
+                                    <button type="button" onclick="scanCarnetQR('pv-rut')" class="px-2.5 rounded-xl bg-[#0a2463] text-white font-bold text-[11px] shrink-0" title="Leer QR del Carnet"><i class="fa-solid fa-qrcode"></i> QR</button>
+                                </div>
                             </div>
                         </div>
 
@@ -1936,7 +1953,10 @@
                             </div>
                             <div>
                                 <label class="block font-bold text-slate-700 mb-1" for="pvis-rut">RUT Visitante <span class="text-red-500">*</span></label>
-                                <input type="text" id="pvis-rut" required placeholder="Ej: 16.789.123-4" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold" />
+                                <div class="flex gap-1.5">
+                                    <input type="text" id="pvis-rut" required placeholder="Ej: 16.789.123-4" class="flex-1 p-2.5 rounded-xl border border-slate-300 font-mono font-bold" />
+                                    <button type="button" onclick="scanCarnetQR('pvis-rut')" class="px-2.5 rounded-xl bg-cyan-700 text-white font-bold text-[11px] shrink-0" title="Leer QR del Carnet"><i class="fa-solid fa-qrcode"></i> QR</button>
+                                </div>
                             </div>
                         </div>
 
@@ -2030,6 +2050,26 @@
                     <span><i class="fa-solid fa-circle-info mr-1 text-blue-600"></i> Las visitas/actividades agendadas por Portería o por Central aparecen en <strong>Tareas y Visitas Pendientes</strong>.</span>
                     <button type="button" onclick="openTasks()" class="shrink-0 px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white font-black text-[11px]">Ver Pendientes</button>
                 </div>
+            </section>
+
+            <!-- 7.48 VISTA SEMÁFORO DE CHECKLISTS 24 PUNTOS (SOLO JEFE DE TURNO) -->
+            <section id="view-jefe-semaforo" class="view-section" hidden>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="navigateTo('view-menu')" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-xs hover:bg-slate-50">
+                            <i class="fa-solid fa-arrow-left text-sm"></i>
+                        </button>
+                        <div>
+                            <h2 class="text-base font-black text-rose-900 leading-tight">Semáforo Checklists — Jefe de Turno</h2>
+                            <p class="text-[11px] font-bold text-slate-600">Control en vivo de salidas de Móviles y Motoristas</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="refreshJefeSemaforo()" class="px-3 py-2 rounded-xl bg-rose-700 text-white text-xs font-black shadow">
+                        <i class="fa-solid fa-rotate mr-1"></i> Actualizar
+                    </button>
+                </div>
+                <div id="jefe-semaforo-summary" class="grid grid-cols-3 gap-2 mb-3 text-center text-xs"></div>
+                <div id="jefe-semaforo-list" class="space-y-2 text-xs"></div>
             </section>
 
             <!-- 7.5 INTELIGENCIA EN TERRENO (ESCÁNER LPR, ROBADOS, MECHEROS, SITUACIÓN CALLE, PUNTOS CALOR) -->
@@ -6966,6 +7006,100 @@
         function isPorteroMode() {
             return isPorteroRole(AppState.userRole) || String(AppState.userCargo || '').toUpperCase() === 'PORTERO MUNICIPAL';
         }
+        function isJefeTurnoMode() {
+            const r = String(AppState.userRole || '').trim().toUpperCase();
+            const c = String(AppState.userCargo || '').trim().toUpperCase();
+            return r === 'JEFE_TURNO' || r === 'ADMIN' || c === 'JEFE DE TURNO';
+        }
+        async function scanCarnetQR(targetInputId) {
+            const inp = document.getElementById(targetInputId);
+            if (!inp) return;
+            if ('BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                    const video = document.createElement('video');
+                    video.srcObject = stream;
+                    video.setAttribute('playsinline', true);
+                    await video.play();
+                    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+                    showToast('📷 Enfoca el código QR del reverso del carnet...', 'bg-blue-700');
+                    let foundRut = '';
+                    const startMs = Date.now();
+                    while (!foundRut && (Date.now() - startMs) < 8000) {
+                        const codes = await detector.detect(video);
+                        if (codes && codes.length > 0) {
+                            const raw = String(codes[0].rawValue || '');
+                            const m = raw.match(/RUN=([0-9kK.\-]+)/i) || raw.match(/(\d{7,8}-[0-9kK])/i);
+                            if (m && m[1]) foundRut = m[1].toUpperCase();
+                        }
+                        if (!foundRut) await new Promise(r => setTimeout(r, 350));
+                    }
+                    stream.getTracks().forEach(t => t.stop());
+                    if (foundRut) {
+                        inp.value = foundRut;
+                        showToast(`✓ RUT capturado por QR: ${foundRut}`, 'bg-emerald-600');
+                        return;
+                    }
+                } catch (e) {}
+            }
+            const manual = prompt('Pega el texto/URL del QR del carnet o ingresa el RUT directamente (Ej: 12.345.678-9):', inp.value || '');
+            if (manual) {
+                const m = manual.match(/RUN=([0-9kK.\-]+)/i);
+                inp.value = m ? m[1].toUpperCase() : manual.trim().toUpperCase();
+            }
+        }
+        function openJefeSemaforoView() {
+            renderJefeSemaforo();
+            navigateTo('view-jefe-semaforo');
+        }
+        async function refreshJefeSemaforo() {
+            showToast('Actualizando estado de checklists desde la nube...', 'bg-blue-700');
+            await syncBootstrapFromCloud(true);
+            renderJefeSemaforo();
+        }
+        function renderJefeSemaforo() {
+            const sumEl = document.getElementById('jefe-semaforo-summary');
+            const listEl = document.getElementById('jefe-semaforo-list');
+            if (!sumEl || !listEl) return;
+            const fleet = typeof getFleetDB === 'function' ? getFleetDB() : [];
+            const activeShifts = typeof getActiveCheckedInShifts === 'function'
+                ? getActiveCheckedInShifts({ targetRango: AppState.rangoHorario || '', excludeManual: true })
+                : [];
+            const shiftByUnit = new Map();
+            activeShifts.forEach(s => {
+                const k = typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(s.movil) : String(s.movil || '').toUpperCase();
+                if (k) shiftByUnit.set(k, s);
+            });
+            let okCount = 0, pendCount = 0, blkCount = 0;
+            const cards = fleet.map(u => {
+                const isBlk = String(u.estado || 'OPERATIVO').toUpperCase() !== 'OPERATIVO';
+                const k = typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(u.nombre) : String(u.nombre || '').toUpperCase();
+                const sh = shiftByUnit.get(k);
+                let badge = '', cls = '', sub = '';
+                if (isBlk) {
+                    blkCount++;
+                    badge = '⛔ TALLER'; cls = 'bg-slate-100 border-slate-300 text-slate-700';
+                    sub = u.motivoBloqueo || 'Bloqueado por Mantenimiento';
+                } else if (sh) {
+                    okCount++;
+                    const hasObs = String(sh.estadoChecklist || '').toUpperCase().includes('OBS');
+                    badge = hasObs ? '🟡 CON ALERTAS' : '🟢 CHECKLIST OK';
+                    cls = hasObs ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-emerald-50 border-emerald-300 text-emerald-950';
+                    sub = `${sh.rut || 'Inspector'} • Cuad. ${sh.cuadrante || '-'} • Km ${sh.kmInicial || '-'}`;
+                } else {
+                    pendCount++;
+                    badge = '🔴 PENDIENTE'; cls = 'bg-red-50 border-red-200 text-red-950';
+                    sub = 'Sin Checklist registrado en este turno';
+                }
+                return `<div class="p-3 rounded-xl border ${cls} flex items-center justify-between gap-2"><div><div class="font-black">${u.nombre}</div><div class="text-[11px] opacity-85">${sub}</div></div><span class="px-2 py-1 rounded-lg bg-white/80 font-black text-[10px] shrink-0">${badge}</span></div>`;
+            });
+            sumEl.innerHTML = `
+                <div class="p-2.5 rounded-xl bg-emerald-100 text-emerald-900 font-black">🟢 ${okCount} Listos</div>
+                <div class="p-2.5 rounded-xl bg-red-100 text-red-900 font-black">🔴 ${pendCount} Pendientes</div>
+                <div class="p-2.5 rounded-xl bg-slate-200 text-slate-800 font-black">⛔ ${blkCount} Taller</div>
+            `;
+            listEl.innerHTML = cards.length ? cards.join('') : '<p class="text-slate-400 italic text-center py-4">No hay vehículos cargados en flota.</p>';
+        }
         function toggleSetupPorteroMode() {
             const cargoEl = document.getElementById('setup-cargo');
             const isPort = isPorteroRole(AppState.userRole) || (cargoEl && cargoEl.value === 'PORTERO MUNICIPAL');
@@ -6995,6 +7129,7 @@
             const hideIds = ['btn-menu-procedimiento', 'btn-menu-intel', 'btn-menu-patente', 'btn-menu-mantencion'];
             showIds.forEach(id => document.getElementById(id)?.classList.toggle('hidden', !isPort));
             hideIds.forEach(id => document.getElementById(id)?.classList.toggle('hidden', isPort));
+            document.getElementById('btn-menu-jefe-semaforo')?.classList.toggle('hidden', isPort || !isJefeTurnoMode());
             const sub = document.getElementById('menu-portero-subtitle');
             if (sub && isPort) sub.textContent = `${AppState.cuadrante || 'Instalación'} • Rondas con fotos y novedades`;
             const tTitle = document.getElementById('menu-tareas-title');
@@ -7032,14 +7167,29 @@
             if (!el) return;
             const arr = Array.isArray(window._porteroVehiculosTurno) ? window._porteroVehiculosTurno : [];
             if (!arr.length) { el.innerHTML = '<p class="text-slate-400 italic">Aún no registras vehículos en este turno.</p>'; return; }
-            el.innerHTML = arr.map(v => `
-                <div class="p-2.5 rounded-xl bg-blue-50/60 border border-blue-200">
-                    <div class="flex justify-between font-extrabold text-[#0a2463]"><span>${v.patente} — ${v.nombre}</span><span class="font-mono text-[10px]">${v.hora}</span></div>
-                    <div class="text-[11px] font-mono text-slate-700">RUT: ${v.rut}</div>
-                    <p class="text-[11px] text-slate-600 mt-0.5">${v.obs}</p>
-                    <div class="text-[10px] text-blue-700 font-bold mt-1"><i class="fa-solid fa-camera mr-1"></i>Foto carnet + Foto patente adjuntas</div>
+            el.innerHTML = arr.map((v, idx) => `
+                <div class="p-2.5 rounded-xl bg-blue-50/60 border border-blue-200 flex items-start justify-between gap-2">
+                    <div>
+                        <div class="font-extrabold text-[#0a2463]">${v.patente} — ${v.nombre}</div>
+                        <div class="text-[11px] font-mono text-slate-700">RUT: ${v.rut} • Ingreso: ${v.hora}${v.horaSalida ? ` • Salida: ${v.horaSalida}` : ''}</div>
+                        <p class="text-[11px] text-slate-600 mt-0.5">${v.obs}</p>
+                        <div class="text-[10px] text-blue-700 font-bold mt-1"><i class="fa-solid fa-camera mr-1"></i>Foto carnet + Foto patente adjuntas</div>
+                    </div>
+                    ${v.horaSalida
+                        ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black shrink-0">SALIÓ</span>'
+                        : `<button type="button" onclick="markPorteroVehiculoSalida(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[10px] font-black shrink-0">Marcar Salida</button>`}
                 </div>
             `).join('');
+        }
+        async function markPorteroVehiculoSalida(idx) {
+            if (!window._porteroVehiculosTurno || !window._porteroVehiculosTurno[idx]) return;
+            const v = window._porteroVehiculosTurno[idx];
+            v.horaSalida = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+            renderPorteroVehiculosList();
+            if (v.idRegistro) {
+                sendPayloadToGoogleSheets({ action: 'PORTERIA_MARCAR_SALIDA', idRegistro: v.idRegistro, horaSalida: new Date().toLocaleString('es-CL') });
+            }
+            showToast(`✓ Salida registrada para ${v.patente} (${v.horaSalida})`, 'bg-emerald-600');
         }
         async function submitPorteroVehiculo(e) {
             e.preventDefault();
@@ -7057,25 +7207,28 @@
                 if (fCarnet) { const b1 = await compressImageFileToBase64(fCarnet); if (b1) fotosBase64.push(b1); }
                 if (fPatente) { const b2 = await compressImageFileToBase64(fPatente); if (b2) fotosBase64.push(b2); }
                 const inst = AppState.cuadrante || 'INSTALACIÓN MUNICIPAL';
+                const idRegistro = `PVEH-${Date.now()}`;
                 const res = await sendPayloadToGoogleSheets({
-                    action: 'REGISTRAR_PROCEDIMIENTO',
-                    turnoId: AppState.turnoId || `TP-${Date.now()}`,
+                    action: 'PORTERIA_REGISTRAR',
+                    idRegistro,
                     fecha: new Date().toLocaleString('es-CL'),
-                    rut: AppState.userName || AppState.userRut,
+                    instalacion: inst,
                     rangoHorario: AppState.rangoHorario,
-                    movil: AppState.movil || `INSTALACIÓN: ${inst}`,
-                    cuadrante: inst,
-                    tipo: 'PORTERÍA — REGISTRO VEHÍCULO',
-                    categoria: 'CONTROL VEHICULAR PORTERÍA',
-                    direccion: `${inst} — Patente ${patente}`,
-                    detalle: `Conductor: ${nombre} | RUT: ${rut} | Patente: ${patente} | Obs: ${obs}`,
-                    fotoBase64: fotosBase64[0] || '',
-                    fotosBase64: fotosBase64
+                    portero: AppState.userName || AppState.userRut,
+                    tipoRegistro: 'VEHÍCULO',
+                    nombrePersona: nombre,
+                    rutPersona: rut,
+                    patente,
+                    destinoSector: inst,
+                    estado: 'INGRESO',
+                    observaciones: obs,
+                    fotosBase64
                 });
                 window._porteroVehiculosTurno = window._porteroVehiculosTurno || [];
                 window._porteroVehiculosTurno.unshift({
+                    idRegistro,
                     hora: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
-                    nombre, rut, patente, obs
+                    horaSalida: '', nombre, rut, patente, obs
                 });
                 document.getElementById('form-portero-vehiculo').reset();
                 document.getElementById('pv-carnet-prev').innerHTML = '';
@@ -7115,7 +7268,10 @@
             const v = window._porteroVisitasTurno[idx];
             v.horaSalida = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
             renderPorteroVisitasList();
-            showToast(`✓ Salida registrada para ${v.nombre} (${v.horaSalida})`, 'bg-emerald-600');
+            if (v.idRegistro) {
+                sendPayloadToGoogleSheets({ action: 'PORTERIA_MARCAR_SALIDA', idRegistro: v.idRegistro, horaSalida: new Date().toLocaleString('es-CL') });
+            }
+            showToast(`✓ Salida registrada en nube para ${v.nombre} (${v.horaSalida})`, 'bg-emerald-600');
         }
         async function submitPorteroVisita(e) {
             e.preventDefault();
@@ -7131,23 +7287,26 @@
                 const fotosBase64 = [];
                 if (fCarnet) { const b1 = await compressImageFileToBase64(fCarnet); if (b1) fotosBase64.push(b1); }
                 const inst = AppState.cuadrante || 'INSTALACIÓN MUNICIPAL';
+                const idRegistro = `PVIS-${Date.now()}`;
                 const res = await sendPayloadToGoogleSheets({
-                    action: 'REGISTRAR_PROCEDIMIENTO',
-                    turnoId: AppState.turnoId || `TP-${Date.now()}`,
+                    action: 'PORTERIA_REGISTRAR',
+                    idRegistro,
                     fecha: new Date().toLocaleString('es-CL'),
-                    rut: AppState.userName || AppState.userRut,
+                    instalacion: inst,
                     rangoHorario: AppState.rangoHorario,
-                    movil: AppState.movil || `INSTALACIÓN: ${inst}`,
-                    cuadrante: inst,
-                    tipo: 'PORTERÍA — REGISTRO VISITA',
-                    categoria: 'CONTROL DE VISITAS PORTERÍA',
-                    direccion: `${inst} — ${destino}`,
-                    detalle: `Visitante: ${nombre} | RUT: ${rut} | Destino: ${destino} | Obs: ${obs}`,
-                    fotoBase64: fotosBase64[0] || '',
-                    fotosBase64: fotosBase64
+                    portero: AppState.userName || AppState.userRut,
+                    tipoRegistro: 'VISITA',
+                    nombrePersona: nombre,
+                    rutPersona: rut,
+                    patente: '',
+                    destinoSector: destino,
+                    estado: 'INGRESO',
+                    observaciones: obs,
+                    fotosBase64
                 });
                 window._porteroVisitasTurno = window._porteroVisitasTurno || [];
                 window._porteroVisitasTurno.unshift({
+                    idRegistro,
                     horaIngreso: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
                     horaSalida: '', nombre, rut, destino, obs
                 });

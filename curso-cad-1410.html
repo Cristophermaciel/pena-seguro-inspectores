@@ -631,9 +631,11 @@
 const DEFAULT_GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzA-qJkVTWhnL_0YKPb3uA3k_-Pr7Wlp-gQUZXxQJjBacM5eHTJ7PiCh7eeTKN2LjxroA/exec';
 const ADMIN_NOTIFY_EMAIL = 'cristopher.maciel@penaflor.cl';
 const STORAGE_CERTS_KEY = 'pena_seguro_academia_cad_certs_v1';
+const STORAGE_ATTEMPTS_KEY = 'pena_seguro_academia_cad_attempts_v1';
 const STORAGE_ADMIN_KEY = 'pena_seguro_academia_admin_session_v1';
 const STORAGE_PROGRESS_KEY = 'pena_seguro_academia_cad_progress_5h_v1';
 const MIN_PASS_PERCENT = 77; // 23 de 30 preguntas correctas
+const MIN_READ_SECONDS_PER_MODULE = 15; // Tiempo mínimo de lectura activa por módulo teórico
 const PROGRAM_HOURS_LABEL = '5 Horas (300 min / 6.5 Hrs Ped.)';
 
 function getScriptUrl() {
@@ -1656,11 +1658,15 @@ const AppState = {
   currentModuleIdx: 0, // 0..9
   completedModules: new Set(),
   theoryChecksDone: {}, // { modIdx: true }
+  moduleReadDone: {}, // { modIdx: true }
+  moduleReadRemaining: 0,
+  moduleReadInterval: null,
   mockup1Done: false,
   mockup2Done: false,
   casesDone: {}, // { 0..4: true }
-  examAnswers: {}, // { 0..19: optIdx }
-  examCurrentQ: 0, // 0..19 (sin retroceso)
+  examDeck: null, // Preguntas y alternativas mezcladas aleatoriamente
+  examAnswers: {}, // { 0..29: optIdx }
+  examCurrentQ: 0, // 0..29 (sin retroceso)
   examLockedMode: false, // bloquea volver a módulos 1-9 durante la prueba
   elapsedSeconds: 0,
   timerInterval: null,
@@ -1678,9 +1684,11 @@ function saveProgressToLocal() {
       currentModuleIdx: AppState.currentModuleIdx,
       completedModules: Array.from(AppState.completedModules),
       theoryChecksDone: AppState.theoryChecksDone,
+      moduleReadDone: AppState.moduleReadDone,
       mockup1Done: AppState.mockup1Done,
       mockup2Done: AppState.mockup2Done,
       casesDone: AppState.casesDone,
+      examDeck: AppState.examDeck,
       examAnswers: AppState.examAnswers,
       examCurrentQ: AppState.examCurrentQ,
       examLockedMode: AppState.examLockedMode,
@@ -1723,9 +1731,11 @@ function resumeSavedProgress() {
     AppState.currentModuleIdx = raw.examLockedMode ? 9 : (raw.currentModuleIdx || 0);
     AppState.completedModules = new Set(raw.completedModules || []);
     AppState.theoryChecksDone = raw.theoryChecksDone || {};
+    AppState.moduleReadDone = raw.moduleReadDone || {};
     AppState.mockup1Done = Boolean(raw.mockup1Done);
     AppState.mockup2Done = Boolean(raw.mockup2Done);
     AppState.casesDone = raw.casesDone || {};
+    AppState.examDeck = Array.isArray(raw.examDeck) ? raw.examDeck : null;
     AppState.examAnswers = raw.examAnswers || {};
     AppState.examCurrentQ = Number(raw.examCurrentQ || 0);
     AppState.examLockedMode = Boolean(raw.examLockedMode);
@@ -1829,9 +1839,11 @@ function startCourse(e) {
   AppState.currentModuleIdx = 0;
   AppState.completedModules = new Set();
   AppState.theoryChecksDone = {};
+  AppState.moduleReadDone = {};
   AppState.mockup1Done = false;
   AppState.mockup2Done = false;
   AppState.casesDone = {};
+  AppState.examDeck = null;
   AppState.examAnswers = {};
   AppState.examCurrentQ = 0;
   AppState.examLockedMode = false;
@@ -1871,8 +1883,74 @@ function getRoleAllCases(role) {
   return [...role.cases, ...TRANSVERSAL_CASES_3];
 }
 
+function shuffleArray(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildRandomizedExamDeck(role) {
+  const base = [...role.exam, ...TRANSVERSAL_EXAM_20];
+  return shuffleArray(base).map(item => {
+    const correctText = item.opts[item.a];
+    const shuffledOpts = shuffleArray(item.opts);
+    return {
+      q: item.q,
+      opts: shuffledOpts,
+      a: shuffledOpts.indexOf(correctText)
+    };
+  });
+}
+
 function getRoleFullExam20(role) {
-  return [...role.exam, ...TRANSVERSAL_EXAM_20];
+  if (!Array.isArray(AppState.examDeck) || AppState.examDeck.length !== (role.exam.length + TRANSVERSAL_EXAM_20.length)) {
+    AppState.examDeck = buildRandomizedExamDeck(role);
+    saveProgressToLocal();
+  }
+  return AppState.examDeck;
+}
+
+function getNextAttemptNumber(rut, roleId) {
+  try {
+    const map = JSON.parse(localStorage.getItem(STORAGE_ATTEMPTS_KEY) || '{}');
+    const key = `${cleanRut(rut)}::${roleId}`;
+    const next = Number(map[key] || 0) + 1;
+    map[key] = next;
+    localStorage.setItem(STORAGE_ATTEMPTS_KEY, JSON.stringify(map));
+    return next;
+  } catch (e) { return 1; }
+}
+
+function startModuleReadingTimer(idx) {
+  if (AppState.moduleReadInterval) {
+    clearInterval(AppState.moduleReadInterval);
+    AppState.moduleReadInterval = null;
+  }
+  const meta = MODULE_META[idx];
+  if (!meta || !meta.checkQ || AppState.moduleReadDone[idx]) {
+    AppState.moduleReadRemaining = 0;
+    return;
+  }
+  AppState.moduleReadRemaining = MIN_READ_SECONDS_PER_MODULE;
+  AppState.moduleReadInterval = setInterval(() => {
+    AppState.moduleReadRemaining--;
+    const badge = document.getElementById('module-read-timer-badge');
+    if (AppState.moduleReadRemaining <= 0) {
+      clearInterval(AppState.moduleReadInterval);
+      AppState.moduleReadInterval = null;
+      AppState.moduleReadDone[idx] = true;
+      saveProgressToLocal();
+      if (badge) {
+        badge.className = 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black';
+        badge.innerHTML = '<i class="fa-solid fa-check mr-1"></i>Lectura mínima verificada';
+      }
+    } else if (badge) {
+      badge.innerHTML = `<i class="fa-solid fa-hourglass-half mr-1"></i>Lectura mínima: ${AppState.moduleReadRemaining}s`;
+    }
+  }, 1000);
 }
 
 function enterCourseView() {
@@ -1992,6 +2070,10 @@ function buildTheoryCheckHTML(modIdx) {
 
 function completeAndNext(idx) {
   const meta = MODULE_META[idx];
+  if (meta.checkQ && !AppState.moduleReadDone[idx] && AppState.moduleReadRemaining > 0) {
+    alert(`Dedica al menos ${AppState.moduleReadRemaining} segundos adicionales a revisar las leyes y protocolos del Módulo ${meta.num} antes de avanzar.`);
+    return;
+  }
   if (meta.checkQ && !AppState.theoryChecksDone[idx]) {
     alert(`Responde correctamente la Verificación de Comprensión al final del Módulo ${meta.num} antes de avanzar.`);
     return;
@@ -2038,15 +2120,21 @@ function renderCurrentModule() {
   else if (idx === 7) stage.innerHTML = buildModule8CasesHTML(role);
   else if (idx === 8) stage.innerHTML = buildModule9RedFlagsGlossaryHTML(role);
   else if (idx === 9) stage.innerHTML = buildModule10Exam20HTML(role);
+  startModuleReadingTimer(idx);
 }
 
 function buildModuleHeader(num, mins, title, subtitle) {
+  const idx = num - 1;
+  const meta = MODULE_META[idx];
+  const showReadPill = meta && meta.checkQ;
+  const readDone = Boolean(AppState.moduleReadDone[idx]);
   return `
     <div class="pb-5 mb-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
         <div class="flex flex-wrap items-center gap-2 text-xs font-black uppercase tracking-wider text-sky-700">
           <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900">Módulo ${num} de 10</span>
           <span><i class="fa-regular fa-clock mr-1"></i>Duración estimada: ${mins}</span>
+          ${showReadPill ? `<span id="module-read-timer-badge" class="px-2.5 py-0.5 rounded-full ${readDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'} text-[11px] font-black">${readDone ? '<i class="fa-solid fa-check mr-1"></i>Lectura mínima verificada' : `<i class="fa-solid fa-hourglass-half mr-1"></i>Lectura mínima: ${MIN_READ_SECONDS_PER_MODULE}s`}</span>` : ''}
         </div>
         <h2 class="text-xl sm:text-2xl font-black text-[#0a2463] mt-1.5">${title}</h2>
         <p class="text-xs sm:text-sm text-slate-600 mt-1">${subtitle}</p>
@@ -2863,6 +2951,7 @@ async function submitFinalExam(e) {
   const nextYear = new Date(now);
   nextYear.setFullYear(nextYear.getFullYear() + 1);
 
+  const attemptNumber = getNextAttemptNumber(AppState.student.rut, role.id);
   const record = {
     folio: generateCertFolio(),
     nombre: AppState.student.nombre,
@@ -2874,6 +2963,7 @@ async function submitFinalExam(e) {
     totalCount,
     percent,
     passed,
+    attemptNumber,
     durationLabel: PROGRAM_HOURS_LABEL,
     fechaInicio: AppState.student.fechaInicio,
     fechaEmision: formatDateTimeCL(now),
@@ -2887,6 +2977,7 @@ async function submitFinalExam(e) {
   record.token = encodeCertToken(record);
   const baseUrl = window.location.href.split('?')[0].split('#')[0];
   record.adminPrintUrl = `${baseUrl}?cert=${encodeURIComponent(record.token)}`;
+  record.verifyUrl = `${baseUrl}?verify=${encodeURIComponent(record.folio)}`;
 
   AppState.lastResult = record;
   saveCertificateRecord(record);
@@ -2895,6 +2986,13 @@ async function submitFinalExam(e) {
   document.getElementById('view-result').classList.remove('hidden');
   renderStudentResultView(record, 'sending');
   window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  // Guardar en pestaña Academia_Certificados de Google Sheets + enviar correo directo a cristopher.maciel@penaflor.cl
+  fetch(getScriptUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ action: 'ACADEMIA_GUARDAR_CERTIFICADO' }, record))
+  }).catch(() => {});
 
   await sendExamResultToAdminEmail(record);
 }
@@ -3034,6 +3132,7 @@ function retrySendEmail() {
 }
 
 function retryCourse() {
+  AppState.examDeck = null;
   AppState.examAnswers = {};
   AppState.examCurrentQ = 0;
   AppState.examLockedMode = true;
@@ -3153,12 +3252,23 @@ function logoutAdmin() {
   document.getElementById('btn-admin-logout').classList.add('hidden');
 }
 
-function showAdminDashboard() {
+async function showAdminDashboard() {
   document.getElementById('admin-login-panel').classList.add('hidden');
   document.getElementById('admin-dashboard-panel').classList.remove('hidden');
   document.getElementById('btn-admin-logout').classList.remove('hidden');
   document.getElementById('admin-active-user').textContent = `${AppState.adminUser.nombre} (${AppState.adminUser.rut}) — Rol: ADMIN`;
   renderAdminCertTable();
+  // Sincronizar automáticamente desde la pestaña Academia_Certificados de Google Sheets
+  try {
+    const url = getScriptUrl();
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}action=academiaCertificados&t=${Date.now()}`, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store' });
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.certificados)) {
+      data.certificados.forEach(c => saveCertificateRecord(c));
+      renderAdminCertTable();
+    }
+  } catch (e) {}
 }
 
 function toggleManualImportBox() {
@@ -3207,52 +3317,67 @@ function renderAdminCertTable() {
 }
 
 function buildOfficialCertificateHTML(rec) {
+  const verifyUrl = rec.verifyUrl || `${window.location.href.split('?')[0]}?verify=${encodeURIComponent(rec.folio)}`;
+  const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&margin=2&data=${encodeURIComponent(verifyUrl)}`;
   return `
     <div class="certificate-frame">
       <div class="certificate-watermark"><img src="escudo-pena-seguro-watermark.png" alt="Marca de agua Peña Seguro 1410" /></div>
       <div class="certificate-content flex flex-col justify-between h-full">
-        <div class="flex items-center justify-between gap-4 pb-4 border-b-2 border-[#0a2463]/20">
+        <!-- Encabezado Dual de Logos -->
+        <div class="flex items-center justify-between gap-4 pb-3 border-b-2 border-[#0a2463]/20">
           <div class="flex items-center gap-3">
-            <img src="logo-municipalidad-penaflor.jpg" alt="Ilustre Municipalidad de Peñaflor" class="h-20 w-auto object-contain" />
+            <img src="logo-municipalidad-penaflor.jpg" alt="Ilustre Municipalidad de Peñaflor" class="h-18 w-auto max-h-20 object-contain" />
             <div><div class="text-xs font-black uppercase tracking-widest text-[#0a2463]">Ilustre Municipalidad de Peñaflor</div><div class="text-[11px] font-bold text-slate-600">Dirección de Seguridad Pública</div></div>
           </div>
           <div class="text-right flex items-center gap-3">
             <div><div class="text-xs font-black uppercase tracking-widest text-[#0a2463]">Peña Seguro 1410</div><div class="text-[11px] font-bold text-amber-700">Sistema CAD • Central CENCO</div></div>
-            <img src="logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="h-20 w-auto object-contain" />
+            <img src="logo-pena-seguro-1410.png" alt="Peña Seguro 1410" class="h-18 w-auto max-h-20 object-contain" />
           </div>
         </div>
 
-        <div class="text-center my-6 space-y-3">
-          <div class="text-xs font-black uppercase tracking-[0.28em] text-amber-700">Certificado Oficial de Capacitación Intensiva</div>
+        <!-- Cuerpo del Diploma -->
+        <div class="text-center my-4 space-y-2.5">
+          <div class="text-[11px] font-black uppercase tracking-[0.28em] text-amber-700">Certificado Oficial de Capacitación Profesional • 5 Horas</div>
           <h1 class="cert-font-serif text-4xl font-black text-[#0a2463] tracking-tight">CERTIFICADO DE APROBACIÓN</h1>
           <p class="text-sm text-slate-600">La Dirección de Seguridad Pública de la Ilustre Municipalidad de Peñaflor certifica que:</p>
 
-          <div class="py-2">
-            <div class="cert-font-serif text-3xl font-extrabold text-slate-900 border-b-2 border-amber-500/70 inline-block px-8 pb-1">${escapeHtml(rec.nombre.toUpperCase())}</div>
-            <div class="text-sm font-mono font-black text-[#0a2463] mt-2 tracking-wider">RUT: ${escapeHtml(rec.rut)}</div>
+          <div class="py-1">
+            <div class="cert-font-serif text-3xl font-extrabold text-slate-900 border-b-2 border-amber-500/80 inline-block px-8 pb-1">${escapeHtml(rec.nombre.toUpperCase())}</div>
+            <div class="text-sm font-mono font-black text-[#0a2463] mt-1.5 tracking-wider">RUT: ${escapeHtml(rec.rut)}</div>
           </div>
 
-          <p class="text-sm text-slate-700 max-w-3xl mx-auto leading-relaxed">
-            Ha completado y aprobado satisfactoriamente el <strong>Programa Intensivo de Operación del Sistema CAD Peña Seguro 1410 (10 Módulos, 2 Laboratorios Mockup y Evaluación Final)</strong> para el perfil operativo:
+          <p class="text-xs sm:text-sm text-slate-700 max-w-3xl mx-auto leading-relaxed">
+            Ha completado y aprobado satisfactoriamente el <strong>Programa Certificado de Operación del Sistema CAD Peña Seguro 1410 (10 Módulos, Marco Legal Chileno, 2 Laboratorios Mockup y Evaluación Final)</strong> para el perfil operativo:
           </p>
 
-          <div class="inline-block px-6 py-2 rounded-full bg-[#0a2463] text-white text-sm font-black uppercase tracking-wide shadow">${escapeHtml(rec.roleName)}</div>
+          <div class="inline-block px-6 py-1.5 rounded-full bg-[#0a2463] text-white text-sm font-black uppercase tracking-wide shadow">${escapeHtml(rec.roleName)}</div>
 
-          <div class="grid grid-cols-4 gap-3 max-w-3xl mx-auto pt-3 text-xs">
-            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500 uppercase">Calificación</div><div class="font-black text-emerald-700 mt-0.5">${rec.percent}% (${rec.correctCount}/${rec.totalCount})</div></div>
-            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500 uppercase">Duración Acreditada</div><div class="font-black text-[#0a2463] mt-0.5">${escapeHtml(rec.durationLabel || PROGRAM_HOURS_LABEL)}</div></div>
-            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500 uppercase">Fecha de Emisión</div><div class="font-black text-[#0a2463] mt-0.5">${escapeHtml(rec.fechaCorta || rec.fechaEmision)}</div></div>
-            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500 uppercase">Vigencia</div><div class="font-black text-[#0a2463] mt-0.5">${escapeHtml(rec.fechaVigencia)}</div></div>
+          <div class="grid grid-cols-4 gap-2.5 max-w-3xl mx-auto pt-2 text-xs">
+            <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500 uppercase">Calificación</div><div class="font-black text-emerald-700 mt-0.5">${rec.percent}% (${rec.correctCount}/${rec.totalCount})</div></div>
+            <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500 uppercase">Duración Acreditada</div><div class="font-black text-[#0a2463] mt-0.5">${escapeHtml(rec.durationLabel || PROGRAM_HOURS_LABEL)}</div></div>
+            <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500 uppercase">Fecha de Emisión</div><div class="font-black text-[#0a2463] mt-0.5">${escapeHtml(rec.fechaCorta || rec.fechaEmision)}</div></div>
+            <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-bold text-slate-500 uppercase">Vigencia</div><div class="font-black text-[#0a2463] mt-0.5">${escapeHtml(rec.fechaVigencia)}</div></div>
+          </div>
+
+          <div class="max-w-3xl mx-auto text-[10px] text-slate-500 font-semibold pt-1">
+            Competencias acreditadas: Leyes 18.695 · 20.965 · 18.290 · 19.628 · 21.430 · 18.287 · 20.066 · 18.883 | Protocolos P1–P4 y Fraseología 1410 | Manejo de Cargos y Datos Sensibles.
           </div>
         </div>
 
-        <div class="pt-6 mt-4 border-t border-slate-200">
-          <div class="grid grid-cols-3 gap-8 max-w-4xl mx-auto text-center">
-            <div><div class="h-12 border-b border-slate-500 mb-1.5"></div><div class="text-xs font-black text-[#0a2463] uppercase">Alcalde</div><div class="text-[11px] text-slate-600">Ilustre Municipalidad de Peñaflor</div></div>
-            <div><div class="h-12 border-b border-slate-500 mb-1.5"></div><div class="text-xs font-black text-[#0a2463] uppercase">Dirección de Seguridad Pública</div><div class="text-[11px] text-slate-600">Ilustre Municipalidad de Peñaflor</div></div>
-            <div><div class="h-12 border-b border-slate-500 mb-1.5"></div><div class="text-xs font-black text-[#0a2463] uppercase">Administración Sistema CAD 1410</div><div class="text-[11px] text-slate-600">Peña Seguro • Seguridad Pública</div></div>
+        <!-- Firmas (Alcalde, Dirección, Admin) + Código QR de Validación -->
+        <div class="pt-4 mt-2 border-t border-slate-200">
+          <div class="grid grid-cols-12 gap-4 items-end">
+            <div class="col-span-10 grid grid-cols-3 gap-6 text-center">
+              <div><div class="h-11 border-b border-slate-500 mb-1"></div><div class="text-xs font-black text-[#0a2463] uppercase">Alcalde</div><div class="text-[10px] text-slate-600">Ilustre Municipalidad de Peñaflor</div></div>
+              <div><div class="h-11 border-b border-slate-500 mb-1"></div><div class="text-xs font-black text-[#0a2463] uppercase">Dirección de Seguridad Pública</div><div class="text-[10px] text-slate-600">Ilustre Municipalidad de Peñaflor</div></div>
+              <div><div class="h-11 border-b border-slate-500 mb-1"></div><div class="text-xs font-black text-[#0a2463] uppercase">Administración Sistema CAD 1410</div><div class="text-[10px] text-slate-600">Peña Seguro • Seguridad Pública</div></div>
+            </div>
+            <div class="col-span-2 flex flex-col items-center">
+              <img src="${qrImgUrl}" alt="QR Verificación ${escapeHtml(rec.folio)}" class="w-20 h-20 border border-slate-300 rounded-lg p-0.5 bg-white" />
+              <span class="text-[9px] font-mono font-bold text-slate-500 mt-0.5">VALIDACIÓN QR</span>
+            </div>
           </div>
-          <div class="mt-5 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+          <div class="mt-4 flex items-center justify-between text-[10px] text-slate-500 font-mono">
             <span>Peñaflor, ${escapeHtml(rec.fechaEmisionLarga || rec.fechaEmision)}</span>
             <span>FOLIO OFICIAL: ${escapeHtml(rec.folio)}</span>
             <span>Emitido por ADMIN: ${escapeHtml(AppState.adminUser ? AppState.adminUser.nombre : 'Administrador')}</span>

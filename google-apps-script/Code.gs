@@ -42,6 +42,9 @@ const SHEETS = {
   CORREOS_DESTINATARIOS: "Correos_Destinatarios",
   // --- Call Center 1410: Servicios Agendados (v75) ---
   CALLCENTER_SERVICIOS: "CallCenter_Servicios_Agendados",
+  // --- Academia CAD 1410 y Control Portería Municipal ---
+  ACADEMIA_CERTIFICADOS: "Academia_Certificados",
+  PORTERIA_CONTROL: "Porteria_Control",
   // --- Portal Comercio — Botón de Pánico Virtual (v116) ---
   COMERCIO_LOCALES: "Comercio_Locales",
   COMERCIO_ALERTAS: "Comercio_Alertas_Panico",
@@ -585,6 +588,14 @@ function doGet(e) {
 
     if (action === "iaEventos") {
       return respuestaJSON(apiGetIaEventos(e && e.parameter ? e.parameter : {}));
+    }
+
+    if (action === "academiaCertificados") {
+      return respuestaJSON(apiGetAcademiaCertificados());
+    }
+
+    if (action === "porteriaHistory") {
+      return respuestaJSON(apiGetPorteriaHistory());
     }
 
     return respuestaJSON({ ok: true, service: "Peña Seguro 1410 API" });
@@ -1784,6 +1795,93 @@ function apiHandleAction(payload) {
     const ss = obtenerSpreadsheet();
     const nowFormatted = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MM-yyyy HH:mm:ss");
     const todayISO = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+    if (action === "ACADEMIA_GUARDAR_CERTIFICADO") {
+      const shAc = ensureAcademiaCertSheet(ss);
+      const folio = String(payload.folio || ("CERT-CAD5H-" + Date.now())).trim();
+      const row = [
+        folio,
+        String(payload.fechaEmision || nowFormatted),
+        String(payload.fechaVigencia || ""),
+        String(payload.nombre || ""),
+        String(payload.rut || ""),
+        String(payload.unidad || ""),
+        String(payload.roleId || ""),
+        String(payload.roleName || ""),
+        Number(payload.correctCount || 0),
+        Number(payload.totalCount || 30),
+        Number(payload.percent || 0),
+        payload.passed ? "APROBADO" : "REPROBADO",
+        Number(payload.attemptNumber || 1),
+        String(payload.elapsedFormatted || ""),
+        String(payload.durationLabel || "5 Horas (300 min / 6.5 Hrs Ped.)"),
+        String(payload.token || ""),
+        String(payload.emailStatus || "ENVIADO")
+      ];
+      const lastR = shAc.getLastRow();
+      let updated = false;
+      if (lastR > 1) {
+        const folios = shAc.getRange(2, 1, lastR - 1, 1).getValues();
+        for (let i = 0; i < folios.length; i++) {
+          if (String(folios[i][0]).trim() === folio) {
+            shAc.getRange(i + 2, 1, 1, row.length).setValues([row]);
+            updated = true;
+            break;
+          }
+        }
+      }
+      if (!updated) shAc.appendRow(row);
+      return { ok: true, action: action, folio: folio };
+    }
+
+    if (action === "PORTERIA_REGISTRAR") {
+      const shP = ensurePorteriaControlSheet(ss);
+      const regId = String(payload.idRegistro || ("PORT-" + Date.now())).trim();
+      const fotosArr = Array.isArray(payload.fotosBase64) ? payload.fotosBase64 : (payload.fotoBase64 ? [payload.fotoBase64] : []);
+      const urls = [];
+      fotosArr.slice(0, 3).forEach((b64, idx) => {
+        try {
+          if (typeof guardarFotoEnDrive === "function" && b64 && String(b64).indexOf("data:image/") === 0) {
+            const u = guardarFotoEnDrive(b64, regId + "_F" + (idx + 1));
+            if (u) urls.push(u);
+          }
+        } catch (ignoreF) {}
+      });
+      shP.appendRow([
+        regId,
+        String(payload.fecha || nowFormatted),
+        "",
+        String(payload.instalacion || payload.cuadrante || ""),
+        String(payload.rangoHorario || ""),
+        String(payload.portero || payload.rut || ""),
+        String(payload.tipoRegistro || payload.tipo || "RONDA"),
+        String(payload.nombrePersona || ""),
+        String(payload.rutPersona || ""),
+        String(payload.patente || ""),
+        String(payload.destinoSector || ""),
+        String(payload.estado || "NORMAL"),
+        String(payload.observaciones || payload.detalle || ""),
+        urls.join(" | ")
+      ]);
+      return { ok: true, action: action, idRegistro: regId, fotosUrls: urls };
+    }
+
+    if (action === "PORTERIA_MARCAR_SALIDA") {
+      const shP = ensurePorteriaControlSheet(ss);
+      const regId = String(payload.idRegistro || "").trim();
+      const horaSalida = String(payload.horaSalida || nowFormatted).trim();
+      const lastR = shP.getLastRow();
+      if (regId && lastR > 1) {
+        const ids = shP.getRange(2, 1, lastR - 1, 1).getValues();
+        for (let i = ids.length - 1; i >= 0; i--) {
+          if (String(ids[i][0]).trim() === regId) {
+            shP.getRange(i + 2, 3).setValue(horaSalida);
+            return { ok: true, action: action, idRegistro: regId, horaSalida: horaSalida };
+          }
+        }
+      }
+      return { ok: false, error: "Registro de portería no encontrado." };
+    }
 
     if (action === "ADMIN_SAVE_USER") {
       const sheet = ss.getSheetByName(SHEETS.USUARIOS);
@@ -6230,4 +6328,133 @@ function guardarFotoFiscalizacionEnDrive(base64OrDataUrl, fileName, explicitMime
   } catch (err) {
     return { ok: false, error: err.toString() };
   }
+}
+
+// ============================================================================
+// ACADEMIA CAD 1410, CONTROL PORTERÍA, ALERTAS VENCIMIENTO Y HASH SHA-256
+// ============================================================================
+function ensureAcademiaCertSheet(ss) {
+  let sh = ss.getSheetByName(SHEETS.ACADEMIA_CERTIFICADOS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEETS.ACADEMIA_CERTIFICADOS);
+    sh.appendRow([
+      "Folio", "Fecha_Emision", "Vigencia", "Nombre_Completo", "RUT", "Unidad",
+      "Rol_ID", "Rol_Nombre", "Puntaje", "Total", "Porcentaje", "Estado",
+      "Intento", "Tiempo_Estudio", "Duracion", "Token_Admin", "Correo_Enviado"
+    ]);
+    sh.getRange(1, 1, 1, 17).setBackground("#0a2463").setFontColor("#ffffff").setFontWeight("bold");
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function ensurePorteriaControlSheet(ss) {
+  let sh = ss.getSheetByName(SHEETS.PORTERIA_CONTROL);
+  if (!sh) {
+    sh = ss.insertSheet(SHEETS.PORTERIA_CONTROL);
+    sh.appendRow([
+      "ID_Registro", "Fecha_Ingreso", "Hora_Salida", "Instalacion", "Turno", "Portero",
+      "Tipo_Registro", "Nombre_Persona", "RUT", "Patente", "Destino_Sector",
+      "Estado", "Observaciones", "Evidencia_Fotos"
+    ]);
+    sh.getRange(1, 1, 1, 14).setBackground("#065f46").setFontColor("#ffffff").setFontWeight("bold");
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function apiGetAcademiaCertificados() {
+  try {
+    const ss = obtenerSpreadsheet();
+    const sh = ensureAcademiaCertSheet(ss);
+    const lastR = sh.getLastRow();
+    if (lastR <= 1) return { ok: true, certificados: [] };
+    const vals = sh.getRange(2, 1, lastR - 1, 17).getValues();
+    const list = vals.map(r => ({
+      folio: String(r[0] || ""),
+      fechaEmision: String(r[1] || ""),
+      fechaCorta: String(r[1] || "").split(" ")[0],
+      fechaVigencia: String(r[2] || ""),
+      nombre: String(r[3] || ""),
+      rut: String(r[4] || ""),
+      unidad: String(r[5] || ""),
+      roleId: String(r[6] || ""),
+      roleName: String(r[7] || ""),
+      correctCount: Number(r[8] || 0),
+      totalCount: Number(r[9] || 30),
+      percent: Number(r[10] || 0),
+      passed: String(r[11] || "").toUpperCase() === "APROBADO",
+      attemptNumber: Number(r[12] || 1),
+      elapsedFormatted: String(r[13] || ""),
+      durationLabel: String(r[14] || "5 Horas (300 min / 6.5 Hrs Ped.)"),
+      token: String(r[15] || ""),
+      emailStatus: String(r[16] || "ENVIADO")
+    })).filter(x => x.folio).reverse();
+    return { ok: true, certificados: list };
+  } catch (err) {
+    return { ok: false, error: err.toString(), certificados: [] };
+  }
+}
+
+function apiGetPorteriaHistory() {
+  try {
+    const ss = obtenerSpreadsheet();
+    const sh = ensurePorteriaControlSheet(ss);
+    const lastR = sh.getLastRow();
+    if (lastR <= 1) return { ok: true, registros: [] };
+    const vals = sh.getRange(2, 1, lastR - 1, 14).getValues();
+    const list = vals.map(r => ({
+      idRegistro: String(r[0] || ""),
+      fechaIngreso: String(r[1] || ""),
+      horaSalida: String(r[2] || ""),
+      instalacion: String(r[3] || ""),
+      turno: String(r[4] || ""),
+      portero: String(r[5] || ""),
+      tipoRegistro: String(r[6] || ""),
+      nombrePersona: String(r[7] || ""),
+      rut: String(r[8] || ""),
+      patente: String(r[9] || ""),
+      destinoSector: String(r[10] || ""),
+      estado: String(r[11] || ""),
+      observaciones: String(r[12] || ""),
+      evidenciaFotos: String(r[13] || "")
+    })).filter(x => x.idRegistro).reverse();
+    return { ok: true, registros: list };
+  } catch (err) {
+    return { ok: false, error: err.toString(), registros: [] };
+  }
+}
+
+function verificarVencimientosCertificados() {
+  const ss = obtenerSpreadsheet();
+  const sh = ensureAcademiaCertSheet(ss);
+  const lastR = sh.getLastRow();
+  if (lastR <= 1) return { ok: true, avisos: 0 };
+  const vals = sh.getRange(2, 1, lastR - 1, 17).getValues();
+  const hoy = new Date();
+  const porVencer = [];
+  vals.forEach(r => {
+    if (String(r[11] || "").toUpperCase() !== "APROBADO") return;
+    const vig = String(r[2] || "").trim();
+    const m = vig.match(/(\d{2})[-\/](\d{2})[-\/](\d{4})/);
+    if (!m) return;
+    const dVig = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    const diffDias = Math.ceil((dVig.getTime() - hoy.getTime()) / 86400000);
+    if (diffDias <= 30 && diffDias >= 0) {
+      porVencer.push("• " + r[3] + " (" + r[4] + ") — " + r[7] + " | Folio: " + r[0] + " | Vence: " + vig + " (" + diffDias + " días)");
+    }
+  });
+  if (porVencer.length > 0) {
+    MailApp.sendEmail({
+      to: "cristopher.maciel@penaflor.cl",
+      subject: "[Peña Seguro 1410] Alerta Recertificación: " + porVencer.length + " certificado(s) CAD por vencer",
+      body: "Los siguientes certificados del Programa CAD 1410 (5 Horas) vencen dentro de los próximos 30 días:\n\n" + porVencer.join("\n") + "\n\nSistema Academia CAD Peña Seguro 1410."
+    });
+  }
+  return { ok: true, avisos: porVencer.length };
+}
+
+function hashPasswordSHA256(plain) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(plain || ""), Utilities.Charset.UTF_8);
+  return "sha256:" + bytes.map(b => ((b < 0 ? b + 256 : b).toString(16)).padStart(2, "0")).join("");
 }
