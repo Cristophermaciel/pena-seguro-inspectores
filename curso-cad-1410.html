@@ -1466,35 +1466,35 @@ const ROLES_CATALOG = [
     badgeColor: 'bg-lime-100 text-lime-900',
     duration: '3 Horas (180 min)',
     platform: 'App Terreno — Módulo Portería Municipal (index.html)',
-    referente: 'Manual de Resguardo de Instalaciones Municipales (Bodega, Municipalidad, Parque Trapiche, Espacio Peñaflor), Rondas con Fotografía, Control de Acceso y Manejo de Cargos.',
-    summary: 'Ingreso de turno en instalación (Bodega, Municipalidad, Parque Trapiche, Espacio Peñaflor), control de acceso, rondas con fotografías y relevo de cargo.',
+    referente: 'Manual de Resguardo de Instalaciones (Bodega, Municipalidad, Parque Trapiche, Espacio Peñaflor): Rondas con Fotos, Registro de Vehículos (foto carnet y patente), Registro de Visitas, Agenda de Tareas Pendientes y Cierre sin Kilometraje.',
+    summary: 'Ingreso sin kilometraje en 4 instalaciones, Rondas con fotos, Registro de Vehículos (carnet+patente), Visitas, Agenda de Actividades (Tareas Pendientes) y Conformación en Porterías.',
     mockupType: 'portero-municipal',
     module2: {
-      title: 'Ingreso de Turno en Instalación, Recepción de Cargo y Control de Accesos',
+      title: 'Ingreso de Turno en Instalación (Sin Kilometraje) y Menú Exclusivo de Portería',
       objectives: [
-        'Seleccionar correctamente la instalación asignada (Bodega Municipal, Municipalidad de Peñaflor, Parque Trapiche o Espacio Peñaflor) al abrir turno.',
-        'Verificar y recibir formalmente el equipamiento de cargo: llaves/candados, radio portátil con batería cargada, linterna de cargo, uniforme completo y libro de novedades.',
-        'Mantener disposición profesional ante cambios de puesto o instalación instruidos por Jefatura o Central CENCO.'
+        'Abrir turno seleccionando tu instalación asignada (Bodega Municipal, Municipalidad de Peñaflor, Parque Trapiche o Espacio Peñaflor) sin ingresar kilometraje ni móvil.',
+        'Verificar que tu ingreso se enruta automáticamente a la Sección 4 (Porterías Municipales) de Conformación CENCO y nunca en la lista de Móviles.',
+        'Dominar tu menú exclusivo de 5 módulos: Rondas de Portería, Registro de Vehículos, Registro de Visitas, Agendar Visitas/Actividades y Tareas y Visitas Pendientes.'
       ],
       steps: [
-        { label: '1. Apertura de Turno en Instalación', desc: 'Ingresa con tu usuario PORTERO en la App de Patrulleros en Terreno, elige cargo "PORTERO MUNICIPAL" y selecciona tu instalación exacta (Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor).' },
-        { label: '2. Verificación Física de Cargo y Accesos', desc: 'Antes de firmar/confirmar la recepción, revisa estado de portones, rejas, luces, alarmas, juegos de llaves, radio portátil, batería y linterna. Toda anomalía previa debe quedar anotada al inicio.' },
-        { label: '3. Control Estricto de Ingreso de Personas y Vehículos', desc: 'Registra visitas, proveedores y vehículos autorizados con trato respetuoso pero firme, sin permitir accesos fuera de protocolo.' }
+        { label: '1. Apertura de Turno en Instalación (Sin Km)', desc: 'Ingresa con tu usuario PORTERO, elige tu instalación (Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor) y confirma tu cargo recibido: llaves/candados, radio portátil + batería, linterna, uniforme completo y libro de novedades.' },
+        { label: '2. Menú Limpio Exclusivo de Portería', desc: 'Tu app oculta automáticamente funciones de patrullaje vehicular (Ingresar Procedimiento, Inteligencia LPR, Verificar Patentes, Mantención de Vehículos y Kilometrajes) para enfocarse 100% en control de acceso y rondas.' },
+        { label: '3. Cierre de Turno sin Kilometraje', desc: 'Al concluir tu turno, presionas "Finalizar turno y entregar instalación" registrando únicamente entrega de llaves, radio, linterna y novedades (sin pedir kilometraje).' }
       ],
       tip: 'Si recibes una orden de cambio de instalación durante tu turno, realiza la entrega formal de llaves y novedades al relevo y actualiza tu turno en la App.'
     },
     module4: {
-      title: 'Rondas Perimetrales con Fotografías, Novedades y Respuesta ante Crisis',
+      title: 'Rondas con Fotos, Registro de Vehículos y Visitas, y Agenda de Tareas Pendientes',
       objectives: [
-        'Ejecutar rondas periódicas por todos los sectores críticos de la instalación registrando evidencia fotográfica nítida en la App.',
-        'Clasificar correctamente el estado de cada ronda (Sin Novedad, Observación Menor o Novedad Crítica / Alerta CENCO).',
-        'Aplicar autocontrol ante agresiones verbales, resguardo de datos sensibles y enlace inmediato con Central 1410 ante intrusiones.'
+        'Registrar Vehículos ingresantes con Nombre completo, RUT, Patente, Foto de Carnet, Foto de Patente y Observaciones.',
+        'Registrar Visitas peatonales con Nombre, RUT, oficina/persona de destino, observaciones y marcar su Salida al retirarse.',
+        'Agendar Visitas y Actividades que quedan sincronizadas como Tareas Pendientes (tanto las creadas por Portería como las asignadas por Central CENCO).'
       ],
       protocols: [
-        { title: 'Rondas Documentadas con Fotos', desc: 'Cada ronda en Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor debe registrar tipo de ronda, sector exacto, relato objetivo y hasta 3 fotografías de respaldo que suben automáticamente a Google Drive y Bitácora CAD.' },
-        { title: 'Resguardo de Llaves y Cierres', desc: 'Verifica portones, candados, iluminación perimetral y oficinas cerradas al caer la tarde y durante turnos nocturnos.' },
-        { title: 'Manejo de Agresiones Verbales y Autocontrol', desc: 'Ante visitantes molestos o agresivos verbalmente, mantén calma, no respondas a provocaciones y solicita apoyo a Central 1410 / Carabineros si escala a riesgo físico.' },
-        { title: 'Protección de Información Sensible y Menores', desc: 'No fotografíes rostros de menores de edad ni difundas fotos de cédulas de identidad o videos de incidentes por chats personales.' }
+        { title: 'Rondas Documentadas con Fotos', desc: 'Cada ronda en Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor registra tipo de ronda, sector exacto, estado (Normal / Observación / Crítica) y hasta 3 fotografías respaldadas en Google Drive y Bitácora CAD.' },
+        { title: 'Registro de Vehículos (Carnet + Patente)', desc: 'Todo vehículo que ingrese a la instalación debe quedar registrado con Nombre y RUT del conductor, Patente, fotografía legible de cédula de identidad, fotografía de patente y observaciones.' },
+        { title: 'Registro de Visitas con Salida', desc: 'Registra nombre, RUT, oficina/persona que visita y motivo; al retirarse el visitante, presiona "Marcar Salida" para mantener control exacto de permanencia.' },
+        { title: 'Agendar Visitas y Actividades (Tareas Pendientes)', desc: 'Tanto el Portero como la Central 1410 pueden agendar visitas, proveedores o eventos para cada instalación; quedan automáticamente en "Tareas y Visitas Pendientes" con notificación.' }
       ]
     },
     redFlags: [
@@ -1529,15 +1529,15 @@ const ROLES_CATALOG = [
     ],
     exam: [
       { q: '¿Qué 4 instalaciones municipales están configuradas para el ingreso de turno del Portero Municipal en el sistema?', opts: ['Solo la plaza', 'Bodega Municipal, Municipalidad de Peñaflor, Parque Trapiche y Espacio Peñaflor', 'Solo colegios', 'Ninguna'], a: 1 },
-      { q: '¿Qué debe verificar y recibir formalmente el Portero Municipal al iniciar su turno?', opts: ['Solo su celular personal', 'Llaves/candados, portones, radio portátil con batería, linterna de cargo, uniforme completo y libro de novedades', 'Solo un lápiz', 'Nada'], a: 1 },
-      { q: '¿Cómo se respaldan las rondas registradas por el Portero Municipal en la App?', opts: ['Quedan solo en papel', 'Se guardan con tipo de ronda, sector, estado, relato y fotografías en Google Sheets (Bitácora CAD) y Google Drive', 'Se borran al terminar el turno', 'Solo por audio'], a: 1 },
-      { q: 'Si durante una ronda nocturna detectas un portón o candado forzado con posibles intrusos dentro, ¿qué debes hacer?', opts: ['Enfrentarlos solo sin avisar', 'Mantener distancia segura, alertar P1 a Central 1410 / Carabineros y registrar Novedad Crítica en la App', 'Irte a casa', 'Esperar a la mañana siguiente'], a: 1 },
-      { q: '¿Cuántas fotografías de evidencia permite adjuntar el formulario de Ronda de Portería por cada registro?', opts: ['Ninguna', 'Hasta 3 fotografías comprimidas automáticamente', 'Solo 100 fotos', 'No soporta fotos'], a: 1 },
-      { q: '¿Qué ocurre si un Portero Municipal necesita cerrar su turno en la App?', opts: ['Debe inventar un kilometraje vehicular', 'El sistema adapta el cierre sin exigir kilometraje, permitiendo documentar entrega de instalación, llaves, radio y novedades', 'No puede cerrar turno', 'Debe borrar la aplicación'], a: 1 },
-      { q: 'Si llega una visita o proveedor fuera de horario sin autorización previa a Bodega Municipal, ¿qué corresponde?', opts: ['Dejarlo entrar sin anotar', 'No autorizar ingreso sin validación de jefatura/encargado y registrar la novedad en el control de acceso', 'Entregarle las llaves', 'Ignorarlo'], a: 1 },
+      { q: '¿Qué módulos son exclusivos del menú de Portero Municipal (excluyendo funciones de patrullaje vehicular)?', opts: ['Mantención de vehículos y LPR', 'Rondas de Portería con fotos, Registro de Vehículos, Registro de Visitas, Agendar Visitas/Actividades y Tareas Pendientes', 'Solo kilometraje', 'Solo multas de tránsito'], a: 1 },
+      { q: '¿Qué datos y fotografías exige el módulo "Registro de Vehículos" del Portero Municipal?', opts: ['Solo color del auto', 'Nombre completo, RUT, Patente, Foto de Carnet, Foto de Patente y Observaciones', 'Solo número de teléfono', 'No requiere fotos'], a: 1 },
+      { q: '¿Dónde quedan registradas las visitas y actividades agendadas por el Portero o asignadas por la Central 1410?', opts: ['Se pierden al cerrar', 'Quedan sincronizadas como Tareas y Visitas Pendientes de esa instalación', 'En la tabla de mantenciones', 'Solo en WhatsApp'], a: 1 },
+      { q: '¿En qué sección de la Conformación de Turno CENCO aparece automáticamente un Portero al abrir su turno?', opts: ['En sección 5 Móviles / Camionetas', 'En sección 4 Porterías Municipales según su instalación (nunca en Móviles)', 'En Motoristas', 'En ningún lado'], a: 1 },
+      { q: 'Respecto al kilometraje en el rol Portero Municipal (apertura, menú y cierre de turno), ¿cómo opera el sistema?', opts: ['Exige kilometraje inicial y final', 'No solicita kilometraje en ninguna etapa; el cierre es solo entrega de instalación, cargo y novedades', 'Pide kilometraje solo en la noche', 'Bloquea la app si no pones km'], a: 1 },
+      { q: 'En el módulo "Registro de Visitas", ¿qué acción debe realizar el Portero cuando el visitante se retira?', opts: ['Borrar la visita', 'Presionar "Marcar Salida" para dejar registrada la hora exacta de término de permanencia', 'Cerrar sesión', 'No hacer nada'], a: 1 },
+      { q: 'Si durante una ronda nocturna detectas un portón o candado forzado con posibles intrusos dentro, ¿qué debes hacer?', opts: ['Enfrentarlos solo sin avisar', 'Mantener distancia segura, alertar P1 a Central 1410 / Carabineros y registrar Novedad Crítica con foto segura', 'Irte a casa', 'Esperar a la mañana siguiente'], a: 1 },
       { q: '¿Cuál es el procedimiento si Jefatura solicita cambiar al Portero de Espacio Peñaflor a Parque Trapiche?', opts: ['Abandonar sin avisar', 'Realizar entrega ordenada del puesto/cargo al relevo y registrar el cambio de instalación según instrucción', 'Apagar la radio', 'Negarse sin motivo'], a: 1 },
-      { q: '¿Por qué es obligatorio revisar la carga de la radio portátil, batería y linterna al inicio y término del turno?', opts: ['Para asegurar comunicación continua con CENCO 1410 y visibilidad segura en rondas nocturnas', 'Solo por costumbre', 'No es necesario', 'Solo en verano'], a: 0 },
-      { q: '¿Qué estados permite seleccionar el registro de Ronda de Portería en la App?', opts: ['Solo "OK"', 'SIN NOVEDAD (NORMAL), CON OBSERVACIÓN MENOR y NOVEDAD CRÍTICA / ALERTA CENCO', 'Solo "Cerrado"', 'Ninguno'], a: 1 }
+      { q: '¿Qué debe verificar y recibir formalmente el Portero Municipal al iniciar su turno?', opts: ['Solo su celular personal', 'Llaves/candados, portones, radio portátil con batería, linterna de cargo, uniforme completo y libro de novedades', 'Solo un lápiz', 'Nada'], a: 1 }
     ]
   }
 ];
@@ -2160,11 +2160,11 @@ function buildModule3Mockup1HTML(role) {
     body = `
       <div class="mockup-phone">
         <div class="bg-emerald-800 text-white px-4 py-3 flex items-center justify-between">
-          <div><div class="text-xs font-black">PORTERÍA MUNICIPAL 1410</div><div class="text-[10px] text-emerald-200 font-bold">LAB #1 — INGRESO Y RONDA CON FOTOS</div></div>
+          <div><div class="text-xs font-black">PORTERÍA MUNICIPAL 1410</div><div class="text-[10px] text-emerald-200 font-bold">LAB #1 — CONTROL VEHICULAR, VISITAS Y RONDAS (SIN KM)</div></div>
           <i class="fa-solid fa-building-shield text-lg text-amber-300"></i>
         </div>
         <div class="p-4 space-y-3 text-xs">
-          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-semibold"><strong>Misión Lab #1:</strong> Selecciona una de las 4 instalaciones municipales (ej. Parque Trapiche), verifica tu cargo (radio, batería, linterna, llaves) y registra una ronda con foto.</div>
+          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-semibold"><strong>Misión Lab #1:</strong> Selecciona tu instalación municipal (sin kilometraje), elige el módulo <strong>Registro de Vehículos</strong> y verifica los requisitos obligatorios (Nombre, RUT, foto carnet + foto patente + agenda de tareas).</div>
           <select id="mk1-inst" class="w-full p-2 rounded-xl border border-slate-300 font-bold bg-white">
             <option value="">Seleccionar instalación...</option>
             <option value="BODEGA MUNICIPAL">BODEGA MUNICIPAL</option>
@@ -2173,13 +2173,14 @@ function buildModule3Mockup1HTML(role) {
             <option value="ESPACIO PEÑAFLOR">ESPACIO PEÑAFLOR</option>
           </select>
           <select id="mk1-rtipo" class="w-full p-2 rounded-xl border border-slate-300 font-bold bg-white">
-            <option value="">Tipo de ronda...</option>
-            <option value="RONDA PERIMETRAL">RONDA PERIMETRAL / INTERIOR</option>
-            <option value="CONTROL ACCESO">CONTROL DE ACCESO / VISITAS</option>
+            <option value="">Módulo de Portería...</option>
+            <option value="REGISTRO_VEHICULO">Registro de Vehículos (Nombre, RUT, Foto Carnet + Patente)</option>
+            <option value="RONDA_FOTOS">Ronda de Portería con Fotos</option>
+            <option value="VISITAS_AGENDA">Registro de Visitas / Agendar Actividad (Tarea Pendiente)</option>
           </select>
-          <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mk1-pcargo" class="accent-emerald-700" /> Uniforme completo + Radio, batería, linterna y llaves verificados</label>
-          <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mk1-pfoto" class="accent-emerald-700" /> Fotografía de respaldo de la ronda adjunta (sin rostros de menores)</label>
-          <button type="button" onclick="validateMockup1('portero-municipal')" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-black shadow">GUARDAR RONDA PORTERÍA (SIMULADO)</button>
+          <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mk1-pcargo" class="accent-emerald-700" /> Uniforme completo + Radio, batería, linterna y llaves verificados (sin Km)</label>
+          <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mk1-pfoto" class="accent-emerald-700" /> Foto de carnet + foto de patente / respaldo adjuntos (resguardo datos sensibles)</label>
+          <button type="button" onclick="validateMockup1('portero-municipal')" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-black shadow">GUARDAR REGISTRO PORTERÍA (SIMULADO)</button>
           <div id="mk1-fb" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
         </div>
       </div>`;
