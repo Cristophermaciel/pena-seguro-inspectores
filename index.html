@@ -1016,12 +1016,41 @@
                         <!-- Cargo Operativo -->
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1" for="setup-cargo">Cargo Operativo <span class="text-red-500">*</span></label>
-                            <select id="setup-cargo" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1e3a8a] outline-none bg-white font-bold text-sm" required>
+                            <select id="setup-cargo" onchange="toggleSetupPorteroMode()" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1e3a8a] outline-none bg-white font-bold text-sm" required>
                                 <option value="INSPECTOR MUNICIPAL">INSPECTOR MUNICIPAL</option>
+                                <option value="PORTERO MUNICIPAL">PORTERO MUNICIPAL (Instalación)</option>
                                 <option value="JEFE DE TURNO">JEFE DE TURNO</option>
                             </select>
                         </div>
 
+                        <!-- Campos para Portero Municipal (Instalación fija) -->
+                        <div id="setup-portero-fields" class="hidden space-y-4 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                            <div>
+                                <label class="block text-xs font-bold text-emerald-950 mb-1" for="setup-instalacion">Instalación Municipal Asignada <span class="text-red-500">*</span></label>
+                                <select id="setup-instalacion" class="w-full p-3 rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-600 outline-none bg-white font-bold text-sm">
+                                    <option value="" disabled selected>Seleccione instalación...</option>
+                                    <option value="BODEGA MUNICIPAL">BODEGA MUNICIPAL</option>
+                                    <option value="MUNICIPALIDAD DE PEÑAFLOR">MUNICIPALIDAD DE PEÑAFLOR</option>
+                                    <option value="PARQUE TRAPICHE">PARQUE TRAPICHE</option>
+                                    <option value="ESPACIO PEÑAFLOR">ESPACIO PEÑAFLOR</option>
+                                </select>
+                            </div>
+                            <div class="bg-white p-3 rounded-xl border border-emerald-200 space-y-1.5 text-xs">
+                                <p class="font-extrabold text-emerald-900"><i class="fa-solid fa-clipboard-check mr-1"></i> Recepción de Cargo / Equipamiento de Portería:</p>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Llaves y Candados" checked> Llaves, portones y candados conformes</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Radio Portátil y Batería" checked> Radio portátil + batería operativa</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Linterna de Cargo" checked> Linterna de cargo operativa</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Uniforme Completo" checked> Uniforme institucional completo</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Libro de Novedades" checked> Libro de novedades / control de acceso</label>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-emerald-950 mb-1" for="setup-portero-obs">Novedades de Recepción de Turno (Opcional)</label>
+                                <textarea id="setup-portero-obs" rows="2" class="w-full p-2.5 rounded-xl border border-emerald-300 bg-white text-xs font-medium outline-none" placeholder="Ej: Recibe instalación sin novedad, portón norte cerrado, 2 juegos de llaves..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Campos Vehiculares (Inspectores Móvil / Moto) -->
+                        <div id="setup-vehicle-fields" class="space-y-4">
                         <!-- Móvil Dropdown -->
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1" for="movil">Móvil / Unidad <span class="text-red-500">*</span></label>
@@ -1062,8 +1091,9 @@
                             <!-- Alerta en vivo de Mantención / Cambio de Aceite al elegir vehículo o escribir Km -->
                             <div id="setup-vehicle-maint-alert" class="hidden mt-2 rounded-xl border p-3 text-xs"></div>
                         </div>
+                        </div>
 
-                        <button type="submit" class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-bold py-3.5 rounded-xl mt-4 shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                        <button type="submit" id="btn-setup-submit" class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-bold py-3.5 rounded-xl mt-4 shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
                             CONTINUAR A CHECKLIST <i class="fa-solid fa-arrow-right text-yellow-400 ml-1"></i>
                         </button>
                     </form>
@@ -1221,6 +1251,20 @@
 
                 <!-- 3 MAIN BUTTON DASHBOARD -->
                 <div class="space-y-3.5">
+
+                    <!-- 0. RONDAS DE PORTERÍA MUNICIPAL (SOLO PORTERO MUNICIPAL) -->
+                    <button type="button" id="btn-menu-portero-ronda" onclick="openPorteroRondaView()" class="hidden w-full bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-emerald-400/40">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-amber-300/20 flex items-center justify-center text-amber-300 text-xl border border-amber-300/40 shadow-inner">
+                                <i class="fa-solid fa-building-shield"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-base font-extrabold leading-tight">Registrar Ronda de Portería</p>
+                                <p id="menu-portero-subtitle" class="text-xs text-emerald-100 font-normal mt-0.5">Rondas con fotos, accesos, portones y novedades</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-emerald-200 text-sm"></i>
+                    </button>
                     
                     <!-- 1. PROCEDIMIENTOS -->
                     <button onclick="openNewProcedure()" class="w-full bg-gradient-to-r from-[#0a2463] via-[#0d47a1] to-[#1552c2] text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-blue-800/40">
@@ -1662,6 +1706,7 @@
                             <p id="end-shift-tasks-warning" class="text-[11px] text-slate-600"></p>
                         </div>
 
+                        <div id="end-shift-km-container" class="space-y-4">
                         <div class="bg-slate-50 p-3 rounded-xl space-y-2 text-xs border border-slate-200">
                             <div class="flex justify-between items-center">
                                 <span class="text-slate-600 font-bold">Km Inicial Registrado:</span>
@@ -1684,11 +1729,85 @@
                             </div>
                             <div id="end-shift-maint-alert" class="hidden mt-2 rounded-xl border p-3 text-xs"></div>
                         </div>
+                        </div>
+
+                        <div id="end-shift-portero-container" class="hidden space-y-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                            <p class="font-extrabold text-emerald-900"><i class="fa-solid fa-building-shield mr-1"></i> Entrega de Instalación y Cargo (Portero Municipal)</p>
+                            <textarea id="portero-end-obs" rows="3" class="w-full p-2.5 rounded-xl border border-emerald-300 bg-white text-xs font-medium outline-none" placeholder="Detalle entrega de llaves, radio portátil, batería, linterna, estado de portones y novedades al turno entrante..."></textarea>
+                        </div>
 
                         <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl mt-4 shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
                             <i class="fa-solid fa-power-off"></i> FINALIZAR Y CERRAR TURNO
                         </button>
                     </form>
+                </div>
+            </section>
+
+            <!-- 7.2 VISTA REGISTRO DE RONDAS PORTERO MUNICIPAL (CON FOTOGRAFÍAS) -->
+            <section id="view-portero-ronda" class="view-section" hidden>
+                <div class="flex items-center gap-2.5 mb-3">
+                    <button type="button" onclick="navigateTo('view-menu')" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-xs hover:bg-slate-50">
+                        <i class="fa-solid fa-arrow-left text-sm"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-base font-black text-emerald-900 leading-tight">Rondas de Portería Municipal</h2>
+                        <p id="portero-ronda-inst-label" class="text-[11px] font-bold text-emerald-700">Instalación asignada</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-4 space-y-4">
+                    <form id="form-portero-ronda" onsubmit="submitPorteroRonda(event)" class="space-y-3.5 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pr-tipo">Tipo de Registro / Ronda <span class="text-red-500">*</span></label>
+                            <select id="pr-tipo" required class="w-full p-3 rounded-xl border border-slate-300 bg-white font-bold">
+                                <option value="RONDA PERIMETRAL / INTERIOR">RONDA PERIMETRAL / INTERIOR</option>
+                                <option value="CONTROL DE ACCESO / VISITAS / VEHÍCULOS">CONTROL DE ACCESO / VISITAS / VEHÍCULOS</option>
+                                <option value="REVISIÓN DE PORTONES, LUCES Y CIERRES">REVISIÓN DE PORTONES, LUCES Y CIERRES</option>
+                                <option value="ENTREGA / RECEPCIÓN DE LLAVES Y CARGO">ENTREGA / RECEPCIÓN DE LLAVES Y CARGO</option>
+                                <option value="NOVEDAD / INCIDENTE EN INSTALACIÓN">NOVEDAD / INCIDENTE EN INSTALACIÓN</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pr-sector">Sector / Punto Verificado <span class="text-red-500">*</span></label>
+                                <input type="text" id="pr-sector" required placeholder="Ej: Acceso Principal, Portón Norte, Bodega 2..." class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold" />
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pr-estado">Estado de la Ronda <span class="text-red-500">*</span></label>
+                                <select id="pr-estado" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">
+                                    <option value="SIN NOVEDAD (NORMAL)">✅ SIN NOVEDAD (NORMAL)</option>
+                                    <option value="CON OBSERVACIÓN MENOR">⚠️ CON OBSERVACIÓN MENOR</option>
+                                    <option value="NOVEDAD CRÍTICA / ALERTA CENCO">🚨 NOVEDAD CRÍTICA / ALERTA CENCO</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pr-detalle">Relato / Observaciones de la Ronda <span class="text-red-500">*</span></label>
+                            <textarea id="pr-detalle" rows="3" required class="w-full p-3 rounded-xl border border-slate-300 font-medium" placeholder="Describe recorrido, estado de accesos, luces, alarmas, personas o vehículos controlados..."></textarea>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                            <label class="block font-extrabold text-emerald-900" for="pr-fotos"><i class="fa-solid fa-camera mr-1"></i> Evidencia Fotográfica de la Ronda (hasta 3 fotos)</label>
+                            <input type="file" id="pr-fotos" accept="image/*" capture="environment" multiple onchange="previewPorteroPhotos(this)" class="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-700 file:text-white file:font-bold" />
+                            <div id="pr-fotos-preview" class="flex flex-wrap gap-2 pt-1"></div>
+                        </div>
+
+                        <button type="submit" id="btn-submit-portero-ronda" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-black py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> GUARDAR RONDA DE PORTERÍA EN BITÁCORA + DRIVE
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Historial de Rondas del Turno Actual -->
+                <div class="mt-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                    <h3 class="text-xs font-black uppercase text-slate-600 mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i> Rondas Registradas en este Turno
+                    </h3>
+                    <div id="portero-rondas-list" class="space-y-2 text-xs text-slate-600">
+                        <p class="text-slate-400 italic">Aún no registras rondas en este turno.</p>
+                    </div>
                 </div>
             </section>
 
@@ -2038,6 +2157,7 @@
                                         <label class="block font-bold text-slate-700 mb-1">Rol en Sistema</label>
                                         <select id="adm-user-rol" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
                                             <option value="INSPECTOR">INSPECTOR (Móvil)</option>
+                                            <option value="PORTERO">PORTERO MUNICIPAL (Instalaciones / Rondas)</option>
                                             <option value="CENCO_TELEFONISTA">CENCO — TELEFONISTA 1410</option>
                                             <option value="CENCO_DESPACHADOR">CENCO — DESPACHADOR</option>
                                             <option value="CENCO_CCTV">CENCO — OPERADOR CCTV</option>
@@ -6613,6 +6733,124 @@
             const r = String(role || AppState.userRole || '').trim().toUpperCase();
             return r === 'FISCALIZADOR' || r === 'CENCO_FISCALIZADOR';
         }
+        function isPorteroRole(role) {
+            const r = String(role || '').trim().toUpperCase();
+            return r === 'PORTERO' || r === 'PORTERO_MUNICIPAL';
+        }
+        function isPorteroMode() {
+            return isPorteroRole(AppState.userRole) || String(AppState.userCargo || '').toUpperCase() === 'PORTERO MUNICIPAL';
+        }
+        function toggleSetupPorteroMode() {
+            const cargoEl = document.getElementById('setup-cargo');
+            const isPort = isPorteroRole(AppState.userRole) || (cargoEl && cargoEl.value === 'PORTERO MUNICIPAL');
+            const vBox = document.getElementById('setup-vehicle-fields');
+            const pBox = document.getElementById('setup-portero-fields');
+            const btn = document.getElementById('btn-setup-submit');
+            const mov = document.getElementById('movil');
+            const cua = document.getElementById('cuadrante');
+            const km = document.getElementById('km-inicial');
+            const inst = document.getElementById('setup-instalacion');
+            if (isPorteroRole(AppState.userRole) && cargoEl) cargoEl.value = 'PORTERO MUNICIPAL';
+            if (vBox) vBox.classList.toggle('hidden', isPort);
+            if (pBox) pBox.classList.toggle('hidden', !isPort);
+            if (mov) mov.required = !isPort;
+            if (cua) cua.required = !isPort;
+            if (km) km.required = !isPort;
+            if (inst) inst.required = isPort;
+            if (btn) {
+                btn.innerHTML = isPort
+                    ? 'INICIAR TURNO PORTERÍA <i class="fa-solid fa-building-shield text-yellow-400 ml-1"></i>'
+                    : 'CONTINUAR A CHECKLIST <i class="fa-solid fa-arrow-right text-yellow-400 ml-1"></i>';
+            }
+        }
+        function syncPorteroMenuUI() {
+            const isPort = isPorteroMode();
+            const btnRonda = document.getElementById('btn-menu-portero-ronda');
+            if (btnRonda) btnRonda.classList.toggle('hidden', !isPort);
+            const sub = document.getElementById('menu-portero-subtitle');
+            if (sub && isPort) sub.textContent = `${AppState.cuadrante || 'Instalación'} • Rondas con fotos y novedades`;
+        }
+        function openPorteroRondaView() {
+            const lbl = document.getElementById('portero-ronda-inst-label');
+            if (lbl) lbl.textContent = `${AppState.cuadrante || 'Instalación Municipal'} • Turno ${AppState.rangoHorario || ''}`;
+            renderPorteroRondasList();
+            navigateTo('view-portero-ronda');
+        }
+        function previewPorteroPhotos(input) {
+            const box = document.getElementById('pr-fotos-preview');
+            if (!box) return;
+            box.innerHTML = '';
+            const files = Array.from(input.files || []).slice(0, 3);
+            files.forEach(f => {
+                const img = document.createElement('img');
+                img.className = 'w-16 h-16 rounded-lg object-cover border border-emerald-300 shadow-xs';
+                img.src = URL.createObjectURL(f);
+                box.appendChild(img);
+            });
+        }
+        function renderPorteroRondasList() {
+            const listEl = document.getElementById('portero-rondas-list');
+            if (!listEl) return;
+            const arr = Array.isArray(window._porteroRondasTurno) ? window._porteroRondasTurno : [];
+            if (arr.length === 0) {
+                listEl.innerHTML = '<p class="text-slate-400 italic">Aún no registras rondas en este turno.</p>';
+                return;
+            }
+            listEl.innerHTML = arr.map(r => `
+                <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                    <div class="flex justify-between font-extrabold text-emerald-900"><span>${r.tipo}</span><span class="font-mono text-[10px]">${r.hora}</span></div>
+                    <div class="text-[11px] font-bold text-slate-700 mt-0.5">${r.sector} • ${r.estado}</div>
+                    <p class="text-[11px] text-slate-600 mt-0.5">${r.detalle}</p>
+                    <div class="text-[10px] text-emerald-700 font-bold mt-1"><i class="fa-solid fa-camera mr-1"></i>${r.fotosCount} foto(s) adjunta(s)</div>
+                </div>
+            `).join('');
+        }
+        async function submitPorteroRonda(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-portero-ronda');
+            const orig = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO RONDA Y FOTOS...'; }
+            try {
+                const tipo = document.getElementById('pr-tipo').value;
+                const sector = document.getElementById('pr-sector').value.trim();
+                const estado = document.getElementById('pr-estado').value;
+                const detalle = document.getElementById('pr-detalle').value.trim();
+                const files = Array.from(document.getElementById('pr-fotos')?.files || []).slice(0, 3);
+                const fotosBase64 = [];
+                for (const f of files) {
+                    const b64 = await compressImageFileToBase64(f);
+                    if (b64) fotosBase64.push(b64);
+                }
+                const inst = AppState.cuadrante || 'INSTALACIÓN MUNICIPAL';
+                const payload = {
+                    action: 'REGISTRAR_PROCEDIMIENTO',
+                    turnoId: AppState.turnoId || `T-${Date.now()}`,
+                    fecha: new Date().toLocaleString('es-CL'),
+                    rut: AppState.userName || AppState.userRut,
+                    rangoHorario: AppState.rangoHorario,
+                    movil: AppState.movil || `INSTALACIÓN: ${inst}`,
+                    cuadrante: inst,
+                    tipo: 'RONDA PORTERÍA MUNICIPAL',
+                    categoria: tipo,
+                    direccion: `${inst} — ${sector}`,
+                    detalle: `[${estado}] ${detalle}`,
+                    fotoBase64: fotosBase64[0] || '',
+                    fotosBase64: fotosBase64
+                };
+                const res = await sendPayloadToGoogleSheets(payload);
+                window._porteroRondasTurno = window._porteroRondasTurno || [];
+                window._porteroRondasTurno.unshift({
+                    hora: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
+                    tipo, sector, estado, detalle, fotosCount: fotosBase64.length
+                });
+                document.getElementById('form-portero-ronda').reset();
+                document.getElementById('pr-fotos-preview').innerHTML = '';
+                renderPorteroRondasList();
+                showToast(res && res.ok ? '✓ Ronda de Portería y fotos guardadas en Bitácora + Drive' : '⚠️ Ronda guardada en cola offline (se sincronizará automáticamente)', res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+            }
+        }
 
         function canAnnulFiscalizacion() {
             const r = String(AppState.userRole || '').trim().toUpperCase();
@@ -7916,6 +8154,7 @@
             }
             if (viewId === 'view-setup') {
                 populateVehicleSelectDropdown();
+                toggleSetupPorteroMode();
                 renderSetupMaintenanceSummary();
                 onSetupVehicleOrKmChange();
                 startInspectorQuadSyncTimer();
@@ -7925,6 +8164,7 @@
                 }
             }
             if (viewId === 'view-menu') {
+                syncPorteroMenuUI();
                 renderMenuVehicleMaintenanceBanner();
                 renderInspectorQuadrantPatrols();
                 startInspectorQuadSyncTimer();
@@ -7941,6 +8181,11 @@
                 return;
             }
             if (viewId === 'view-end-shift') {
+                const isPort = isPorteroMode();
+                document.getElementById('end-shift-km-container')?.classList.toggle('hidden', isPort);
+                document.getElementById('end-shift-portero-container')?.classList.toggle('hidden', !isPort);
+                const kmTerm = document.getElementById('km-termino');
+                if (kmTerm) { kmTerm.required = !isPort; if (isPort) kmTerm.value = '0'; }
                 updateBadgeAndTasks();
                 syncEndShiftMileageFromFleet();
                 onEndShiftKmChange();
@@ -11666,9 +11911,53 @@
         }
 
         // 2. Form Setup
-        document.getElementById('form-setup').addEventListener('submit', (e) => {
+        document.getElementById('form-setup').addEventListener('submit', async (e) => {
             e.preventDefault();
             detectTimeSlot(); // Re-detect time slot
+
+            const selectedCargo = document.getElementById('setup-cargo')?.value || 'INSPECTOR MUNICIPAL';
+            if (isPorteroRole(AppState.userRole) || selectedCargo === 'PORTERO MUNICIPAL') {
+                const inst = document.getElementById('setup-instalacion')?.value || '';
+                if (!inst) {
+                    showToast('⚠️ Debes seleccionar la Instalación Municipal asignada.', 'bg-red-600');
+                    return;
+                }
+                const cargosRecibidos = Array.from(document.querySelectorAll('.portero-cargo-chk:checked')).map(c => c.value).join(', ') || 'Sin detalle';
+                const obsRec = document.getElementById('setup-portero-obs')?.value.trim() || 'Recepción conforme';
+                AppState.turnoId = (!AppState.turnoActivo || !AppState.turnoId) ? `TP-${Date.now()}` : AppState.turnoId;
+                AppState.fechaInicioTurno = document.getElementById('current-datetime')?.innerText || new Date().toLocaleString('es-CL');
+                AppState.userCargo = 'PORTERO MUNICIPAL';
+                AppState.movil = `INSTALACIÓN: ${inst}`;
+                AppState.cuadrante = inst;
+                AppState.kmInicial = 0;
+                AppState.isLoggedIn = true;
+                AppState.turnoActivo = true;
+                window._porteroRondasTurno = [];
+
+                const shiftLabels = { 'MANANA': 'Mañana', 'TARDE': 'Tarde', 'NOCHE': 'Noche' };
+                document.getElementById('header-shift-display').innerText = `PORTERÍA • ${inst}`;
+                document.getElementById('display-time-slot').innerText = `TURNO ${shiftLabels[AppState.rangoHorario] || AppState.rangoHorario}`;
+                document.getElementById('status-info').innerHTML = `Instalación: <strong>${inst}</strong>`;
+                document.getElementById('status-km').innerText = `Cargo: PORTERO MUNICIPAL`;
+
+                saveActiveSessionState('view-menu');
+                await sendPayloadToGoogleSheets({
+                    action: 'INICIO_TURNO_CHECKLIST',
+                    turnoId: AppState.turnoId,
+                    fechaInicio: AppState.fechaInicioTurno,
+                    rut: AppState.userName || AppState.userRut,
+                    rangoHorario: AppState.rangoHorario,
+                    movil: AppState.movil,
+                    cuadrante: inst,
+                    kmInicial: 0,
+                    estadoChecklist: 'PORTERÍA OK',
+                    itemsMalos: 'Ninguno',
+                    observaciones: `PORTERO MUNICIPAL | Instalación: ${inst} | Cargo recibido: ${cargosRecibidos} | Obs: ${obsRec}`
+                });
+                showToast(`✓ Turno de Portería iniciado en ${inst}`, 'bg-emerald-600');
+                navigateTo('view-menu');
+                return;
+            }
 
             const selectedMovil = document.getElementById('movil').value;
             const enteredKm = Number(document.getElementById('km-inicial').value || 0);
@@ -12021,9 +12310,11 @@
         // 5. Form End Shift (Registra Cierre de Turno y Km Recorridos en Excel Drive y libera la sesión)
         document.getElementById('form-end-shift').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const kmTermino = parseInt(document.getElementById('km-termino').value, 10);
-            const kmInicial = parseInt(AppState.kmInicial, 10);
+            const isPort = isPorteroMode();
+            const kmTermino = isPort ? 0 : parseInt(document.getElementById('km-termino').value, 10);
+            const kmInicial = isPort ? 0 : parseInt(AppState.kmInicial, 10);
             
+            if (!isPort) {
             if (isNaN(kmTermino) || kmTermino <= 0 || kmTermino > 999999) {
                 showToast('⚠️ Error: Kilometraje de término inválido (máximo 999.999 km). Revisa el tablero.', 'bg-red-600');
                 document.getElementById('km-termino')?.focus();
@@ -12067,6 +12358,10 @@
                 }
                 document.getElementById('km-termino')?.focus();
                 return;
+            }
+            } else {
+                const okPortEnd = confirm(`¿Confirmas el cierre de turno de Portería Municipal en ${AppState.cuadrante}?\n\nRondas registradas en este turno: ${(window._porteroRondasTurno || []).length}`);
+                if (!okPortEnd) return;
             }
 
             const submitBtn = e.target.querySelector('button[type="submit"]');

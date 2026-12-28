@@ -275,8 +275,8 @@
                   <div class="text-[11px] text-slate-300 font-medium">Escenarios Peñaflor</div>
                 </div>
                 <div class="glass-dark rounded-2xl p-3">
-                  <div class="text-xl font-black text-white">20 Preg.</div>
-                  <div class="text-[11px] text-slate-300 font-medium">Prueba ≥75% • Mail Admin</div>
+                  <div class="text-xl font-black text-white">25 Preg.</div>
+                  <div class="text-[11px] text-slate-300 font-medium">Prueba ≥76% • Mail Admin</div>
                 </div>
               </div>
 
@@ -351,7 +351,7 @@
                     <div>
                       <strong>Rol seleccionado:</strong>
                       <span id="selected-role-preview" class="font-black text-[#0a2463]">Selecciona tu rol en el catálogo inferior</span>
-                      <p class="text-[11px] text-blue-800/80 mt-0.5">Al finalizar la prueba de 20 preguntas, tu resultado llegará automáticamente a <strong>cristopher.maciel@penaflor.cl</strong>. Solo el Administrador puede imprimir certificados.</p>
+                      <p class="text-[11px] text-blue-800/80 mt-0.5">Al finalizar la prueba de 25 preguntas, tu resultado llegará automáticamente a <strong>cristopher.maciel@penaflor.cl</strong>. Solo el Administrador puede imprimir certificados.</p>
                     </div>
                   </div>
 
@@ -402,7 +402,7 @@
               <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-black text-sky-700 uppercase">Módulo 7 • 15 min</div><div class="font-extrabold text-slate-900 mt-1">Coordinación Inter-Roles</div><p class="text-slate-600 mt-1">Trabajo en cadena y enlace con Carabineros 56ª, Bomberos y SAMU.</p></div>
               <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-black text-emerald-800 uppercase">Módulo 8 • 20 min</div><div class="font-extrabold text-emerald-950 mt-1">5 Casos de Peñaflor</div><p class="text-emerald-900/80 mt-1">Taller de 5 escenarios reales complejos con toma de decisiones.</p></div>
               <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-black text-sky-700 uppercase">Módulo 9 • 15 min</div><div class="font-extrabold text-slate-900 mt-1">Errores Críticos y Glosario</div><p class="text-slate-600 mt-1">Faltas prohibidas, glosario técnico CAD y repaso pre-examen.</p></div>
-              <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-black text-amber-800 uppercase">Módulo 10 • 20 min</div><div class="font-extrabold text-amber-950 mt-1">Evaluación Final (20 Preg.)</div><p class="text-amber-900/80 mt-1">Nota mínima 75% (15/20) con envío directo a cristopher.maciel@penaflor.cl.</p></div>
+              <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-black text-amber-800 uppercase">Módulo 10 • 20 min</div><div class="font-extrabold text-amber-950 mt-1">Evaluación Final (25 Preg.)</div><p class="text-amber-900/80 mt-1">Sin retroceso • Nota ≥76% (19/25) • Envío directo a cristopher.maciel@penaflor.cl.</p></div>
             </div>
           </div>
         </div>
@@ -592,7 +592,7 @@
                 <th class="px-4 py-3">Folio / Fecha</th>
                 <th class="px-4 py-3">Nombre Completo y RUT</th>
                 <th class="px-4 py-3">Rol Capacitado</th>
-                <th class="px-4 py-3">Resultado (20 Preg.)</th>
+                <th class="px-4 py-3">Resultado (25 Preg.)</th>
                 <th class="px-4 py-3">Correo Enviado</th>
                 <th class="px-4 py-3 text-right">Acción Admin</th>
               </tr>
@@ -633,7 +633,7 @@ const ADMIN_NOTIFY_EMAIL = 'cristopher.maciel@penaflor.cl';
 const STORAGE_CERTS_KEY = 'pena_seguro_academia_cad_certs_v1';
 const STORAGE_ADMIN_KEY = 'pena_seguro_academia_admin_session_v1';
 const STORAGE_PROGRESS_KEY = 'pena_seguro_academia_cad_progress_3h_v1';
-const MIN_PASS_PERCENT = 75; // 15 de 20 preguntas correctas
+const MIN_PASS_PERCENT = 76; // 19 de 25 preguntas correctas
 const PROGRAM_HOURS_LABEL = '3 Horas (180 min / 4 Hrs Ped.)';
 
 function getScriptUrl() {
@@ -724,17 +724,22 @@ function handleRutInput(inputEl) {
 }
 
 // ============================================================================
-// BANCO TRANSVERSAL INTENSIVO (10 PREGUNTAS CAD + 3 CASOS INTER-ROLES)
+// BANCO TRANSVERSAL INTENSIVO (15 PREGUNTAS: CAD + CONDUCTA + CARGOS + DATOS SENSIBLES)
 // ============================================================================
-const TRANSVERSAL_EXAM_10 = [
+const TRANSVERSAL_EXAM_15 = [
   { q: '¿Cuántas pestañas sincronizadas en Google Sheets sustentan el ecosistema completo de Peña Seguro 1410 (Inspectores, Flota y CENCO)?', opts: ['2 pestañas básicas', '14 pestañas integradas (Inspectores, Flota y Central CENCO)', 'Solo 1 archivo de texto', 'No utiliza Google Sheets'], a: 1 },
   { q: '¿Cuál es el correo electrónico institucional configurado como puente oficial de envío de copias y actas desde Central 1410?', opts: ['central1410@penaflor.cl', 'emergencias@hotmail.com', 'soporte@ejemplo.cl', 'No existe correo oficial'], a: 0 },
   { q: '¿Qué hito temporal corresponde a T0 y T2 dentro del estándar de tiempos de respuesta CAD?', opts: ['T0 Ingreso del incidente y T2 Arribo del móvil al lugar', 'T0 Cierre de mes y T2 Pago de multas', 'Solo horas aproximadas', 'No se miden tiempos en el CAD'], a: 0 },
   { q: 'En la escala transversal de prioridades CAD, ¿qué tipo de hecho debe clasificarse estrictamente como P1?', opts: ['Vehículo mal estacionado sin riesgo', 'Riesgo vital inminente, delito violento flagrante, incendio estructural o lesionados graves', 'Consulta informativa de horarios municipales', 'Ronda preventiva sin novedad'], a: 1 },
-  { q: '¿Qué carpeta oficial en Google Drive almacena el respaldo automático de evidencias fotográficas de terreno y alertas?', opts: ['Peña_Seguro_1410_Evidencias', 'Descargas personales del teléfono', 'Carpeta temporal pública', 'No se respaldan imágenes'], a: 0 },
-  { q: '¿Qué práctica está terminantemente prohibida por política de confidencialidad y cadena de custodia en Peña Seguro 1410?', opts: ['Usar el formulario oficial del CAD', 'Fotografiar pantallas, datos de denunciantes o cámaras con celulares personales para compartir externamente', 'Adjuntar fotos mediante la App PWA', 'Coordinar con la 56ª Comisaría de Carabineros'], a: 1 },
-  { q: '¿Cuál es el efecto de la sincronización en espejo entre la App de Inspectores y Central CENCO?', opts: ['Los procedimientos de terreno llegan automáticamente a CENCO_Bitacora_CAD con sus enlaces de fotos', 'Se duplican y se borran al cerrar sesión', 'Solo se ven una vez al mes', 'No existe sincronización entre terreno y CENCO'], a: 0 },
-  { q: 'Ante una emergencia P1 con lesionados graves o delito violento en Peñaflor, ¿qué coordinación interinstitucional corresponde?', opts: ['Actuar sin avisar a nadie', 'Enlace inmediato con Carabineros (56ª Comisaría Peñaflor), SAMU o Bomberos según corresponda, registrando todo en bitácora', 'Esperar al turno siguiente', 'Enviar solo un mensaje informal sin folio'], a: 1 },
+  { q: 'Ante agresiones verbales, insultos o provocaciones de un ciudadano durante un procedimiento, ¿cómo debe actuar el funcionario?', opts: ['Responder con el mismo tono para imponer respeto', 'Mantener autocontrol, postura profesional y desescalada verbal; si existe riesgo físico, tomar distancia segura y pedir apoyo', 'Cortar toda comunicación y retirarse sin registrar', 'Grabar con celular personal para subirlo a redes'], a: 1 },
+  { q: 'Al recibir un llamado telefónico o atención de una persona en pánico, llanto, ira o estado de ebriedad, ¿cuál es el manejo correcto?', opts: ['Colgar el teléfono hasta que se calme', 'Escucha activa, tono sereno y firme, contención emocional y obtención prioritaria de la ubicación y riesgo', 'Discutir con el ciudadano por su estado', 'Derivar a otro día'], a: 1 },
+  { q: 'Respecto al uso de uniforme y manejo de cargos (cámaras corporales, chalecos balísticos, cascos, radios portátiles, baterías y linternas), ¿qué exige la normativa?', opts: ['Usarlos solo cuando haya fiscalización', 'Portar uniforme completo y verificar, custodiar y devolver en buen estado todo el equipamiento de cargo asignado en cada turno', 'Prestar la radio o chaleco a terceros sin registrar', 'Dejar la batería descargada para el siguiente turno'], a: 1 },
+  { q: 'Si Jefatura o Central CENCO dispone un cambio de puesto o instalación por necesidad operativa del servicio, ¿cuál es la conducta correcta?', opts: ['Negarse a cambiar porque no le gusta el sector', 'Acatar con disposición operativa, realizar entrega formal del puesto/cargo actual y registrar el relevo en el sistema', 'Abandonar el puesto sin avisar al relevo', 'Apagar la radio portátil'], a: 1 },
+  { q: 'Respecto a fotografías de menores de edad (NNA) durante procedimientos o rondas, ¿cuál es la norma estricta?', opts: ['Se pueden fotografiar rostros y subir a grupos de WhatsApp', 'Está estrictamente prohibido fotografiar rostros/identidad de menores de edad o difundir sus imágenes; se debe resguardar su identidad y coordinar con Carabineros/OPD', 'Solo si el menor está en la plaza', 'No existe ninguna restricción'], a: 1 },
+  { q: 'Sobre la toma de foto de carnet (cédula de identidad), videos e imágenes sensibles obtenidas en servicio, ¿qué está prohibido?', opts: ['Respaldar evidencia oficial en la App CAD / Drive institucional', 'Guardar fotos de carnet, videos o rostros en galerías personales o difundirlos por WhatsApp personales o redes sociales', 'Adjuntar evidencia fotográfica de un procedimiento en el CAD', 'Registrar el folio en bitácora'], a: 1 },
+  { q: 'Al tomar una denuncia o requerimiento ciudadano en terreno, instalación o línea 1410, ¿qué estándar debe cumplirse?', opts: ['Trato respetuoso, imparcial, relato fiel sin juicios personales y orientación formal hacia Carabineros/PDI/Fiscalía cuando constituya delito', 'Emitir opiniones personales sobre los involucrados', 'Prometer detenciones fuera de facultades municipales', 'No dejar registro escrito'], a: 0 },
+  { q: '¿Qué exigencia aplica específicamente a Inspectores Motoristas y Móviles respecto al equipamiento de protección personal?', opts: ['El casco y chaleco balístico son opcionales en trayectos cortos', 'Uso obligatorio de uniforme completo, chaleco balístico, casco abrochado (motoristas), bodycam, radio con batería cargada y linterna de cargo', 'Solo usar uniforme de lunes a viernes', 'Guardar el chaleco en la casa'], a: 1 },
+  { q: 'Ante trabajo bajo alta presión (múltiples emergencias simultáneas), ¿qué conducta demuestra profesionalismo operativo?', opts: ['Entrar en pánico y abandonar la consola o móvil', 'Priorizar por criticidad (P1 primero), mantener comunicación radial breve y clara, y registrar ordenadamente cada hito', 'Atender primero lo más fácil aunque haya un P1', 'Silenciar la radio para trabajar tranquilo'], a: 1 },
   { q: '¿A qué correo llegan directamente los resultados de esta evaluación intensiva de 3 horas al finalizar?', opts: ['cristopher.maciel@penaflor.cl', 'ninguno@penaflor.cl', 'prueba@gmail.com', 'Solo quedan en papel'], a: 0 },
   { q: '¿Quién es el único perfil autorizado en el sistema para emitir e imprimir los certificados oficiales de capacitación?', opts: ['El mismo estudiante al terminar', 'Exclusivamente el Administrador (perfil ADMIN) autenticado', 'Cualquier usuario con cuenta activa', 'El operador de turno'], a: 1 }
 ];
@@ -781,7 +786,7 @@ const TRANSVERSAL_CASES_3 = [
 const ROLES_CATALOG = [
   {
     id: 'INSPECTOR',
-    name: 'Inspector Municipal (Móvil)',
+    name: 'Inspector Municipal (Móvil / Motorista)',
     shortName: 'Inspector Terreno',
     code: 'INSPECTOR',
     icon: 'fa-car-side',
@@ -1450,6 +1455,90 @@ const ROLES_CATALOG = [
       { q: '¿Para qué sirve revisar la pestaña "Checklists" dentro del Portal de Flota?', opts: ['Auditar inspecciones históricas por móvil y detectar daños o patrones de desgaste', 'Cambiar claves de usuarios', 'Despachar móviles', 'Borrar incidentes'], a: 0 },
       { q: '¿Cuándo debe liberarse el bloqueo de un vehículo ingresado a taller?', opts: ['Antes de repararlo', 'Únicamente cuando la falla crítica esté reparada, verificada y registrada en Mantenciones', 'Al día siguiente sin revisar', 'Nunca'], a: 1 }
     ]
+  },
+  {
+    id: 'PORTERO',
+    name: 'Portero Municipal (Instalaciones)',
+    shortName: 'Portero Municipal',
+    code: 'PORTERO',
+    icon: 'fa-building-shield',
+    accent: 'from-lime-700 to-emerald-700',
+    badgeColor: 'bg-lime-100 text-lime-900',
+    duration: '3 Horas (180 min)',
+    platform: 'App Terreno — Módulo Portería Municipal (index.html)',
+    referente: 'Manual de Resguardo de Instalaciones Municipales (Bodega, Municipalidad, Parque Trapiche, Espacio Peñaflor), Rondas con Fotografía, Control de Acceso y Manejo de Cargos.',
+    summary: 'Ingreso de turno en instalación (Bodega, Municipalidad, Parque Trapiche, Espacio Peñaflor), control de acceso, rondas con fotografías y relevo de cargo.',
+    mockupType: 'portero-municipal',
+    module2: {
+      title: 'Ingreso de Turno en Instalación, Recepción de Cargo y Control de Accesos',
+      objectives: [
+        'Seleccionar correctamente la instalación asignada (Bodega Municipal, Municipalidad de Peñaflor, Parque Trapiche o Espacio Peñaflor) al abrir turno.',
+        'Verificar y recibir formalmente el equipamiento de cargo: llaves/candados, radio portátil con batería cargada, linterna de cargo, uniforme completo y libro de novedades.',
+        'Mantener disposición profesional ante cambios de puesto o instalación instruidos por Jefatura o Central CENCO.'
+      ],
+      steps: [
+        { label: '1. Apertura de Turno en Instalación', desc: 'Ingresa con tu usuario PORTERO en la App de Patrulleros en Terreno, elige cargo "PORTERO MUNICIPAL" y selecciona tu instalación exacta (Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor).' },
+        { label: '2. Verificación Física de Cargo y Accesos', desc: 'Antes de firmar/confirmar la recepción, revisa estado de portones, rejas, luces, alarmas, juegos de llaves, radio portátil, batería y linterna. Toda anomalía previa debe quedar anotada al inicio.' },
+        { label: '3. Control Estricto de Ingreso de Personas y Vehículos', desc: 'Registra visitas, proveedores y vehículos autorizados con trato respetuoso pero firme, sin permitir accesos fuera de protocolo.' }
+      ],
+      tip: 'Si recibes una orden de cambio de instalación durante tu turno, realiza la entrega formal de llaves y novedades al relevo y actualiza tu turno en la App.'
+    },
+    module4: {
+      title: 'Rondas Perimetrales con Fotografías, Novedades y Respuesta ante Crisis',
+      objectives: [
+        'Ejecutar rondas periódicas por todos los sectores críticos de la instalación registrando evidencia fotográfica nítida en la App.',
+        'Clasificar correctamente el estado de cada ronda (Sin Novedad, Observación Menor o Novedad Crítica / Alerta CENCO).',
+        'Aplicar autocontrol ante agresiones verbales, resguardo de datos sensibles y enlace inmediato con Central 1410 ante intrusiones.'
+      ],
+      protocols: [
+        { title: 'Rondas Documentadas con Fotos', desc: 'Cada ronda en Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor debe registrar tipo de ronda, sector exacto, relato objetivo y hasta 3 fotografías de respaldo que suben automáticamente a Google Drive y Bitácora CAD.' },
+        { title: 'Resguardo de Llaves y Cierres', desc: 'Verifica portones, candados, iluminación perimetral y oficinas cerradas al caer la tarde y durante turnos nocturnos.' },
+        { title: 'Manejo de Agresiones Verbales y Autocontrol', desc: 'Ante visitantes molestos o agresivos verbalmente, mantén calma, no respondas a provocaciones y solicita apoyo a Central 1410 / Carabineros si escala a riesgo físico.' },
+        { title: 'Protección de Información Sensible y Menores', desc: 'No fotografíes rostros de menores de edad ni difundas fotos de cédulas de identidad o videos de incidentes por chats personales.' }
+      ]
+    },
+    redFlags: [
+      'Abandonar la portería o la instalación sin relevo formal ni autorización de Jefatura/CENCO.',
+      'No registrar rondas con fotografía durante el turno o inventar recorridos no efectuados.',
+      'Permitir ingreso de personas no autorizadas a Bodega Municipal, oficinas o áreas restringidas sin registro.',
+      'Entregar el turno con radio descargada, llaves extraviadas o sin informar daños detectados en portones o cercos.'
+    ],
+    cases: [
+      {
+        title: 'Caso 1: Intrusión nocturna detectada en ronda en Parque Trapiche / Bodega',
+        scenario: 'Durante tu ronda nocturna en Bodega Municipal detectas un candado forzado y ruidos de personas al interior del perímetro.',
+        options: [
+          'Ingresar solo a oscuras a enfrentar a los desconocidos.',
+          'Mantener distancia segura, activar alerta inmediata vía radio/1410 a Central CENCO y Carabineros (P1), registrar la ronda como NOVEDAD CRÍTICA con foto segura del perímetro y esperar apoyo.',
+          'Ignorarlo y seguir durmiendo en portería.'
+        ],
+        correct: 1,
+        explanation: 'Correcto. El Portero Municipal resguarda su vida primero, alerta P1 a CENCO/Carabineros y documenta el hallazgo con evidencia segura.'
+      },
+      {
+        title: 'Caso 2: Ciudadano agresivo exige ingresar fuera de horario a la Municipalidad',
+        scenario: 'Una persona en estado alterado insulta verbalmente al portero exigiendo entrar a oficinas cerradas de la Municipalidad de Peñaflor fuera de horario de atención.',
+        options: [
+          'Insultarlo de vuelta y empujarlo hacia la calle.',
+          'Mantener autocontrol y tono firme pero respetuoso, explicar el horario oficial, no permitir ingreso no autorizado, registrar el incidente en la App y pedir apoyo a Central 1410 si persiste la agresividad.',
+          'Dejarlo pasar solo para que deje de gritar.'
+        ],
+        correct: 1,
+        explanation: 'Exacto. Autocontrol, respeto, cumplimiento de protocolo de acceso y solicitud oportuna de apoyo garantizan seguridad institucional.'
+      }
+    ],
+    exam: [
+      { q: '¿Qué 4 instalaciones municipales están configuradas para el ingreso de turno del Portero Municipal en el sistema?', opts: ['Solo la plaza', 'Bodega Municipal, Municipalidad de Peñaflor, Parque Trapiche y Espacio Peñaflor', 'Solo colegios', 'Ninguna'], a: 1 },
+      { q: '¿Qué debe verificar y recibir formalmente el Portero Municipal al iniciar su turno?', opts: ['Solo su celular personal', 'Llaves/candados, portones, radio portátil con batería, linterna de cargo, uniforme completo y libro de novedades', 'Solo un lápiz', 'Nada'], a: 1 },
+      { q: '¿Cómo se respaldan las rondas registradas por el Portero Municipal en la App?', opts: ['Quedan solo en papel', 'Se guardan con tipo de ronda, sector, estado, relato y fotografías en Google Sheets (Bitácora CAD) y Google Drive', 'Se borran al terminar el turno', 'Solo por audio'], a: 1 },
+      { q: 'Si durante una ronda nocturna detectas un portón o candado forzado con posibles intrusos dentro, ¿qué debes hacer?', opts: ['Enfrentarlos solo sin avisar', 'Mantener distancia segura, alertar P1 a Central 1410 / Carabineros y registrar Novedad Crítica en la App', 'Irte a casa', 'Esperar a la mañana siguiente'], a: 1 },
+      { q: '¿Cuántas fotografías de evidencia permite adjuntar el formulario de Ronda de Portería por cada registro?', opts: ['Ninguna', 'Hasta 3 fotografías comprimidas automáticamente', 'Solo 100 fotos', 'No soporta fotos'], a: 1 },
+      { q: '¿Qué ocurre si un Portero Municipal necesita cerrar su turno en la App?', opts: ['Debe inventar un kilometraje vehicular', 'El sistema adapta el cierre sin exigir kilometraje, permitiendo documentar entrega de instalación, llaves, radio y novedades', 'No puede cerrar turno', 'Debe borrar la aplicación'], a: 1 },
+      { q: 'Si llega una visita o proveedor fuera de horario sin autorización previa a Bodega Municipal, ¿qué corresponde?', opts: ['Dejarlo entrar sin anotar', 'No autorizar ingreso sin validación de jefatura/encargado y registrar la novedad en el control de acceso', 'Entregarle las llaves', 'Ignorarlo'], a: 1 },
+      { q: '¿Cuál es el procedimiento si Jefatura solicita cambiar al Portero de Espacio Peñaflor a Parque Trapiche?', opts: ['Abandonar sin avisar', 'Realizar entrega ordenada del puesto/cargo al relevo y registrar el cambio de instalación según instrucción', 'Apagar la radio', 'Negarse sin motivo'], a: 1 },
+      { q: '¿Por qué es obligatorio revisar la carga de la radio portátil, batería y linterna al inicio y término del turno?', opts: ['Para asegurar comunicación continua con CENCO 1410 y visibilidad segura en rondas nocturnas', 'Solo por costumbre', 'No es necesario', 'Solo en verano'], a: 0 },
+      { q: '¿Qué estados permite seleccionar el registro de Ronda de Portería en la App?', opts: ['Solo "OK"', 'SIN NOVEDAD (NORMAL), CON OBSERVACIÓN MENOR y NOVEDAD CRÍTICA / ALERTA CENCO', 'Solo "Cerrado"', 'Ninguno'], a: 1 }
+    ]
   }
 ];
 
@@ -1466,7 +1555,7 @@ const MODULE_META = [
   { num: 7, title: 'Coordinación Inter-Roles', mins: '15 min', icon: 'fa-people-arrows', checkQ: 'Ante un accidente con personas atrapadas y lesionados graves en Peñaflor, ¿qué articulación corresponde?', checkOpts: ['Actuar solos sin informar', 'Enlace inmediato con Bomberos, SAMU y Carabineros (56ª Comisaría) dejando registro en bitácora', 'Esperar al turno siguiente'], checkA: 1 },
   { num: 8, title: '5 Casos Prácticos Peñaflor', mins: '20 min', icon: 'fa-map-location-dot' },
   { num: 9, title: 'Errores Críticos y Repaso', mins: '15 min', icon: 'fa-triangle-exclamation', checkQ: '¿Quién es el único perfil autorizado para imprimir el certificado oficial al aprobar el examen?', checkOpts: ['El mismo estudiante', 'Exclusivamente el Administrador (perfil ADMIN)', 'Cualquier operador'], checkA: 1 },
-  { num: 10, title: 'Evaluación Final (20 Preg.)', mins: '20 min', icon: 'fa-clipboard-check' }
+  { num: 10, title: 'Evaluación Final (25 Preg.)', mins: '20 min', icon: 'fa-clipboard-check' }
 ];
 
 // ============================================================================
@@ -1527,7 +1616,7 @@ function checkSavedProgressBanner() {
       const role = ROLES_CATALOG.find(r => r.id === raw.student.roleId);
       const count = Array.isArray(raw.completedModules) ? raw.completedModules.length : 0;
       const examExtra = raw.examLockedMode
-        ? ` • Evaluación en curso: Pregunta ${Math.min((raw.examCurrentQ || 0) + 1, 20)}/20`
+        ? ` • Evaluación en curso: Pregunta ${Math.min((raw.examCurrentQ || 0) + 1, 25)}/25`
         : '';
       document.getElementById('resume-course-text').textContent =
         `${raw.student.nombre} (${raw.student.rut}) • ${role ? role.shortName : raw.student.roleId} • ${count}/10 módulos${examExtra} • Tiempo: ${formatTimerHMS(raw.elapsedSeconds || 0)}`;
@@ -1694,7 +1783,7 @@ function getRoleAllCases(role) {
 }
 
 function getRoleFullExam20(role) {
-  return [...role.exam, ...TRANSVERSAL_EXAM_10];
+  return [...role.exam, ...TRANSVERSAL_EXAM_15];
 }
 
 function enterCourseView() {
@@ -2067,6 +2156,33 @@ function buildModule3Mockup1HTML(role) {
           <div id="mk1-fb" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
         </div>
       </div>`;
+  } else if (role.mockupType === 'portero-municipal') {
+    body = `
+      <div class="mockup-phone">
+        <div class="bg-emerald-800 text-white px-4 py-3 flex items-center justify-between">
+          <div><div class="text-xs font-black">PORTERÍA MUNICIPAL 1410</div><div class="text-[10px] text-emerald-200 font-bold">LAB #1 — INGRESO Y RONDA CON FOTOS</div></div>
+          <i class="fa-solid fa-building-shield text-lg text-amber-300"></i>
+        </div>
+        <div class="p-4 space-y-3 text-xs">
+          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-semibold"><strong>Misión Lab #1:</strong> Selecciona una de las 4 instalaciones municipales (ej. Parque Trapiche), verifica tu cargo (radio, batería, linterna, llaves) y registra una ronda con foto.</div>
+          <select id="mk1-inst" class="w-full p-2 rounded-xl border border-slate-300 font-bold bg-white">
+            <option value="">Seleccionar instalación...</option>
+            <option value="BODEGA MUNICIPAL">BODEGA MUNICIPAL</option>
+            <option value="MUNICIPALIDAD DE PEÑAFLOR">MUNICIPALIDAD DE PEÑAFLOR</option>
+            <option value="PARQUE TRAPICHE">PARQUE TRAPICHE</option>
+            <option value="ESPACIO PEÑAFLOR">ESPACIO PEÑAFLOR</option>
+          </select>
+          <select id="mk1-rtipo" class="w-full p-2 rounded-xl border border-slate-300 font-bold bg-white">
+            <option value="">Tipo de ronda...</option>
+            <option value="RONDA PERIMETRAL">RONDA PERIMETRAL / INTERIOR</option>
+            <option value="CONTROL ACCESO">CONTROL DE ACCESO / VISITAS</option>
+          </select>
+          <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mk1-pcargo" class="accent-emerald-700" /> Uniforme completo + Radio, batería, linterna y llaves verificados</label>
+          <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="mk1-pfoto" class="accent-emerald-700" /> Fotografía de respaldo de la ronda adjunta (sin rostros de menores)</label>
+          <button type="button" onclick="validateMockup1('portero-municipal')" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white font-black shadow">GUARDAR RONDA PORTERÍA (SIMULADO)</button>
+          <div id="mk1-fb" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
+        </div>
+      </div>`;
   } else {
     body = `
       <div class="mockup-browser">
@@ -2118,6 +2234,9 @@ function validateMockup1(type) {
   } else if (type === 'fiscalizador') {
     ok = document.getElementById('mk1-pat').value.trim().length >= 4 && document.getElementById('mk1-test').value.trim().length >= 4 && document.getElementById('mk1-foto').checked;
     msg = ok ? '✅ Lab #1 Aprobado: Parte JPL con patente, testigo y foto contextual registrado.' : '⚠️ Completa Patente, Inspector Testigo y marca foto contextual.';
+  } else if (type === 'portero-municipal') {
+    ok = Boolean(document.getElementById('mk1-inst').value) && Boolean(document.getElementById('mk1-rtipo').value) && document.getElementById('mk1-pcargo').checked && document.getElementById('mk1-pfoto').checked;
+    msg = ok ? '✅ Lab #1 Aprobado: Instalación municipal seleccionada, cargo verificado y ronda con fotografía registrada.' : '⚠️ Selecciona Instalación, Tipo de ronda y marca verificación de cargo y fotografía.';
   } else {
     ok = document.getElementById('mk1-blk').value === 'BLOQUEAR' && document.getElementById('mk1-tip').value === 'CORRECTIVA';
     msg = ok ? '✅ Lab #1 Aprobado: Bloqueo preventivo aplicado y mantención correctiva registrada.' : '⚠️ Selecciona BLOQUEAR UNIDAD y Mantención Correctiva.';
@@ -2241,42 +2360,58 @@ function validateMockup2() {
   }
 }
 
-// --- MÓDULO 6 (20 min): EVIDENCIA, CORREO Y MODO OFFLINE ---
+// --- MÓDULO 6 (20 min): EVIDENCIA, DATOS SENSIBLES, MENORES, CARNET Y MODO OFFLINE ---
 function buildModule6EvidenceOfflineHTML(role) {
   return `
-    ${buildModuleHeader(6, '20 minutos', 'Cadena de Evidencia Fotográfica, Correo Oficial y Operación Offline', 'Garantiza cero pérdida de datos, respaldo probatorio íntegro y comunicaciones institucionales trazables.')}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
-      <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
-        <div class="text-sky-700 font-black text-xs uppercase"><i class="fa-solid fa-camera mr-1"></i> Evidencia en Google Drive</div>
-        <p class="text-slate-600">Las fotografías se comprimen automáticamente en el navegador (máx. 1024px JPEG) y se archivan en <code>Peña_Seguro_1410_Evidencias</code> vinculadas por enlace directo al folio de Google Sheets.</p>
-      </div>
-      <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
-        <div class="text-indigo-700 font-black text-xs uppercase"><i class="fa-solid fa-envelope-open-text mr-1"></i> Puente central1410@penaflor.cl</div>
-        <p class="text-slate-600">El puente oficial permite enviar copias HTML con fotografías incrustadas (hasta 1.500 correos/día) dejando registro automático en el historial del folio sobre fecha, remitente y destinatarios.</p>
-      </div>
-      <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
-        <div class="text-emerald-700 font-black text-xs uppercase"><i class="fa-solid fa-wifi mr-1"></i> Cola Offline (localStorage)</div>
-        <p class="text-slate-600">Ante cortes de señal móvil o red, la App almacena los registros localmente y los sincroniza apenas retorna conectividad. Nunca cierres o borres caché con registros pendientes en cola.</p>
+    ${buildModuleHeader(6, '20 minutos', 'Información Sensible, Protección de Menores, Foto de Carnet, Denuncias y Modo Offline', 'Estándar legal y operativo sobre videos, imágenes, cédulas de identidad, NNA, correo oficial y Cola Offline.')}
+    <div class="space-y-4 text-xs sm:text-sm">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+          <div class="text-sky-700 font-black text-xs uppercase"><i class="fa-solid fa-camera mr-1"></i> Videos, Imágenes y Foto de Carnet</div>
+          <p class="text-slate-600">Toda evidencia visual se captura únicamente por la App CAD (compresión automática a Google Drive <code>Peña_Seguro_1410_Evidencias</code>). <strong>Prohibido</strong> almacenar fotos de carnet, videos o rostros en galerías personales o reenviarlos por WhatsApp privados.</p>
+        </div>
+        <div class="p-4 rounded-2xl bg-red-50 border border-red-200 space-y-2">
+          <div class="text-red-800 font-black text-xs uppercase"><i class="fa-solid fa-child-reaching mr-1"></i> Prohibición: Fotos de Menores (NNA)</div>
+          <p class="text-red-950">Está <strong>estrictamente prohibido</strong> fotografiar rostros o difundir imágenes que identifiquen a menores de edad. Ante procedimientos con NNA, protege su identidad y coordina de inmediato con Carabineros, OPD o Tribunales.</p>
+        </div>
+        <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+          <div class="text-indigo-700 font-black text-xs uppercase"><i class="fa-solid fa-file-pen mr-1"></i> Toma de Denuncias y Correo Oficial</div>
+          <p class="text-slate-600">Registra denuncias ciudadanas con trato respetuoso, imparcial y hechos objetivos (orientando denuncia penal formal en Carabineros/PDI/Fiscalía). El puente <code>central1410@penaflor.cl</code> y la <strong>Cola Offline</strong> aseguran respaldo permanente.</p>
+        </div>
       </div>
     </div>
     ${buildTheoryCheckHTML(5)}
-    ${buildModuleFooter(5, 'Continuar al Módulo 7 (Coordinación Inter-Roles)')}
+    ${buildModuleFooter(5, 'Continuar al Módulo 7 (Conducta, Autocontrol y Manejo de Cargos)')}
   `;
 }
 
-// --- MÓDULO 7 (15 min): COORDINACIÓN INTER-ROLES Y ABC EMERGENCIA ---
+// --- MÓDULO 7 (15 min): TRABAJO BAJO PRESIÓN, AUTOCONTROL, UNIFORME Y MANEJO DE CARGOS ---
 function buildModule7InterRolesHTML(role) {
   return `
-    ${buildModuleHeader(7, '15 minutos', 'Coordinación Inter-Roles y Enlace con Organismos de Emergencia', `Cómo se articula ${role.name} con el ecosistema municipal y el ABC de la emergencia en Peñaflor.`)}
+    ${buildModuleHeader(7, '15 minutos', 'Trabajo Bajo Presión, Autocontrol, Uniforme Completo y Manejo de Cargos', `Responsabilidades conductuales, manejo emocional, equipamiento institucional y coordinación ABC para ${role.name}.`)}
     <div class="space-y-4 text-xs sm:text-sm text-slate-700">
-      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-        <h3 class="text-sm font-black text-[#0a2463] mb-2">Sinergia Operativa de los 8 Roles</h3>
-        <p>Ningún rol opera aislado: el <strong>Telefonista 1410</strong> captura la emergencia, <strong>CCTV y Malloquito</strong> aportan ojos preventivos y seguimiento posta, el <strong>Despachador</strong> coordina la respuesta, <strong>Inspectores y Fiscalizadores</strong> ejecutan en terreno, <strong>Mantenimiento de Flota</strong> asegura vehículos seguros y el <strong>Supervisor CENCO</strong> audita y cierra con Acta PDF.</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+          <h3 class="text-xs font-black uppercase text-amber-900"><i class="fa-solid fa-brain mr-1"></i> Trabajo Bajo Presión, Agresiones Verbales y Autocontrol</h3>
+          <ul class="space-y-1.5 text-xs text-amber-950">
+            <li>• <strong>Agresiones verbales:</strong> Jamás responder con insultos ni provocaciones; aplicar desescalada verbal, mantener distancia de seguridad y pedir apoyo si hay amenaza física.</li>
+            <li>• <strong>Llamados en distintos estados:</strong> Ante pánico, llanto, ira o ebriedad, usar voz serena y firme, contención emocional y obtener primero la ubicación exacta.</li>
+            <li>• <strong>Cambios de puesto o instalación:</strong> Disposición operativa inmediata ante reasignaciones de Jefatura/CENCO, con entrega formal del puesto y cargo.</li>
+          </ul>
+        </div>
+        <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-2">
+          <h3 class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-solid fa-vest mr-1"></i> Uniforme Completo y Manejo de Cargos (Móviles, Motoristas y Porteros)</h3>
+          <ul class="space-y-1.5 text-xs text-slate-800">
+            <li>• <strong>Uniforme reglamentario completo:</strong> Obligatorio durante toda la jornada laboral.</li>
+            <li>• <strong>Protección y registro:</strong> Uso y custodia responsable de <strong>cámaras corporales (Bodycams)</strong>, <strong>chalecos balísticos</strong> y <strong>cascos</strong> (obligatorio abrochado para motoristas).</li>
+            <li>• <strong>Comunicaciones y apoyo:</strong> Verificación de carga, custodia y devolución de <strong>radios portátiles, baterías y linternas de cargo</strong> al inicio y cierre de cada turno.</li>
+          </ul>
+        </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="font-black text-emerald-900">Carabineros (56ª Comisaría)</div><p class="mt-1 text-emerald-950">Delitos flagrantes, violencia intrafamiliar, órdenes de detención, vehículos encargados LPR y resguardo de procedimientos complejos.</p></div>
-        <div class="p-4 rounded-2xl bg-red-50 border border-red-200"><div class="font-black text-red-900">Cuerpo de Bomberos</div><p class="mt-1 text-red-950">Incendios estructurales/pastizales, rescates vehiculares, derrames de combustible y emergencias químicas.</p></div>
-        <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200"><div class="font-black text-sky-900">SAMU / Red de Salud CESFAM</div><p class="mt-1 text-sky-950">Accidentes con lesionados, personas inconscientes en vía pública y urgencias médicas vitales.</p></div>
+        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="font-black text-emerald-900">Carabineros (56ª Comisaría)</div><p class="mt-1 text-emerald-950">Delitos flagrantes, VIF, vehículos LPR, NNA y resguardo ante agresiones.</p></div>
+        <div class="p-3.5 rounded-2xl bg-red-50 border border-red-200"><div class="font-black text-red-900">Cuerpo de Bomberos</div><p class="mt-1 text-red-950">Incendios, rescates vehiculares y derrames peligrosos.</p></div>
+        <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200"><div class="font-black text-sky-900">SAMU / Red CESFAM</div><p class="mt-1 text-sky-950">Accidentes con lesionados y urgencias médicas vitales.</p></div>
       </div>
     </div>
     ${buildTheoryCheckHTML(6)}
@@ -2378,7 +2513,7 @@ function buildModule10Exam20HTML(role) {
   const pctExam = Math.round(((qIdx) / fullExam.length) * 100);
 
   return `
-    ${buildModuleHeader(10, '20 minutos', `Evaluación Final Intensiva (Pregunta ${qIdx + 1} de ${fullExam.length}) — ${role.name}`, `Aprobación mínima ${MIN_PASS_PERCENT}% (15 de 20 correctas). Modo estricto sin opción de retroceder.`)}
+    ${buildModuleHeader(10, '20 minutos', `Evaluación Final Intensiva (Pregunta ${qIdx + 1} de ${fullExam.length}) — ${role.name}`, `Aprobación mínima ${MIN_PASS_PERCENT}% (19 de 25 correctas). Modo estricto sin opción de retroceder.`)}
 
     <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-950 mb-5 flex items-start gap-2.5">
       <i class="fa-solid fa-lock text-red-600 text-base mt-0.5"></i>
