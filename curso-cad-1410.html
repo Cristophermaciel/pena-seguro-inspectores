@@ -1482,6 +1482,8 @@ const AppState = {
   mockup2Done: false,
   casesDone: {}, // { 0..4: true }
   examAnswers: {}, // { 0..19: optIdx }
+  examCurrentQ: 0, // 0..19 (sin retroceso)
+  examLockedMode: false, // bloquea volver a módulos 1-9 durante la prueba
   elapsedSeconds: 0,
   timerInterval: null,
   lastResult: null,
@@ -1492,6 +1494,7 @@ const AppState = {
 function saveProgressToLocal() {
   if (!AppState.student) return;
   try {
+    const savedAt = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify({
       student: AppState.student,
       currentModuleIdx: AppState.currentModuleIdx,
@@ -1501,10 +1504,21 @@ function saveProgressToLocal() {
       mockup2Done: AppState.mockup2Done,
       casesDone: AppState.casesDone,
       examAnswers: AppState.examAnswers,
-      elapsedSeconds: AppState.elapsedSeconds
+      examCurrentQ: AppState.examCurrentQ,
+      examLockedMode: AppState.examLockedMode,
+      elapsedSeconds: AppState.elapsedSeconds,
+      savedAt
     }));
+    const badge = document.getElementById('cache-saved-indicator');
+    if (badge) badge.textContent = `Caché guardado ${savedAt}`;
   } catch (e) {}
 }
+
+window.addEventListener('beforeunload', () => saveProgressToLocal());
+window.addEventListener('pagehide', () => saveProgressToLocal());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveProgressToLocal();
+});
 
 function checkSavedProgressBanner() {
   try {
@@ -1512,8 +1526,11 @@ function checkSavedProgressBanner() {
     if (raw && raw.student && raw.student.nombre && raw.student.roleId) {
       const role = ROLES_CATALOG.find(r => r.id === raw.student.roleId);
       const count = Array.isArray(raw.completedModules) ? raw.completedModules.length : 0;
+      const examExtra = raw.examLockedMode
+        ? ` • Evaluación en curso: Pregunta ${Math.min((raw.examCurrentQ || 0) + 1, 20)}/20`
+        : '';
       document.getElementById('resume-course-text').textContent =
-        `${raw.student.nombre} (${raw.student.rut}) • ${role ? role.shortName : raw.student.roleId} • ${count}/10 módulos • Tiempo: ${formatTimerHMS(raw.elapsedSeconds || 0)}`;
+        `${raw.student.nombre} (${raw.student.rut}) • ${role ? role.shortName : raw.student.roleId} • ${count}/10 módulos${examExtra} • Tiempo: ${formatTimerHMS(raw.elapsedSeconds || 0)}`;
       document.getElementById('resume-course-banner').classList.remove('hidden');
     }
   } catch (e) {}
@@ -1525,13 +1542,15 @@ function resumeSavedProgress() {
     if (!raw || !raw.student) return;
     AppState.selectedRoleId = raw.student.roleId;
     AppState.student = raw.student;
-    AppState.currentModuleIdx = raw.currentModuleIdx || 0;
+    AppState.currentModuleIdx = raw.examLockedMode ? 9 : (raw.currentModuleIdx || 0);
     AppState.completedModules = new Set(raw.completedModules || []);
     AppState.theoryChecksDone = raw.theoryChecksDone || {};
     AppState.mockup1Done = Boolean(raw.mockup1Done);
     AppState.mockup2Done = Boolean(raw.mockup2Done);
     AppState.casesDone = raw.casesDone || {};
     AppState.examAnswers = raw.examAnswers || {};
+    AppState.examCurrentQ = Number(raw.examCurrentQ || 0);
+    AppState.examLockedMode = Boolean(raw.examLockedMode);
     AppState.elapsedSeconds = raw.elapsedSeconds || 0;
     startStudyTimer();
     enterCourseView();
@@ -1636,6 +1655,8 @@ function startCourse(e) {
   AppState.mockup2Done = false;
   AppState.casesDone = {};
   AppState.examAnswers = {};
+  AppState.examCurrentQ = 0;
+  AppState.examLockedMode = false;
   AppState.elapsedSeconds = 0;
 
   saveProgressToLocal();
@@ -1652,7 +1673,7 @@ function startStudyTimer() {
   AppState.timerInterval = setInterval(() => {
     AppState.elapsedSeconds++;
     updateTimerUI();
-    if (AppState.elapsedSeconds % 15 === 0) saveProgressToLocal();
+    if (AppState.elapsedSeconds % 5 === 0) saveProgressToLocal();
   }, 1000);
 }
 
@@ -1710,12 +1731,13 @@ function renderModuleSidebar() {
     const isActive = AppState.currentModuleIdx === idx;
     const isDone = AppState.completedModules.has(idx);
     const isExamLocked = idx === 9 && AppState.completedModules.size < 9;
+    const isBlockedByExam = AppState.examLockedMode && idx < 9;
     return `
-      <button type="button" onclick="goToModule(${idx})" ${isExamLocked ? 'title="Completa los 9 módulos formativos y laboratorios para desbloquear la Evaluación Final"' : ''}
-        class="module-nav-btn w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-[11px] font-bold ${isActive ? 'active' : 'text-slate-600 hover:bg-slate-50'} ${isDone ? 'completed' : ''} ${isExamLocked ? 'opacity-60' : ''}">
+      <button type="button" onclick="goToModule(${idx})" ${isBlockedByExam ? 'title="Bloqueado durante la Evaluación Final (sin retroceso)"' : isExamLocked ? 'title="Completa los 9 módulos formativos y laboratorios para desbloquear la Evaluación Final"' : ''}
+        class="module-nav-btn w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-[11px] font-bold ${isActive ? 'active' : 'text-slate-600 hover:bg-slate-50'} ${isDone ? 'completed' : ''} ${(isExamLocked || isBlockedByExam) ? 'opacity-55 cursor-not-allowed' : ''}">
         <span class="flex items-center gap-2 min-w-0">
-          <span class="w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-[10px] ${isDone ? 'bg-emerald-100 text-emerald-700' : isActive ? 'bg-[#0a2463] text-white' : 'bg-slate-100 text-slate-600'}">
-            ${isDone ? '<i class="fa-solid fa-check"></i>' : isExamLocked ? '<i class="fa-solid fa-lock"></i>' : m.num}
+          <span class="w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-[10px] ${isBlockedByExam ? 'bg-slate-200 text-slate-500' : isDone ? 'bg-emerald-100 text-emerald-700' : isActive ? 'bg-[#0a2463] text-white' : 'bg-slate-100 text-slate-600'}">
+            ${isBlockedByExam ? '<i class="fa-solid fa-lock"></i>' : isDone ? '<i class="fa-solid fa-check"></i>' : isExamLocked ? '<i class="fa-solid fa-lock"></i>' : m.num}
           </span>
           <span class="truncate">${m.title}</span>
         </span>
@@ -1731,9 +1753,16 @@ function renderModuleSidebar() {
 }
 
 function goToModule(idx) {
+  if (AppState.examLockedMode && idx < 9) {
+    alert('La Evaluación Final está en curso en modo estricto sin retroceso. No puedes volver a los módulos anteriores.');
+    return;
+  }
   if (idx === 9 && AppState.completedModules.size < 9) {
     alert('Completa primero los 9 módulos intensivos (incluyendo ambos Laboratorios Mockup y los 5 Casos de Peñaflor) para desbloquear la Evaluación Final de 20 preguntas.');
     return;
+  }
+  if (idx === 9) {
+    AppState.examLockedMode = true;
   }
   AppState.currentModuleIdx = idx;
   saveProgressToLocal();
@@ -1806,6 +1835,7 @@ function completeAndNext(idx) {
 
   AppState.completedModules.add(idx);
   if (idx < 9) AppState.currentModuleIdx = idx + 1;
+  if (AppState.currentModuleIdx === 9) AppState.examLockedMode = true;
   saveProgressToLocal();
   renderModuleSidebar();
   renderCurrentModule();
@@ -2339,48 +2369,97 @@ function buildModule9RedFlagsGlossaryHTML(role) {
   `;
 }
 
-// --- MÓDULO 10 (20 min): EVALUACIÓN FINAL INTENSIVA (20 PREGUNTAS) ---
+// --- MÓDULO 10 (20 min): EVALUACIÓN FINAL INTENSIVA (20 PREGUNTAS — SIN RETROCESO) ---
 function buildModule10Exam20HTML(role) {
   const fullExam = getRoleFullExam20(role);
+  const qIdx = Math.min(Math.max(0, Number(AppState.examCurrentQ || 0)), fullExam.length - 1);
+  const item = fullExam[qIdx];
+  const isLast = qIdx === fullExam.length - 1;
+  const pctExam = Math.round(((qIdx) / fullExam.length) * 100);
+
   return `
-    ${buildModuleHeader(10, '20 minutos', `Evaluación Final Intensiva (20 Preguntas) — ${role.name}`, `Aprobación mínima ${MIN_PASS_PERCENT}% (15 de 20 correctas). Al enviar, tu resultado llegará automáticamente a ${ADMIN_NOTIFY_EMAIL}.`)}
-    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 mb-6 flex items-start gap-2.5">
-      <i class="fa-solid fa-envelope-circle-check text-amber-600 text-base mt-0.5"></i>
+    ${buildModuleHeader(10, '20 minutos', `Evaluación Final Intensiva (Pregunta ${qIdx + 1} de ${fullExam.length}) — ${role.name}`, `Aprobación mínima ${MIN_PASS_PERCENT}% (15 de 20 correctas). Modo estricto sin opción de retroceder.`)}
+
+    <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-950 mb-5 flex items-start gap-2.5">
+      <i class="fa-solid fa-lock text-red-600 text-base mt-0.5"></i>
       <div>
-        <strong>Certificación Oficial 3 Horas:</strong> Participante <strong>${escapeHtml(AppState.student.nombre)}</strong> (RUT <strong>${escapeHtml(AppState.student.rut)}</strong>).
-        Tu resultado y desglose de las 20 preguntas se enviarán directamente a <strong>${ADMIN_NOTIFY_EMAIL}</strong>. Solo el <strong>Administrador</strong> podrá emitir e imprimir el certificado oficial.
+        <strong>Modo Evaluación Sin Retroceso (Caché Activo):</strong> Cada respuesta queda bloqueada definitivamente al avanzar y no es posible volver a preguntas ni módulos anteriores. Si sales o recargas la página, tu avance se guarda automáticamente en caché y continuarás exactamente en la <strong>Pregunta ${qIdx + 1}</strong>.
       </div>
     </div>
 
-    <form id="form-exam" onsubmit="submitFinalExam(event)" class="space-y-4">
-      ${fullExam.map((item, qIdx) => `
-        <div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5">
-          <div class="text-xs sm:text-sm font-black text-[#0a2463]">
-            <span class="inline-block px-2 py-0.5 rounded ${qIdx < 10 ? 'bg-sky-100 text-sky-900' : 'bg-indigo-100 text-indigo-900'} mr-1.5">P${qIdx + 1}/20</span>
-            ${escapeHtml(item.q)}
-          </div>
-          <div class="space-y-1.5">
-            ${item.opts.map((opt, oIdx) => `
-              <label class="flex items-start gap-2.5 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm font-medium">
-                <input type="radio" name="exam_q_${qIdx}" value="${oIdx}" required class="mt-0.5 accent-[#0a2463]"
-                  onchange="AppState.examAnswers[${qIdx}] = ${oIdx}; saveProgressToLocal();" ${AppState.examAnswers[qIdx] === oIdx ? 'checked' : ''} />
-                <span>${escapeHtml(opt)}</span>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-      `).join('')}
+    <!-- Barra de progreso de las 20 preguntas -->
+    <div class="mb-5 space-y-2">
+      <div class="flex items-center justify-between text-xs font-extrabold text-slate-600">
+        <span>Progreso de la Evaluación: <strong class="text-[#0a2463]">Pregunta ${qIdx + 1} / ${fullExam.length}</strong></span>
+        <span id="cache-saved-indicator" class="text-[11px] font-bold text-emerald-700"><i class="fa-solid fa-floppy-disk mr-1"></i>Avance protegido en caché</span>
+      </div>
+      <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+        <div class="h-full bg-gradient-to-r from-[#0a2463] to-sky-500 rounded-full transition-all duration-300" style="width: ${pctExam}%"></div>
+      </div>
+      <div class="flex flex-wrap gap-1 pt-1">
+        ${fullExam.map((_, idx) => {
+          const cls = idx < qIdx
+            ? 'bg-emerald-600 text-white'
+            : idx === qIdx
+            ? 'bg-[#0a2463] text-amber-300 ring-2 ring-sky-400'
+            : 'bg-slate-200 text-slate-500';
+          return `<span class="w-6 h-6 rounded-md text-[10px] font-black flex items-center justify-center ${cls}">${idx < qIdx ? '<i class="fa-solid fa-check"></i>' : idx + 1}</span>`;
+        }).join('')}
+      </div>
+    </div>
 
-      <div class="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onclick="goToModule(8)" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">
-          <i class="fa-solid fa-arrow-left mr-1"></i> Revisar Módulos
-        </button>
-        <button type="submit" id="btn-submit-exam" class="px-7 py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white font-black text-sm shadow-lg flex items-center gap-2 transition">
-          <i class="fa-solid fa-paper-plane"></i> FINALIZAR EVALUACIÓN (20 PREG.) Y ENVIAR A ADMINISTRACIÓN
+    <form id="form-exam-step" onsubmit="confirmExamQuestion(event)" class="space-y-5">
+      <div class="p-5 sm:p-6 rounded-2xl border-2 border-sky-200 bg-white space-y-4 shadow-sm">
+        <div class="text-sm sm:text-base font-black text-[#0a2463] leading-snug">
+          <span class="inline-block px-2.5 py-0.5 rounded-lg ${qIdx < 10 ? 'bg-sky-100 text-sky-900' : 'bg-indigo-100 text-indigo-900'} mr-2 text-xs">PREGUNTA ${qIdx + 1} DE ${fullExam.length}</span>
+          ${escapeHtml(item.q)}
+        </div>
+        <div class="space-y-2.5">
+          ${item.opts.map((opt, oIdx) => `
+            <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/60 cursor-pointer text-xs sm:text-sm font-semibold transition">
+              <input type="radio" name="exam_current_choice" value="${oIdx}" required class="mt-0.5 accent-[#0a2463] scale-110" />
+              <span>${escapeHtml(opt)}</span>
+            </label>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
+        <div class="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
+          <i class="fa-solid fa-ban text-red-500"></i> Sin opción de retroceder
+        </div>
+        <button type="submit" id="btn-submit-exam" class="px-7 py-3.5 rounded-xl ${isLast ? 'bg-gradient-to-r from-emerald-600 to-teal-600' : 'bg-gradient-to-r from-[#0a2463] to-[#0284c7]'} hover:brightness-110 text-white font-black text-sm shadow-lg flex items-center gap-2 transition">
+          ${isLast
+            ? '<i class="fa-solid fa-paper-plane"></i> CONFIRMAR Y FINALIZAR EVALUACIÓN (ENVIAR A ADMIN)'
+            : `<span>CONFIRMAR Y AVANZAR A PREGUNTA ${qIdx + 2}</span> <i class="fa-solid fa-arrow-right"></i>`}
         </button>
       </div>
     </form>
   `;
+}
+
+function confirmExamQuestion(e) {
+  e.preventDefault();
+  const chosenEl = document.querySelector('input[name="exam_current_choice"]:checked');
+  if (!chosenEl) {
+    alert('Selecciona una alternativa antes de continuar.');
+    return;
+  }
+  const role = getCurrentRole();
+  const fullExam = getRoleFullExam20(role);
+  const qIdx = Number(AppState.examCurrentQ || 0);
+
+  AppState.examAnswers[qIdx] = Number(chosenEl.value);
+
+  if (qIdx + 1 < fullExam.length) {
+    AppState.examCurrentQ = qIdx + 1;
+    saveProgressToLocal();
+    renderCurrentModule();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    saveProgressToLocal();
+    submitFinalExam();
+  }
 }
 
 // ============================================================================
@@ -2440,7 +2519,7 @@ function saveCertificateRecord(record) {
 }
 
 async function submitFinalExam(e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
   const role = getCurrentRole();
   const fullExam = getRoleFullExam20(role);
   let correctCount = 0;
@@ -2459,6 +2538,7 @@ async function submitFinalExam(e) {
 
   if (AppState.timerInterval) clearInterval(AppState.timerInterval);
   AppState.completedModules.add(9);
+  AppState.examLockedMode = false;
   localStorage.removeItem(STORAGE_PROGRESS_KEY);
 
   const now = new Date();
@@ -2637,7 +2717,11 @@ function retrySendEmail() {
 
 function retryCourse() {
   AppState.examAnswers = {};
+  AppState.examCurrentQ = 0;
+  AppState.examLockedMode = true;
   AppState.currentModuleIdx = 9;
+  saveProgressToLocal();
+  startStudyTimer();
   document.getElementById('view-result').classList.add('hidden');
   document.getElementById('view-course').classList.remove('hidden');
   renderModuleSidebar();
