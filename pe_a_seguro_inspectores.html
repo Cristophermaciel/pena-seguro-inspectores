@@ -1409,7 +1409,7 @@
                             </div>
                             <div class="text-left">
                                 <p class="text-base font-extrabold leading-tight">Cerrar Turno</p>
-                                <p class="text-xs text-red-100 font-normal mt-0.5">Ingreso de Km de término</p>
+                                <p id="menu-close-shift-subtitle" class="text-xs text-red-100 font-normal mt-0.5">Ingreso de Km de término</p>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-red-200 text-sm"></i>
@@ -6998,7 +6998,12 @@
             if (sub && isPort) sub.textContent = `${AppState.cuadrante || 'Instalación'} • Rondas con fotos y novedades`;
             const tTitle = document.getElementById('menu-tareas-title');
             if (tTitle) tTitle.textContent = isPort ? 'Tareas y Visitas Pendientes' : 'Tareas del Cuadrante';
+            const closeSub = document.getElementById('menu-close-shift-subtitle');
+            if (closeSub) closeSub.textContent = isPort ? 'Finalizar turno y entregar instalación' : 'Ingreso de Km de término';
+            document.getElementById('menu-quad-patrols-card')?.classList.toggle('hidden', isPort);
             if (isPort) {
+                const stInfo = document.getElementById('status-info');
+                if (stInfo) stInfo.innerHTML = `Instalación: <strong>${AppState.cuadrante || 'INSTALACIÓN MUNICIPAL'}</strong>`;
                 const stKm = document.getElementById('status-km');
                 if (stKm) stKm.innerText = 'Cargo: PORTERO MUNICIPAL • Control de Acceso y Rondas';
             }
@@ -8282,12 +8287,15 @@
 
                 if (AppState.turnoActivo && AppState.movil && AppState.cuadrante) {
                     const shiftLabels = { 'MANANA': 'Mañana', 'TARDE': 'Tarde', 'NOCHE': 'Noche' };
-                    document.getElementById('header-shift-display').innerText = `${AppState.movil} • ${AppState.cuadrante}`;
+                    const isPort = isPorteroMode() || String(AppState.movil || '').startsWith('INSTALACIÓN:');
+                    document.getElementById('header-shift-display').innerText = isPort ? `PORTERÍA • ${AppState.cuadrante}` : `${AppState.movil} • ${AppState.cuadrante}`;
                     document.getElementById('display-time-slot').innerText = `TURNO ${shiftLabels[AppState.rangoHorario] || AppState.rangoHorario}`;
-                    document.getElementById('status-info').innerHTML = `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
-                    document.getElementById('status-km').innerText = `Km Inicial: ${AppState.kmInicial} km • ${AppState.userCargo}`;
-                    document.getElementById('display-km-inicial').innerText = AppState.kmInicial;
-                    document.getElementById('km-termino').min = AppState.kmInicial;
+                    document.getElementById('status-info').innerHTML = isPort ? `Instalación: <strong>${AppState.cuadrante}</strong>` : `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
+                    document.getElementById('status-km').innerText = isPort ? 'Cargo: PORTERO MUNICIPAL • Control de Acceso y Rondas' : `Km Inicial: ${AppState.kmInicial} km • ${AppState.userCargo}`;
+                    if (!isPort) {
+                        document.getElementById('display-km-inicial').innerText = AppState.kmInicial;
+                        document.getElementById('km-termino').min = AppState.kmInicial;
+                    }
                 } else {
                     document.getElementById('header-shift-display').innerText = AppState.userRole === 'ADMIN' ? 'ADMINISTRADOR' : 'EN TURNO';
                 }
@@ -10695,6 +10703,7 @@
                 AppState.kmInicial = String(officialKm);
                 if (typeof saveActiveSessionState === 'function') saveActiveSessionState();
             }
+            if (isPorteroMode()) return;
             if (dispInit) dispInit.innerText = kmIni > 0 ? formatKm(kmIni) : '0';
             if (statusKmEl && AppState.turnoActivo) {
                 statusKmEl.innerText = `Km Inicial: ${formatKm(kmIni)} km • ${AppState.userCargo || ''}`;
@@ -11585,12 +11594,15 @@
             const elKm = document.getElementById('status-km');
             const elDispKm = document.getElementById('display-km-inicial');
             const elKmTerm = document.getElementById('km-termino');
-            if (elShift) elShift.innerText = `${AppState.movil} • ${AppState.cuadrante}`;
+            const isPortResume = isPorteroMode() || String(AppState.movil || '').startsWith('INSTALACIÓN:');
+            if (elShift) elShift.innerText = isPortResume ? `PORTERÍA • ${AppState.cuadrante}` : `${AppState.movil} • ${AppState.cuadrante}`;
             if (elSlot) elSlot.innerText = `TURNO ${shiftLabels[AppState.rangoHorario] || AppState.rangoHorario}`;
-            if (elInfo) elInfo.innerHTML = `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
-            if (elKm) elKm.innerText = `Km Inicial: ${formatKm(AppState.kmInicial)} km • ${AppState.userCargo}`;
-            if (elDispKm) elDispKm.innerText = formatKm(AppState.kmInicial);
-            if (elKmTerm) elKmTerm.min = String(AppState.kmInicial || 0);
+            if (elInfo) elInfo.innerHTML = isPortResume ? `Instalación: <strong>${AppState.cuadrante}</strong>` : `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
+            if (elKm) elKm.innerText = isPortResume ? 'Cargo: PORTERO MUNICIPAL • Control de Acceso y Rondas' : `Km Inicial: ${formatKm(AppState.kmInicial)} km • ${AppState.userCargo}`;
+            if (!isPortResume) {
+                if (elDispKm) elDispKm.innerText = formatKm(AppState.kmInicial);
+                if (elKmTerm) elKmTerm.min = String(AppState.kmInicial || 0);
+            }
 
             if (typeof syncEndShiftMileageFromFleet === 'function') syncEndShiftMileageFromFleet();
             updateBadgeAndTasks();
@@ -12792,6 +12804,7 @@
                 submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> CERRANDO TURNO Y SUBIENDO A DRIVE...`;
             }
 
+            const porteroEndObs = isPort ? (document.getElementById('portero-end-obs')?.value.trim() || 'Cierre de turno Portería Municipal sin novedad') : '';
             const payload = {
                 action: 'CERRAR_TURNO',
                 fechaTermino: document.getElementById('end-datetime')?.innerText || new Date().toLocaleString('es-CL'),
@@ -12800,14 +12813,15 @@
                 rangoHorario: AppState.rangoHorario,
                 movil: AppState.movil,
                 cuadrante: AppState.cuadrante,
-                kmInicial: kmInicial,
-                kmTermino: kmTermino
+                kmInicial: isPort ? 'N/A' : kmInicial,
+                kmTermino: isPort ? 'N/A' : kmTermino,
+                observaciones: porteroEndObs
             };
 
             const res = await sendPayloadToGoogleSheets(payload);
             const closedMovilName = AppState.movil;
-            const maintOnEnd = updateVehicleMileageLocal(closedMovilName, kmTermino);
-            const closedUnit = getFleetDB().find(f => f.nombre === closedMovilName);
+            const maintOnEnd = isPort ? null : updateVehicleMileageLocal(closedMovilName, kmTermino);
+            const closedUnit = isPort ? null : getFleetDB().find(f => f.nombre === closedMovilName);
             if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = origText;
