@@ -803,7 +803,7 @@ const ROLES_CATALOG = [
     icon: 'fa-car-side',
     accent: 'from-blue-700 to-sky-600',
     badgeColor: 'bg-blue-100 text-blue-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'App Móvil PWA (index.html)',
     referente: 'Manual Intensivo de Patrullaje Preventivo 1410, Checklist Vehicular de 24 puntos, Escáner LPR, Tareas del Cuadrante y Operación Offline.',
     summary: 'Apertura de turno, Checklist 24 puntos, Tareas del Cuadrante, Procedimientos con fotos, Escáner LPR, Contingencia Offline y Cierre.',
@@ -833,7 +833,8 @@ const ROLES_CATALOG = [
         { title: 'Espejo Automático con CENCO_Bitacora_CAD', desc: 'Cada procedimiento enviado desde tu celular aparece instantáneamente en la bitácora unificada de Central CENCO junto a sus fotos en Google Drive.' },
         { title: 'Verificación de Patentes e Inteligencia LPR', desc: 'Al detectar un vehículo sospechoso o abandonado, consulta su patente en el Escáner LPR / AutoSeguro antes de acercarte; si arroja encargo por robo, mantén distancia segura y reporta P1 a CENCO/Carabineros.' },
         { title: 'Tareas y Agendamientos del Cuadrante', desc: 'Revisa las villas, CESFAM, colegios y plazas priorizadas de tu cuadrante y registra el Visto Bueno con fotografía real en el lugar.' },
-        { title: 'Cierre de Turno Obligatorio', desc: 'Al concluir la jornada, ingresa el Kilometraje Final y novedades de la máquina para mantener actualizado el semáforo de salud de la flota.' }
+        { title: 'Motoristas vs Móviles y Sitio del Suceso', desc: 'Motoristas: casco abrochado, frenado progresivo en lluvia/tierra y aceite cada 3.000 km. Móviles: mantención cada 10.000 km + Urea. En delitos o accidentes graves, preserva el Sitio del Suceso (no tocar evidencia, aislar perímetro para Carabineros/PDI) y brinda contención básica mientras llega SAMU.' },
+        { title: 'Cierre de Turno Obligatorio', desc: 'Al concluir la jornada, ingresa el Kilometraje Final (odómetro total) y novedades de la máquina para mantener actualizado el semáforo de salud de la flota.' }
       ]
     },
     redFlags: [
@@ -887,7 +888,7 @@ const ROLES_CATALOG = [
     icon: 'fa-headset',
     accent: 'from-cyan-700 to-blue-600',
     badgeColor: 'bg-cyan-100 text-cyan-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'Consola CENCO — Pestaña Telefonista 1410',
     referente: 'Manual Intensivo de Atención Ciudadana 1410, Matriz P1–P4, Georreferenciación de Cuadrantes Peñaflor y Derivación Rápida a Despacho.',
     summary: 'Recepción de llamados 1410, contención telefónica, categorización P1–P4, georreferenciación exacta y derivación en tiempo real.',
@@ -917,6 +918,7 @@ const ROLES_CATALOG = [
         { title: 'Prioridad P1 (Crítica) vs P2 (Alta)', desc: 'P1 implica riesgo vital, delito violento en curso, incendio o pánico confirmado. P2 implica urgencia operativa sin riesgo vital inmediato (riña menor, sospechoso merodeando, accidente leve).' },
         { title: 'Prioridad P3 (Media) y P4 (Preventiva)', desc: 'Incivilidades, ruidos molestos, estacionamiento indebido sin obstrucción crítica, comercio ambulante o consultas informativas.' },
         { title: 'Redacción Objetiva en Tercera Persona', desc: 'Usa hechos observables ("Denunciante indica dos sujetos con polerón negro huyendo hacia Av. Vicuña Mackenna"), evitando opiniones o abreviaturas confusas.' },
+        { title: 'Llamados Especiales (VIF Sí/No) y Deletreo Fonético', desc: 'Ante llamadas silenciosas o VIF (Ley 20.066) donde el agresor puede escuchar, usa preguntas cerradas Sí/No ("¿Está en peligro? Presione una tecla o diga sí"). Para patentes usa deletreo fonético (Alfa, Bravo, Charlie...) evitando errores de despacho.' },
         { title: 'Gestión de Múltiples Llamados', desc: 'Si ingresan 3 llamados por el mismo accidente, actualiza el folio principal con nuevos datos útiles (patentes, lesionados) en lugar de saturar la cola con folios duplicados.' }
       ]
     },
@@ -971,7 +973,7 @@ const ROLES_CATALOG = [
     icon: 'fa-tower-broadcast',
     accent: 'from-indigo-700 to-blue-700',
     badgeColor: 'bg-indigo-100 text-indigo-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'Consola CENCO — Pestaña Despachador CAD',
     referente: 'Manual Intensivo de Despacho de Unidades 1410, Cola Unificada (Telefonista + CCTV + Comercio), Tiempos T0–T4 y Autorización de Cuadrante.',
     summary: 'Gestión de cola unificada, despacho táctico por cuadrante, atención de alertas CCTV/Comercio, autorizaciones y control de tiempos.',
@@ -998,7 +1000,7 @@ const ROLES_CATALOG = [
         'Garantizar que ningún folio cierre sin Resolución clara y verificable.'
       ],
       protocols: [
-        { title: 'Hitos Temporales T0–T4', desc: 'Cada transición de estado queda registrada con timestamp y usuario en el historial del folio, alimentando los KPIs ejecutivos del Portal Admin General.' },
+        { title: 'Hitos Temporales T0–T4 y Meta SLA P1 (< 60s)', desc: 'Cada transición de estado queda registrada con timestamp y usuario en el historial del folio. En emergencias P1 y Botón de Pánico Comercio Seguro, el tiempo T0→T1 (despacho) debe ser inferior a 60 segundos.' },
         { title: 'Atención de Alertas CCTV y Pánico Comercio', desc: 'Las alertas de comercio seguro y cámaras con captura requieren verificación y despacho inmediato, enlazando además seguimiento visual con el Operador CCTV.' },
         { title: 'Resolución Obligatoria de Cierre', desc: 'Ejemplos válidos: "Móvil M-01 verifica en lugar, sin novedad", "Procedimiento adoptado por Carabineros 56ª", "Infracción cursada por Fiscalización". Nunca cerrar con texto vacío.' },
         { title: 'Copia Oficial por Correo (central1410@penaflor.cl)', desc: 'Ante procedimientos relevantes, envía copia formal con evidencias incrustadas a Dirección o unidades municipales desde la misma bitácora.' }
@@ -1055,7 +1057,7 @@ const ROLES_CATALOG = [
     icon: 'fa-video',
     accent: 'from-violet-700 to-purple-600',
     badgeColor: 'bg-violet-100 text-violet-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'Consola CENCO — Pestaña Operador CCTV',
     referente: 'Manual Intensivo de Televigilancia Comunal, Catálogo de Cámaras, Radar de Móviles Cercanos, Seguimiento Posta y Cadena de Custodia Visual.',
     summary: 'Monitoreo del catálogo de cámaras, validación de analítica IA/LPR, radar de móviles cercanos y alertas visuales con evidencia.',
@@ -1085,7 +1087,7 @@ const ROLES_CATALOG = [
         { title: 'Descripción Estandarizada de Objetivos', desc: 'Indica siempre: cantidad de personas, género/contextura aproximada, prenda superior/inferior, calzado, accesorios y dirección exacta de desplazamiento.' },
         { title: 'Seguimiento Posta en Vivo', desc: 'Mientras el móvil va en ruta, guía por radio/despacho la trayectoria actualizada ("Doblando hacia el norte por calle X") usando cámaras adyacentes.' },
         { title: 'Validación Humana de Analítica IA / LPR', desc: 'Toda alerta automática de IA o LPR debe ser verificada visualmente por el operador para confirmar el hecho y evitar falsos despachos.' },
-        { title: 'Respaldo Oficial y Confidencialidad', desc: 'Las capturas se archivan automáticamente en Google Drive. Nunca fotografíes el monitor con tu celular ni envíes videos a terceros.' }
+        { title: 'Cadena de Custodia Judicial y Respaldo de Clips', desc: 'Ante delitos graves o solicitudes de Fiscalía/Carabineros, resguarda de inmediato el clip CCTV antes de su sobrescritura cíclica. Las capturas se archivan automáticamente en Google Drive. Nunca fotografíes el monitor con tu celular ni envíes videos a terceros.' }
       ]
     },
     redFlags: [
@@ -1139,7 +1141,7 @@ const ROLES_CATALOG = [
     icon: 'fa-eye',
     accent: 'from-teal-700 to-emerald-600',
     badgeColor: 'bg-teal-100 text-teal-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'Consola CENCO — Módulo Malloquito & Bodycam',
     referente: 'Manual Intensivo de Patrullaje Virtual CCTV Sector Malloquito (Cuadrante 252B), Categorías Sincronizadas y Control Integral de Bodycams.',
     summary: 'Patrullaje virtual CCTV en sector Malloquito (252B), categorías dedicadas, control de entrega/devolución de Bodycams y coordinación 252B.',
@@ -1169,7 +1171,7 @@ const ROLES_CATALOG = [
         { title: 'Catálogo Exclusivo Malloquito', desc: 'Las categorías específicas del sector permiten generar estadísticas precisas de incivilidades, prevención y puntos de calor del cuadrante 252B.' },
         { title: 'Trazabilidad de Equipamiento', desc: 'Cada entrega y devolución deja estampado fecha, hora, serie del equipo, estado y responsable.' },
         { title: 'Exclusión Automática por Falla', desc: 'Los ítems deshabilitados por Administración por daño/mantenimiento quedan bloqueados automáticamente para evitar asignarlos a terreno.' },
-        { title: 'Articulación Directa con Móvil 252B', desc: 'Todo evento de riesgo observado en patrullaje virtual se escala con captura al Despachador para intervención rápida en terreno.' }
+        { title: 'Articulación Directa 252B y Horarios Críticos Malloquito', desc: 'Intensifica el patrullaje virtual en horarios punta escolares y comerciales del cuadrante 252B, escalando de inmediato con captura al Despachador y verificando la descarga/estado de cada Bodycam devuelta.' }
       ]
     },
     redFlags: [
@@ -1223,7 +1225,7 @@ const ROLES_CATALOG = [
     icon: 'fa-user-tie',
     accent: 'from-slate-800 to-blue-900',
     badgeColor: 'bg-slate-200 text-slate-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'Consola CENCO — Supervisión Integral & Actas PDF',
     referente: 'Manual Intensivo de Supervisión CENCO, Conformación de Turno, Auditoría de Bitácora Unificada, Correos Oficiales y Actas PDF en Drive.',
     summary: 'Supervisión de las 3 consolas CENCO, Conformación de Turno, Auditoría de Bitácora, Correos Oficiales y Actas PDF de Cierre.',
@@ -1253,7 +1255,7 @@ const ROLES_CATALOG = [
         { title: 'Control de Calidad de Bitácora', desc: 'Verifica que todo folio cerrado cuente con categoría correcta, cuadrante, móvil asignado, resolución clara y respaldo fotográfico cuando aplique.' },
         { title: 'Traspaso Formal de Folios Activos', desc: 'Nunca cierres artificialmente un procedimiento que sigue en curso: regístralo como pendiente traspasado en el Acta de Cierre PDF.' },
         { title: 'Envío de Correos Oficiales', desc: 'Cada correo enviado desde el CAD deja huella en el historial del folio (fecha, destinatarios, usuario emisor y nota).' },
-        { title: 'Escalado Directivo', desc: 'Ante eventos P1 graves, accidentes con móviles municipales o emergencias masivas, notifica inmediatamente a Jefatura/Dirección de Seguridad Pública.' }
+        { title: 'Conformación Correcta (Secciones 4, 5 y 6) y Escalado Directivo', desc: 'Verifica que las 4 Porterías Municipales aparezcan en Sección 4 y los Móviles/Motos en Secciones 5 y 6. Ante eventos P1 graves, accidentes con móviles municipales o emergencias masivas, escala inmediatamente a Dirección de Seguridad Pública y Alcaldía.' }
       ]
     },
     redFlags: [
@@ -1307,7 +1309,7 @@ const ROLES_CATALOG = [
     icon: 'fa-file-signature',
     accent: 'from-amber-600 to-orange-600',
     badgeColor: 'bg-amber-100 text-amber-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'Módulo Exclusivo de Fiscalización (index.html)',
     referente: 'Manual Intensivo de Fiscalización Municipal, Emisión de Partes/Infracciones, Inspector Testigo y Estándar Probatorio para Juzgado de Policía Local.',
     summary: 'Módulo exclusivo de fiscalización, emisión de partes e infracciones, inspector testigo, reincidencias y respaldo probatorio JPL.',
@@ -1334,7 +1336,7 @@ const ROLES_CATALOG = [
         'Aplicar protocolo de desescalada y resguardo físico ante reacciones hostiles.'
       ],
       protocols: [
-        { title: 'Exactitud Jurídica y Documental', desc: 'Revisa doble vez patente, RUT, fecha, hora y lugar antes de guardar. El relato debe describir hechos objetivos sin calificativos personales.' },
+        { title: 'Exactitud Jurídica (Ley 18.287) y Materias Fiscalizables', desc: 'Verifica doble vez patente, RUT, fecha, hora y lugar para evitar nulidad ante el JPL. Aplica correctamente ordenanzas de comercio ambulante, ruidos molestos, microbasurales y coordinación con Carabineros en Ley de Alcoholes (19.925).' },
         { title: 'Inspector Testigo', desc: 'Acreditar un Inspector Testigo brinda respaldo testimonial adicional frente a impugnaciones.' },
         { title: 'Consulta de Reincidencias', desc: 'El historial sincronizado permite comprobar si un local o vehículo ya fue advertido o infraccionado anteriormente.' },
         { title: 'Protocolo de Seguridad Personal', desc: 'Ante amenazas, insultos graves o riesgo de agresión, prioriza tu integridad, retírate a zona segura y solicita apoyo inmediato a Central 1410 y Carabineros.' }
@@ -1391,7 +1393,7 @@ const ROLES_CATALOG = [
     icon: 'fa-screwdriver-wrench',
     accent: 'from-emerald-700 to-teal-700',
     badgeColor: 'bg-emerald-100 text-emerald-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'Portal Privado de Flota (mantenimiento.html)',
     referente: 'Manual Intensivo de Gestión de Flota Municipal (JMC Vigus, Chery Tiggo, Honda 189cc), Alertas Checklist, Bloqueo Preventivo y Fichas Oficiales PDF.',
     summary: 'Control de camionetas, SUV y motos; gestión de alertas desde checklists, bloqueo/liberación de unidades, taller y fichas PDF.',
@@ -1418,7 +1420,7 @@ const ROLES_CATALOG = [
         'Emitir Fichas Oficiales para Correo Institucional, WhatsApp y PDF para respaldo directivo.'
       ],
       protocols: [
-        { title: 'Preventiva vs Correctiva', desc: 'Distinguir correctamente mantenciones preventivas (planificadas por km) de correctivas (por falla o siniestro) permite controlar costos y disponibilidad.' },
+        { title: 'Preventiva vs Correctiva y Umbrales de Flota', desc: 'Controla rigurosamente los intervalos: Móviles/Camionetas cada 10.000 km (+ control de Urea en JMC), Motocicletas Honda 189cc cambio de aceite cada 3.000 km. Audita discrepancias de odómetro reportadas en cierres de turno.' },
         { title: 'Cierre Documentado de Alertas', desc: 'Cada alerta resuelta debe especificar qué se reparó, quién intervino y fecha exacta de retorno a servicio.' },
         { title: 'Sincronización con CENCO e Inspectores', desc: 'Al liberar un móvil reparado, vuelve a aparecer disponible en la App de Inspectores y en el radar de Central CENCO.' },
         { title: 'Fichas y Reportes Ejecutivos', desc: 'Genera informes PDF/Correo ordenados por unidad para respaldar licitaciones, garantías y presupuesto municipal.' }
@@ -1475,7 +1477,7 @@ const ROLES_CATALOG = [
     icon: 'fa-building-shield',
     accent: 'from-lime-700 to-emerald-700',
     badgeColor: 'bg-lime-100 text-lime-900',
-    duration: '3 Horas (180 min)',
+    duration: '5 Horas (300 min)',
     platform: 'App Terreno — Módulo Portería Municipal (index.html)',
     referente: 'Manual de Resguardo de Instalaciones (Bodega, Municipalidad, Parque Trapiche, Espacio Peñaflor): Rondas con Fotos, Registro de Vehículos (foto carnet y patente), Registro de Visitas, Agenda de Tareas Pendientes y Cierre sin Kilometraje.',
     summary: 'Ingreso sin kilometraje en 4 instalaciones, Rondas con fotos, Registro de Vehículos (carnet+patente), Visitas, Agenda de Actividades (Tareas Pendientes) y Conformación en Porterías.',
@@ -1504,7 +1506,7 @@ const ROLES_CATALOG = [
       protocols: [
         { title: 'Rondas Documentadas con Fotos', desc: 'Cada ronda en Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor registra tipo de ronda, sector exacto, estado (Normal / Observación / Crítica) y hasta 3 fotografías respaldadas en Google Drive y Bitácora CAD.' },
         { title: 'Registro de Vehículos (Carnet + Patente)', desc: 'Todo vehículo que ingrese a la instalación debe quedar registrado con Nombre y RUT del conductor, Patente, fotografía legible de cédula de identidad, fotografía de patente y observaciones.' },
-        { title: 'Registro de Visitas con Salida', desc: 'Registra nombre, RUT, oficina/persona que visita y motivo; al retirarse el visitante, presiona "Marcar Salida" para mantener control exacto de permanencia.' },
+        { title: 'Registro de Visitas con QR y Emergencias en Instalación', desc: 'Usa el Escáner QR del carnet para capturar el RUT sin errores y presiona "Marcar Salida" (sincronizado en Google Sheets). Ante sismo, incendio, corte eléctrico o intrusión en Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor, prioriza evacuación/resguardo y alerta P1 a CENCO.' },
         { title: 'Agendar Visitas y Actividades (Tareas Pendientes)', desc: 'Tanto el Portero como la Central 1410 pueden agendar visitas, proveedores o eventos para cada instalación; quedan automáticamente en "Tareas y Visitas Pendientes" con notificación.' }
       ]
     },
@@ -1586,7 +1588,7 @@ const ROLES_CATALOG = [
         'Auditar cierres de turno, kilometrajes finales, devolución íntegra de cargos y calidad de los reportes ingresados.'
       ],
       protocols: [
-        { title: 'Cero Salidas sin Checklist', desc: 'Regla intransable: ningún móvil o moto inicia patrullaje sin Checklist de 24 puntos enviado al sistema y kilometraje verificado.' },
+        { title: 'Semáforo de Checklists y Cero Salidas en Rojo', desc: 'Usa el Semáforo en Vivo de Checklists para verificar que el 100% de móviles y motoristas estén en 🟢 antes de salir; inmoviliza cualquier unidad en 🔴 pendiente o con falla crítica.' },
         { title: 'Fiscalización de Conducción a la Defensiva', desc: 'Supervisa que motoristas y móviles respeten la Ley N° 18.290, sin maniobras temerarias ni persecuciones fuera de protocolo.' },
         { title: 'Gestión de Reasignaciones y Porterías', desc: 'Ante licencias, ausencias o contingencias, redistribuye cuadrantes o instala relevos en Bodega, Municipalidad, Parque Trapiche o Espacio Peñaflor informando a CENCO.' },
         { title: 'Contención del Equipo y Cierre Íntegro', desc: 'Apoya a inspectores expuestos a agresiones verbales o crisis, y verifica al cierre de turno que todos entreguen cargos completos y cierren turno en la App.' }
@@ -2573,39 +2575,146 @@ function buildModule5Mockup2HTML(role) {
         </div>
       </div>`;
   } else {
+    const proConfigs = {
+      CENCO_DESPACHADOR: {
+        bar: 'SIMULADOR PRO — DESPACHO MULTI-INCIDENTE + BOTÓN DE PÁNICO COMERCIO (SLA < 60s)',
+        badge: 'DESPACHO P1',
+        scenario: 'En paralelo ingresan: (1) Botón de Pánico Comercio Seguro en Malloco (253A), (2) folio P3 de ruido molesto y (3) móvil de 253A ocupado, mientras el móvil de 252A está libre a 3 min. Define el despacho óptimo:',
+        q1: '1. Priorización Táctica y Autorización de Cuadrante',
+        q1Ok: 'Despachar P1 Comercio en <60s usando móvil libre de 252A con Autorización de Cuadrante formal + enlace Carabineros',
+        q1Bad: 'Atender primero el P3 por orden de llegada y dejar el Pánico Comercio esperando',
+        q2: '2. Control de Cierre y Revocación',
+        q2Ok: 'Registrar hitos T0–T4 en Bitácora CAD, cerrar con Resolución concreta y revocar autorización al retornar el móvil',
+        q2Bad: 'Cerrar el folio vacío sin resolución y olvidar revocar el cuadrante',
+        ph: 'Ej: Se despacha M-01 con autorización a 253A en 40s, coordinado con 56ª Comisaría...',
+        chk: 'Confirmo dominio de SLA P1 (<60s), Botón de Pánico Comercio y Autorización/Revocación de Cuadrante'
+      },
+      CENCO_CCTV: {
+        bar: 'SIMULADOR PRO — SEGUIMIENTO POSTA, ANALÍTICA IA Y CADENA DE CUSTODIA JUDICIAL',
+        badge: 'CCTV + IA',
+        scenario: 'Analítica IA arroja alerta de patente robada (LPR) en CAM-03, el vehículo avanza hacia CAM-05 y Fiscalía solicitará respaldo de video. Configura la operación CCTV:',
+        q1: '1. Validación Humana de Analítica IA y Seguimiento Posta',
+        q1Ok: 'Validar visualmente en CAM-03, saltar a CAM-05 (posta) y enviar Alerta Visual con captura y móvil cercano sugerido',
+        q1Bad: 'Despachar sin mirar la cámara y cerrar la pantalla cuando el auto sale del ángulo',
+        q2: '2. Cadena de Custodia Judicial y Ley 19.628',
+        q2Ok: 'Respaldar el clip oficial antes de sobrescritura en canal institucional (prohibido grabar el monitor con celular)',
+        q2Bad: 'Grabar el monitor con celular personal y enviarlo a un grupo privado',
+        ph: 'Ej: Validado visualmente en CAM-03, seguimiento posta por CAM-05 hacia norte, clip resguardado...',
+        chk: 'Confirmo cumplimiento de seguimiento posta, validación IA y cadena de custodia judicial CCTV'
+      },
+      CENCO_MALLOQUITO: {
+        bar: 'SIMULADOR PRO — CONTROL BODYCAM CON FALLA Y PATRULLAJE VIRTUAL 252B',
+        badge: 'MALLOQUITO 252B',
+        scenario: 'Al relevo de turno horario escolar en Malloquito (252B), un inspector devuelve Bodycam #04 con lente golpeado y batería 5%, mientras observas riña en plaza 252B:',
+        q1: '1. Acción Inmediata ante Incidente en Patrullaje Virtual 252B',
+        q1Ok: 'Registrar en categoría Malloquito y emitir alerta con captura al Despachador para enviar móvil 252B',
+        q1Bad: 'Anotarlo solo al final del turno en un cuaderno sin avisar a Despacho',
+        q2: '2. Control de Equipamiento Bodycam #04',
+        q2Ok: 'Registrar devolución con observación de daño para deshabilitarla automáticamente y asignar solo equipos operativos',
+        q2Bad: 'Entregar la Bodycam #04 dañada al siguiente inspector para no retrasar el relevo',
+        ph: 'Ej: Se alerta P2 en plaza 252B a Despacho y se registra falla de lente/batería en Bodycam #04...',
+        chk: 'Confirmo trazabilidad de inventario Bodycam y patrullaje virtual focalizado en Malloquito 252B'
+      },
+      CENCO_SUPERVISOR: {
+        bar: 'SIMULADOR PRO — CONFORMACIÓN OFICIAL (SECC. 4, 5 Y 6) Y ESCALADO DIRECTIVO',
+        badge: 'SUPERVISIÓN CAD',
+        scenario: 'Al revisar Conformación de Turno y preparar el Acta PDF de Cierre, detectas 1 folio P1 activo en terreno y un choque de móvil municipal:',
+        q1: '1. Verificación de Conformación y Escalado Directivo',
+        q1Ok: 'Confirmar Porterías en Sección 4 y Móviles/Motos en Secciones 5-6; escalar choque de móvil de inmediato a Dirección y Alcaldía',
+        q1Bad: 'Dejar Porterías mezcladas en Móviles y avisar del choque el lunes',
+        q2: '2. Cierre de Turno CENCO y Traspaso de Folio P1 Activo',
+        q2Ok: 'Mantener el folio P1 abierto, documentarlo en novedades del Acta PDF (Drive) y traspasarlo formalmente al turno entrante',
+        q2Bad: 'Cerrar el folio P1 a la fuerza sin resolución para entregar la cola en cero',
+        ph: 'Ej: Conformación validada (4 Porterías + móviles), choque escalado a Dirección y P1 traspasado en Acta PDF...',
+        chk: 'Confirmo estándares de Conformación CENCO, Actas PDF en Drive y Escalado Directivo'
+      },
+      FISCALIZADOR: {
+        bar: 'SIMULADOR PRO — ACTA SIN VICIOS DE NULIDAD ANTE JPL (LEY 18.287)',
+        badge: 'FISCALIZACIÓN JPL',
+        scenario: 'Fiscalizas comercio ilegal y vehículo mal estacionado en zona prohibida junto a un compañero, con presencia de un menor de edad cerca y el infractor insultando:',
+        q1: '1. Estándar Probatorio JPL (Ley 18.287) y Autocontrol',
+        q1Ok: 'Mantener autocontrol, registrar patente/RUT/dirección exacta + Inspector Testigo + foto contextual sin rostro de menor',
+        q1Bad: 'Discutir con el infractor, omitir Inspector Testigo y fotografiar al menor de edad',
+        q2: '2. Resguardo Legal (Ley 19.628 y Ley 21.430 NNA)',
+        q2Ok: 'Respaldar fotografías únicamente en la App CAD / Drive institucional para respaldo ante el Juzgado de Policía Local',
+        q2Bad: 'Guardar las fotos del carnet en galería personal y compartirlas por WhatsApp',
+        ph: 'Ej: Parte cursado según ordenanza municipal con Inspector Testigo y foto contextual sin exponer NNA...',
+        chk: 'Confirmo rigor probatorio ante JPL (Ley 18.287), autocontrol y protección de datos/NNA'
+      },
+      MANTENIMIENTO: {
+        bar: 'SIMULADOR PRO — AUDITORÍA DE ODÓMETRO, UMBRALES (3K/10K/UREA) Y LIBERACIÓN',
+        badge: 'FLOTA 1410',
+        scenario: 'Al auditar la flota detectas: (1) Moto Honda alcanzó 3.050 km desde último cambio de aceite, (2) Camioneta M-02 ingresada por frenos solicita volver a calle antes de prueba:',
+        q1: '1. Gestión de Umbrales Preventivos (Motos 3.000 km / Móviles 10.000 km + Urea)',
+        q1Ok: 'Programar cambio de aceite inmediato para la Moto Honda (3.000 km) y verificar odómetro total y Urea en camionetas',
+        q1Bad: 'Esperar hasta los 15.000 km para cambiar el aceite de la motocicleta',
+        q2: '2. Protocolo de Liberación Post-Taller de Unidad Bloqueada',
+        q2Ok: 'Mantener bloqueo hasta verificar reparación 100%, registrar mantención correctiva, resolver alerta y emitir ficha PDF',
+        q2Bad: 'Liberar la camioneta sin registrar la reparación ni resolver la alerta de frenos',
+        ph: 'Ej: Moto programada por umbral 3.000 km; M-02 liberada solo tras prueba de frenos y ficha oficial...',
+        chk: 'Confirmo control estricto de umbrales preventivos, odómetros y liberación segura post-taller'
+      },
+      PORTERO: {
+        bar: 'SIMULADOR PRO — ESCÁNER QR CARNET, SALIDA EN NUBE Y EMERGENCIA EN INSTALACIÓN',
+        badge: 'PORTERÍA 1410',
+        scenario: 'En Parque Trapiche / Bodega ingresa un vehículo proveedor y luego ocurre un corte eléctrico con intento de ingreso no autorizado por portón lateral:',
+        q1: '1. Control Vehicular y de Visitas (QR + Salida Sincronizada)',
+        q1Ok: 'Capturar RUT con Escáner QR, tomar foto carnet + foto patente, registrar observaciones y marcar Salida en nube al retirarse',
+        q1Bad: 'Dejar pasar el vehículo sin registro ni fotos porque dice conocer a alguien',
+        q2: '2. Protocolo de Emergencia en Instalación y Cierre sin Km',
+        q2Ok: 'Resguardar integridad, alertar P1 a CENCO/Carabineros, registrar Novedad Crítica con foto segura y cerrar turno solo con entrega de instalación',
+        q2Bad: 'Enfrentar solo a los intrusos a oscuras e inventar un kilometraje al cerrar turno',
+        ph: 'Ej: Vehículo registrado con QR y fotos; ante corte e intrusión se activa alerta P1 a CENCO y se asegura perímetro...',
+        chk: 'Confirmo dominio de control de accesos con QR, salidas en nube, emergencias y cierre sin kilometraje'
+      },
+      JEFE_TURNO: {
+        bar: 'SIMULADOR PRO — SEMÁFORO DE CHECKLISTS, RELEVO PORTERÍA Y SINIESTRO VIAL',
+        badge: 'JEFE DE TURNO',
+        scenario: 'Al iniciar turno ves en el Semáforo 2 móviles en 🔴 PENDIENTE de Checklist, el portero de Espacio Peñaflor avisa licencia súbita y un móvil sufre un choque menor:',
+        q1: '1. Control de Semáforo de Checklists y Relevo de Portería',
+        q1Ok: 'Impedir salida de móviles en rojo hasta completar Checklist 24 puntos/cargos y coordinar relevo formal en Espacio Peñaflor con CENCO',
+        q1Bad: 'Autorizar salida sin checklist para ahorrar tiempo y dejar Espacio Peñaflor sin portero',
+        q2: '2. Protocolo ante Siniestro de Móvil Municipal',
+        q2Ok: 'Verificar lesionados (SAMU), avisar P1 a CENCO/Dirección, no mover móvil salvo riesgo vital, fotografiar daños y gestionar constancia/seguro',
+        q2Bad: 'Mover el móvil inmediatamente sin avisar y pedirle al conductor que no registre nada',
+        ph: 'Ej: Móviles en rojo detenidos hasta completar Checklist; relevo Espacio Peñaflor coordinado y protocolo de siniestro activado...',
+        chk: 'Confirmo liderazgo operativo en Semáforo de Checklists, relevos de Portería y protocolo de siniestros'
+      }
+    };
+    const cfg = proConfigs[role.id] || proConfigs.CENCO_DESPACHADOR;
     simHTML = `
       <div class="mockup-browser">
         <div class="bg-slate-900 px-4 py-2.5 flex items-center justify-between text-xs text-amber-300 font-mono font-bold">
-          <span><i class="fa-solid fa-bolt mr-1.5"></i>SIMULADOR PRO CAD 1410 — CONTINGENCIA P1, LEYES Y RESGUARDO (${escapeHtml(role.code)})</span>
-          <span class="px-2 py-0.5 rounded bg-red-500/25 text-red-300 text-[10px]">SIMULACRO EN VIVO</span>
+          <span><i class="fa-solid fa-bolt mr-1.5"></i>${escapeHtml(cfg.bar)}</span>
+          <span class="px-2 py-0.5 rounded bg-red-500/25 text-red-300 text-[10px]">${escapeHtml(cfg.badge)}</span>
         </div>
         <div class="bg-slate-50 p-5 space-y-4 text-xs">
-          <div class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-950 leading-relaxed">
-            <strong>Escenario de Simulacro Avanzado:</strong> Emergencia P1 en Av. Vicuña Mackenna con lesionado, presencia de un menor de edad (NNA) y ciudadano agresivo verbalmente. Desde tu rol (<strong>${escapeHtml(role.name)}</strong>), configura la respuesta legal y operativa completa:
+          <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 leading-relaxed">
+            <strong>Escenario Profesional (${escapeHtml(role.shortName)}):</strong> ${escapeHtml(cfg.scenario)}
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label class="font-bold text-slate-700 block mb-1">1. Nivel de Prioridad y Acción Interinstitucional</label>
+              <label class="font-bold text-slate-700 block mb-1">${escapeHtml(cfg.q1)}</label>
               <select id="mk2-prio" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
-                <option value="">Seleccionar...</option>
-                <option value="P1_INTER">Clasificar P1 + Enlace inmediato Carabineros (56ª) y SAMU + Autocontrol ante agresión verbal</option>
-                <option value="P3_ESPERAR">Clasificar P3 y discutir con el ciudadano</option>
+                <option value="">Seleccionar decisión...</option>
+                <option value="P1_INTER">${escapeHtml(cfg.q1Ok)}</option>
+                <option value="P3_ESPERAR">${escapeHtml(cfg.q1Bad)}</option>
               </select>
             </div>
             <div>
-              <label class="font-bold text-slate-700 block mb-1">2. Resguardo Legal (Ley 19.628 y Ley 21.430 NNA)</label>
+              <label class="font-bold text-slate-700 block mb-1">${escapeHtml(cfg.q2)}</label>
               <select id="mk2-trace" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
-                <option value="">Seleccionar...</option>
-                <option value="BITACORA_DRIVE">Bitácora CAD + Drive oficial sin fotografiar rostro de menor de edad ni difundir datos en chats personales</option>
-                <option value="WHATSAPP_PRIV">Subir foto del menor y del carnet a un grupo de WhatsApp</option>
+                <option value="">Seleccionar protocolo...</option>
+                <option value="BITACORA_DRIVE">${escapeHtml(cfg.q2Ok)}</option>
+                <option value="WHATSAPP_PRIV">${escapeHtml(cfg.q2Bad)}</option>
               </select>
             </div>
           </div>
           <div>
-            <label class="font-bold text-slate-700 block mb-1">3. Redacción Técnica del Relato / Resolución (mín. 15 caracteres)</label>
-            <input type="text" id="mk2-relato" placeholder="Ej: Se coordina P1 con SAMU y Carabineros 56ª, resguardando identidad de NNA según Ley 21.430..." class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold bg-white" />
+            <label class="font-bold text-slate-700 block mb-1">3. Redacción Técnica / Bitácora de Resolución (mín. 15 caracteres)</label>
+            <input type="text" id="mk2-relato" placeholder="${escapeHtml(cfg.ph)}" class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold bg-white" />
           </div>
-          <label class="flex items-center gap-2 font-bold text-slate-800"><input type="checkbox" id="mk2-conf" class="accent-[#0a2463]" /> Confirmo cumplimiento estricto de Ley 19.628, Ley 21.430 y protocolos CAD 1410</label>
+          <label class="flex items-center gap-2 font-bold text-slate-800"><input type="checkbox" id="mk2-conf" class="accent-[#0a2463]" /> ${escapeHtml(cfg.chk)}</label>
           <button type="button" onclick="validateMockup2()" class="px-5 py-2.5 rounded-xl bg-[#0a2463] hover:bg-[#13357d] text-white font-black shadow"><i class="fa-solid fa-check-double mr-1.5 text-amber-300"></i> EJECUTAR Y VALIDAR LAB #2</button>
           <div id="mk2-fb" class="hidden p-3 rounded-xl text-xs font-bold"></div>
         </div>
