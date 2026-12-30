@@ -260,6 +260,11 @@
                 Programa certificado de <strong>5 horas cronológicas (300 minutos / 6.5 horas pedagógicas)</strong> para los <strong>10 roles operativos</strong> (incluyendo <strong>Jefe de Turno</strong> y <strong>Portero Municipal</strong>). Incluye marco legal chileno, conducción a la defensiva, fraseología 1410 (nunca decir que no), manejo de cargos, datos sensibles, <strong>2 simuladores mockup profesionales</strong> y <strong>evaluación final de 30 preguntas sin retroceso</strong>.
               </p>
 
+              <!-- Ilustración Institucional Hero -->
+              <div class="rounded-2xl overflow-hidden border border-sky-400/35 shadow-2xl bg-slate-950/60 mt-2">
+                <img src="assets/curso/ilustracion-hero-cad.jpg" alt="Ecosistema CAD Peña Seguro 1410 — Central CENCO, Móviles, Motoristas, CCTV y Porterías" class="w-full h-44 sm:h-52 object-cover" />
+              </div>
+
               <!-- Métricas del Programa Intensivo -->
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 <div class="glass-dark rounded-2xl p-3">
@@ -2168,6 +2173,16 @@ function buildModule1HTML(role) {
   return `
     ${buildModuleHeader(1, '30 minutos', 'Ecosistema CAD 1410 y Marco Legal de Seguridad Pública Municipal', `Fundamentos jurídicos y operativos para desempeñar ${role.name} en la Ilustre Municipalidad de Peñaflor.`)}
     <div class="space-y-5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center p-4 rounded-2xl bg-slate-900 text-white shadow-md">
+        <div class="md:col-span-6 overflow-hidden rounded-xl border border-sky-400/30">
+          <img src="assets/curso/ilustracion-leyes-protocolos.jpg" alt="Marco Legal y Protección de Datos CAD 1410" class="w-full h-48 object-cover" />
+        </div>
+        <div class="md:col-span-6 space-y-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-black uppercase">Lámina Ilustrada • Marco Jurídico</span>
+          <h3 class="text-base font-black text-white">Respaldo Legal y Cadena Operativa 1410</h3>
+          <p class="text-xs text-sky-100/90 leading-relaxed">Cada acción en el Sistema CAD Peña Seguro 1410 está amparada por 8 leyes chilenas clave que protegen tanto al ciudadano como la integridad jurídica del funcionario municipal.</p>
+        </div>
+      </div>
       <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200">
         <h3 class="text-sm font-black text-[#0a2463]"><i class="fa-solid fa-scale-balanced text-sky-600 mr-1.5"></i> Marco Legal Chileno Obligatorio (8 Normas Clave)</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-3 text-xs">
@@ -2202,12 +2217,22 @@ function buildModule1HTML(role) {
   `;
 }
 
-// --- MÓDULO 2 (15 min) ---
+// --- MÓDULO 2 (25 min) ---
 function buildModule2HTML(role) {
   const m2 = role.module2;
+  const mod2Img = role.id === 'PORTERO' ? 'assets/curso/ilustracion-porteria-rondas.jpg' : 'assets/curso/ilustracion-cargos-uniforme.jpg';
+  const mod2Cap = role.id === 'PORTERO'
+    ? 'Control de Acceso con Escáner QR, Rondas y Resguardo de Instalaciones Municipales'
+    : 'Uniforme Completo y Equipamiento de Cargo: Chaleco Balístico, Casco, Bodycam, Radio, Batería y Linterna';
   return `
-    ${buildModuleHeader(2, '15 minutos', m2.title, `Preparación de turno, seguridad de acceso y dominio territorial para ${role.name}.`)}
+    ${buildModuleHeader(2, '25 minutos', m2.title, `Preparación de turno, seguridad de acceso y dominio territorial para ${role.name}.`)}
     <div class="space-y-5">
+      <figure class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white">
+        <img src="${mod2Img}" alt="${escapeHtml(mod2Cap)}" class="w-full h-52 sm:h-60 object-cover" />
+        <figcaption class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs font-bold text-[#0a2463] flex items-center gap-2">
+          <i class="fa-solid fa-image text-sky-600"></i> ${escapeHtml(mod2Cap)}
+        </figcaption>
+      </figure>
       <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
         <h3 class="text-xs font-black uppercase text-sky-700 mb-2">Objetivos del Módulo</h3>
         <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700">
@@ -2456,12 +2481,18 @@ function validateMockup1(type) {
   }
 }
 
-// --- MÓDULO 4 (20 min) ---
+// --- MÓDULO 4 (30 min) ---
 function buildModule4HTML(role) {
   const m4 = role.module4;
   return `
-    ${buildModuleHeader(4, '20 minutos', m4.title, `Dominio profundo de protocolos, escala P1–P4 e hitos temporales T0–T4 para ${role.name}.`)}
+    ${buildModuleHeader(4, '30 minutos', m4.title, `Dominio profundo de protocolos, escala P1–P4, fraseología 1410 e hitos T0–T4 para ${role.name}.`)}
     <div class="space-y-5">
+      <figure class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white">
+        <img src="assets/curso/ilustracion-telefonista-1410.jpg" alt="Atención Profesional Central 1410 y Priorización P1–P4" class="w-full h-52 sm:h-60 object-cover" />
+        <figcaption class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs font-bold text-[#0a2463] flex items-center gap-2">
+          <i class="fa-solid fa-headset text-sky-600"></i> Operación Coordinada Central 1410: Matriz P1–P4 y Regla de Oro "Nunca Decir Que No"
+        </figcaption>
+      </figure>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         ${m4.protocols.map(p => `
           <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
@@ -2778,11 +2809,21 @@ function buildModule6EvidenceOfflineHTML(role) {
   `;
 }
 
-// --- MÓDULO 7 (15 min): TRABAJO BAJO PRESIÓN, AUTOCONTROL, UNIFORME Y MANEJO DE CARGOS ---
+// --- MÓDULO 7 (30 min): TRABAJO BAJO PRESIÓN, AUTOCONTROL, UNIFORME, DEFENSIVA Y CARGOS ---
 function buildModule7InterRolesHTML(role) {
+  const mod7Img = role.id === 'PORTERO' ? 'assets/curso/ilustracion-porteria-rondas.jpg' : 'assets/curso/ilustracion-conduccion-defensiva.jpg';
+  const mod7Cap = role.id === 'PORTERO'
+    ? 'Resguardo de Instalaciones, Control de Accesos con QR y Protocolos de Emergencia en Portería'
+    : 'Conducción a la Defensiva (Ley N° 18.290): Distancia Segura, Semáforos en Lluvia y Protección de Peatones';
   return `
-    ${buildModuleHeader(7, '15 minutos', 'Trabajo Bajo Presión, Autocontrol, Uniforme Completo y Manejo de Cargos', `Responsabilidades conductuales, manejo emocional, equipamiento institucional y coordinación ABC para ${role.name}.`)}
+    ${buildModuleHeader(7, '30 minutos', 'Trabajo Bajo Presión, Autocontrol, Conducción Defensiva y Manejo de Cargos', `Responsabilidades conductuales, manejo emocional, seguridad vial y coordinación ABC para ${role.name}.`)}
     <div class="space-y-4 text-xs sm:text-sm text-slate-700">
+      <figure class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white">
+        <img src="${mod7Img}" alt="${escapeHtml(mod7Cap)}" class="w-full h-52 sm:h-60 object-cover" />
+        <figcaption class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs font-bold text-[#0a2463] flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-sky-600"></i> ${escapeHtml(mod7Cap)}
+        </figcaption>
+      </figure>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
           <h3 class="text-xs font-black uppercase text-amber-900"><i class="fa-solid fa-brain mr-1"></i> Trabajo Bajo Presión, Agresiones Verbales y Autocontrol</h3>
