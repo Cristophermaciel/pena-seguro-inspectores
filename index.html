@@ -15031,6 +15031,158 @@
             showToast('🔇 Aviso sonoro silenciado por 5 minutos (el banner seguirá visible hasta conformar el turno).', 'bg-slate-700');
         }
 
+        function playIncompleteConformacionWarningSound() {
+            try {
+                if (navigator.vibrate) navigator.vibrate([180, 90, 180]);
+            } catch (e) {}
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                const ctx = new Ctx();
+                if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+                const notes = [
+                    { f: 784, t: 0.00, d: 0.16 },
+                    { f: 587, t: 0.20, d: 0.20 },
+                    { f: 784, t: 0.48, d: 0.16 },
+                    { f: 523, t: 0.68, d: 0.26 }
+                ];
+                notes.forEach(n => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = n.f;
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + n.t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + n.t);
+                    osc.stop(ctx.currentTime + n.t + n.d + 0.02);
+                });
+            } catch (e) {}
+        }
+
+        function getIncompleteConformacionIssues(curShift) {
+            const missingEquip = [];
+            const missingPorterias = [];
+            if (!curShift) return { missingEquip, missingPorterias };
+            const conf = curShift.conformacion || {};
+            const normK = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+            const isEmptyEquip = (v) => {
+                const s = String(v || '').trim().toUpperCase();
+                return !s || s === '-' || s === '--' || s === 'SIN' || s === 'N/A' || s.startsWith('--');
+            };
+            const isPortUnit = (u) => {
+                if (typeof isPorteriaShift === 'function') return isPorteriaShift(u);
+                const m = String(u?.movil || u?.unidad || '').toUpperCase();
+                return m.startsWith('INSTALACI') || m.includes('PORTER');
+            };
+
+            const unitMap = new Map();
+            const confUnits = [].concat(
+                Array.isArray(conf.moviles) ? conf.moviles : [],
+                Array.isArray(conf.motoristas) ? conf.motoristas : []
+            );
+            confUnits.forEach(u => {
+                if (!u || isPortUnit(u)) return;
+                const mov = String(u.movil || u.unidad || '').trim();
+                const nom = String(u.nombre || u.rut || '').trim();
+                if (!mov || !nom || nom.toLowerCase() === 'inspector') return;
+                unitMap.set(normK(mov), {
+                    movil: mov,
+                    nombre: nom,
+                    radio: String(u.radio || '').trim(),
+                    pila: String(u.pila || '').trim()
+                });
+            });
+
+            // Incluir también móviles/motos con checklist real activo que aún no tengan radio/pila asignados en conformación
+            if (typeof getActiveCheckedInShifts === 'function') {
+                getActiveCheckedInShifts({ excludeManual: true }).forEach(sh => {
+                    if (!sh || isPortUnit(sh)) return;
+                    const mov = String(sh.movil || '').trim();
+                    const mk = normK(mov);
+                    if (!mk || unitMap.has(mk)) return;
+                    unitMap.set(mk, {
+                        movil: mov,
+                        nombre: String(sh.rut || 'Inspector').trim(),
+                        radio: '',
+                        pila: ''
+                    });
+                });
+            }
+
+            unitMap.forEach(u => {
+                const faltaRadio = isEmptyEquip(u.radio);
+                const faltaPila = isEmptyEquip(u.pila);
+                if (faltaRadio || faltaPila) {
+                    const faltantes = [];
+                    if (faltaRadio) faltantes.push('Radio');
+                    if (faltaPila) faltantes.push('Pila');
+                    const primerNombre = u.nombre.split(/\s+/)[0] || u.nombre;
+                    missingEquip.push({
+                        movil: u.movil,
+                        nombre: primerNombre,
+                        faltantes: faltantes.join(' y ')
+                    });
+                }
+            });
+
+            // Verificar personal designado en las 4 Porterías Municipales
+            const portConf = conf.porterias || {};
+            const livePortAuto = { municipalidad: '', bodegaMunicipal: '', parqueTrapiche: '', espacioPenaflor: '' };
+            if (typeof getActiveCheckedInShifts === 'function') {
+                getActiveCheckedInShifts().forEach(sh => {
+                    if (!sh || !isPortUnit(sh)) return;
+                    const txt = normK(`${sh.movil || ''} ${sh.cuadrante || ''}`);
+                    const pName = String(sh.rut || '').trim();
+                    if (!pName) return;
+                    if (txt.includes('BODEGA')) livePortAuto.bodegaMunicipal = pName;
+                    else if (txt.includes('TRAPICHE')) livePortAuto.parqueTrapiche = pName;
+                    else if (txt.includes('ESPACIO')) livePortAuto.espacioPenaflor = pName;
+                    else if (txt.includes('MUNICIPALIDAD')) livePortAuto.municipalidad = pName;
+                });
+            }
+            const porteriaChecks = [
+                { key: 'municipalidad', label: 'Municipalidad de Peñaflor' },
+                { key: 'bodegaMunicipal', label: 'Bodega Municipal' },
+                { key: 'parqueTrapiche', label: 'Parque Trapiche' },
+                { key: 'espacioPenaflor', label: 'Espacio Peñaflor' }
+            ];
+            porteriaChecks.forEach(p => {
+                const assigned = String(portConf[p.key] || livePortAuto[p.key] || '').trim();
+                if (!assigned || assigned.startsWith('--')) {
+                    missingPorterias.push(p.label);
+                }
+            });
+
+            return { missingEquip, missingPorterias };
+        }
+
+        function highlightMissingConformacionInputs() {
+            const modal = document.getElementById('cenco-conformacion-modal');
+            if (!modal || modal.classList.contains('hidden')) return;
+            ['conf-port-municipalidad', 'conf-port-bodega', 'conf-port-trapiche', 'conf-port-espacio'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const empty = !String(el.value || '').trim();
+                el.classList.toggle('ring-2', empty);
+                el.classList.toggle('ring-red-500', empty);
+                el.classList.toggle('border-red-500', empty);
+            });
+            modal.querySelectorAll('.conf-unit-row').forEach(row => {
+                const nom = String(row.querySelector('.conf-u-nombre')?.value || '').trim();
+                ['.conf-u-radio', '.conf-u-pila'].forEach(sel => {
+                    const el = row.querySelector(sel);
+                    if (!el) return;
+                    const empty = Boolean(nom) && !String(el.value || '').trim();
+                    el.classList.toggle('ring-2', empty);
+                    el.classList.toggle('ring-red-500', empty);
+                    el.classList.toggle('border-red-500', empty);
+                });
+            });
+        }
+
         function checkUnconformedShiftDispatcherAlert() {
             const cencoView = document.getElementById('view-cenco');
             const banner = document.getElementById('cad-unconformed-shift-banner');
@@ -15040,56 +15192,122 @@
                 banner.classList.add('hidden');
                 return;
             }
+            // Mantener vigilante periódico cada 30s mientras CENCO esté activo para no dejar pasar alertas sin resolver
+            if (!window._cencoConformacionGuardInterval) {
+                window._cencoConformacionGuardInterval = setInterval(() => {
+                    const cv = document.getElementById('view-cenco');
+                    if (cv && cv.classList.contains('active')) {
+                        checkUnconformedShiftDispatcherAlert();
+                    }
+                }, 30000);
+            }
+
             const status = getUnconformedShiftStatus();
-            if (status.conformed) {
-                banner.classList.add('hidden');
-                window._lastSeenUnconfAttemptKey = '';
+            const confModalEl = document.getElementById('cenco-conformacion-modal');
+            const isConfModalOpen = Boolean(confModalEl && !confModalEl.classList.contains('hidden'));
+
+            if (!status.conformed) {
+                const attempts = Array.isArray(AppState.unconformedChecklistAttempts) ? AppState.unconformedChecklistAttempts : [];
+                const recentAttemptsHtml = attempts.length > 0
+                    ? `<div class="mt-2 bg-black/25 border border-red-300/40 rounded-lg px-3 py-2 text-[11px] text-amber-100">
+                        <div class="font-black uppercase text-[10px] text-amber-300 mb-1"><i class="fa-solid fa-bell-concierge mr-1"></i> Funcionarios bloqueados intentando iniciar checklist (${attempts.length}):</div>
+                        ${attempts.slice(0, 4).map(a => `<div>• <strong>${String(a.funcionario || 'Inspector').replace(/</g, '&lt;')}</strong> (${String(a.movil || '-').replace(/</g, '&lt;')}) — ${String(a.fechaHora || '').replace(/</g, '&lt;')}</div>`).join('')}
+                       </div>`
+                    : '';
+                banner.className = 'bg-gradient-to-r from-red-700 via-rose-700 to-red-900 border-b-2 border-red-300 px-4 py-3 shadow-2xl z-30';
+                body.innerHTML = `
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 text-white">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center text-xl shrink-0 animate-bounce">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs sm:text-sm font-black uppercase tracking-wide text-amber-200">
+                                    🔊 ALERTA DESPACHADOR: EL TURNO NO ESTÁ CONFORMADO (${status.rangoLabel})
+                                </div>
+                                <p class="text-[11px] sm:text-xs text-red-50 font-semibold mt-0.5">
+                                    Los funcionarios en terreno <strong>no pueden realizar su checklist para iniciar el turno</strong> hasta que abras y conformes el turno actual.
+                                </p>
+                                ${recentAttemptsHtml}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="openCencoConformacionModal()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg inline-flex items-center gap-1.5">
+                                <i class="fa-solid fa-clipboard-list"></i> Conformar Turno Ahora
+                            </button>
+                            <button type="button" onclick="muteDispatcherUnconformedAlert()" class="px-2.5 py-2 rounded-xl bg-black/30 hover:bg-black/45 text-red-100 border border-white/20 font-bold text-[11px]" title="Silenciar tono por 5 min">
+                                <i class="fa-solid fa-volume-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                banner.classList.remove('hidden');
+
+                const latestAttemptKey = attempts[0] ? `${attempts[0].funcionario}|${attempts[0].movil}|${attempts[0].fechaHora}` : '';
+                const hasNewAttempt = Boolean(latestAttemptKey && latestAttemptKey !== window._lastSeenUnconfAttemptKey);
+                if (hasNewAttempt) window._lastSeenUnconfAttemptKey = latestAttemptKey;
+
+                const nowMs = Date.now();
+                const isMuted = Boolean(window._cencoUnconfMutedUntilMs && nowMs < window._cencoUnconfMutedUntilMs);
+                if (!isConfModalOpen && !isMuted && (hasNewAttempt || !window._lastCencoUnconfSoundMs || (nowMs - window._lastCencoUnconfSoundMs) > 45000)) {
+                    window._lastCencoUnconfSoundMs = nowMs;
+                    playUnconformedShiftWarningSound();
+                }
                 return;
             }
-            const attempts = Array.isArray(AppState.unconformedChecklistAttempts) ? AppState.unconformedChecklistAttempts : [];
-            const recentAttemptsHtml = attempts.length > 0
-                ? `<div class="mt-2 bg-black/25 border border-red-300/40 rounded-lg px-3 py-2 text-[11px] text-amber-100">
-                    <div class="font-black uppercase text-[10px] text-amber-300 mb-1"><i class="fa-solid fa-bell-concierge mr-1"></i> Funcionarios bloqueados intentando iniciar checklist (${attempts.length}):</div>
-                    ${attempts.slice(0, 4).map(a => `<div>• <strong>${String(a.funcionario || 'Inspector').replace(/</g, '&lt;')}</strong> (${String(a.movil || '-').replace(/</g, '&lt;')}) — ${String(a.fechaHora || '').replace(/</g, '&lt;')}</div>`).join('')}
+
+            // Turno conformado: verificar OBLIGATORIAMENTE que todos los móviles/motos tengan Radio + Pila y que las Porterías tengan personal designado
+            window._lastSeenUnconfAttemptKey = '';
+            const issues = getIncompleteConformacionIssues(status.curShift);
+            if (issues.missingEquip.length === 0 && issues.missingPorterias.length === 0) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            const equipBlock = issues.missingEquip.length > 0
+                ? `<div class="mt-1.5 bg-black/25 border border-amber-300/40 rounded-lg px-3 py-1.5 text-[11px] text-amber-100">
+                    <span class="font-black uppercase text-amber-300"><i class="fa-solid fa-walkie-talkie mr-1"></i> Sin Radio y/o Pila (${issues.missingEquip.length}):</span>
+                    ${issues.missingEquip.map(m => `<span class="inline-block mr-2">• <strong>${String(m.movil).replace(/</g, '&lt;')}</strong> (${String(m.nombre).replace(/</g, '&lt;')}): <u>falta ${m.faltantes}</u></span>`).join('')}
                    </div>`
                 : '';
+            const portBlock = issues.missingPorterias.length > 0
+                ? `<div class="mt-1.5 bg-black/25 border border-amber-300/40 rounded-lg px-3 py-1.5 text-[11px] text-amber-100">
+                    <span class="font-black uppercase text-amber-300"><i class="fa-solid fa-building-shield mr-1"></i> Porterías sin personal designado (${issues.missingPorterias.length}):</span>
+                    ${issues.missingPorterias.map(p => `<span class="inline-block mr-2">• <strong>${p}</strong></span>`).join('')}
+                   </div>`
+                : '';
+
+            banner.className = 'bg-gradient-to-r from-orange-700 via-red-700 to-amber-800 border-b-2 border-amber-300 px-4 py-3 shadow-2xl z-30';
             body.innerHTML = `
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 text-white">
                     <div class="flex items-start gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center text-xl shrink-0 animate-bounce">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        <div class="w-10 h-10 rounded-xl bg-amber-400/25 border border-amber-300/50 flex items-center justify-center text-xl shrink-0 animate-pulse text-amber-200">
+                            <i class="fa-solid fa-bell"></i>
                         </div>
                         <div>
                             <div class="text-xs sm:text-sm font-black uppercase tracking-wide text-amber-200">
-                                🔊 ALERTA DESPACHADOR: EL TURNO NO ESTÁ CONFORMADO (${status.rangoLabel})
+                                🔊 CONFORMACIÓN INCOMPLETA — ALERTA PERSISTENTE HASTA COMPLETAR (${status.rangoLabel})
                             </div>
-                            <p class="text-[11px] sm:text-xs text-red-50 font-semibold mt-0.5">
-                                Los funcionarios en terreno <strong>no pueden realizar su checklist para iniciar el turno</strong> hasta que abras y conformes el turno actual.
+                            <p class="text-[11px] text-orange-50 font-semibold mt-0.5">
+                                Esta advertencia sonora seguirá activa hasta que asignes <strong>Radio y Pila a cada móvil/moto en turno</strong> y <strong>personal en todas las Porterías</strong>.
                             </p>
-                            ${recentAttemptsHtml}
+                            ${equipBlock}
+                            ${portBlock}
                         </div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" onclick="openCencoConformacionModal()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg inline-flex items-center gap-1.5">
-                            <i class="fa-solid fa-clipboard-list"></i> Conformar Turno Ahora
-                        </button>
-                        <button type="button" onclick="muteDispatcherUnconformedAlert()" class="px-2.5 py-2 rounded-xl bg-black/30 hover:bg-black/45 text-red-100 border border-white/20 font-bold text-[11px]" title="Silenciar tono por 5 min">
-                            <i class="fa-solid fa-volume-xmark"></i>
+                        <button type="button" onclick="openCencoConformacionModal()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-clipboard-check"></i> Completar Conformación
                         </button>
                     </div>
                 </div>
             `;
             banner.classList.remove('hidden');
 
-            const latestAttemptKey = attempts[0] ? `${attempts[0].funcionario}|${attempts[0].movil}|${attempts[0].fechaHora}` : '';
-            const hasNewAttempt = Boolean(latestAttemptKey && latestAttemptKey !== window._lastSeenUnconfAttemptKey);
-            if (hasNewAttempt) window._lastSeenUnconfAttemptKey = latestAttemptKey;
-
             const nowMs = Date.now();
-            const isMuted = Boolean(window._cencoUnconfMutedUntilMs && nowMs < window._cencoUnconfMutedUntilMs);
-            if (!isMuted && (hasNewAttempt || !window._lastCencoUnconfSoundMs || (nowMs - window._lastCencoUnconfSoundMs) > 60000)) {
-                window._lastCencoUnconfSoundMs = nowMs;
-                playUnconformedShiftWarningSound();
+            if (!isConfModalOpen && (!window._lastCencoIncompleteSoundMs || (nowMs - window._lastCencoIncompleteSoundMs) > 45000)) {
+                window._lastCencoIncompleteSoundMs = nowMs;
+                playIncompleteConformacionWarningSound();
             }
         }
 
@@ -24606,6 +24824,7 @@
                 ? String(curShift.rangoHorario || autoRango).trim().toUpperCase()
                 : autoRango;
             populateCencoConformacionFields(initialRango, now);
+            setTimeout(() => { if (typeof highlightMissingConformacionInputs === 'function') highlightMissingConformacionInputs(); }, 80);
             modal.classList.remove('hidden');
         }
 
