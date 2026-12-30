@@ -902,6 +902,10 @@
                                 <i class="fa-solid fa-car-on text-cyan-300"></i>
                                 <span>Verificar Patente (AutoSeguro / PatenteChile)</span>
                             </button>
+                            <a href="./curso-cad-1410.html" target="_blank" rel="noopener" class="w-full bg-sky-500/20 hover:bg-sky-500/35 text-white border border-sky-300/40 font-extrabold py-2.5 px-3 rounded-xl text-xs transition-all flex items-center justify-center gap-2 shadow-sm">
+                                <i class="fa-solid fa-graduation-cap text-amber-300"></i>
+                                <span>Curso Interactivo CAD 1410 (Capacitación)</span>
+                            </a>
                             <div class="text-[10px] text-blue-100/80 text-center flex items-center justify-center gap-1.5">
                                 <i class="fa-solid fa-shield-halved text-emerald-400"></i>
                                 <span>Acceso privado con clave individual asignada por Administración</span>
@@ -966,9 +970,19 @@
             <!-- 2. SHIFT SETUP VIEW -->
             <section id="view-setup" class="view-section" hidden>
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-4">
-                    <h2 class="text-lg font-bold text-[#1e3a8a] mb-4 border-b border-slate-100 pb-2 flex items-center gap-2">
+                    <h2 class="text-lg font-bold text-[#1e3a8a] mb-3 border-b border-slate-100 pb-2 flex items-center gap-2">
                         <i class="fa-solid fa-clipboard-user text-yellow-500"></i> Apertura de Turno
                     </h2>
+
+                    <!-- Aviso Operativo Obligatorio de Relevo y Kilometraje -->
+                    <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-[11px] text-amber-950 space-y-1 shadow-xs">
+                        <div class="font-black text-amber-900 flex items-center gap-1.5 uppercase">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-600"></i> Indicaciones Obligatorias de Relevo
+                        </div>
+                        <p>• <strong>Espere el cierre anterior:</strong> Inicie su turno <strong>solo cuando el turno anterior haya finalizado y cerrado</strong> su jornada en el sistema.</p>
+                        <p>• <strong>Odómetro total (Conductores):</strong> Verifique dígito a dígito el <strong>kilometraje total</strong> del tablero (no Trip A/B) y confirme que coincida con el cierre anterior.</p>
+                        <p>• <strong>Seguridad y entrega:</strong> Nunca opere la App conduciendo; verifique equipos cargados (radio, batería, linterna, bodycam) y combustible ≥ 1/4.</p>
+                    </div>
 
                     <!-- Banner Resumen de Mantenciones de Flota para Inspectores -->
                     <div id="setup-fleet-maintenance-summary" class="hidden mb-4 rounded-xl border p-3 text-xs"></div>
@@ -1012,12 +1026,41 @@
                         <!-- Cargo Operativo -->
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1" for="setup-cargo">Cargo Operativo <span class="text-red-500">*</span></label>
-                            <select id="setup-cargo" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1e3a8a] outline-none bg-white font-bold text-sm" required>
+                            <select id="setup-cargo" onchange="toggleSetupPorteroMode()" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1e3a8a] outline-none bg-white font-bold text-sm" required>
                                 <option value="INSPECTOR MUNICIPAL">INSPECTOR MUNICIPAL</option>
+                                <option value="PORTERO MUNICIPAL">PORTERO MUNICIPAL (Instalación)</option>
                                 <option value="JEFE DE TURNO">JEFE DE TURNO</option>
                             </select>
                         </div>
 
+                        <!-- Campos para Portero Municipal (Instalación fija) -->
+                        <div id="setup-portero-fields" class="hidden space-y-4 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                            <div>
+                                <label class="block text-xs font-bold text-emerald-950 mb-1" for="setup-instalacion">Instalación Municipal Asignada <span class="text-red-500">*</span></label>
+                                <select id="setup-instalacion" class="w-full p-3 rounded-xl border border-emerald-300 focus:ring-2 focus:ring-emerald-600 outline-none bg-white font-bold text-sm">
+                                    <option value="" disabled selected>Seleccione instalación...</option>
+                                    <option value="BODEGA MUNICIPAL">BODEGA MUNICIPAL</option>
+                                    <option value="MUNICIPALIDAD DE PEÑAFLOR">MUNICIPALIDAD DE PEÑAFLOR</option>
+                                    <option value="PARQUE TRAPICHE">PARQUE TRAPICHE</option>
+                                    <option value="ESPACIO PEÑAFLOR">ESPACIO PEÑAFLOR</option>
+                                </select>
+                            </div>
+                            <div class="bg-white p-3 rounded-xl border border-emerald-200 space-y-1.5 text-xs">
+                                <p class="font-extrabold text-emerald-900"><i class="fa-solid fa-clipboard-check mr-1"></i> Recepción de Cargo / Equipamiento de Portería:</p>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Llaves y Candados" checked> Llaves, portones y candados conformes</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Radio Portátil y Batería" checked> Radio portátil + batería operativa</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Linterna de Cargo" checked> Linterna de cargo operativa</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Uniforme Completo" checked> Uniforme institucional completo</label>
+                                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" class="portero-cargo-chk accent-emerald-700" value="Libro de Novedades" checked> Libro de novedades / control de acceso</label>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-emerald-950 mb-1" for="setup-portero-obs">Novedades de Recepción de Turno (Opcional)</label>
+                                <textarea id="setup-portero-obs" rows="2" class="w-full p-2.5 rounded-xl border border-emerald-300 bg-white text-xs font-medium outline-none" placeholder="Ej: Recibe instalación sin novedad, portón norte cerrado, 2 juegos de llaves..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Campos Vehiculares (Inspectores Móvil / Moto) -->
+                        <div id="setup-vehicle-fields" class="space-y-4">
                         <!-- Móvil Dropdown -->
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1" for="movil">Móvil / Unidad <span class="text-red-500">*</span></label>
@@ -1058,8 +1101,9 @@
                             <!-- Alerta en vivo de Mantención / Cambio de Aceite al elegir vehículo o escribir Km -->
                             <div id="setup-vehicle-maint-alert" class="hidden mt-2 rounded-xl border p-3 text-xs"></div>
                         </div>
+                        </div>
 
-                        <button type="submit" class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-bold py-3.5 rounded-xl mt-4 shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                        <button type="submit" id="btn-setup-submit" class="w-full bg-[#1e3a8a] hover:bg-blue-900 text-white font-bold py-3.5 rounded-xl mt-4 shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
                             CONTINUAR A CHECKLIST <i class="fa-solid fa-arrow-right text-yellow-400 ml-1"></i>
                         </button>
                     </form>
@@ -1217,9 +1261,79 @@
 
                 <!-- 3 MAIN BUTTON DASHBOARD -->
                 <div class="space-y-3.5">
+
+                    <!-- 0. RONDAS DE PORTERÍA MUNICIPAL (SOLO PORTERO MUNICIPAL) -->
+                    <button type="button" id="btn-menu-portero-ronda" onclick="openPorteroRondaView()" class="hidden w-full bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-emerald-400/40">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-amber-300/20 flex items-center justify-center text-amber-300 text-xl border border-amber-300/40 shadow-inner">
+                                <i class="fa-solid fa-building-shield"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-base font-extrabold leading-tight">Registrar Ronda de Portería</p>
+                                <p id="menu-portero-subtitle" class="text-xs text-emerald-100 font-normal mt-0.5">Rondas con fotos, accesos, portones y novedades</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-emerald-200 text-sm"></i>
+                    </button>
+                    
+                    <!-- 0.1 REGISTRO DE VEHÍCULOS EN PORTERÍA (SOLO PORTERO) -->
+                    <button type="button" id="btn-menu-portero-vehiculos" onclick="openPorteroVehiculosView()" class="hidden w-full bg-gradient-to-r from-[#0a2463] via-[#13357d] to-[#1d4ed8] text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-blue-500/40">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-sky-400/20 flex items-center justify-center text-sky-300 text-xl border border-sky-300/40 shadow-inner">
+                                <i class="fa-solid fa-car-side"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-base font-extrabold leading-tight">Registro de Vehículos</p>
+                                <p class="text-xs text-sky-100 font-normal mt-0.5">Nombre, RUT, foto carnet, foto patente y obs.</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-sky-200 text-sm"></i>
+                    </button>
+
+                    <!-- 0.2 REGISTRO DE VISITAS EN PORTERÍA (SOLO PORTERO) -->
+                    <button type="button" id="btn-menu-portero-visitas" onclick="openPorteroVisitasView()" class="hidden w-full bg-gradient-to-r from-cyan-700 via-sky-700 to-blue-700 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-cyan-400/40">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-amber-300 text-xl border border-white/25 shadow-inner">
+                                <i class="fa-solid fa-id-badge"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-base font-extrabold leading-tight">Registro de Visitas</p>
+                                <p class="text-xs text-cyan-100 font-normal mt-0.5">Ingreso y salida de visitantes en instalación</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-cyan-200 text-sm"></i>
+                    </button>
+
+                    <!-- 0.3 AGENDAR VISITAS Y ACTIVIDADES (SOLO PORTERO) -->
+                    <button type="button" id="btn-menu-portero-agenda" onclick="openPorteroAgendaView()" class="hidden w-full bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-violet-400/40">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-amber-300 text-xl border border-white/25 shadow-inner">
+                                <i class="fa-solid fa-calendar-plus"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-base font-extrabold leading-tight">Agendar Visitas y Actividades</p>
+                                <p class="text-xs text-violet-100 font-normal mt-0.5">Crea tareas pendientes para tu instalación o Central</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-violet-200 text-sm"></i>
+                    </button>
+
+                    <!-- 0.4 SEMÁFORO DE CHECKLISTS 24 PUNTOS (SOLO JEFE DE TURNO) -->
+                    <button type="button" id="btn-menu-jefe-semaforo" onclick="openJefeSemaforoView()" class="hidden w-full bg-gradient-to-r from-rose-700 via-amber-700 to-orange-700 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-amber-300/40">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-amber-200 text-xl border border-white/25 shadow-inner">
+                                <i class="fa-solid fa-traffic-light"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-base font-extrabold leading-tight">Semáforo Checklists (Jefe de Turno)</p>
+                                <p class="text-xs text-amber-100 font-normal mt-0.5">Verifica en vivo qué móviles/motos hicieron Checklist</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-amber-200 text-sm"></i>
+                    </button>
                     
                     <!-- 1. PROCEDIMIENTOS -->
-                    <button onclick="openNewProcedure()" class="w-full bg-gradient-to-r from-[#0a2463] via-[#0d47a1] to-[#1552c2] text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-blue-800/40">
+                    <button id="btn-menu-procedimiento" onclick="openNewProcedure()" class="w-full bg-gradient-to-r from-[#0a2463] via-[#0d47a1] to-[#1552c2] text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 transition-all active:scale-[0.98] border border-blue-800/40">
                         <div class="flex items-center gap-3.5">
                             <div class="w-11 h-11 rounded-xl bg-amber-400/20 flex items-center justify-center text-amber-300 text-xl border border-amber-300/35 shadow-inner">
                                 <i class="fa-solid fa-plus-circle"></i>
@@ -1233,13 +1347,13 @@
                     </button>
                     
                     <!-- 2. TAREAS DEL CUADRANTE -->
-                    <button onclick="openTasks()" class="w-full bg-gradient-to-r from-[#1447b0] via-[#1d4ed8] to-[#2b42a8] text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-indigo-700/40">
+                    <button id="btn-menu-tareas" onclick="openTasks()" class="w-full bg-gradient-to-r from-[#1447b0] via-[#1d4ed8] to-[#2b42a8] text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-indigo-700/40">
                         <div class="flex items-center gap-3.5">
                             <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-amber-300 text-xl border border-white/25 shadow-inner">
                                 <i class="fa-solid fa-list-check"></i>
                             </div>
                             <div class="text-left">
-                                <p class="text-base font-extrabold leading-tight">Tareas del Cuadrante</p>
+                                <p id="menu-tareas-title" class="text-base font-extrabold leading-tight">Tareas del Cuadrante</p>
                                 <p id="task-menu-subtitle" class="text-xs text-blue-100/90 font-normal mt-0.5">SRA1 • Tareas diarias</p>
                             </div>
                         </div>
@@ -1250,7 +1364,7 @@
                     </button>
 
                     <!-- 2.4 INTELIGENCIA OPERATIVA Y ESCÁNER LPR DE PATENTES -->
-                    <button type="button" onclick="openInspectorIntel('scanner')" class="w-full bg-gradient-to-r from-slate-900 via-slate-800 to-cyan-950 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-cyan-500/40">
+                    <button id="btn-menu-intel" type="button" onclick="openInspectorIntel('scanner')" class="w-full bg-gradient-to-r from-slate-900 via-slate-800 to-cyan-950 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-cyan-500/40">
                         <div class="flex items-center gap-3.5">
                             <div class="w-11 h-11 rounded-xl bg-cyan-400/20 flex items-center justify-center text-cyan-300 text-xl border border-cyan-400/35 shadow-inner">
                                 <i class="fa-solid fa-camera-viewfinder fa-magnifying-glass"></i>
@@ -1267,7 +1381,7 @@
                     </button>
 
                     <!-- 2.4 VERIFICADOR RÁPIDO DE PATENTES (AUTOSEGURO + PATENTECHILE) -->
-                    <button type="button" onclick="openPlateVerifierModal()" class="w-full bg-gradient-to-r from-blue-700 via-indigo-700 to-cyan-700 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-cyan-400/30">
+                    <button id="btn-menu-patente" type="button" onclick="openPlateVerifierModal()" class="w-full bg-gradient-to-r from-blue-700 via-indigo-700 to-cyan-700 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-cyan-400/30">
                         <div class="flex items-center gap-3.5">
                             <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-cyan-200 text-xl border border-white/25 shadow-inner">
                                 <i class="fa-solid fa-car-on"></i>
@@ -1281,7 +1395,7 @@
                     </button>
 
                     <!-- 2.5 VERIFICACIÓN DE MANTENCIONES Y ACEITE -->
-                    <button type="button" onclick="openMaintenanceFromMenu()" class="w-full bg-gradient-to-r from-amber-500 via-amber-600 to-orange-600 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-amber-700/30">
+                    <button id="btn-menu-mantencion" type="button" onclick="openMaintenanceFromMenu()" class="w-full bg-gradient-to-r from-amber-500 via-amber-600 to-orange-600 text-white font-bold py-4 rounded-2xl shadow-md hover:shadow-lg flex items-center justify-between px-5 relative transition-all active:scale-[0.98] border border-amber-700/30">
                         <div class="flex items-center gap-3.5">
                             <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-white text-xl border border-white/25 shadow-inner">
                                 <i class="fa-solid fa-screwdriver-wrench"></i>
@@ -1319,7 +1433,7 @@
                             </div>
                             <div class="text-left">
                                 <p class="text-base font-extrabold leading-tight">Cerrar Turno</p>
-                                <p class="text-xs text-red-100 font-normal mt-0.5">Ingreso de Km de término</p>
+                                <p id="menu-close-shift-subtitle" class="text-xs text-red-100 font-normal mt-0.5">Ingreso de Km de término</p>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-red-200 text-sm"></i>
@@ -1658,6 +1772,7 @@
                             <p id="end-shift-tasks-warning" class="text-[11px] text-slate-600"></p>
                         </div>
 
+                        <div id="end-shift-km-container" class="space-y-4">
                         <div class="bg-slate-50 p-3 rounded-xl space-y-2 text-xs border border-slate-200">
                             <div class="flex justify-between items-center">
                                 <span class="text-slate-600 font-bold">Km Inicial Registrado:</span>
@@ -1680,12 +1795,291 @@
                             </div>
                             <div id="end-shift-maint-alert" class="hidden mt-2 rounded-xl border p-3 text-xs"></div>
                         </div>
+                        </div>
+
+                        <div id="end-shift-portero-container" class="hidden space-y-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                            <p class="font-extrabold text-emerald-900"><i class="fa-solid fa-building-shield mr-1"></i> Entrega de Instalación y Cargo (Portero Municipal)</p>
+                            <textarea id="portero-end-obs" rows="3" class="w-full p-2.5 rounded-xl border border-emerald-300 bg-white text-xs font-medium outline-none" placeholder="Detalle entrega de llaves, radio portátil, batería, linterna, estado de portones y novedades al turno entrante..."></textarea>
+                        </div>
 
                         <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl mt-4 shadow-md flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
                             <i class="fa-solid fa-power-off"></i> FINALIZAR Y CERRAR TURNO
                         </button>
                     </form>
                 </div>
+            </section>
+
+            <!-- 7.2 VISTA REGISTRO DE RONDAS PORTERO MUNICIPAL (CON FOTOGRAFÍAS) -->
+            <section id="view-portero-ronda" class="view-section" hidden>
+                <div class="flex items-center gap-2.5 mb-3">
+                    <button type="button" onclick="navigateTo('view-menu')" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-xs hover:bg-slate-50">
+                        <i class="fa-solid fa-arrow-left text-sm"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-base font-black text-emerald-900 leading-tight">Rondas de Portería Municipal</h2>
+                        <p id="portero-ronda-inst-label" class="text-[11px] font-bold text-emerald-700">Instalación asignada</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-4 space-y-4">
+                    <form id="form-portero-ronda" onsubmit="submitPorteroRonda(event)" class="space-y-3.5 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pr-tipo">Tipo de Registro / Ronda <span class="text-red-500">*</span></label>
+                            <select id="pr-tipo" required class="w-full p-3 rounded-xl border border-slate-300 bg-white font-bold">
+                                <option value="RONDA PERIMETRAL / INTERIOR">RONDA PERIMETRAL / INTERIOR</option>
+                                <option value="CONTROL DE ACCESO / VISITAS / VEHÍCULOS">CONTROL DE ACCESO / VISITAS / VEHÍCULOS</option>
+                                <option value="REVISIÓN DE PORTONES, LUCES Y CIERRES">REVISIÓN DE PORTONES, LUCES Y CIERRES</option>
+                                <option value="ENTREGA / RECEPCIÓN DE LLAVES Y CARGO">ENTREGA / RECEPCIÓN DE LLAVES Y CARGO</option>
+                                <option value="NOVEDAD / INCIDENTE EN INSTALACIÓN">NOVEDAD / INCIDENTE EN INSTALACIÓN</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pr-sector">Sector / Punto Verificado <span class="text-red-500">*</span></label>
+                                <input type="text" id="pr-sector" required placeholder="Ej: Acceso Principal, Portón Norte, Bodega 2..." class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold" />
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pr-estado">Estado de la Ronda <span class="text-red-500">*</span></label>
+                                <select id="pr-estado" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">
+                                    <option value="SIN NOVEDAD (NORMAL)">✅ SIN NOVEDAD (NORMAL)</option>
+                                    <option value="CON OBSERVACIÓN MENOR">⚠️ CON OBSERVACIÓN MENOR</option>
+                                    <option value="NOVEDAD CRÍTICA / ALERTA CENCO">🚨 NOVEDAD CRÍTICA / ALERTA CENCO</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pr-detalle">Relato / Observaciones de la Ronda <span class="text-red-500">*</span></label>
+                            <textarea id="pr-detalle" rows="3" required class="w-full p-3 rounded-xl border border-slate-300 font-medium" placeholder="Describe recorrido, estado de accesos, luces, alarmas, personas o vehículos controlados..."></textarea>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                            <label class="block font-extrabold text-emerald-900" for="pr-fotos"><i class="fa-solid fa-camera mr-1"></i> Evidencia Fotográfica de la Ronda (hasta 3 fotos)</label>
+                            <input type="file" id="pr-fotos" accept="image/*" capture="environment" multiple onchange="previewPorteroPhotos(this)" class="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-700 file:text-white file:font-bold" />
+                            <div id="pr-fotos-preview" class="flex flex-wrap gap-2 pt-1"></div>
+                        </div>
+
+                        <button type="submit" id="btn-submit-portero-ronda" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-black py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> GUARDAR RONDA DE PORTERÍA EN BITÁCORA + DRIVE
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Historial de Rondas del Turno Actual -->
+                <div class="mt-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                    <h3 class="text-xs font-black uppercase text-slate-600 mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i> Rondas Registradas en este Turno
+                    </h3>
+                    <div id="portero-rondas-list" class="space-y-2 text-xs text-slate-600">
+                        <p class="text-slate-400 italic">Aún no registras rondas en este turno.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7.3 VISTA REGISTRO DE VEHÍCULOS (PORTERO MUNICIPAL) -->
+            <section id="view-portero-vehiculos" class="view-section" hidden>
+                <div class="flex items-center gap-2.5 mb-3">
+                    <button type="button" onclick="navigateTo('view-menu')" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-xs hover:bg-slate-50">
+                        <i class="fa-solid fa-arrow-left text-sm"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-base font-black text-[#0a2463] leading-tight">Registro de Vehículos — Portería</h2>
+                        <p id="portero-veh-inst-label" class="text-[11px] font-bold text-blue-700">Instalación asignada</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-blue-200 p-4 space-y-4">
+                    <form id="form-portero-vehiculo" onsubmit="submitPorteroVehiculo(event)" class="space-y-3.5 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pv-nombre">Nombre Completo Conductor <span class="text-red-500">*</span></label>
+                                <input type="text" id="pv-nombre" required placeholder="Ej: Carlos Soto Pérez" class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold" />
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pv-rut">RUT Conductor <span class="text-red-500">*</span></label>
+                                <div class="flex gap-1.5">
+                                    <input type="text" id="pv-rut" required placeholder="Ej: 15.234.567-8" class="flex-1 p-2.5 rounded-xl border border-slate-300 font-mono font-bold" />
+                                    <button type="button" onclick="scanCarnetQR('pv-rut')" class="px-2.5 rounded-xl bg-[#0a2463] text-white font-bold text-[11px] shrink-0" title="Leer QR del Carnet"><i class="fa-solid fa-qrcode"></i> QR</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pv-patente">Patente del Vehículo <span class="text-red-500">*</span></label>
+                            <input type="text" id="pv-patente" required placeholder="Ej: ABCD-12" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-black uppercase" />
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1.5">
+                                <label class="block font-extrabold text-[#0a2463]" for="pv-foto-carnet"><i class="fa-solid fa-id-card mr-1"></i> Foto de Carnet <span class="text-red-500">*</span></label>
+                                <input type="file" id="pv-foto-carnet" accept="image/*" capture="environment" required onchange="previewSinglePorteroPhoto(this, 'pv-carnet-prev')" class="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#0a2463] file:text-white file:font-bold" />
+                                <div id="pv-carnet-prev" class="pt-1"></div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5">
+                                <label class="block font-extrabold text-sky-900" for="pv-foto-patente"><i class="fa-solid fa-car mr-1"></i> Foto de Patente <span class="text-red-500">*</span></label>
+                                <input type="file" id="pv-foto-patente" accept="image/*" capture="environment" required onchange="previewSinglePorteroPhoto(this, 'pv-patente-prev')" class="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-sky-700 file:text-white file:font-bold" />
+                                <div id="pv-patente-prev" class="pt-1"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pv-obs">Observaciones / Motivo de Ingreso <span class="text-red-500">*</span></label>
+                            <textarea id="pv-obs" rows="2" required class="w-full p-2.5 rounded-xl border border-slate-300 font-medium" placeholder="Ej: Proveedor municipal descarga insumos en bodega, autorizado por..."></textarea>
+                        </div>
+
+                        <button type="submit" id="btn-submit-portero-veh" class="w-full bg-[#0a2463] hover:bg-blue-900 text-white font-black py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> GUARDAR REGISTRO DE VEHÍCULO + FOTOS
+                        </button>
+                    </form>
+                </div>
+
+                <div class="mt-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                    <h3 class="text-xs font-black uppercase text-slate-600 mb-2"><i class="fa-solid fa-car-side text-blue-700 mr-1"></i> Vehículos Registrados en este Turno</h3>
+                    <div id="portero-vehiculos-list" class="space-y-2 text-xs text-slate-600">
+                        <p class="text-slate-400 italic">Aún no registras vehículos en este turno.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7.4 VISTA REGISTRO DE VISITAS (PORTERO MUNICIPAL) -->
+            <section id="view-portero-visitas" class="view-section" hidden>
+                <div class="flex items-center gap-2.5 mb-3">
+                    <button type="button" onclick="navigateTo('view-menu')" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-xs hover:bg-slate-50">
+                        <i class="fa-solid fa-arrow-left text-sm"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-base font-black text-cyan-900 leading-tight">Registro de Visitas — Portería</h2>
+                        <p id="portero-vis-inst-label" class="text-[11px] font-bold text-cyan-700">Instalación asignada</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-cyan-200 p-4 space-y-4">
+                    <form id="form-portero-visita" onsubmit="submitPorteroVisita(event)" class="space-y-3.5 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pvis-nombre">Nombre Completo Visitante <span class="text-red-500">*</span></label>
+                                <input type="text" id="pvis-nombre" required placeholder="Ej: María Rojas Díaz" class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold" />
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pvis-rut">RUT Visitante <span class="text-red-500">*</span></label>
+                                <div class="flex gap-1.5">
+                                    <input type="text" id="pvis-rut" required placeholder="Ej: 16.789.123-4" class="flex-1 p-2.5 rounded-xl border border-slate-300 font-mono font-bold" />
+                                    <button type="button" onclick="scanCarnetQR('pvis-rut')" class="px-2.5 rounded-xl bg-cyan-700 text-white font-bold text-[11px] shrink-0" title="Leer QR del Carnet"><i class="fa-solid fa-qrcode"></i> QR</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pvis-destino">Oficina / Persona / Área que Visita <span class="text-red-500">*</span></label>
+                            <input type="text" id="pvis-destino" required placeholder="Ej: DIDECO / Encargado Bodega / Administración Parque..." class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold" />
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pvis-obs">Motivo / Observaciones <span class="text-red-500">*</span></label>
+                            <textarea id="pvis-obs" rows="2" required class="w-full p-2.5 rounded-xl border border-slate-300 font-medium" placeholder="Ej: Reunión coordinada, entrega de documentación..."></textarea>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-cyan-50/70 border border-cyan-200 space-y-1.5">
+                            <label class="block font-extrabold text-cyan-900" for="pvis-foto"><i class="fa-solid fa-id-card mr-1"></i> Foto de Carnet / Credencial (Opcional)</label>
+                            <input type="file" id="pvis-foto" accept="image/*" capture="environment" onchange="previewSinglePorteroPhoto(this, 'pvis-foto-prev')" class="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-cyan-700 file:text-white file:font-bold" />
+                            <div id="pvis-foto-prev" class="pt-1"></div>
+                        </div>
+
+                        <button type="submit" id="btn-submit-portero-vis" class="w-full bg-cyan-700 hover:bg-cyan-800 text-white font-black py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-user-check"></i> REGISTRAR INGRESO DE VISITA
+                        </button>
+                    </form>
+                </div>
+
+                <div class="mt-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                    <h3 class="text-xs font-black uppercase text-slate-600 mb-2"><i class="fa-solid fa-users text-cyan-700 mr-1"></i> Visitas Registradas en este Turno</h3>
+                    <div id="portero-visitas-list" class="space-y-2 text-xs text-slate-600">
+                        <p class="text-slate-400 italic">Aún no registras visitas en este turno.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7.45 VISTA AGENDAR VISITAS Y ACTIVIDADES (CREA TAREAS PENDIENTES CON CENTRAL) -->
+            <section id="view-portero-agenda" class="view-section" hidden>
+                <div class="flex items-center gap-2.5 mb-3">
+                    <button type="button" onclick="navigateTo('view-menu')" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-xs hover:bg-slate-50">
+                        <i class="fa-solid fa-arrow-left text-sm"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-base font-black text-violet-900 leading-tight">Agendar Visitas y Actividades</h2>
+                        <p id="portero-ag-inst-label" class="text-[11px] font-bold text-violet-700">Quedan sincronizadas como Tareas Pendientes con Central 1410</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-violet-200 p-4 space-y-4">
+                    <form id="form-portero-agenda" onsubmit="submitPorteroAgenda(event)" class="space-y-3.5 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pag-tipo">Tipo de Agendamiento <span class="text-red-500">*</span></label>
+                                <select id="pag-tipo" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">
+                                    <option value="VISITA AGENDADA">VISITA AGENDADA</option>
+                                    <option value="ACTIVIDAD MUNICIPAL">ACTIVIDAD MUNICIPAL / EVENTO</option>
+                                    <option value="PROVEEDOR / DESPACHO">PROVEEDOR / DESPACHO</option>
+                                    <option value="MANTENCIÓN / CONTRATISTA">MANTENCIÓN / CONTRATISTA</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pag-rango">Turno Asignado <span class="text-red-500">*</span></label>
+                                <select id="pag-rango" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">
+                                    <option value="MANANA">Mañana (07:00 - 15:00)</option>
+                                    <option value="TARDE">Tarde (15:00 - 23:00)</option>
+                                    <option value="NOCHE">Noche (23:00 - 07:00)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pag-fecha">Fecha / Hora Programada <span class="text-red-500">*</span></label>
+                                <input type="datetime-local" id="pag-fecha" required class="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold" />
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1" for="pag-resp">Visitante / Responsable <span class="text-red-500">*</span></label>
+                                <input type="text" id="pag-resp" required placeholder="Ej: Empresa Eléctrica / DIDECO / Juan Pérez" class="w-full p-2.5 rounded-xl border border-slate-300 font-semibold" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1" for="pag-desc">Detalle de la Visita o Actividad <span class="text-red-500">*</span></label>
+                            <textarea id="pag-desc" rows="3" required class="w-full p-2.5 rounded-xl border border-slate-300 font-medium" placeholder="Describe actividad, accesos requeridos, vehículos autorizados o instrucciones para el portero de turno..."></textarea>
+                        </div>
+
+                        <button type="submit" id="btn-submit-portero-agenda" class="w-full bg-violet-700 hover:bg-violet-800 text-white font-black py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-calendar-check"></i> GUARDAR EN TAREAS PENDIENTES (CENTRAL + PORTERÍA)
+                        </button>
+                    </form>
+                </div>
+
+                <div class="mt-3 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center justify-between gap-2">
+                    <span><i class="fa-solid fa-circle-info mr-1 text-blue-600"></i> Las visitas/actividades agendadas por Portería o por Central aparecen en <strong>Tareas y Visitas Pendientes</strong>.</span>
+                    <button type="button" onclick="openTasks()" class="shrink-0 px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white font-black text-[11px]">Ver Pendientes</button>
+                </div>
+            </section>
+
+            <!-- 7.48 VISTA SEMÁFORO DE CHECKLISTS 24 PUNTOS (SOLO JEFE DE TURNO) -->
+            <section id="view-jefe-semaforo" class="view-section" hidden>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="navigateTo('view-menu')" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-xs hover:bg-slate-50">
+                            <i class="fa-solid fa-arrow-left text-sm"></i>
+                        </button>
+                        <div>
+                            <h2 class="text-base font-black text-rose-900 leading-tight">Semáforo Checklists — Jefe de Turno</h2>
+                            <p class="text-[11px] font-bold text-slate-600">Control en vivo de salidas de Móviles y Motoristas</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="refreshJefeSemaforo()" class="px-3 py-2 rounded-xl bg-rose-700 text-white text-xs font-black shadow">
+                        <i class="fa-solid fa-rotate mr-1"></i> Actualizar
+                    </button>
+                </div>
+                <div id="jefe-semaforo-summary" class="grid grid-cols-3 gap-2 mb-3 text-center text-xs"></div>
+                <div id="jefe-semaforo-list" class="space-y-2 text-xs"></div>
             </section>
 
             <!-- 7.5 INTELIGENCIA EN TERRENO (ESCÁNER LPR, ROBADOS, MECHEROS, SITUACIÓN CALLE, PUNTOS CALOR) -->
@@ -1817,6 +2211,9 @@
                             </button>
                             <a href="./analitica-ia.html" target="_blank" rel="noopener" class="w-full py-2 px-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black shadow flex items-center justify-center gap-1.5 transition">
                                 <i class="fa-solid fa-brain"></i> Analítica IA + Patentes
+                            </a>
+                            <a href="./curso-cad-1410.html" target="_blank" rel="noopener" class="w-full py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-black shadow flex items-center justify-center gap-1.5 transition">
+                                <i class="fa-solid fa-graduation-cap text-amber-200"></i> Academia CAD y Certificados
                             </a>
                             <a href="https://docs.google.com/spreadsheets/d/1E8xewBE2aUIzy0yUfydUc1ljiVWh09WVGwsAooD-_FQ/edit" target="_blank" rel="noopener" class="w-full py-2 px-3 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-white text-xs font-extrabold shadow flex items-center justify-center gap-1.5 transition">
                                 <i class="fa-solid fa-file-excel"></i> Excel en Drive
@@ -2031,6 +2428,8 @@
                                         <label class="block font-bold text-slate-700 mb-1">Rol en Sistema</label>
                                         <select id="adm-user-rol" class="w-full p-2.5 rounded-xl border border-slate-300 font-bold bg-white">
                                             <option value="INSPECTOR">INSPECTOR (Móvil)</option>
+                                            <option value="JEFE_TURNO">JEFE DE TURNO (Supervisión Terreno)</option>
+                                            <option value="PORTERO">PORTERO MUNICIPAL (Instalaciones / Rondas)</option>
                                             <option value="CENCO_TELEFONISTA">CENCO — TELEFONISTA 1410</option>
                                             <option value="CENCO_DESPACHADOR">CENCO — DESPACHADOR</option>
                                             <option value="CENCO_CCTV">CENCO — OPERADOR CCTV</option>
@@ -2240,6 +2639,10 @@
                                         <option value="SRB">SRB</option>
                                         <option value="253A">253A</option>
                                         <option value="253B">253B</option>
+                                        <option value="BODEGA MUNICIPAL">BODEGA MUNICIPAL (Portería)</option>
+                                        <option value="MUNICIPALIDAD DE PEÑAFLOR">MUNICIPALIDAD DE PEÑAFLOR (Portería)</option>
+                                        <option value="PARQUE TRAPICHE">PARQUE TRAPICHE (Portería)</option>
+                                        <option value="ESPACIO PEÑAFLOR">ESPACIO PEÑAFLOR (Portería)</option>
                                         <option value="TODOS">TODOS (General para cualquier cuadrante)</option>
                                     </select>
                                 </div>
@@ -6606,6 +7009,444 @@
             const r = String(role || AppState.userRole || '').trim().toUpperCase();
             return r === 'FISCALIZADOR' || r === 'CENCO_FISCALIZADOR';
         }
+        function isPorteroRole(role) {
+            const r = String(role || '').trim().toUpperCase();
+            return r === 'PORTERO' || r === 'PORTERO_MUNICIPAL';
+        }
+        function isPorteroMode() {
+            return isPorteroRole(AppState.userRole) || String(AppState.userCargo || '').toUpperCase() === 'PORTERO MUNICIPAL';
+        }
+        function isJefeTurnoMode() {
+            const r = String(AppState.userRole || '').trim().toUpperCase();
+            const c = String(AppState.userCargo || '').trim().toUpperCase();
+            return r === 'JEFE_TURNO' || r === 'ADMIN' || c === 'JEFE DE TURNO';
+        }
+        async function scanCarnetQR(targetInputId) {
+            const inp = document.getElementById(targetInputId);
+            if (!inp) return;
+            if ('BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                    const video = document.createElement('video');
+                    video.srcObject = stream;
+                    video.setAttribute('playsinline', true);
+                    await video.play();
+                    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+                    showToast('📷 Enfoca el código QR del reverso del carnet...', 'bg-blue-700');
+                    let foundRut = '';
+                    const startMs = Date.now();
+                    while (!foundRut && (Date.now() - startMs) < 8000) {
+                        const codes = await detector.detect(video);
+                        if (codes && codes.length > 0) {
+                            const raw = String(codes[0].rawValue || '');
+                            const m = raw.match(/RUN=([0-9kK.\-]+)/i) || raw.match(/(\d{7,8}-[0-9kK])/i);
+                            if (m && m[1]) foundRut = m[1].toUpperCase();
+                        }
+                        if (!foundRut) await new Promise(r => setTimeout(r, 350));
+                    }
+                    stream.getTracks().forEach(t => t.stop());
+                    if (foundRut) {
+                        inp.value = foundRut;
+                        showToast(`✓ RUT capturado por QR: ${foundRut}`, 'bg-emerald-600');
+                        return;
+                    }
+                } catch (e) {}
+            }
+            const manual = prompt('Pega el texto/URL del QR del carnet o ingresa el RUT directamente (Ej: 12.345.678-9):', inp.value || '');
+            if (manual) {
+                const m = manual.match(/RUN=([0-9kK.\-]+)/i);
+                inp.value = m ? m[1].toUpperCase() : manual.trim().toUpperCase();
+            }
+        }
+        function openJefeSemaforoView() {
+            renderJefeSemaforo();
+            navigateTo('view-jefe-semaforo');
+        }
+        async function refreshJefeSemaforo() {
+            showToast('Actualizando estado de checklists desde la nube...', 'bg-blue-700');
+            await syncBootstrapFromCloud(true);
+            renderJefeSemaforo();
+        }
+        function renderJefeSemaforo() {
+            const sumEl = document.getElementById('jefe-semaforo-summary');
+            const listEl = document.getElementById('jefe-semaforo-list');
+            if (!sumEl || !listEl) return;
+            const fleet = typeof getFleetDB === 'function' ? getFleetDB() : [];
+            const activeShifts = typeof getActiveCheckedInShifts === 'function'
+                ? getActiveCheckedInShifts({ targetRango: AppState.rangoHorario || '', excludeManual: true })
+                : [];
+            const shiftByUnit = new Map();
+            activeShifts.forEach(s => {
+                const k = typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(s.movil) : String(s.movil || '').toUpperCase();
+                if (k) shiftByUnit.set(k, s);
+            });
+            let okCount = 0, pendCount = 0, blkCount = 0;
+            const cards = fleet.map(u => {
+                const isBlk = String(u.estado || 'OPERATIVO').toUpperCase() !== 'OPERATIVO';
+                const k = typeof normalizeVehicleKey === 'function' ? normalizeVehicleKey(u.nombre) : String(u.nombre || '').toUpperCase();
+                const sh = shiftByUnit.get(k);
+                let badge = '', cls = '', sub = '';
+                if (isBlk) {
+                    blkCount++;
+                    badge = '⛔ TALLER'; cls = 'bg-slate-100 border-slate-300 text-slate-700';
+                    sub = u.motivoBloqueo || 'Bloqueado por Mantenimiento';
+                } else if (sh) {
+                    okCount++;
+                    const hasObs = String(sh.estadoChecklist || '').toUpperCase().includes('OBS');
+                    badge = hasObs ? '🟡 CON ALERTAS' : '🟢 CHECKLIST OK';
+                    cls = hasObs ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-emerald-50 border-emerald-300 text-emerald-950';
+                    sub = `${sh.rut || 'Inspector'} • Cuad. ${sh.cuadrante || '-'} • Km ${sh.kmInicial || '-'}`;
+                } else {
+                    pendCount++;
+                    badge = '🔴 PENDIENTE'; cls = 'bg-red-50 border-red-200 text-red-950';
+                    sub = 'Sin Checklist registrado en este turno';
+                }
+                return `<div class="p-3 rounded-xl border ${cls} flex items-center justify-between gap-2"><div><div class="font-black">${u.nombre}</div><div class="text-[11px] opacity-85">${sub}</div></div><span class="px-2 py-1 rounded-lg bg-white/80 font-black text-[10px] shrink-0">${badge}</span></div>`;
+            });
+            sumEl.innerHTML = `
+                <div class="p-2.5 rounded-xl bg-emerald-100 text-emerald-900 font-black">🟢 ${okCount} Listos</div>
+                <div class="p-2.5 rounded-xl bg-red-100 text-red-900 font-black">🔴 ${pendCount} Pendientes</div>
+                <div class="p-2.5 rounded-xl bg-slate-200 text-slate-800 font-black">⛔ ${blkCount} Taller</div>
+            `;
+            listEl.innerHTML = cards.length ? cards.join('') : '<p class="text-slate-400 italic text-center py-4">No hay vehículos cargados en flota.</p>';
+        }
+        function toggleSetupPorteroMode() {
+            const cargoEl = document.getElementById('setup-cargo');
+            const isPort = isPorteroRole(AppState.userRole) || (cargoEl && cargoEl.value === 'PORTERO MUNICIPAL');
+            const vBox = document.getElementById('setup-vehicle-fields');
+            const pBox = document.getElementById('setup-portero-fields');
+            const btn = document.getElementById('btn-setup-submit');
+            const mov = document.getElementById('movil');
+            const cua = document.getElementById('cuadrante');
+            const km = document.getElementById('km-inicial');
+            const inst = document.getElementById('setup-instalacion');
+            if (isPorteroRole(AppState.userRole) && cargoEl) cargoEl.value = 'PORTERO MUNICIPAL';
+            if (vBox) vBox.classList.toggle('hidden', isPort);
+            if (pBox) pBox.classList.toggle('hidden', !isPort);
+            if (mov) mov.required = !isPort;
+            if (cua) cua.required = !isPort;
+            if (km) km.required = !isPort;
+            if (inst) inst.required = isPort;
+            if (btn) {
+                btn.innerHTML = isPort
+                    ? 'INICIAR TURNO PORTERÍA <i class="fa-solid fa-building-shield text-yellow-400 ml-1"></i>'
+                    : 'CONTINUAR A CHECKLIST <i class="fa-solid fa-arrow-right text-yellow-400 ml-1"></i>';
+            }
+        }
+        function syncPorteroMenuUI() {
+            const isPort = isPorteroMode();
+            const showIds = ['btn-menu-portero-ronda', 'btn-menu-portero-vehiculos', 'btn-menu-portero-visitas', 'btn-menu-portero-agenda'];
+            const hideIds = ['btn-menu-procedimiento', 'btn-menu-intel', 'btn-menu-patente', 'btn-menu-mantencion'];
+            showIds.forEach(id => document.getElementById(id)?.classList.toggle('hidden', !isPort));
+            hideIds.forEach(id => document.getElementById(id)?.classList.toggle('hidden', isPort));
+            document.getElementById('btn-menu-jefe-semaforo')?.classList.toggle('hidden', isPort || !isJefeTurnoMode());
+            const sub = document.getElementById('menu-portero-subtitle');
+            if (sub && isPort) sub.textContent = `${AppState.cuadrante || 'Instalación'} • Rondas con fotos y novedades`;
+            const tTitle = document.getElementById('menu-tareas-title');
+            if (tTitle) tTitle.textContent = isPort ? 'Tareas y Visitas Pendientes' : 'Tareas del Cuadrante';
+            const closeSub = document.getElementById('menu-close-shift-subtitle');
+            if (closeSub) closeSub.textContent = isPort ? 'Finalizar turno y entregar instalación' : 'Ingreso de Km de término';
+            document.getElementById('menu-quad-patrols-card')?.classList.toggle('hidden', isPort);
+            if (isPort) {
+                const stInfo = document.getElementById('status-info');
+                if (stInfo) stInfo.innerHTML = `Instalación: <strong>${AppState.cuadrante || 'INSTALACIÓN MUNICIPAL'}</strong>`;
+                const stKm = document.getElementById('status-km');
+                if (stKm) stKm.innerText = 'Cargo: PORTERO MUNICIPAL • Control de Acceso y Rondas';
+            }
+        }
+        function previewSinglePorteroPhoto(input, targetId) {
+            const box = document.getElementById(targetId);
+            if (!box) return;
+            box.innerHTML = '';
+            const f = input.files && input.files[0];
+            if (f) {
+                const img = document.createElement('img');
+                img.className = 'w-20 h-16 rounded-lg object-cover border border-slate-300 shadow-xs';
+                img.src = URL.createObjectURL(f);
+                box.appendChild(img);
+            }
+        }
+        function openPorteroVehiculosView() {
+            const lbl = document.getElementById('portero-veh-inst-label');
+            if (lbl) lbl.textContent = `${AppState.cuadrante || 'Instalación Municipal'} • Control Vehicular`;
+            renderPorteroVehiculosList();
+            navigateTo('view-portero-vehiculos');
+        }
+        function renderPorteroVehiculosList() {
+            const el = document.getElementById('portero-vehiculos-list');
+            if (!el) return;
+            const arr = Array.isArray(window._porteroVehiculosTurno) ? window._porteroVehiculosTurno : [];
+            if (!arr.length) { el.innerHTML = '<p class="text-slate-400 italic">Aún no registras vehículos en este turno.</p>'; return; }
+            el.innerHTML = arr.map((v, idx) => `
+                <div class="p-2.5 rounded-xl bg-blue-50/60 border border-blue-200 flex items-start justify-between gap-2">
+                    <div>
+                        <div class="font-extrabold text-[#0a2463]">${v.patente} — ${v.nombre}</div>
+                        <div class="text-[11px] font-mono text-slate-700">RUT: ${v.rut} • Ingreso: ${v.hora}${v.horaSalida ? ` • Salida: ${v.horaSalida}` : ''}</div>
+                        <p class="text-[11px] text-slate-600 mt-0.5">${v.obs}</p>
+                        <div class="text-[10px] text-blue-700 font-bold mt-1"><i class="fa-solid fa-camera mr-1"></i>Foto carnet + Foto patente adjuntas</div>
+                    </div>
+                    ${v.horaSalida
+                        ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black shrink-0">SALIÓ</span>'
+                        : `<button type="button" onclick="markPorteroVehiculoSalida(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[10px] font-black shrink-0">Marcar Salida</button>`}
+                </div>
+            `).join('');
+        }
+        async function markPorteroVehiculoSalida(idx) {
+            if (!window._porteroVehiculosTurno || !window._porteroVehiculosTurno[idx]) return;
+            const v = window._porteroVehiculosTurno[idx];
+            v.horaSalida = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+            renderPorteroVehiculosList();
+            if (v.idRegistro) {
+                sendPayloadToGoogleSheets({ action: 'PORTERIA_MARCAR_SALIDA', idRegistro: v.idRegistro, horaSalida: new Date().toLocaleString('es-CL') });
+            }
+            showToast(`✓ Salida registrada para ${v.patente} (${v.horaSalida})`, 'bg-emerald-600');
+        }
+        async function submitPorteroVehiculo(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-portero-veh');
+            const orig = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO VEHÍCULO Y FOTOS...'; }
+            try {
+                const nombre = document.getElementById('pv-nombre').value.trim();
+                const rut = document.getElementById('pv-rut').value.trim();
+                const patente = document.getElementById('pv-patente').value.trim().toUpperCase();
+                const obs = document.getElementById('pv-obs').value.trim();
+                const fCarnet = document.getElementById('pv-foto-carnet')?.files?.[0];
+                const fPatente = document.getElementById('pv-foto-patente')?.files?.[0];
+                const fotosBase64 = [];
+                if (fCarnet) { const b1 = await compressImageFileToBase64(fCarnet); if (b1) fotosBase64.push(b1); }
+                if (fPatente) { const b2 = await compressImageFileToBase64(fPatente); if (b2) fotosBase64.push(b2); }
+                const inst = AppState.cuadrante || 'INSTALACIÓN MUNICIPAL';
+                const idRegistro = `PVEH-${Date.now()}`;
+                const res = await sendPayloadToGoogleSheets({
+                    action: 'PORTERIA_REGISTRAR',
+                    idRegistro,
+                    fecha: new Date().toLocaleString('es-CL'),
+                    instalacion: inst,
+                    rangoHorario: AppState.rangoHorario,
+                    portero: AppState.userName || AppState.userRut,
+                    tipoRegistro: 'VEHÍCULO',
+                    nombrePersona: nombre,
+                    rutPersona: rut,
+                    patente,
+                    destinoSector: inst,
+                    estado: 'INGRESO',
+                    observaciones: obs,
+                    fotosBase64
+                });
+                window._porteroVehiculosTurno = window._porteroVehiculosTurno || [];
+                window._porteroVehiculosTurno.unshift({
+                    idRegistro,
+                    hora: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
+                    horaSalida: '', nombre, rut, patente, obs
+                });
+                document.getElementById('form-portero-vehiculo').reset();
+                document.getElementById('pv-carnet-prev').innerHTML = '';
+                document.getElementById('pv-patente-prev').innerHTML = '';
+                renderPorteroVehiculosList();
+                showToast(res && res.ok ? '✓ Vehículo y fotos guardados en Bitácora + Drive' : '⚠️ Vehículo guardado en cola offline', res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+            }
+        }
+        function openPorteroVisitasView() {
+            const lbl = document.getElementById('portero-vis-inst-label');
+            if (lbl) lbl.textContent = `${AppState.cuadrante || 'Instalación Municipal'} • Control de Visitas`;
+            renderPorteroVisitasList();
+            navigateTo('view-portero-visitas');
+        }
+        function renderPorteroVisitasList() {
+            const el = document.getElementById('portero-visitas-list');
+            if (!el) return;
+            const arr = Array.isArray(window._porteroVisitasTurno) ? window._porteroVisitasTurno : [];
+            if (!arr.length) { el.innerHTML = '<p class="text-slate-400 italic">Aún no registras visitas en este turno.</p>'; return; }
+            el.innerHTML = arr.map((v, idx) => `
+                <div class="p-2.5 rounded-xl bg-cyan-50/60 border border-cyan-200 flex items-start justify-between gap-2">
+                    <div>
+                        <div class="font-extrabold text-cyan-950">${v.nombre} <span class="font-mono text-[10px] text-slate-600">(${v.rut})</span></div>
+                        <div class="text-[11px] font-bold text-slate-700">Destino: ${v.destino} • Ingreso: ${v.horaIngreso}${v.horaSalida ? ` • Salida: ${v.horaSalida}` : ''}</div>
+                        <p class="text-[11px] text-slate-600 mt-0.5">${v.obs}</p>
+                    </div>
+                    ${v.horaSalida
+                        ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black shrink-0">SALIÓ</span>'
+                        : `<button type="button" onclick="markPorteroVisitaSalida(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[10px] font-black shrink-0">Marcar Salida</button>`}
+                </div>
+            `).join('');
+        }
+        function markPorteroVisitaSalida(idx) {
+            if (!window._porteroVisitasTurno || !window._porteroVisitasTurno[idx]) return;
+            const v = window._porteroVisitasTurno[idx];
+            v.horaSalida = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+            renderPorteroVisitasList();
+            if (v.idRegistro) {
+                sendPayloadToGoogleSheets({ action: 'PORTERIA_MARCAR_SALIDA', idRegistro: v.idRegistro, horaSalida: new Date().toLocaleString('es-CL') });
+            }
+            showToast(`✓ Salida registrada en nube para ${v.nombre} (${v.horaSalida})`, 'bg-emerald-600');
+        }
+        async function submitPorteroVisita(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-portero-vis');
+            const orig = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> REGISTRANDO VISITA...'; }
+            try {
+                const nombre = document.getElementById('pvis-nombre').value.trim();
+                const rut = document.getElementById('pvis-rut').value.trim();
+                const destino = document.getElementById('pvis-destino').value.trim();
+                const obs = document.getElementById('pvis-obs').value.trim();
+                const fCarnet = document.getElementById('pvis-foto')?.files?.[0];
+                const fotosBase64 = [];
+                if (fCarnet) { const b1 = await compressImageFileToBase64(fCarnet); if (b1) fotosBase64.push(b1); }
+                const inst = AppState.cuadrante || 'INSTALACIÓN MUNICIPAL';
+                const idRegistro = `PVIS-${Date.now()}`;
+                const res = await sendPayloadToGoogleSheets({
+                    action: 'PORTERIA_REGISTRAR',
+                    idRegistro,
+                    fecha: new Date().toLocaleString('es-CL'),
+                    instalacion: inst,
+                    rangoHorario: AppState.rangoHorario,
+                    portero: AppState.userName || AppState.userRut,
+                    tipoRegistro: 'VISITA',
+                    nombrePersona: nombre,
+                    rutPersona: rut,
+                    patente: '',
+                    destinoSector: destino,
+                    estado: 'INGRESO',
+                    observaciones: obs,
+                    fotosBase64
+                });
+                window._porteroVisitasTurno = window._porteroVisitasTurno || [];
+                window._porteroVisitasTurno.unshift({
+                    idRegistro,
+                    horaIngreso: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
+                    horaSalida: '', nombre, rut, destino, obs
+                });
+                document.getElementById('form-portero-visita').reset();
+                document.getElementById('pvis-foto-prev').innerHTML = '';
+                renderPorteroVisitasList();
+                showToast(res && res.ok ? '✓ Visita registrada en Bitácora + Drive' : '⚠️ Visita guardada en cola offline', res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+            }
+        }
+        function openPorteroAgendaView() {
+            const lbl = document.getElementById('portero-ag-inst-label');
+            if (lbl) lbl.textContent = `${AppState.cuadrante || 'Instalación Municipal'} • Sincronizado con Tareas Pendientes`;
+            const rng = document.getElementById('pag-rango');
+            if (rng && AppState.rangoHorario) rng.value = AppState.rangoHorario;
+            navigateTo('view-portero-agenda');
+        }
+        async function submitPorteroAgenda(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-portero-agenda');
+            const orig = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO TAREA PENDIENTE...'; }
+            try {
+                const tipo = document.getElementById('pag-tipo').value;
+                const rango = document.getElementById('pag-rango').value;
+                const fechaRaw = document.getElementById('pag-fecha').value.replace('T', ' ');
+                const resp = document.getElementById('pag-resp').value.trim();
+                const desc = document.getElementById('pag-desc').value.trim();
+                const inst = AppState.cuadrante || 'MUNICIPALIDAD DE PEÑAFLOR';
+                const newTask = {
+                    id: `tp_${Date.now()}`,
+                    rango: rango,
+                    cuadrante: inst,
+                    desc: `[${tipo}] ${fechaRaw} — ${resp}: ${desc} (Agendado por ${AppState.userName || 'Portería'})`,
+                    estado: 'ACTIVA'
+                };
+                const tasks = getTasksCatalogDB();
+                tasks.push(newTask);
+                saveTasksCatalogDB(tasks);
+                updateBadgeAndTasks();
+                const res = await sendPayloadToGoogleSheets(Object.assign({ action: 'ADMIN_SAVE_TASK' }, newTask));
+                document.getElementById('form-portero-agenda').reset();
+                showToast(res && res.ok ? '✓ Visita/Actividad agendada como Tarea Pendiente en Central y Portería' : '⚠️ Agendamiento guardado localmente en Tareas Pendientes', res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
+                navigateTo('view-menu');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+            }
+        }
+        function openPorteroRondaView() {
+            const lbl = document.getElementById('portero-ronda-inst-label');
+            if (lbl) lbl.textContent = `${AppState.cuadrante || 'Instalación Municipal'} • Turno ${AppState.rangoHorario || ''}`;
+            renderPorteroRondasList();
+            navigateTo('view-portero-ronda');
+        }
+        function previewPorteroPhotos(input) {
+            const box = document.getElementById('pr-fotos-preview');
+            if (!box) return;
+            box.innerHTML = '';
+            const files = Array.from(input.files || []).slice(0, 3);
+            files.forEach(f => {
+                const img = document.createElement('img');
+                img.className = 'w-16 h-16 rounded-lg object-cover border border-emerald-300 shadow-xs';
+                img.src = URL.createObjectURL(f);
+                box.appendChild(img);
+            });
+        }
+        function renderPorteroRondasList() {
+            const listEl = document.getElementById('portero-rondas-list');
+            if (!listEl) return;
+            const arr = Array.isArray(window._porteroRondasTurno) ? window._porteroRondasTurno : [];
+            if (arr.length === 0) {
+                listEl.innerHTML = '<p class="text-slate-400 italic">Aún no registras rondas en este turno.</p>';
+                return;
+            }
+            listEl.innerHTML = arr.map(r => `
+                <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                    <div class="flex justify-between font-extrabold text-emerald-900"><span>${r.tipo}</span><span class="font-mono text-[10px]">${r.hora}</span></div>
+                    <div class="text-[11px] font-bold text-slate-700 mt-0.5">${r.sector} • ${r.estado}</div>
+                    <p class="text-[11px] text-slate-600 mt-0.5">${r.detalle}</p>
+                    <div class="text-[10px] text-emerald-700 font-bold mt-1"><i class="fa-solid fa-camera mr-1"></i>${r.fotosCount} foto(s) adjunta(s)</div>
+                </div>
+            `).join('');
+        }
+        async function submitPorteroRonda(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-portero-ronda');
+            const orig = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> GUARDANDO RONDA Y FOTOS...'; }
+            try {
+                const tipo = document.getElementById('pr-tipo').value;
+                const sector = document.getElementById('pr-sector').value.trim();
+                const estado = document.getElementById('pr-estado').value;
+                const detalle = document.getElementById('pr-detalle').value.trim();
+                const files = Array.from(document.getElementById('pr-fotos')?.files || []).slice(0, 3);
+                const fotosBase64 = [];
+                for (const f of files) {
+                    const b64 = await compressImageFileToBase64(f);
+                    if (b64) fotosBase64.push(b64);
+                }
+                const inst = AppState.cuadrante || 'INSTALACIÓN MUNICIPAL';
+                const payload = {
+                    action: 'REGISTRAR_PROCEDIMIENTO',
+                    turnoId: AppState.turnoId || `T-${Date.now()}`,
+                    fecha: new Date().toLocaleString('es-CL'),
+                    rut: AppState.userName || AppState.userRut,
+                    rangoHorario: AppState.rangoHorario,
+                    movil: AppState.movil || `INSTALACIÓN: ${inst}`,
+                    cuadrante: inst,
+                    tipo: 'RONDA PORTERÍA MUNICIPAL',
+                    categoria: tipo,
+                    direccion: `${inst} — ${sector}`,
+                    detalle: `[${estado}] ${detalle}`,
+                    fotoBase64: fotosBase64[0] || '',
+                    fotosBase64: fotosBase64
+                };
+                const res = await sendPayloadToGoogleSheets(payload);
+                window._porteroRondasTurno = window._porteroRondasTurno || [];
+                window._porteroRondasTurno.unshift({
+                    hora: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
+                    tipo, sector, estado, detalle, fotosCount: fotosBase64.length
+                });
+                document.getElementById('form-portero-ronda').reset();
+                document.getElementById('pr-fotos-preview').innerHTML = '';
+                renderPorteroRondasList();
+                showToast(res && res.ok ? '✓ Ronda de Portería y fotos guardadas en Bitácora + Drive' : '⚠️ Ronda guardada en cola offline (se sincronizará automáticamente)', res && res.ok ? 'bg-emerald-600' : 'bg-amber-600');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+            }
+        }
 
         function canAnnulFiscalizacion() {
             const r = String(AppState.userRole || '').trim().toUpperCase();
@@ -7616,12 +8457,15 @@
 
                 if (AppState.turnoActivo && AppState.movil && AppState.cuadrante) {
                     const shiftLabels = { 'MANANA': 'Mañana', 'TARDE': 'Tarde', 'NOCHE': 'Noche' };
-                    document.getElementById('header-shift-display').innerText = `${AppState.movil} • ${AppState.cuadrante}`;
+                    const isPort = isPorteroMode() || String(AppState.movil || '').startsWith('INSTALACIÓN:');
+                    document.getElementById('header-shift-display').innerText = isPort ? `PORTERÍA • ${AppState.cuadrante}` : `${AppState.movil} • ${AppState.cuadrante}`;
                     document.getElementById('display-time-slot').innerText = `TURNO ${shiftLabels[AppState.rangoHorario] || AppState.rangoHorario}`;
-                    document.getElementById('status-info').innerHTML = `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
-                    document.getElementById('status-km').innerText = `Km Inicial: ${AppState.kmInicial} km • ${AppState.userCargo}`;
-                    document.getElementById('display-km-inicial').innerText = AppState.kmInicial;
-                    document.getElementById('km-termino').min = AppState.kmInicial;
+                    document.getElementById('status-info').innerHTML = isPort ? `Instalación: <strong>${AppState.cuadrante}</strong>` : `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
+                    document.getElementById('status-km').innerText = isPort ? 'Cargo: PORTERO MUNICIPAL • Control de Acceso y Rondas' : `Km Inicial: ${AppState.kmInicial} km • ${AppState.userCargo}`;
+                    if (!isPort) {
+                        document.getElementById('display-km-inicial').innerText = AppState.kmInicial;
+                        document.getElementById('km-termino').min = AppState.kmInicial;
+                    }
                 } else {
                     document.getElementById('header-shift-display').innerText = AppState.userRole === 'ADMIN' ? 'ADMINISTRADOR' : 'EN TURNO';
                 }
@@ -7909,6 +8753,7 @@
             }
             if (viewId === 'view-setup') {
                 populateVehicleSelectDropdown();
+                toggleSetupPorteroMode();
                 renderSetupMaintenanceSummary();
                 onSetupVehicleOrKmChange();
                 startInspectorQuadSyncTimer();
@@ -7918,6 +8763,7 @@
                 }
             }
             if (viewId === 'view-menu') {
+                syncPorteroMenuUI();
                 renderMenuVehicleMaintenanceBanner();
                 renderInspectorQuadrantPatrols();
                 startInspectorQuadSyncTimer();
@@ -7934,6 +8780,11 @@
                 return;
             }
             if (viewId === 'view-end-shift') {
+                const isPort = isPorteroMode();
+                document.getElementById('end-shift-km-container')?.classList.toggle('hidden', isPort);
+                document.getElementById('end-shift-portero-container')?.classList.toggle('hidden', !isPort);
+                const kmTerm = document.getElementById('km-termino');
+                if (kmTerm) { kmTerm.required = !isPort; if (isPort) kmTerm.value = '0'; }
                 updateBadgeAndTasks();
                 syncEndShiftMileageFromFleet();
                 onEndShiftKmChange();
@@ -10022,6 +10873,7 @@
                 AppState.kmInicial = String(officialKm);
                 if (typeof saveActiveSessionState === 'function') saveActiveSessionState();
             }
+            if (isPorteroMode()) return;
             if (dispInit) dispInit.innerText = kmIni > 0 ? formatKm(kmIni) : '0';
             if (statusKmEl && AppState.turnoActivo) {
                 statusKmEl.innerText = `Km Inicial: ${formatKm(kmIni)} km • ${AppState.userCargo || ''}`;
@@ -10912,12 +11764,15 @@
             const elKm = document.getElementById('status-km');
             const elDispKm = document.getElementById('display-km-inicial');
             const elKmTerm = document.getElementById('km-termino');
-            if (elShift) elShift.innerText = `${AppState.movil} • ${AppState.cuadrante}`;
+            const isPortResume = isPorteroMode() || String(AppState.movil || '').startsWith('INSTALACIÓN:');
+            if (elShift) elShift.innerText = isPortResume ? `PORTERÍA • ${AppState.cuadrante}` : `${AppState.movil} • ${AppState.cuadrante}`;
             if (elSlot) elSlot.innerText = `TURNO ${shiftLabels[AppState.rangoHorario] || AppState.rangoHorario}`;
-            if (elInfo) elInfo.innerHTML = `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
-            if (elKm) elKm.innerText = `Km Inicial: ${formatKm(AppState.kmInicial)} km • ${AppState.userCargo}`;
-            if (elDispKm) elDispKm.innerText = formatKm(AppState.kmInicial);
-            if (elKmTerm) elKmTerm.min = String(AppState.kmInicial || 0);
+            if (elInfo) elInfo.innerHTML = isPortResume ? `Instalación: <strong>${AppState.cuadrante}</strong>` : `Móvil: <strong>${AppState.movil}</strong> | Cuadrante: <strong>${AppState.cuadrante}</strong>`;
+            if (elKm) elKm.innerText = isPortResume ? 'Cargo: PORTERO MUNICIPAL • Control de Acceso y Rondas' : `Km Inicial: ${formatKm(AppState.kmInicial)} km • ${AppState.userCargo}`;
+            if (!isPortResume) {
+                if (elDispKm) elDispKm.innerText = formatKm(AppState.kmInicial);
+                if (elKmTerm) elKmTerm.min = String(AppState.kmInicial || 0);
+            }
 
             if (typeof syncEndShiftMileageFromFleet === 'function') syncEndShiftMileageFromFleet();
             updateBadgeAndTasks();
@@ -11130,7 +11985,9 @@
                 'ROBOS': 'ROBOS (Domicilio / Vehículo / Comercio)',
                 'INCENDIOS': 'INCENDIOS (Estructural / Pastizal / Vehicular)'
             };
-            sel.innerHTML = Object.keys(cats).map(c => `<option value="${c.replace(/"/g, '&quot;')}">${labelMap[c] || c}</option>`).join('');
+            const nextHtml = Object.keys(cats).map(c => `<option value="${c.replace(/"/g, '&quot;')}">${labelMap[c] || c}</option>`).join('');
+            if (sel.innerHTML === nextHtml && prev) return;
+            sel.innerHTML = nextHtml;
             if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
             onProcTipoChange();
         }
@@ -11659,9 +12516,53 @@
         }
 
         // 2. Form Setup
-        document.getElementById('form-setup').addEventListener('submit', (e) => {
+        document.getElementById('form-setup').addEventListener('submit', async (e) => {
             e.preventDefault();
             detectTimeSlot(); // Re-detect time slot
+
+            const selectedCargo = document.getElementById('setup-cargo')?.value || 'INSPECTOR MUNICIPAL';
+            if (isPorteroRole(AppState.userRole) || selectedCargo === 'PORTERO MUNICIPAL') {
+                const inst = document.getElementById('setup-instalacion')?.value || '';
+                if (!inst) {
+                    showToast('⚠️ Debes seleccionar la Instalación Municipal asignada.', 'bg-red-600');
+                    return;
+                }
+                const cargosRecibidos = Array.from(document.querySelectorAll('.portero-cargo-chk:checked')).map(c => c.value).join(', ') || 'Sin detalle';
+                const obsRec = document.getElementById('setup-portero-obs')?.value.trim() || 'Recepción conforme';
+                AppState.turnoId = (!AppState.turnoActivo || !AppState.turnoId) ? `TP-${Date.now()}` : AppState.turnoId;
+                AppState.fechaInicioTurno = document.getElementById('current-datetime')?.innerText || new Date().toLocaleString('es-CL');
+                AppState.userCargo = 'PORTERO MUNICIPAL';
+                AppState.movil = `INSTALACIÓN: ${inst}`;
+                AppState.cuadrante = inst;
+                AppState.kmInicial = 0;
+                AppState.isLoggedIn = true;
+                AppState.turnoActivo = true;
+                window._porteroRondasTurno = [];
+
+                const shiftLabels = { 'MANANA': 'Mañana', 'TARDE': 'Tarde', 'NOCHE': 'Noche' };
+                document.getElementById('header-shift-display').innerText = `PORTERÍA • ${inst}`;
+                document.getElementById('display-time-slot').innerText = `TURNO ${shiftLabels[AppState.rangoHorario] || AppState.rangoHorario}`;
+                document.getElementById('status-info').innerHTML = `Instalación: <strong>${inst}</strong>`;
+                document.getElementById('status-km').innerText = `Cargo: PORTERO MUNICIPAL`;
+
+                saveActiveSessionState('view-menu');
+                await sendPayloadToGoogleSheets({
+                    action: 'INICIO_TURNO_CHECKLIST',
+                    turnoId: AppState.turnoId,
+                    fechaInicio: AppState.fechaInicioTurno,
+                    rut: AppState.userName || AppState.userRut,
+                    rangoHorario: AppState.rangoHorario,
+                    movil: AppState.movil,
+                    cuadrante: inst,
+                    kmInicial: 0,
+                    estadoChecklist: 'PORTERÍA OK',
+                    itemsMalos: 'Ninguno',
+                    observaciones: `PORTERO MUNICIPAL | Instalación: ${inst} | Cargo recibido: ${cargosRecibidos} | Obs: ${obsRec}`
+                });
+                showToast(`✓ Turno de Portería iniciado en ${inst}`, 'bg-emerald-600');
+                navigateTo('view-menu');
+                return;
+            }
 
             const selectedMovil = document.getElementById('movil').value;
             const enteredKm = Number(document.getElementById('km-inicial').value || 0);
@@ -12014,9 +12915,11 @@
         // 5. Form End Shift (Registra Cierre de Turno y Km Recorridos en Excel Drive y libera la sesión)
         document.getElementById('form-end-shift').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const kmTermino = parseInt(document.getElementById('km-termino').value, 10);
-            const kmInicial = parseInt(AppState.kmInicial, 10);
+            const isPort = isPorteroMode();
+            const kmTermino = isPort ? 0 : parseInt(document.getElementById('km-termino').value, 10);
+            const kmInicial = isPort ? 0 : parseInt(AppState.kmInicial, 10);
             
+            if (!isPort) {
             if (isNaN(kmTermino) || kmTermino <= 0 || kmTermino > 999999) {
                 showToast('⚠️ Error: Kilometraje de término inválido (máximo 999.999 km). Revisa el tablero.', 'bg-red-600');
                 document.getElementById('km-termino')?.focus();
@@ -12061,6 +12964,10 @@
                 document.getElementById('km-termino')?.focus();
                 return;
             }
+            } else {
+                const okPortEnd = confirm(`¿Confirmas el cierre de turno de Portería Municipal en ${AppState.cuadrante}?\n\nRondas registradas en este turno: ${(window._porteroRondasTurno || []).length}`);
+                if (!okPortEnd) return;
+            }
 
             const submitBtn = e.target.querySelector('button[type="submit"]');
             const origText = submitBtn ? submitBtn.innerHTML : '';
@@ -12069,6 +12976,7 @@
                 submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> CERRANDO TURNO Y SUBIENDO A DRIVE...`;
             }
 
+            const porteroEndObs = isPort ? (document.getElementById('portero-end-obs')?.value.trim() || 'Cierre de turno Portería Municipal sin novedad') : '';
             const payload = {
                 action: 'CERRAR_TURNO',
                 fechaTermino: document.getElementById('end-datetime')?.innerText || new Date().toLocaleString('es-CL'),
@@ -12077,14 +12985,15 @@
                 rangoHorario: AppState.rangoHorario,
                 movil: AppState.movil,
                 cuadrante: AppState.cuadrante,
-                kmInicial: kmInicial,
-                kmTermino: kmTermino
+                kmInicial: isPort ? 'N/A' : kmInicial,
+                kmTermino: isPort ? 'N/A' : kmTermino,
+                observaciones: porteroEndObs
             };
 
             const res = await sendPayloadToGoogleSheets(payload);
             const closedMovilName = AppState.movil;
-            const maintOnEnd = updateVehicleMileageLocal(closedMovilName, kmTermino);
-            const closedUnit = getFleetDB().find(f => f.nombre === closedMovilName);
+            const maintOnEnd = isPort ? null : updateVehicleMileageLocal(closedMovilName, kmTermino);
+            const closedUnit = isPort ? null : getFleetDB().find(f => f.nombre === closedMovilName);
             if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = origText;
@@ -16011,8 +16920,15 @@
             const cat = document.getElementById(catId)?.value || Object.keys(effCencoCats)[0];
             const subEl = document.getElementById(subId);
             if (!subEl) return;
+            const prevSub = subEl.value;
             const subs = effCencoCats[cat] || ['General'];
-            subEl.innerHTML = subs.map(s => `<option value="${s}">${s}</option>`).join('');
+            const nextHtml = subs.map(s => `<option value="${s}">${s}</option>`).join('');
+            if (subEl.innerHTML !== nextHtml) {
+                subEl.innerHTML = nextHtml;
+            }
+            if (prevSub && subs.includes(prevSub)) {
+                subEl.value = prevSub;
+            }
         }
 
         function onCencoQuadrantChange(prefix) {
@@ -17665,8 +18581,35 @@
             const curShiftValid = Boolean(curCencoShift && String(curCencoShift.estado || '').toUpperCase() === 'ACTIVO' && !isCencoShiftStaleForConformacion(curCencoShift, curCencoShift.rangoHorario || autoRango, now));
             const effectiveRango = explicitTargetRango || (curShiftValid ? String(curCencoShift.rangoHorario || '').trim().toUpperCase() : '') || autoRango;
             const minWindowStartMs = getShiftWindowMinStartMs(effectiveRango, now);
-            // Último cierre oficial de CUALQUIER turno CENCO (para bloquear checklists rezagados del turno anterior recién cerrado)
+            // Último cierre oficial de CUALQUIER turno CENCO + unidades ya contabilizadas en turnos CENCO CERRADOS
             const lastClosedAnyMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs('') : 0;
+            const closedCencoUnitTids = new Set();
+            const closedCencoMovNameEndMs = new Map();
+            const normNameChk = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+            try {
+                const allCencoShifts = typeof getCencoShiftsDB === 'function' ? getCencoShiftsDB() : [];
+                allCencoShifts.forEach(cs => {
+                    if (!cs || String(cs.estado || '').trim().toUpperCase() !== 'CERRADO') return;
+                    const endMs = typeof parseCencoFlexibleDateMs === 'function'
+                        ? (parseCencoFlexibleDateMs(cs.fechaCierre) || parseCencoFlexibleDateMs(cs.fechaInicio) || 0)
+                        : 0;
+                    const cUnits = [].concat(
+                        Array.isArray(cs.conformacion?.moviles) ? cs.conformacion.moviles : [],
+                        Array.isArray(cs.conformacion?.motoristas) ? cs.conformacion.motoristas : []
+                    );
+                    cUnits.forEach(u => {
+                        if (!u) return;
+                        if (u.turnoId) closedCencoUnitTids.add(String(u.turnoId).trim());
+                        const mk = normMovKey(u.movil || u.unidad);
+                        const nk = normNameChk(u.nombre);
+                        if (mk && nk && endMs > 0) {
+                            const pair = `${mk}::${nk}`;
+                            const prevEnd = closedCencoMovNameEndMs.get(pair) || 0;
+                            if (endMs > prevEnd) closedCencoMovNameEndMs.set(pair, endMs);
+                        }
+                    });
+                });
+            } catch (ignoreClosedScan) {}
             const excludeManual = Boolean(options?.excludeManual);
 
             latestByMovil.forEach((s, movKey) => {
@@ -17674,17 +18617,22 @@
                 const hasTermino = Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
                 const isManual = isManualChecklistShift(s);
                 if (excludeManual && isManual) return;
+                if (s.turnoId && closedCencoUnitTids.has(String(s.turnoId).trim())) return;
                 const hasChecklist = isManual || (s.hasChecklist !== undefined
                     ? Boolean(s.hasChecklist)
                     : Boolean(String(s.estadoChecklist || '').trim()));
                 const startMs = parseShiftStartMs(s);
                 const isRecent = !isNaN(startMs) && (nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 2 * 60 * 60 * 1000);
                 const inShiftWindow = isNaN(startMs) ? false : (startMs >= minWindowStartMs);
-                // Si hubo un cierre oficial reciente del turno anterior, descartar checklists iniciados más de 45 min antes de ese cierre
-                const predatesLastClosedShift = lastClosedAnyMs > 0 && !isNaN(startMs) && startMs < (lastClosedAnyMs - 45 * 60 * 1000);
+                // Si esta pareja (móvil::funcionario) ya cerró en un turno CENCO anterior, no arrastrarla al nuevo turno
+                const pairKey = `${movKey}::${normNameChk(s.rut)}`;
+                const prevClosedForPairMs = closedCencoMovNameEndMs.get(pairKey) || 0;
+                const alreadyInClosedCenco = prevClosedForPairMs > 0 && !isNaN(startMs) && startMs <= (prevClosedForPairMs + 10 * 60 * 1000);
+                // Descartar checklists iniciados más de 10 min antes del último cierre oficial de turno CENCO
+                const predatesLastClosedShift = lastClosedAnyMs > 0 && !isNaN(startMs) && startMs < (lastClosedAnyMs - 10 * 60 * 1000);
                 const sRango = String(s.rangoHorario || '').trim().toUpperCase();
                 const wrongShiftRango = Boolean(effectiveRango && (!sRango || sRango !== effectiveRango));
-                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && inShiftWindow && !predatesLastClosedShift && !wrongShiftRango) {
+                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && inShiftWindow && !predatesLastClosedShift && !alreadyInClosedCenco && !wrongShiftRango) {
                     active.push(s);
                     activeMovKeys.add(movKey);
                 }
@@ -23202,21 +24150,43 @@
             fillStaffSelect('conf-prad-cctv1', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.lasPraderas?.cctv1 || '') : '', '-- Elegir Operador CCTV 1 --');
             fillStaffSelect('conf-prad-cctv2', ['INSPECTOR CCTV'], isSameActiveShift ? (conf.lasPraderas?.cctv2 || '') : '', '-- Elegir Operador CCTV 2 --');
 
-            // 4. Porterías
-            fillStaffSelect('conf-port-muni', ['PORTERO'], isSameActiveShift ? (conf.porterias?.municipalidad || '') : '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-bodega', ['PORTERO'], isSameActiveShift ? (conf.porterias?.bodegaMunicipal || '') : '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-trapiche', ['PORTERO'], isSameActiveShift ? (conf.porterias?.parqueTrapiche || '') : '', '-- Elegir Portero --');
-            fillStaffSelect('conf-port-espacio', ['PORTERO'], isSameActiveShift ? (conf.porterias?.espacioPenaflor || '') : '', '-- Elegir Portero --');
+            // Detectar checklists activos reales del turno actual y separar Porterías de Móviles/Motos
+            const normNameK = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+            const isPorteriaShift = (sh) => {
+                if (!sh) return false;
+                const mUp = String(sh.movil || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                const cUp = String(sh.cuadrante || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                const eUp = String(sh.estadoChecklist || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+                return mUp.startsWith('INSTALACION:') || eUp.includes('PORTERIA') ||
+                    ['BODEGA MUNICIPAL', 'MUNICIPALIDAD DE PENAFLOR', 'PARQUE TRAPICHE', 'ESPACIO PENAFLOR'].includes(cUp);
+            };
+            const curRangoUp = String(targetRango || getCurrentAutoShiftRango(refNow)).trim().toUpperCase();
+            const allLiveShifts = getActiveCheckedInShifts({ targetRango: curRangoUp, excludeManual: true })
+                .filter(sh => sh && !isManualChecklistShift(sh));
 
-            // 5 y 6. Móviles y Motoristas: prioridad ABSOLUTA a checklists REALES activos del turno actual (mismo rango + ventana horaria);
-            // nunca arrastrar unidades manuales ni checklists de turnos anteriores o cerrados.
+            const autoPort = { muni: '', bodega: '', trapiche: '', espacio: '' };
+            allLiveShifts.filter(isPorteriaShift).forEach(sh => {
+                const instUp = String(sh.cuadrante || sh.movil || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+                const nombrePort = String(sh.rut || '').trim();
+                if (!nombrePort) return;
+                if (instUp.includes('MUNICIPALIDAD')) autoPort.muni = nombrePort;
+                else if (instUp.includes('BODEGA')) autoPort.bodega = nombrePort;
+                else if (instUp.includes('TRAPICHE')) autoPort.trapiche = nombrePort;
+                else if (instUp.includes('ESPACIO')) autoPort.espacio = nombrePort;
+            });
+
+            // 4. Porterías (prioridad a ingreso real de turno de Portero Municipal en la instalación)
+            fillStaffSelect('conf-port-muni', ['PORTERO'], autoPort.muni || (isSameActiveShift ? (conf.porterias?.municipalidad || '') : ''), '-- Elegir Portero --');
+            fillStaffSelect('conf-port-bodega', ['PORTERO'], autoPort.bodega || (isSameActiveShift ? (conf.porterias?.bodegaMunicipal || '') : ''), '-- Elegir Portero --');
+            fillStaffSelect('conf-port-trapiche', ['PORTERO'], autoPort.trapiche || (isSameActiveShift ? (conf.porterias?.parqueTrapiche || '') : ''), '-- Elegir Portero --');
+            fillStaffSelect('conf-port-espacio', ['PORTERO'], autoPort.espacio || (isSameActiveShift ? (conf.porterias?.espacioPenaflor || '') : ''), '-- Elegir Portero --');
+
+            // 5 y 6. Móviles y Motoristas: prioridad ABSOLUTA a checklists REALES activos del turno actual (excluyendo Porterías)
             const movWrap = document.getElementById('conf-moviles-rows');
             const motoWrap = document.getElementById('conf-motoristas-rows');
             if (movWrap) movWrap.innerHTML = '';
             if (motoWrap) motoWrap.innerHTML = '';
 
-            const normNameK = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
-            const curRangoUp = String(targetRango || getCurrentAutoShiftRango(refNow)).trim().toUpperCase();
             const closedTidsConf = new Set();
             const closedMovNameConf = new Set();
             (AppState.cloudRecentShifts || []).forEach(s => {
@@ -23232,12 +24202,11 @@
                 }
             });
 
-            // Solo checklists REALES (no MAN- / manuales) estrictamente filtrados al rango horario targetRango y ventana actual
-            const liveChecklists = getActiveCheckedInShifts({ targetRango: curRangoUp, excludeManual: true })
-                .filter(sh => sh && !isManualChecklistShift(sh));
+            // Solo checklists REALES de Móviles y Motos (nunca Porterías)
+            const liveChecklists = allLiveShifts.filter(sh => !isPorteriaShift(sh));
 
-            const savedMovs = isSameActiveShift && Array.isArray(conf.moviles) ? conf.moviles : [];
-            const savedMotos = isSameActiveShift && Array.isArray(conf.motoristas) ? conf.motoristas : [];
+            const savedMovs = isSameActiveShift && Array.isArray(conf.moviles) ? conf.moviles.filter(u => !isPorteriaShift(u)) : [];
+            const savedMotos = isSameActiveShift && Array.isArray(conf.motoristas) ? conf.motoristas.filter(u => !isPorteriaShift(u)) : [];
             const savedByMov = new Map();
             [...savedMovs, ...savedMotos].forEach(u => {
                 if (!u || !u.movil) return;
