@@ -735,6 +735,10 @@ const TRANSVERSAL_EXAM_20 = [
   { q: 'Ante un llamado ciudadano de emergencia en alta demanda, ¿cuál es la regla de oro de fraseología en Central 1410?', opts: ['Decir "No tenemos móviles, llame a otro lado"', 'NUNCA decir que no: indicar "Estamos con una alta demanda, pero lo agendaremos con prioridad y el móvil va a ir en camino"', 'Cortar la llamada si hay espera', 'Decir que vuelva a llamar mañana'], a: 1 },
   { q: 'Según la Ley N° 18.290 (Ley de Tránsito) y Conducción a la Defensiva para Móviles y Motoristas, ¿qué conducta es obligatoria?', opts: ['Cruzar semáforos en rojo a máxima velocidad sin verificar', 'Mantener distancia de seguridad, respetar límites, usar cinturón/casco abrochado y jamás realizar persecuciones temerarias', 'Conducir mirando el celular', 'Apagar las luces de noche'], a: 1 },
   { q: '¿Cuántas pestañas sincronizadas en Google Sheets sustentan el ecosistema completo de Peña Seguro 1410 (Inspectores, Flota y CENCO)?', opts: ['2 pestañas básicas', '14 pestañas integradas (Inspectores, Flota y Central CENCO)', 'Solo 1 archivo de texto', 'No utiliza Google Sheets'], a: 1 },
+  { q: '¿Cuándo debe iniciar su turno en el sistema CAD el personal entrante (conductores, CENCO o porterías)?', opts: ['Antes de que llegue el relevo para ganar tiempo', 'Únicamente cuando se haya realizado la finalización y cierre oficial del turno anterior', 'A mitad de turno', 'En cualquier momento aunque haya otro turno abierto'], a: 1 },
+  { q: 'Al registrar el kilometraje inicial o final en un móvil o moto municipal, ¿qué debe verificar el conductor?', opts: ['Leer el Trip A o Trip B parcial', 'Verificar dígito a dígito el odómetro total del tablero y confirmar que coincida con el cierre del turno anterior', 'Anotar un número aproximado', 'Dejarlo en cero'], a: 1 },
+  { q: 'Ante un siniestro o choque que involucre un vehículo municipal, ¿cuál es el protocolo obligatorio?', opts: ['Mover el móvil y seguir patrullando sin avisar', 'Priorizar lesionados (SAMU), avisar P1 a Jefe de Turno y CENCO, no mover el móvil salvo riesgo vital, tomar fotos y gestionar constancia policial/seguro', 'Repararlo por cuenta propia', 'Borrar el turno de la App'], a: 1 },
+  { q: 'Respecto al uso de la App en terreno, combustible/Urea y entrega de equipos al relevo, ¿qué es obligatorio?', opts: ['Llenar la App mientras se conduce para ahorrar tiempo', 'Nunca usar la App conduciendo, entregar móvil con combustible ≥ 1/4 (y Urea al día) y equipos cargados (radio, batería, linterna, bodycam)', 'Entregar el móvil en reserva y la radio descargada', 'No avisar por radio al llegar al lugar'], a: 1 },
   { q: '¿Cuál es el correo electrónico institucional configurado como puente oficial de envío de copias y actas desde Central 1410?', opts: ['central1410@penaflor.cl', 'emergencias@hotmail.com', 'soporte@ejemplo.cl', 'No existe correo oficial'], a: 0 },
   { q: '¿Qué hito temporal corresponde a T0 y T2 dentro del estándar de tiempos de respuesta CAD?', opts: ['T0 Ingreso del incidente y T2 Arribo del móvil al lugar', 'T0 Cierre de mes y T2 Pago de multas', 'Solo horas aproximadas', 'No se miden tiempos en el CAD'], a: 0 },
   { q: 'En la escala transversal de prioridades CAD, ¿qué tipo de hecho debe clasificarse estrictamente como P1 (incluyendo Ley 20.066 VIF)?', opts: ['Vehículo mal estacionado sin riesgo', 'Riesgo vital inminente, delito violento flagrante, VIF activa, incendio estructural o lesionados graves', 'Consulta informativa de horarios', 'Ronda preventiva sin novedad'], a: 1 },
@@ -1893,7 +1897,8 @@ function shuffleArray(arr) {
 }
 
 function buildRandomizedExamDeck(role) {
-  const base = [...role.exam, ...TRANSVERSAL_EXAM_20];
+  const transPick = shuffleArray(TRANSVERSAL_EXAM_20).slice(0, 20);
+  const base = [...role.exam, ...transPick];
   return shuffleArray(base).map(item => {
     const correctText = item.opts[item.a];
     const shuffledOpts = shuffleArray(item.opts);
@@ -1906,7 +1911,7 @@ function buildRandomizedExamDeck(role) {
 }
 
 function getRoleFullExam20(role) {
-  if (!Array.isArray(AppState.examDeck) || AppState.examDeck.length !== (role.exam.length + TRANSVERSAL_EXAM_20.length)) {
+  if (!Array.isArray(AppState.examDeck) || AppState.examDeck.length !== 30) {
     AppState.examDeck = buildRandomizedExamDeck(role);
     saveProgressToLocal();
   }
@@ -2214,6 +2219,14 @@ function buildModule2HTML(role) {
             <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">${escapeHtml(st.desc)}</p>
           </div>
         `).join('')}
+      </div>
+      <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 space-y-2">
+        <div class="font-black text-amber-900 uppercase flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-amber-600"></i> Reglas Obligatorias de Relevo de Turno y Verificación de Kilometraje</div>
+        <ul class="space-y-1 text-xs">
+          <li>• <strong>Cierre previo obligatorio:</strong> El turno entrante <strong>solo debe iniciar su turno cuando el turno anterior haya finalizado y cerrado formalmente</strong> en el sistema (evita turnos duplicados, bloqueos en CENCO y descuadres de flota).</li>
+          <li>• <strong>Odómetro total (Conductores Móviles y Motoristas):</strong> Leer siempre el <strong>odómetro total del tablero</strong> (nunca Trip A / Trip B), verificar dígito por dígito que coincida con el cierre anterior y reportar al Jefe de Turno ante cualquier diferencia.</li>
+          <li>• <strong>Entrega de relevo:</strong> Entregar celular institucional, radio portátil, batería, linterna y bodycam cargados, y móviles con combustible mínimo de <strong>1/4 de estanque</strong> (y control de Urea en camionetas).</li>
+        </ul>
       </div>
       <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-950 flex items-start gap-3">
         <i class="fa-solid fa-lightbulb text-emerald-600 text-lg mt-0.5"></i>
@@ -2671,11 +2684,11 @@ function buildModule7InterRolesHTML(role) {
           </ul>
         </div>
         <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-2">
-          <h3 class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-solid fa-vest mr-1"></i> Uniforme Completo y Manejo de Cargos (Móviles, Motoristas y Porteros)</h3>
+          <h3 class="text-xs font-black uppercase text-[#0a2463]"><i class="fa-solid fa-vest mr-1"></i> Uniforme, Cargos, Conducción Defensiva y Protocolo de Siniestros</h3>
           <ul class="space-y-1.5 text-xs text-slate-800">
-            <li>• <strong>Uniforme reglamentario completo:</strong> Obligatorio durante toda la jornada laboral.</li>
-            <li>• <strong>Protección y registro:</strong> Uso y custodia responsable de <strong>cámaras corporales (Bodycams)</strong>, <strong>chalecos balísticos</strong> y <strong>cascos</strong> (obligatorio abrochado para motoristas).</li>
-            <li>• <strong>Comunicaciones y apoyo:</strong> Verificación de carga, custodia y devolución de <strong>radios portátiles, baterías y linternas de cargo</strong> al inicio y cierre de cada turno.</li>
+            <li>• <strong>Uniforme y Cargos:</strong> Uniforme completo obligatorio; custodia y entrega cargada de <strong>Bodycam, chaleco balístico, casco abrochado (motos), radio portátil, batería y linterna</strong>.</li>
+            <li>• <strong>Cero App conduciendo y Disciplina Radial:</strong> Jamás operar el celular/App en movimiento; comunicaciones radiales breves confirmando T2 (en lugar) y T4 (libre) sin interrumpir P1.</li>
+            <li>• <strong>Combustible y Siniestro Municipal:</strong> Entregar con combustible ≥ 1/4 y Urea al día. Ante choque/siniestro de móvil municipal: priorizar lesionados (SAMU), avisar P1 a Jefe de Turno y CENCO, no mover el vehículo salvo riesgo vital, fotografiar daños y gestionar constancia policial/seguro.</li>
           </ul>
         </div>
       </div>

@@ -970,9 +970,19 @@
             <!-- 2. SHIFT SETUP VIEW -->
             <section id="view-setup" class="view-section" hidden>
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-4">
-                    <h2 class="text-lg font-bold text-[#1e3a8a] mb-4 border-b border-slate-100 pb-2 flex items-center gap-2">
+                    <h2 class="text-lg font-bold text-[#1e3a8a] mb-3 border-b border-slate-100 pb-2 flex items-center gap-2">
                         <i class="fa-solid fa-clipboard-user text-yellow-500"></i> Apertura de Turno
                     </h2>
+
+                    <!-- Aviso Operativo Obligatorio de Relevo y Kilometraje -->
+                    <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-[11px] text-amber-950 space-y-1 shadow-xs">
+                        <div class="font-black text-amber-900 flex items-center gap-1.5 uppercase">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-600"></i> Indicaciones Obligatorias de Relevo
+                        </div>
+                        <p>• <strong>Espere el cierre anterior:</strong> Inicie su turno <strong>solo cuando el turno anterior haya finalizado y cerrado</strong> su jornada en el sistema.</p>
+                        <p>• <strong>Odómetro total (Conductores):</strong> Verifique dígito a dígito el <strong>kilometraje total</strong> del tablero (no Trip A/B) y confirme que coincida con el cierre anterior.</p>
+                        <p>• <strong>Seguridad y entrega:</strong> Nunca opere la App conduciendo; verifique equipos cargados (radio, batería, linterna, bodycam) y combustible ≥ 1/4.</p>
+                    </div>
 
                     <!-- Banner Resumen de Mantenciones de Flota para Inspectores -->
                     <div id="setup-fleet-maintenance-summary" class="hidden mb-4 rounded-xl border p-3 text-xs"></div>
