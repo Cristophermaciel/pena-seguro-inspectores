@@ -1918,7 +1918,8 @@ function apiGetBootstrapData(forceRefresh) {
     intelMecheros: intelMecheros,
     intelRobados: intelRobados,
     intelCalle: intelCalle,
-    intelPuntosCalor: intelPuntosCalor
+    intelPuntosCalor: intelPuntosCalor,
+    unconformedChecklistAttempts: getUnconformedChecklistAttempts()
   };
   setCachedBootstrapData(bootstrapPayload);
   return bootstrapPayload;
@@ -2031,6 +2032,11 @@ function apiHandleAction(payload) {
 
     if (action === "IA_SAVE_EVENT") {
       return apiSaveIaEvent(ss, payload);
+    }
+
+    if (action === "CENCO_ALERTA_TURNO_NO_CONFORMADO") {
+      recordUnconformedChecklistAttempt(payload, finalRangoChk, nowFormatted);
+      return { ok: true, action: action };
     }
 
     if (action === "ACADEMIA_GUARDAR_CERTIFICADO") {
@@ -2910,6 +2916,32 @@ function apiHandleAction(payload) {
     if (action === "INICIO_TURNO_CHECKLIST") {
       const sheet = ss.getSheetByName(SHEETS.TURNOS);
 
+      // Validar que exista un turno CENCO ACTIVO y vigente conformado para el rango horario actual
+      const shCencoVal = ss.getSheetByName(SHEETS.CENCO_TURNOS);
+      let hasActiveCencoForRango = false;
+      if (shCencoVal && shCencoVal.getLastRow() > 1) {
+        const cValRows = shCencoVal.getRange(2, 1, shCencoVal.getLastRow() - 1, 9).getValues();
+        for (let ci = cValRows.length - 1; ci >= 0; ci--) {
+          const cEst = String(cValRows[ci][8] || "").trim().toUpperCase();
+          const cRango = String(cValRows[ci][6] || "").trim().toUpperCase();
+          if (cEst === "ACTIVO" && (!cRango || cRango === finalRangoChk)) {
+            hasActiveCencoForRango = true;
+            break;
+          }
+        }
+      }
+      if (!hasActiveCencoForRango) {
+        recordUnconformedChecklistAttempt({
+          funcionario: payload.rut || "Inspector",
+          movil: payload.movil || "Unidad Terreno"
+        }, finalRangoChk, nowFormatted);
+        return {
+          ok: false,
+          code: "TURNO_NO_CONFORMADO",
+          error: "El turno no está conformado por Central CENCO 1410. No se puede realizar el checklist para iniciar el turno."
+        };
+      }
+
       // Cerrar cualquier turno ACTIVO previo del mismo móvil en Turnos_y_Checklist para evitar duplicados entre turnos
       const normMovChk = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
       const targetMovKey = normMovChk(payload.movil);
@@ -3358,6 +3390,9 @@ function apiHandleAction(payload) {
           }
         }
       }
+
+      // Limpiar alertas de intentos de checklist bloqueados porque el turno ya quedó conformado
+      try { CacheService.getScriptCache().remove("UNCONFORMED_CHECKLIST_ATTEMPTS"); } catch (eClr) {}
 
       // Siempre cerrar checklists/móviles rezagados de otro rango horario (turno anterior) en Turnos_y_Checklist
       const shInspClean = ss.getSheetByName(SHEETS.TURNOS);
@@ -6997,4 +7032,36 @@ function verificarVencimientosCertificados() {
 function hashPasswordSHA256(plain) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(plain || ""), Utilities.Charset.UTF_8);
   return "sha256:" + bytes.map(b => ((b < 0 ? b + 256 : b).toString(16)).padStart(2, "0")).join("");
+}
+
+function recordUnconformedChecklistAttempt(payload, rangoHorario, nowFormatted) {
+  try {
+    const cache = CacheService.getScriptCache();
+    let list = [];
+    const raw = cache.get("UNCONFORMED_CHECKLIST_ATTEMPTS");
+    if (raw) {
+      try { list = JSON.parse(raw); } catch (e) { list = []; }
+    }
+    if (!Array.isArray(list)) list = [];
+    const item = {
+      funcionario: String((payload && (payload.funcionario || payload.rut)) || "Funcionario Terreno").trim(),
+      movil: String((payload && payload.movil) || "Unidad").trim(),
+      rangoHorario: String(rangoHorario || "").trim().toUpperCase(),
+      fechaHora: String((payload && payload.fechaHora) || nowFormatted || "")
+    };
+    list = list.filter(x => !(x && x.funcionario === item.funcionario && x.movil === item.movil));
+    list.unshift(item);
+    cache.put("UNCONFORMED_CHECKLIST_ATTEMPTS", JSON.stringify(list.slice(0, 10)), 1200);
+  } catch (e) {}
+}
+
+function getUnconformedChecklistAttempts() {
+  try {
+    const raw = CacheService.getScriptCache().get("UNCONFORMED_CHECKLIST_ATTEMPTS");
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
 }

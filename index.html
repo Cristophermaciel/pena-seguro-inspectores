@@ -974,6 +974,24 @@
                         <i class="fa-solid fa-clipboard-user text-yellow-500"></i> Apertura de Turno
                     </h2>
 
+                    <!-- Alerta Bloqueante: Turno NO Conformado por Central CENCO -->
+                    <div id="setup-unconformed-shift-banner" class="hidden mb-4 rounded-xl border-2 border-red-600 bg-red-50 p-3.5 text-red-950 shadow-md animate-pulse">
+                        <div class="flex items-start gap-2.5">
+                            <div class="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0 text-base shadow">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="font-black text-xs uppercase tracking-wide text-red-800">⛔ TURNO NO CONFORMADO POR CENTRAL CENCO 1410</div>
+                                <p id="setup-unconformed-shift-msg" class="text-[11px] font-semibold text-red-900 mt-1">El turno actual aún no ha sido conformado. No se puede realizar el checklist para iniciar el turno hasta que el Despachador abra y conforme el turno.</p>
+                                <div class="mt-2 flex flex-wrap gap-2">
+                                    <button type="button" onclick="recheckUnconformedShiftFromField()" class="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm">
+                                        <i class="fa-solid fa-rotate"></i> Verificar nuevamente
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Aviso Operativo Obligatorio de Relevo y Kilometraje -->
                     <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-[11px] text-amber-950 space-y-1 shadow-xs">
                         <div class="font-black text-amber-900 flex items-center gap-1.5 uppercase">
@@ -1130,6 +1148,22 @@
                         </div>
                         <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center">
                             <i class="fa-solid fa-car-side text-xl text-amber-300" id="checklist-icon"></i>
+                        </div>
+                    </div>
+
+                    <!-- Alerta Bloqueante en Checklist: Turno NO Conformado -->
+                    <div id="checklist-unconformed-shift-banner" class="hidden mb-4 rounded-xl border-2 border-red-600 bg-red-50 p-3.5 text-red-950 shadow-md">
+                        <div class="flex items-start gap-2.5">
+                            <div class="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0 text-base shadow">
+                                <i class="fa-solid fa-ban"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="font-black text-xs uppercase tracking-wide text-red-800">⛔ TURNO NO CONFORMADO — CHECKLIST BLOQUEADO</div>
+                                <p id="checklist-unconformed-shift-msg" class="text-[11px] font-semibold text-red-900 mt-1">El turno no está conformado por Central CENCO 1410. No se puede realizar el checklist para iniciar el turno.</p>
+                                <button type="button" onclick="recheckUnconformedShiftFromField()" class="mt-2 px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm">
+                                    <i class="fa-solid fa-rotate"></i> Verificar si ya conformaron el turno
+                                </button>
+                            </div>
                         </div>
                     </div>
                     
@@ -3391,6 +3425,11 @@
                             </button>
                         </div>
                     </header>
+
+                    <!-- BANNER CRÍTICO: TURNO ACTUAL NO CONFORMADO (DESPACHADOR CENCO) -->
+                    <div id="cad-unconformed-shift-banner" class="hidden bg-gradient-to-r from-red-700 via-rose-700 to-red-900 border-b-2 border-red-300 px-4 py-3 shadow-2xl z-30">
+                        <div id="cad-unconformed-shift-banner-body" class="max-w-7xl mx-auto"></div>
+                    </div>
 
                     <!-- BANNER DE ALERTA AUTOMÁTICA 5 MIN ANTES (SERVICIOS AGENDADOS -> DESPACHADOR / JEFES DE TURNO) -->
                     <div id="cad-scheduled-5min-banner" class="hidden bg-gradient-to-r from-amber-600/95 via-orange-600/95 to-indigo-700/95 border-b border-amber-300/60 px-4 py-2.5 shadow-xl z-20">
@@ -8757,10 +8796,14 @@
                 renderSetupMaintenanceSummary();
                 onSetupVehicleOrKmChange();
                 startInspectorQuadSyncTimer();
+                if (typeof updateFieldUnconformedShiftBanners === 'function') updateFieldUnconformedShiftBanners(true);
                 if (!window._lastSetupAutoSyncMs || (Date.now() - window._lastSetupAutoSyncMs) > 10000) {
                     window._lastSetupAutoSyncMs = Date.now();
                     syncBootstrapFromCloud(false);
                 }
+            }
+            if (viewId === 'view-checklist') {
+                if (typeof updateFieldUnconformedShiftBanners === 'function') updateFieldUnconformedShiftBanners(true);
             }
             if (viewId === 'view-menu') {
                 syncPorteroMenuUI();
@@ -11447,6 +11490,11 @@
             if (Array.isArray(data.cencoShifts)) {
                 syncActiveCencoShiftFromCloud(data.cencoShifts);
             }
+            if (Array.isArray(data.unconformedChecklistAttempts)) {
+                AppState.unconformedChecklistAttempts = data.unconformedChecklistAttempts;
+            }
+            if (typeof updateFieldUnconformedShiftBanners === 'function') updateFieldUnconformedShiftBanners(false);
+            if (typeof checkUnconformedShiftDispatcherAlert === 'function') checkUnconformedShiftDispatcherAlert();
             if (Array.isArray(data.recentShifts)) {
                 restoreActiveInspectorShiftFromCloud(data.recentShifts);
             }
@@ -12520,6 +12568,13 @@
             e.preventDefault();
             detectTimeSlot(); // Re-detect time slot
 
+            const selectedCargoPre = document.getElementById('setup-cargo')?.value || 'INSPECTOR MUNICIPAL';
+            const unitAttemptLabel = (isPorteroRole(AppState.userRole) || selectedCargoPre === 'PORTERO MUNICIPAL')
+                ? ('PORTERÍA: ' + (document.getElementById('setup-instalacion')?.value || 'Sin seleccionar'))
+                : (document.getElementById('movil')?.value || 'Unidad Terreno');
+            const isShiftConformedOk = await verifyCurrentShiftConformedBeforeChecklist(unitAttemptLabel);
+            if (!isShiftConformedOk) return;
+
             const selectedCargo = document.getElementById('setup-cargo')?.value || 'INSPECTOR MUNICIPAL';
             if (isPorteroRole(AppState.userRole) || selectedCargo === 'PORTERO MUNICIPAL') {
                 const inst = document.getElementById('setup-instalacion')?.value || '';
@@ -12647,6 +12702,8 @@
         // 2.5 Form Checklist Submit -> SE GUARDA DIRECTAMENTE EN EL EXCEL DE GOOGLE DRIVE
         document.getElementById('form-checklist').addEventListener('submit', async (e) => {
             e.preventDefault();
+            const isShiftConformedChk = await verifyCurrentShiftConformedBeforeChecklist(AppState.movil || 'Unidad Terreno');
+            if (!isShiftConformedChk) return;
             const submitBtn = e.target.querySelector('button[type="submit"]');
             const origText = submitBtn ? submitBtn.innerHTML : '';
             if (submitBtn) {
@@ -12752,6 +12809,14 @@
                 saveActiveSessionState('view-menu');
 
                 const res = await sendPayloadToGoogleSheets(payload);
+                if (res && res.code === 'TURNO_NO_CONFORMADO') {
+                    AppState.turnoActivo = false;
+                    saveActiveSessionState('view-checklist');
+                    playUnconformedShiftWarningSound();
+                    showUnconformedShiftBlockModal(AppState.rangoHorario || getCurrentAutoShiftRango(new Date()));
+                    showToast('⛔ ' + (res.error || 'El turno no está conformado. No se puede realizar el checklist para iniciar el turno.'), 'bg-red-700');
+                    return;
+                }
                 if (res && res.ok) {
                     if (alertasChecklist.length > 0) {
                         showToast(`✓ Inicio de Turno y Checklist guardados • ${alertasChecklist.length} alerta(s) notificada(s)`, 'bg-amber-600');
@@ -14787,6 +14852,245 @@
                     osc.stop(ctx.currentTime + i * 0.16 + 0.24);
                 });
             } catch (e) {}
+        }
+
+        // =====================================================================
+        // ALERTA SONORA Y BLOQUEO: TURNO NO CONFORMADO (TERRENO + DESPACHADOR)
+        // =====================================================================
+        function getUnconformedShiftStatus(targetRango) {
+            const now = new Date();
+            const expectedRango = String(targetRango || (typeof getCurrentAutoShiftRango === 'function' ? getCurrentAutoShiftRango(now) : 'MANANA')).trim().toUpperCase();
+            const curShift = typeof getActiveCencoShift === 'function' ? getActiveCencoShift() : null;
+            const isStale = typeof isCencoShiftStaleForConformacion === 'function'
+                ? isCencoShiftStaleForConformacion(curShift, expectedRango, now)
+                : (!curShift || String(curShift.estado || '').toUpperCase() !== 'ACTIVO');
+            const conformed = Boolean(curShift && String(curShift.estado || '').toUpperCase() === 'ACTIVO' && !isStale);
+            const rangoLabels = { MANANA: '1er Turno (Mañana 07:00–15:00)', TARDE: '2do Turno (Tarde 15:00–23:00)', NOCHE: '3er Turno (Noche 23:00–07:00)' };
+            return { conformed, expectedRango, rangoLabel: rangoLabels[expectedRango] || expectedRango, curShift };
+        }
+
+        function playUnconformedShiftWarningSound() {
+            try {
+                if (navigator.vibrate) navigator.vibrate([220, 100, 220, 100, 320]);
+            } catch (e) {}
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                const ctx = new Ctx();
+                if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+                const pattern = [
+                    { f: 920, t: 0.00, d: 0.16 },
+                    { f: 640, t: 0.18, d: 0.18 },
+                    { f: 920, t: 0.42, d: 0.16 },
+                    { f: 640, t: 0.60, d: 0.18 },
+                    { f: 920, t: 0.84, d: 0.16 },
+                    { f: 580, t: 1.02, d: 0.28 }
+                ];
+                pattern.forEach(p => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.value = p.f;
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + p.t);
+                    gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + p.t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + p.t + p.d);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + p.t);
+                    osc.stop(ctx.currentTime + p.t + p.d + 0.02);
+                });
+            } catch (e) {}
+        }
+
+        function showUnconformedShiftBlockModal(rangoLabel) {
+            let modal = document.getElementById('modal-unconformed-shift-block');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'modal-unconformed-shift-block';
+                modal.className = 'fixed inset-0 z-[9999] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="bg-white rounded-2xl max-w-md w-full border-4 border-red-600 shadow-2xl overflow-hidden">
+                        <div class="bg-gradient-to-r from-red-700 to-rose-700 text-white p-4 flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center text-2xl shrink-0">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-black uppercase tracking-widest text-red-100">Bloqueo Operativo CAD 1410</div>
+                                <h3 class="text-base font-black leading-tight">TURNO NO CONFORMADO</h3>
+                            </div>
+                        </div>
+                        <div class="p-5 space-y-3 text-slate-800">
+                            <p class="text-sm font-extrabold text-red-700">El turno no está conformado. No se puede realizar el checklist para iniciar el turno.</p>
+                            <p id="modal-unconformed-rango-txt" class="text-xs text-slate-600 leading-relaxed"></p>
+                            <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-[11px] text-amber-950 font-semibold">
+                                <i class="fa-solid fa-bullhorn text-amber-600 mr-1"></i>
+                                Se ha enviado una <strong>alerta sonora inmediata al Despachador de Central CENCO 1410</strong> para que conforme el turno actual.
+                            </div>
+                            <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                                <button type="button" onclick="recheckUnconformedShiftFromField(true)" class="flex-1 py-2.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-black text-xs inline-flex items-center justify-center gap-1.5 shadow">
+                                    <i class="fa-solid fa-rotate"></i> Verificar si ya conformaron
+                                </button>
+                                <button type="button" onclick="closeUnconformedShiftBlockModal()" class="py-2.5 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs">
+                                    Entendido
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+            }
+            const txtEl = document.getElementById('modal-unconformed-rango-txt');
+            if (txtEl) {
+                txtEl.innerHTML = `Central CENCO 1410 todavía no ha abierto ni conformado el <strong>${rangoLabel || 'turno actual'}</strong>. Solicite por radio o espere unos segundos a que el despachador abra el turno.`;
+            }
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+
+        function closeUnconformedShiftBlockModal() {
+            const modal = document.getElementById('modal-unconformed-shift-block');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+        }
+
+        function notifyDispatcherUnconformedChecklistAttempt(movilLabel) {
+            try {
+                const status = getUnconformedShiftStatus();
+                sendPayloadToGoogleSheets({
+                    action: 'CENCO_ALERTA_TURNO_NO_CONFORMADO',
+                    funcionario: AppState.userName || AppState.userRut || 'Funcionario Terreno',
+                    movil: movilLabel || AppState.movil || 'Sin unidad',
+                    rangoHorario: status.expectedRango,
+                    fechaHora: new Date().toLocaleString('es-CL')
+                });
+            } catch (e) {}
+        }
+
+        async function verifyCurrentShiftConformedBeforeChecklist(movilLabel) {
+            let status = getUnconformedShiftStatus();
+            if (!status.conformed && typeof syncBootstrapFromCloud === 'function') {
+                try { await syncBootstrapFromCloud(true); } catch (e) {}
+                status = getUnconformedShiftStatus();
+            }
+            updateFieldUnconformedShiftBanners(false);
+            if (!status.conformed) {
+                playUnconformedShiftWarningSound();
+                showUnconformedShiftBlockModal(status.rangoLabel);
+                notifyDispatcherUnconformedChecklistAttempt(movilLabel);
+                showToast('⛔ El turno no está conformado. No se puede realizar el checklist para iniciar el turno.', 'bg-red-700');
+                return false;
+            }
+            return true;
+        }
+
+        async function recheckUnconformedShiftFromField(fromModal = false) {
+            showToast('Verificando estado de conformación en Central CENCO...', 'bg-blue-700');
+            if (typeof syncBootstrapFromCloud === 'function') {
+                try { await syncBootstrapFromCloud(true); } catch (e) {}
+            }
+            const status = getUnconformedShiftStatus();
+            updateFieldUnconformedShiftBanners(false);
+            if (status.conformed) {
+                closeUnconformedShiftBlockModal();
+                showToast(`✓ Turno conformado (${status.rangoLabel}). Ya puedes iniciar tu checklist.`, 'bg-emerald-600');
+            } else {
+                playUnconformedShiftWarningSound();
+                showToast('⛔ El turno sigue sin conformarse por Central CENCO.', 'bg-red-700');
+                if (fromModal) showUnconformedShiftBlockModal(status.rangoLabel);
+            }
+        }
+
+        function updateFieldUnconformedShiftBanners(playAudioIfBlocked = false) {
+            const status = getUnconformedShiftStatus();
+            const setupView = document.getElementById('view-setup');
+            const chkView = document.getElementById('view-checklist');
+            const setupBanner = document.getElementById('setup-unconformed-shift-banner');
+            const chkBanner = document.getElementById('checklist-unconformed-shift-banner');
+            const setupMsg = document.getElementById('setup-unconformed-shift-msg');
+            const chkMsg = document.getElementById('checklist-unconformed-shift-msg');
+            const msgText = `El ${status.rangoLabel} aún no está conformado por Central CENCO 1410. No se puede realizar el checklist para iniciar el turno hasta que el Despachador abra y conforme el turno.`;
+            if (setupMsg) setupMsg.innerText = msgText;
+            if (chkMsg) chkMsg.innerText = msgText;
+            if (setupBanner) setupBanner.classList.toggle('hidden', status.conformed);
+            if (chkBanner) chkBanner.classList.toggle('hidden', status.conformed);
+
+            const isFieldStartVisible = Boolean((setupView && setupView.classList.contains('active')) || (chkView && chkView.classList.contains('active')));
+            if (!status.conformed && playAudioIfBlocked && isFieldStartVisible) {
+                const nowMs = Date.now();
+                if (!window._lastFieldUnconfSoundMs || (nowMs - window._lastFieldUnconfSoundMs) > 25000) {
+                    window._lastFieldUnconfSoundMs = nowMs;
+                    playUnconformedShiftWarningSound();
+                }
+            }
+        }
+
+        function muteDispatcherUnconformedAlert() {
+            window._cencoUnconfMutedUntilMs = Date.now() + (5 * 60 * 1000);
+            showToast('🔇 Aviso sonoro silenciado por 5 minutos (el banner seguirá visible hasta conformar el turno).', 'bg-slate-700');
+        }
+
+        function checkUnconformedShiftDispatcherAlert() {
+            const cencoView = document.getElementById('view-cenco');
+            const banner = document.getElementById('cad-unconformed-shift-banner');
+            const body = document.getElementById('cad-unconformed-shift-banner-body');
+            if (!banner || !body) return;
+            if (!cencoView || !cencoView.classList.contains('active')) {
+                banner.classList.add('hidden');
+                return;
+            }
+            const status = getUnconformedShiftStatus();
+            if (status.conformed) {
+                banner.classList.add('hidden');
+                window._lastSeenUnconfAttemptKey = '';
+                return;
+            }
+            const attempts = Array.isArray(AppState.unconformedChecklistAttempts) ? AppState.unconformedChecklistAttempts : [];
+            const recentAttemptsHtml = attempts.length > 0
+                ? `<div class="mt-2 bg-black/25 border border-red-300/40 rounded-lg px-3 py-2 text-[11px] text-amber-100">
+                    <div class="font-black uppercase text-[10px] text-amber-300 mb-1"><i class="fa-solid fa-bell-concierge mr-1"></i> Funcionarios bloqueados intentando iniciar checklist (${attempts.length}):</div>
+                    ${attempts.slice(0, 4).map(a => `<div>• <strong>${String(a.funcionario || 'Inspector').replace(/</g, '&lt;')}</strong> (${String(a.movil || '-').replace(/</g, '&lt;')}) — ${String(a.fechaHora || '').replace(/</g, '&lt;')}</div>`).join('')}
+                   </div>`
+                : '';
+            body.innerHTML = `
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 text-white">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center text-xl shrink-0 animate-bounce">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs sm:text-sm font-black uppercase tracking-wide text-amber-200">
+                                🔊 ALERTA DESPACHADOR: EL TURNO NO ESTÁ CONFORMADO (${status.rangoLabel})
+                            </div>
+                            <p class="text-[11px] sm:text-xs text-red-50 font-semibold mt-0.5">
+                                Los funcionarios en terreno <strong>no pueden realizar su checklist para iniciar el turno</strong> hasta que abras y conformes el turno actual.
+                            </p>
+                            ${recentAttemptsHtml}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="openCencoConformacionModal()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-clipboard-list"></i> Conformar Turno Ahora
+                        </button>
+                        <button type="button" onclick="muteDispatcherUnconformedAlert()" class="px-2.5 py-2 rounded-xl bg-black/30 hover:bg-black/45 text-red-100 border border-white/20 font-bold text-[11px]" title="Silenciar tono por 5 min">
+                            <i class="fa-solid fa-volume-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            banner.classList.remove('hidden');
+
+            const latestAttemptKey = attempts[0] ? `${attempts[0].funcionario}|${attempts[0].movil}|${attempts[0].fechaHora}` : '';
+            const hasNewAttempt = Boolean(latestAttemptKey && latestAttemptKey !== window._lastSeenUnconfAttemptKey);
+            if (hasNewAttempt) window._lastSeenUnconfAttemptKey = latestAttemptKey;
+
+            const nowMs = Date.now();
+            const isMuted = Boolean(window._cencoUnconfMutedUntilMs && nowMs < window._cencoUnconfMutedUntilMs);
+            if (!isMuted && (hasNewAttempt || !window._lastCencoUnconfSoundMs || (nowMs - window._lastCencoUnconfSoundMs) > 60000)) {
+                window._lastCencoUnconfSoundMs = nowMs;
+                playUnconformedShiftWarningSound();
+            }
         }
 
         function dismissScheduled5MinReminder(id) {
@@ -18817,6 +19121,7 @@
             const dueDailyCount = typeof getDueDailyTasksForDispatcher === 'function' ? getDueDailyTasksForDispatcher().length : 0;
             if (bAbiertos) bAbiertos.innerText = openCount + cctvActiveCount + dueScheduledCount + dueDailyCount;
             if (typeof checkUpcomingCallCenterServices === 'function') checkUpcomingCallCenterServices();
+            if (typeof checkUnconformedShiftDispatcherAlert === 'function') checkUnconformedShiftDispatcherAlert();
             if (typeof checkDailyTasksDispatcherAlerts === 'function') checkDailyTasksDispatcherAlerts();
             if (typeof checkPendingCallCenterDerivations === 'function') checkPendingCallCenterDerivations();
             if (typeof checkNewInspectorFieldProcedures === 'function') checkNewInspectorFieldProcedures();
