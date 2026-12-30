@@ -18566,12 +18566,37 @@
             const nowMs = now.getTime();
             const MAX_SHIFT_AGE_MS = 10 * 60 * 60 * 1000;
             const normMovKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
-            // raw viene ordenado del más reciente al más antiguo: solo el último registro de cada móvil define su estado actual
-            const latestByMovil = new Map();
+            // raw viene ordenado del más reciente al más antiguo:
+            // NUNCA permitir que una fila MANUAL_CENCO (MAN-...) —especialmente FINALIZADO— tape un checklist REAL ACTIVO (T-...)
+            const latestRealByMovil = new Map();
+            const latestManualByMovil = new Map();
             raw.forEach(s => {
                 const movKey = normMovKey(s.movil);
-                if (!movKey || latestByMovil.has(movKey)) return;
-                latestByMovil.set(movKey, s);
+                if (!movKey) return;
+                if (isManualChecklistShift(s)) {
+                    if (!latestManualByMovil.has(movKey)) latestManualByMovil.set(movKey, s);
+                } else {
+                    if (!latestRealByMovil.has(movKey)) latestRealByMovil.set(movKey, s);
+                }
+            });
+            const latestByMovil = new Map();
+            const allMovKeys = new Set([...latestRealByMovil.keys(), ...latestManualByMovil.keys()]);
+            allMovKeys.forEach(movKey => {
+                const realS = latestRealByMovil.get(movKey);
+                const manS = latestManualByMovil.get(movKey);
+                if (realS && manS) {
+                    const realEst = String(realS.estadoTurno || '').trim().toUpperCase();
+                    const realOpen = realEst === 'ACTIVO' && !String(realS.fechaTermino || '').trim() && !(Number(realS.kmTermino || 0) > 0);
+                    if (realOpen) {
+                        latestByMovil.set(movKey, realS);
+                        return;
+                    }
+                    const rMs = parseShiftStartMs(realS) || 0;
+                    const mMs = parseShiftStartMs(manS) || 0;
+                    latestByMovil.set(movKey, rMs >= mMs ? realS : manS);
+                } else {
+                    latestByMovil.set(movKey, realS || manS);
+                }
             });
             const active = [];
             const activeMovKeys = new Set();
@@ -18628,10 +18653,11 @@
                 const pairKey = `${movKey}::${normNameChk(s.rut)}`;
                 const prevClosedForPairMs = closedCencoMovNameEndMs.get(pairKey) || 0;
                 const alreadyInClosedCenco = prevClosedForPairMs > 0 && !isNaN(startMs) && startMs <= (prevClosedForPairMs + 10 * 60 * 1000);
-                // Descartar checklists iniciados más de 10 min antes del último cierre oficial de turno CENCO
-                const predatesLastClosedShift = lastClosedAnyMs > 0 && !isNaN(startMs) && startMs < (lastClosedAnyMs - 10 * 60 * 1000);
                 const sRango = String(s.rangoHorario || '').trim().toUpperCase();
                 const wrongShiftRango = Boolean(effectiveRango && (!sRango || sRango !== effectiveRango));
+                // Solo descartar por cierre previo si NO tiene el rango del turno entrante o si inició más de 60 min antes del cierre (turnos cerrados tarde no deben borrar checklists reales del turno entrante)
+                const preCloseToleranceMs = (!wrongShiftRango && !isManual) ? (60 * 60 * 1000) : (10 * 60 * 1000);
+                const predatesLastClosedShift = lastClosedAnyMs > 0 && !isNaN(startMs) && startMs < (lastClosedAnyMs - preCloseToleranceMs);
                 if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && inShiftWindow && !predatesLastClosedShift && !alreadyInClosedCenco && !wrongShiftRango) {
                     active.push(s);
                     activeMovKeys.add(movKey);
@@ -24391,7 +24417,7 @@
             rows.forEach(r => {
                 const movil = r.querySelector('.conf-u-movil')?.value?.trim() || '';
                 const nombre = r.querySelector('.conf-u-nombre')?.value?.trim() || '';
-                if (!movil && !nombre) return;
+                if (!movil || !nombre) return;
                 out.push({
                     movil,
                     cuadrante: r.querySelector('.conf-u-quad')?.value || '252A',

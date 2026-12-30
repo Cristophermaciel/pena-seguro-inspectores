@@ -2955,6 +2955,46 @@ function apiHandleAction(payload) {
 
       actualizarKmFlota(ss, payload.movil, Number(payload.kmInicial || 0));
 
+      // Sincronizar automáticamente el checklist REAL recién ingresado (Móvil o Moto/Tango) en la conformación del turno CENCO ACTIVO
+      try {
+        const movUpperSync = String(payload.movil || "").trim().toUpperCase();
+        const isPortSync = movUpperSync.indexOf("INSTALACI") === 0 || movUpperSync.indexOf("PORTER") === 0 || String(payload.rangoHorario || "").toUpperCase().indexOf("PORTER") !== -1;
+        const shCencoAct = ss.getSheetByName(SHEETS.CENCO_TURNOS);
+        if (!isPortSync && movUpperSync && shCencoAct && shCencoAct.getLastRow() > 1) {
+          const cRows = shCencoAct.getRange(2, 1, shCencoAct.getLastRow() - 1, 16).getValues();
+          for (let ci = cRows.length - 1; ci >= 0; ci--) {
+            const cEst = String(cRows[ci][8] || "").trim().toUpperCase();
+            const cRango = String(cRows[ci][6] || "").trim().toUpperCase();
+            if (cEst === "ACTIVO" && (!cRango || cRango === finalRangoChk)) {
+              let confObj = null;
+              try { confObj = cRows[ci][15] ? JSON.parse(String(cRows[ci][15])) : {}; } catch (eJ) { confObj = {}; }
+              if (!confObj || typeof confObj !== "object") confObj = {};
+              if (!Array.isArray(confObj.moviles)) confObj.moviles = [];
+              if (!Array.isArray(confObj.motoristas)) confObj.motoristas = [];
+              const isMotoSync = /MOTO|TANGO/i.test(movUpperSync);
+              const listKey = isMotoSync ? "motoristas" : "moviles";
+              const prevMatch = confObj[listKey].find(u => u && normMovChk(u.movil || u.unidad) === targetMovKey);
+              const newUnitObj = {
+                movil: String(payload.movil || "").trim(),
+                cuadrante: String(payload.cuadrante || (prevMatch && prevMatch.cuadrante) || "VOLANTE / TODA LA COMUNA"),
+                nombre: String(payload.rut || "").trim(),
+                kmInicio: String(payload.kmInicial || ""),
+                radio: (prevMatch && prevMatch.radio) ? prevMatch.radio : "",
+                pila: (prevMatch && prevMatch.pila) ? prevMatch.pila : "",
+                camaraCorporal: (prevMatch && prevMatch.camaraCorporal) ? prevMatch.camaraCorporal : "NO",
+                origen: "AUTO_CHECKLIST",
+                turnoId: String(payload.turnoId || `T-${Date.now()}`).trim()
+              };
+              const idxExist = confObj[listKey].findIndex(u => u && normMovChk(u.movil || u.unidad) === targetMovKey);
+              if (idxExist >= 0) confObj[listKey][idxExist] = newUnitObj;
+              else confObj[listKey].push(newUnitObj);
+              shCencoAct.getRange(ci + 2, 16).setValue(JSON.stringify(confObj));
+              break;
+            }
+          }
+        }
+      } catch (ignoreSyncConf) {}
+
       // Guardar alertas clasificadas del checklist en Alertas_Flota (con foto y detalle exacto por ítem)
       const shAlertas = ss.getSheetByName(SHEETS.ALERTAS_FLOTA);
       if (shAlertas && Array.isArray(payload.alertasChecklist) && payload.alertasChecklist.length > 0) {
@@ -3381,12 +3421,8 @@ function apiHandleAction(payload) {
         );
         if (shInspTurnos) {
           const keepManualIds = {};
-          manualUnits.forEach((u, idx) => {
-            if (!u || !u.movil || u.origen === "AUTO_CHECKLIST") return;
-            const mTid = String(u.turnoId || ("MAN-" + Date.now() + "-" + idx)).trim();
-            u._resolvedTid = mTid;
-            keepManualIds[mTid] = true;
-          });
+          const normMovConf = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+          const activeRealMovKeys = {};
           const existingIdsMap = {};
           const lastInspRow = shInspTurnos.getLastRow();
           if (lastInspRow > 1) {
@@ -3394,6 +3430,26 @@ function apiHandleAction(payload) {
             for (let i = 0; i < existingRows.length; i++) {
               const kId = String(existingRows[i][0] || "").trim();
               if (kId) existingIdsMap[kId] = i + 2;
+              const rowEst = String(existingRows[i][13] || "").trim().toUpperCase();
+              const rowFin = String(existingRows[i][14] || "").trim();
+              const rowRango = String(existingRows[i][3] || "").trim().toUpperCase();
+              const isManualSheetRow = kId.toUpperCase().indexOf("MAN-") === 0 || String(existingRows[i][7] || "").toLowerCase().indexOf("manual") !== -1;
+              if (!isManualSheetRow && rowEst === "ACTIVO" && !rowFin && (!rowRango || rowRango === newRangoUp)) {
+                const mkReal = normMovConf(existingRows[i][4]);
+                if (mkReal) activeRealMovKeys[mkReal] = true;
+              }
+            }
+            manualUnits.forEach((u, idx) => {
+              if (!u || !u.movil || u.origen === "AUTO_CHECKLIST") return;
+              const uNombre = String(u.nombre || "").trim();
+              if (!uNombre || uNombre.toLowerCase() === "inspector") return;
+              if (activeRealMovKeys[normMovConf(u.movil)]) return;
+              const mTid = String(u.turnoId || ("MAN-" + Date.now() + "-" + idx)).trim();
+              u._resolvedTid = mTid;
+              keepManualIds[mTid] = true;
+            });
+            for (let i = 0; i < existingRows.length; i++) {
+              const kId = String(existingRows[i][0] || "").trim();
               const rowEst = String(existingRows[i][13] || "").trim().toUpperCase();
               const rowFin = String(existingRows[i][14] || "").trim();
               const isManualSheetRow = kId.toUpperCase().indexOf("MAN-") === 0 || String(existingRows[i][7] || "").toLowerCase().indexOf("manual") !== -1;
@@ -3404,6 +3460,9 @@ function apiHandleAction(payload) {
           }
           manualUnits.forEach((u, idx) => {
             if (!u || !u.movil || u.origen === "AUTO_CHECKLIST") return;
+            const uNombre = String(u.nombre || "").trim();
+            if (!uNombre || uNombre.toLowerCase() === "inspector") return;
+            if (activeRealMovKeys[normMovConf(u.movil)]) return;
             const mTid = u._resolvedTid || String(u.turnoId || ("MAN-" + Date.now() + "-" + idx)).trim();
             const obsStr = "Radio: " + (u.radio || "-") + " | Pila: " + (u.pila || "-") + " | Cám. Corporal: " + (u.camaraCorporal || "NO");
             const rowData = [
