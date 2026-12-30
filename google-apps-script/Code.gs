@@ -2706,7 +2706,27 @@ function apiHandleAction(payload) {
 
     if (action === "REGISTRAR_PROCEDIMIENTO") {
       const sheet = ss.getSheetByName(SHEETS.PROCEDIMIENTOS);
-      const procId = payload.procId || `PROC-${Date.now()}`;
+      const procId = String(payload.procId || `PROC-${Date.now()}`).trim();
+
+      // Anti-duplicados en servidor: verificar si procId ya existe o si se envió el mismo procedimiento hace < 3 min
+      const procCache = CacheService.getScriptCache();
+      const procSig = "PROC_DUP_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+        [payload.rut || "", payload.movil || "", payload.tipo || "", payload.direccion || "", payload.detalle || ""].join("|").toUpperCase()
+      )).slice(0, 28);
+      if (procCache.get("PROC_ID_" + procId) || procCache.get(procSig)) {
+        return { ok: true, action: action, procId: procId, deduplicated: true };
+      }
+      if (sheet && sheet.getLastRow() > 1) {
+        const checkCount = Math.min(200, sheet.getLastRow() - 1);
+        const recentIds = sheet.getRange(sheet.getLastRow() - checkCount + 1, 1, checkCount, 1).getValues();
+        for (let i = recentIds.length - 1; i >= 0; i--) {
+          if (String(recentIds[i][0]).trim() === procId) {
+            return { ok: true, action: action, procId: procId, deduplicated: true };
+          }
+        }
+      }
+      procCache.put("PROC_ID_" + procId, "1", 600);
+      procCache.put(procSig, "1", 180);
 
       const savedUrls = [];
       if (Array.isArray(payload.fotosBase64) && payload.fotosBase64.length > 0) {
@@ -3392,7 +3412,27 @@ function apiHandleAction(payload) {
 
     if (action === "CENCO_CREAR_INCIDENTE") {
       const shBit = ss.getSheetByName(SHEETS.CENCO_BITACORA);
-      const folioId = payload.folioId || ("CAD-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd") + "-" + String(Date.now()).slice(-4));
+      const folioId = String(payload.folioId || ("CAD-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd") + "-" + String(Date.now()).slice(-4))).trim();
+
+      // Anti-duplicados en servidor: bloquear reintentos dobles del mismo folioId o mismo relato en < 3 min
+      const incCache = CacheService.getScriptCache();
+      const incSig = "INC_DUP_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+        [payload.origen || "", payload.categoria || "", payload.subcategoria || "", payload.direccion || "", payload.detalle || ""].join("|").toUpperCase()
+      )).slice(0, 28);
+      if (incCache.get("INC_FOLIO_" + folioId) || incCache.get(incSig)) {
+        return { ok: true, action: action, folioId: folioId, deduplicated: true };
+      }
+      if (shBit && shBit.getLastRow() > 1) {
+        const checkCount = Math.min(200, shBit.getLastRow() - 1);
+        const recentFolios = shBit.getRange(shBit.getLastRow() - checkCount + 1, 1, checkCount, 1).getValues();
+        for (let i = recentFolios.length - 1; i >= 0; i--) {
+          if (String(recentFolios[i][0]).trim() === folioId) {
+            return { ok: true, action: action, folioId: folioId, deduplicated: true };
+          }
+        }
+      }
+      incCache.put("INC_FOLIO_" + folioId, "1", 600);
+      incCache.put(incSig, "1", 180);
       const movilesStrPre = String(payload.movilesAsignados || "").trim();
       const origenUp = String(payload.origen || "").trim().toUpperCase();
       const isGpsGeoAlert = origenUp === "ALERTA GPS GEOCERCA" || String(folioId).indexOf("CAD-GPS-") === 0;

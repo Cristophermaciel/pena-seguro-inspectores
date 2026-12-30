@@ -11985,7 +11985,9 @@
                 'ROBOS': 'ROBOS (Domicilio / Vehículo / Comercio)',
                 'INCENDIOS': 'INCENDIOS (Estructural / Pastizal / Vehicular)'
             };
-            sel.innerHTML = Object.keys(cats).map(c => `<option value="${c.replace(/"/g, '&quot;')}">${labelMap[c] || c}</option>`).join('');
+            const nextHtml = Object.keys(cats).map(c => `<option value="${c.replace(/"/g, '&quot;')}">${labelMap[c] || c}</option>`).join('');
+            if (sel.innerHTML === nextHtml && prev) return;
+            sel.innerHTML = nextHtml;
             if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
             onProcTipoChange();
         }
@@ -16918,8 +16920,15 @@
             const cat = document.getElementById(catId)?.value || Object.keys(effCencoCats)[0];
             const subEl = document.getElementById(subId);
             if (!subEl) return;
+            const prevSub = subEl.value;
             const subs = effCencoCats[cat] || ['General'];
-            subEl.innerHTML = subs.map(s => `<option value="${s}">${s}</option>`).join('');
+            const nextHtml = subs.map(s => `<option value="${s}">${s}</option>`).join('');
+            if (subEl.innerHTML !== nextHtml) {
+                subEl.innerHTML = nextHtml;
+            }
+            if (prevSub && subs.includes(prevSub)) {
+                subEl.value = prevSub;
+            }
         }
 
         function onCencoQuadrantChange(prefix) {
@@ -18572,8 +18581,35 @@
             const curShiftValid = Boolean(curCencoShift && String(curCencoShift.estado || '').toUpperCase() === 'ACTIVO' && !isCencoShiftStaleForConformacion(curCencoShift, curCencoShift.rangoHorario || autoRango, now));
             const effectiveRango = explicitTargetRango || (curShiftValid ? String(curCencoShift.rangoHorario || '').trim().toUpperCase() : '') || autoRango;
             const minWindowStartMs = getShiftWindowMinStartMs(effectiveRango, now);
-            // Último cierre oficial de CUALQUIER turno CENCO (para bloquear checklists rezagados del turno anterior recién cerrado)
+            // Último cierre oficial de CUALQUIER turno CENCO + unidades ya contabilizadas en turnos CENCO CERRADOS
             const lastClosedAnyMs = typeof getLastClosedOfficialCencoShiftMs === 'function' ? getLastClosedOfficialCencoShiftMs('') : 0;
+            const closedCencoUnitTids = new Set();
+            const closedCencoMovNameEndMs = new Map();
+            const normNameChk = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+            try {
+                const allCencoShifts = typeof getCencoShiftsDB === 'function' ? getCencoShiftsDB() : [];
+                allCencoShifts.forEach(cs => {
+                    if (!cs || String(cs.estado || '').trim().toUpperCase() !== 'CERRADO') return;
+                    const endMs = typeof parseCencoFlexibleDateMs === 'function'
+                        ? (parseCencoFlexibleDateMs(cs.fechaCierre) || parseCencoFlexibleDateMs(cs.fechaInicio) || 0)
+                        : 0;
+                    const cUnits = [].concat(
+                        Array.isArray(cs.conformacion?.moviles) ? cs.conformacion.moviles : [],
+                        Array.isArray(cs.conformacion?.motoristas) ? cs.conformacion.motoristas : []
+                    );
+                    cUnits.forEach(u => {
+                        if (!u) return;
+                        if (u.turnoId) closedCencoUnitTids.add(String(u.turnoId).trim());
+                        const mk = normMovKey(u.movil || u.unidad);
+                        const nk = normNameChk(u.nombre);
+                        if (mk && nk && endMs > 0) {
+                            const pair = `${mk}::${nk}`;
+                            const prevEnd = closedCencoMovNameEndMs.get(pair) || 0;
+                            if (endMs > prevEnd) closedCencoMovNameEndMs.set(pair, endMs);
+                        }
+                    });
+                });
+            } catch (ignoreClosedScan) {}
             const excludeManual = Boolean(options?.excludeManual);
 
             latestByMovil.forEach((s, movKey) => {
@@ -18581,17 +18617,22 @@
                 const hasTermino = Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
                 const isManual = isManualChecklistShift(s);
                 if (excludeManual && isManual) return;
+                if (s.turnoId && closedCencoUnitTids.has(String(s.turnoId).trim())) return;
                 const hasChecklist = isManual || (s.hasChecklist !== undefined
                     ? Boolean(s.hasChecklist)
                     : Boolean(String(s.estadoChecklist || '').trim()));
                 const startMs = parseShiftStartMs(s);
                 const isRecent = !isNaN(startMs) && (nowMs - startMs <= MAX_SHIFT_AGE_MS) && (startMs - nowMs <= 2 * 60 * 60 * 1000);
                 const inShiftWindow = isNaN(startMs) ? false : (startMs >= minWindowStartMs);
-                // Si hubo un cierre oficial reciente del turno anterior, descartar checklists iniciados más de 45 min antes de ese cierre
-                const predatesLastClosedShift = lastClosedAnyMs > 0 && !isNaN(startMs) && startMs < (lastClosedAnyMs - 45 * 60 * 1000);
+                // Si esta pareja (móvil::funcionario) ya cerró en un turno CENCO anterior, no arrastrarla al nuevo turno
+                const pairKey = `${movKey}::${normNameChk(s.rut)}`;
+                const prevClosedForPairMs = closedCencoMovNameEndMs.get(pairKey) || 0;
+                const alreadyInClosedCenco = prevClosedForPairMs > 0 && !isNaN(startMs) && startMs <= (prevClosedForPairMs + 10 * 60 * 1000);
+                // Descartar checklists iniciados más de 10 min antes del último cierre oficial de turno CENCO
+                const predatesLastClosedShift = lastClosedAnyMs > 0 && !isNaN(startMs) && startMs < (lastClosedAnyMs - 10 * 60 * 1000);
                 const sRango = String(s.rangoHorario || '').trim().toUpperCase();
                 const wrongShiftRango = Boolean(effectiveRango && (!sRango || sRango !== effectiveRango));
-                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && inShiftWindow && !predatesLastClosedShift && !wrongShiftRango) {
+                if (est === 'ACTIVO' && !hasTermino && hasChecklist && isRecent && inShiftWindow && !predatesLastClosedShift && !alreadyInClosedCenco && !wrongShiftRango) {
                     active.push(s);
                     activeMovKeys.add(movKey);
                 }
