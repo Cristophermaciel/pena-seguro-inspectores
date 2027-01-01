@@ -6540,7 +6540,7 @@
             CENCO_GEOFENCE_AUTHS: 'pena_seguro_cenco_geofence_auths_v1',
             CENCO_GEOFENCE_COOLDOWNS: 'pena_seguro_cenco_geofence_cooldowns_v1',
             EMAIL_DIRECTORY: 'pena_seguro_email_directory_v1',
-            GEOCODE_CACHE: 'pena_seguro_geocode_cache_v1',
+            GEOCODE_CACHE: 'pena_seguro_geocode_cache_v2',
             CENCO_FISCALIZACIONES: 'pena_seguro_cenco_fiscalizaciones_v1',
             CENCO_FISCALIZACIONES_DRAFT: 'pena_seguro_cenco_fiscalizaciones_draft_v1'
         };
@@ -12482,8 +12482,18 @@
 
         async function buildProcedureSheetPayload() {
             const tipoProc = document.getElementById('proc-tipo')?.value || 'PATRULLAJE PREVENTIVO';
-            const direccion = (document.getElementById('proc-direccion')?.value || '').trim();
+            let direccion = (document.getElementById('proc-direccion')?.value || '').trim();
             let detalle = (document.getElementById('proc-detalle')?.value || '').trim();
+
+            // Si el inspector escribió la dirección manual sin coordenadas GPS, geocodificar para ubicar el pin exacto en el mapa CENCO
+            if (direccion && !/\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)/.test(direccion) && typeof geocodePenaflorAddress === 'function') {
+                try {
+                    const hit = await geocodePenaflorAddress(direccion);
+                    if (hit && typeof hit.lat === 'number' && typeof hit.lon === 'number') {
+                        direccion = `${direccion} (${hit.lat.toFixed(5)}, ${hit.lon.toFixed(5)})`;
+                    }
+                } catch (eGeoProc) {}
+            }
 
             if (tipoProc === 'FISCALIZACIÓN') {
                 const p1 = (document.getElementById('proc-num-parte')?.value || '').trim();
@@ -12876,7 +12886,7 @@
         async function processTaskResolution(sendWhatsApp = false) {
             const taskId = document.getElementById('resolve-task-id').value;
             const taskDesc = document.getElementById('resolve-task-title')?.innerText || '';
-            const direccion = document.getElementById('resolve-direccion')?.value.trim() || '';
+            let direccion = document.getElementById('resolve-direccion')?.value.trim() || '';
             const detalle = document.getElementById('resolve-detalle')?.value.trim() || 'Visto bueno otorgado en terreno. Sin novedades.';
             const resolveFotoFile = getPhotoFile('resolve');
 
@@ -12903,6 +12913,15 @@
                 if (b64) fotosBase64.push(b64);
             }
             const fotoBase64 = fotosBase64[0] || '';
+
+            if (direccion && !/\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)/.test(direccion) && typeof geocodePenaflorAddress === 'function') {
+                try {
+                    const hit = await geocodePenaflorAddress(direccion);
+                    if (hit && typeof hit.lat === 'number' && typeof hit.lon === 'number') {
+                        direccion = `${direccion} (${hit.lat.toFixed(5)}, ${hit.lon.toFixed(5)})`;
+                    }
+                } catch (eGeoRes) {}
+            }
 
             const payload = {
                 action: 'RESOLVER_TAREA',
@@ -13246,35 +13265,48 @@
             }
         }
 
-        function getLocation(inputId) {
+        async function getLocation(inputId) {
             const input = document.getElementById(inputId);
-            input.value = "Obteniendo GPS...";
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                        const lat = pos.coords.latitude.toFixed(5);
-                        const lon = pos.coords.longitude.toFixed(5);
-                        input.value = `GPS Peñaflor (${lat}, ${lon})`;
-                        updateProcWhatsAppPreview();
-                        showToast("Coordenadas GPS reales obtenidas", "bg-emerald-600");
-                    },
-                    () => {
-                        const lat = (-33.6120 + (Math.random()*0.008)).toFixed(4);
-                        const lon = (-70.8750 + (Math.random()*0.008)).toFixed(4);
-                        input.value = `Av. Balmaceda 1410, Peñaflor (${lat}, ${lon})`;
-                        updateProcWhatsAppPreview();
-                        showToast("Coordenadas GPS obtenidas", "bg-emerald-600");
-                    },
-                    { timeout: 5000 }
-                );
-            } else {
-                setTimeout(() => {
-                    const lat = (-33.6120 + (Math.random()*0.008)).toFixed(4);
-                    const lon = (-70.8750 + (Math.random()*0.008)).toFixed(4);
-                    input.value = `Av. Balmaceda 1410, Peñaflor (${lat}, ${lon})`;
-                    updateProcWhatsAppPreview();
-                    showToast("Coordenadas GPS obtenidas", "bg-emerald-600");
-                }, 600);
+            if (!input) return;
+            const prevValue = input.value && !input.value.startsWith('Obteniendo GPS') ? input.value : '';
+            if (!navigator.geolocation) {
+                showToast('⚠️ GPS no disponible en este dispositivo. Ingrese la dirección manualmente.', 'bg-amber-600');
+                return;
+            }
+            input.value = 'Obteniendo GPS real...';
+            const getPos = (highAcc, timeoutMs) => new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: highAcc,
+                    timeout: timeoutMs,
+                    maximumAge: 10000
+                });
+            });
+            try {
+                let pos = null;
+                try {
+                    pos = await getPos(true, 12000);
+                } catch (errHigh) {
+                    if (errHigh && errHigh.code === 1) throw errHigh; // Permiso denegado
+                    pos = await getPos(false, 10000);
+                }
+                const latNum = pos.coords.latitude;
+                const lonNum = pos.coords.longitude;
+                const lat = latNum.toFixed(5);
+                const lon = lonNum.toFixed(5);
+                input.value = `Resolviendo dirección... (${lat}, ${lon})`;
+                let streetLabel = '';
+                if (typeof reverseGeocodePenaflor === 'function') {
+                    try { streetLabel = await reverseGeocodePenaflor(latNum, lonNum); } catch (eRev) {}
+                }
+                input.value = streetLabel ? `${streetLabel} (${lat}, ${lon})` : `Ubicación GPS (${lat}, ${lon})`;
+                if (typeof updateProcWhatsAppPreview === 'function') updateProcWhatsAppPreview();
+                showToast(streetLabel ? `📍 ${streetLabel}` : '✓ Coordenadas GPS reales obtenidas', 'bg-emerald-600');
+            } catch (err) {
+                input.value = prevValue;
+                const msg = (err && err.code === 1)
+                    ? '⚠️ Permiso de ubicación bloqueado. Active el GPS del navegador o escriba la dirección.'
+                    : '⚠️ No se pudo fijar señal GPS real. Escriba la calle y número manualmente.';
+                showToast(msg, 'bg-amber-600');
             }
         }
 
@@ -17587,7 +17619,13 @@
         }
 
         function getGeocodeCache() {
-            try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.GEOCODE_CACHE)) || {}; }
+            try {
+                // Limpiar caché antigua v1 que podía contener pines imprecisos del centro comunal
+                if (localStorage.getItem('pena_seguro_geocode_cache_v1')) {
+                    localStorage.removeItem('pena_seguro_geocode_cache_v1');
+                }
+                return JSON.parse(localStorage.getItem(STORAGE_KEYS.GEOCODE_CACHE)) || {};
+            }
             catch (e) { return {}; }
         }
         function saveGeocodeCache(mapObj) {
@@ -17613,6 +17651,66 @@
             return null;
         }
 
+        async function reverseGeocodePenaflor(lat, lon) {
+            if (isNaN(lat) || isNaN(lon)) return '';
+            // 1. Google Maps Reverse Geocoder vía Apps Script (máxima precisión en calles y numeración de Peñaflor)
+            try {
+                const scriptUrl = typeof getGoogleScriptUrl === 'function' ? getGoogleScriptUrl() : '';
+                if (scriptUrl) {
+                    const sep = scriptUrl.includes('?') ? '&' : '?';
+                    const ctrl = new AbortController();
+                    const tId = setTimeout(() => ctrl.abort(), 4500);
+                    const resp = await fetch(`${scriptUrl}${sep}action=reverseGeocode&lat=${encodeURIComponent(lat.toFixed(6))}&lng=${encodeURIComponent(lon.toFixed(6))}`, { signal: ctrl.signal });
+                    clearTimeout(tId);
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        if (data && data.ok && data.address) {
+                            return String(data.address).trim();
+                        }
+                    }
+                }
+            } catch (eRevGas) {}
+
+            // 2. ArcGIS World Reverse Geocoding (rápido y preciso en Chile)
+            try {
+                const ctrl = new AbortController();
+                const tId = setTimeout(() => ctrl.abort(), 3500);
+                const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&location=${encodeURIComponent(lon.toFixed(6) + ',' + lat.toFixed(6))}&langCode=es`;
+                const resp = await fetch(url, { signal: ctrl.signal });
+                clearTimeout(tId);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const a = data && data.address;
+                    if (a && (a.Address || a.ShortLabel || a.Match_addr)) {
+                        const base = String(a.Address || a.ShortLabel || a.Match_addr).trim();
+                        const city = String(a.City || 'Peñaflor').trim();
+                        return base.toLowerCase().includes(city.toLowerCase()) ? base : `${base}, ${city}`;
+                    }
+                }
+            } catch (eRevArc) {}
+
+            // 3. Fallback OpenStreetMap Nominatim Reverse
+            try {
+                const ctrl = new AbortController();
+                const tId = setTimeout(() => ctrl.abort(), 3500);
+                const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat.toFixed(6))}&lon=${encodeURIComponent(lon.toFixed(6))}&zoom=18&addressdetails=1`;
+                const resp = await fetch(url, { signal: ctrl.signal, headers: { 'Accept': 'application/json' } });
+                clearTimeout(tId);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const ad = data && data.address;
+                    if (ad) {
+                        const road = ad.road || ad.pedestrian || ad.footway || ad.neighbourhood || ad.suburb || '';
+                        const num = ad.house_number || '';
+                        const town = ad.town || ad.city || ad.municipality || 'Peñaflor';
+                        if (road) return `${road}${num ? ' ' + num : ''}, ${town}`;
+                    }
+                }
+            } catch (eRevNom) {}
+
+            return '';
+        }
+
         async function geocodePenaflorAddress(rawAddr) {
             const cleanBase = String(rawAddr || '')
                 .replace(/\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)/g, '')
@@ -17623,11 +17721,64 @@
             const cached = lookupCachedCoordsForAddress(cleanBase);
             if (cached) return { lat: cached[0], lon: cached[1], cached: true };
 
+            const isInPenaflorBounds = (la, lo) => !isNaN(la) && !isNaN(lo) && la >= -33.67 && la <= -33.54 && lo >= -70.97 && lo <= -70.81;
+            const saveAndReturn = (lat, lon, displayName, exact, provider) => {
+                const cache = getGeocodeCache();
+                cache[normalizeAddressCacheKey(cleanBase)] = [lat, lon];
+                saveGeocodeCache(cache);
+                return { lat, lon, displayName: displayName || cleanBase, exact: Boolean(exact), provider };
+            };
+
             const expanded = cleanBase
                 .replace(/\bav\.?\s+/gi, 'Avenida ')
                 .replace(/\bpje\.?\s+/gi, 'Pasaje ')
+                .replace(/\s+\bcon\b\s+/gi, ' y ')
+                .replace(/\s*\/\s*/g, ' y ')
                 .replace(/\s+/g, ' ')
                 .trim();
+
+            // 1. Google Maps Geocoder vía Apps Script (máxima precisión en numeración, pasajes, villas e intersecciones de Peñaflor)
+            try {
+                const scriptUrl = typeof getGoogleScriptUrl === 'function' ? getGoogleScriptUrl() : '';
+                if (scriptUrl) {
+                    const sep = scriptUrl.includes('?') ? '&' : '?';
+                    const ctrl = new AbortController();
+                    const tId = setTimeout(() => ctrl.abort(), 4500);
+                    const resp = await fetch(`${scriptUrl}${sep}action=geocode&q=${encodeURIComponent(expanded)}`, { signal: ctrl.signal });
+                    clearTimeout(tId);
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        if (data && data.ok && isInPenaflorBounds(Number(data.lat), Number(data.lon))) {
+                            return saveAndReturn(Number(data.lat), Number(data.lon), data.displayName || cleanBase, true, 'GOOGLE_MAPS');
+                        }
+                    }
+                }
+            } catch (eGeoGas) {}
+
+            // 2. ArcGIS World Geocoding Service (excelente cobertura de calles y numeraciones en Chile)
+            try {
+                const ctrl = new AbortController();
+                const tId = setTimeout(() => ctrl.abort(), 3500);
+                const arcUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&SingleLine=${encodeURIComponent(expanded + ', Peñaflor, Región Metropolitana, Chile')}&searchExtent=-70.965,-33.665,-70.815,-33.545&countryCode=CHL&maxLocations=4&outFields=Addr_type,Match_addr`;
+                const resp = await fetch(arcUrl, { signal: ctrl.signal });
+                clearTimeout(tId);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const cands = Array.isArray(data && data.candidates) ? data.candidates : [];
+                    const rejectedArcTypes = new Set(['Locality', 'SubAdmin', 'Admin', 'Postal', 'PostalExt', 'Country']);
+                    const validArc = cands.find(c => {
+                        if (!c || !c.location || Number(c.score || 0) < 78) return false;
+                        const aType = String(c.attributes?.Addr_type || '');
+                        if (rejectedArcTypes.has(aType)) return false;
+                        return isInPenaflorBounds(Number(c.location.y), Number(c.location.x));
+                    });
+                    if (validArc) {
+                        return saveAndReturn(Number(validArc.location.y), Number(validArc.location.x), validArc.address || cleanBase, Number(validArc.score) >= 88, 'ARCGIS');
+                    }
+                }
+            } catch (eGeoArc) {}
+
+            // 3. Fallback OpenStreetMap Nominatim (rechazando estrictamente resultados genéricos de comuna/límites)
             const streetOnly = expanded.replace(/\s+#?\d+[a-zA-Z]?\b/g, '').trim();
             const queries = [
                 `${expanded}, Peñaflor, Región Metropolitana, Chile`,
@@ -17636,12 +17787,11 @@
             if (streetOnly && streetOnly.toLowerCase() !== expanded.toLowerCase()) {
                 queries.push(`${streetOnly}, Peñaflor, Región Metropolitana, Chile`);
             }
-
-            // Viewbox estricto de la comuna de Peñaflor (west, north, east, south)
             const viewbox = '-70.965,-33.545,-70.815,-33.665';
+            const rejectedNomTypes = new Set(['administrative', 'municipality', 'town', 'city', 'county', 'state', 'region', 'country']);
             for (let i = 0; i < queries.length; i++) {
                 try {
-                    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=cl&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(queries[i])}`;
+                    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=4&countrycodes=cl&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(queries[i])}`;
                     const ctrl = new AbortController();
                     const tId = setTimeout(() => ctrl.abort(), 3500);
                     const resp = await fetch(url, { signal: ctrl.signal, headers: { 'Accept': 'application/json' } });
@@ -17651,15 +17801,15 @@
                     if (Array.isArray(arr) && arr.length > 0) {
                         const valid = arr.find(r => {
                             const la = parseFloat(r.lat), lo = parseFloat(r.lon);
-                            return la >= -33.67 && la <= -33.54 && lo >= -70.97 && lo <= -70.81;
+                            if (!isInPenaflorBounds(la, lo)) return false;
+                            const rCls = String(r.class || '').toLowerCase();
+                            const rType = String(r.type || '').toLowerCase();
+                            const rAddrType = String(r.addresstype || '').toLowerCase();
+                            if (rCls === 'boundary' || rejectedNomTypes.has(rType) || rejectedNomTypes.has(rAddrType)) return false;
+                            return true;
                         });
                         if (valid) {
-                            const lat = parseFloat(valid.lat);
-                            const lon = parseFloat(valid.lon);
-                            const cache = getGeocodeCache();
-                            cache[normalizeAddressCacheKey(cleanBase)] = [lat, lon];
-                            saveGeocodeCache(cache);
-                            return { lat, lon, displayName: valid.display_name || cleanBase, exact: i === 0 };
+                            return saveAndReturn(parseFloat(valid.lat), parseFloat(valid.lon), valid.display_name || cleanBase, i === 0, 'NOMINATIM');
                         }
                     }
                 } catch (ignoreGeo) {}
@@ -23594,15 +23744,53 @@
             } catch (e) { showToast('Error al procesar foto', 'bg-red-600'); }
         }
 
-        function captureIntelGpsInto(inputId) {
+        async function captureIntelGpsInto(inputId) {
             const el = document.getElementById(inputId);
-            if (!el || !navigator.geolocation) return;
+            if (!el || !navigator.geolocation) {
+                showToast('⚠️ GPS no disponible en este dispositivo', 'bg-amber-600');
+                return;
+            }
             el.value = 'Obteniendo GPS...';
-            navigator.geolocation.getCurrentPosition(
-                pos => { el.value = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`; },
-                () => { el.value = ''; showToast('No se pudo obtener GPS', 'bg-amber-600'); },
-                { enableHighAccuracy: true, timeout: 8000 }
-            );
+            const getPos = (highAcc, timeoutMs) => new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: highAcc,
+                    timeout: timeoutMs,
+                    maximumAge: 10000
+                });
+            });
+            try {
+                let pos = null;
+                try { pos = await getPos(true, 12000); }
+                catch (eH) { if (eH && eH.code === 1) throw eH; pos = await getPos(false, 10000); }
+                const latNum = pos.coords.latitude;
+                const lonNum = pos.coords.longitude;
+                el.value = `${latNum.toFixed(6)}, ${lonNum.toFixed(6)}`;
+                // Auto-completar calle real y cuadrante en el formulario correspondiente (Situación Calle / Puntos de Calor)
+                const addrInputId = inputId.startsWith('calle-gps-')
+                    ? inputId.replace('calle-gps-', 'calle-ubic-')
+                    : (inputId.startsWith('calor-gps-') ? inputId.replace('calor-gps-', 'calor-dir-') : '');
+                const quadInputId = inputId.startsWith('calle-gps-')
+                    ? inputId.replace('calle-gps-', 'calle-quad-')
+                    : (inputId.startsWith('calor-gps-') ? inputId.replace('calor-gps-', 'calor-quad-') : '');
+                const dq = typeof detectQuadrantForPoint === 'function' ? detectQuadrantForPoint(latNum, lonNum) : '';
+                if (dq && quadInputId) {
+                    const qEl = document.getElementById(quadInputId);
+                    if (qEl && Array.from(qEl.options).some(o => o.value === dq)) qEl.value = dq;
+                }
+                if (addrInputId && typeof reverseGeocodePenaflor === 'function') {
+                    const addrEl = document.getElementById(addrInputId);
+                    const street = await reverseGeocodePenaflor(latNum, lonNum);
+                    if (addrEl && street) {
+                        addrEl.value = street;
+                        showToast(`📍 ${street}`, 'bg-emerald-600');
+                        return;
+                    }
+                }
+                showToast('✓ Coordenadas GPS reales capturadas', 'bg-emerald-600');
+            } catch (err) {
+                el.value = '';
+                showToast('⚠️ No se pudo obtener GPS real. Verifique permisos o ingrese la dirección manual.', 'bg-amber-600');
+            }
         }
 
         // --- ESCÁNER OCR DE PATENTES CHILENAS (PREPROCESAMIENTO + REGLAS POSICIONALES + MATCH EXACTO Y SIMILARIDAD) ---
@@ -28986,20 +29174,44 @@
             return `PFL-${year}-${String(maxN + 1).padStart(4, '0')}`;
         }
 
-        function useCurrentGpsForFiscalizacion() {
+        async function useCurrentGpsForFiscalizacion() {
             if (!navigator.geolocation) {
-                showToast('Geolocalización no disponible en este navegador', 'bg-amber-600');
+                showToast('⚠️ Geolocalización no disponible en este navegador', 'bg-amber-600');
                 return;
             }
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    const inp = document.getElementById('fisc-direccion');
-                    if (inp) inp.value = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (Peñaflor)`;
-                    showToast('Ubicación GPS capturada', 'bg-emerald-600');
-                },
-                () => showToast('No se pudo obtener la ubicación GPS', 'bg-amber-600'),
-                { enableHighAccuracy: true, timeout: 8000 }
-            );
+            const inp = document.getElementById('fisc-direccion');
+            const prevVal = inp ? inp.value : '';
+            if (inp) inp.value = 'Obteniendo GPS real...';
+            const getPos = (highAcc, timeoutMs) => new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: highAcc,
+                    timeout: timeoutMs,
+                    maximumAge: 10000
+                });
+            });
+            try {
+                let pos = null;
+                try { pos = await getPos(true, 12000); }
+                catch (eH) { if (eH && eH.code === 1) throw eH; pos = await getPos(false, 10000); }
+                const latNum = pos.coords.latitude;
+                const lonNum = pos.coords.longitude;
+                const dq = typeof detectQuadrantForPoint === 'function' ? detectQuadrantForPoint(latNum, lonNum) : '';
+                const qSel = document.getElementById('fisc-cuadrante');
+                if (dq && qSel && Array.from(qSel.options).some(o => o.value === dq)) qSel.value = dq;
+                let street = '';
+                if (typeof reverseGeocodePenaflor === 'function') {
+                    try { street = await reverseGeocodePenaflor(latNum, lonNum); } catch (eRev) {}
+                }
+                if (inp) {
+                    inp.value = street
+                        ? `${street} (${latNum.toFixed(5)}, ${lonNum.toFixed(5)})`
+                        : `Ubicación GPS (${latNum.toFixed(5)}, ${lonNum.toFixed(5)})`;
+                }
+                showToast(street ? `📍 ${street}` : '✓ Ubicación GPS real capturada', 'bg-emerald-600');
+            } catch (err) {
+                if (inp) inp.value = prevVal;
+                showToast('⚠️ No se pudo obtener la ubicación GPS real. Ingrese el lugar manualmente.', 'bg-amber-600');
+            }
         }
 
         function fillFiscalizacionFormFromRecord(rec) {

@@ -599,6 +599,17 @@ function doGet(e) {
       return respuestaJSON(apiGetPorteriaHistory());
     }
 
+    if (action === "geocode") {
+      const qParam = (e && e.parameter && e.parameter.q) ? String(e.parameter.q) : "";
+      return respuestaJSON(apiGeocodePenaflor(qParam));
+    }
+
+    if (action === "reverseGeocode") {
+      const latParam = (e && e.parameter && e.parameter.lat) ? Number(e.parameter.lat) : NaN;
+      const lngParam = (e && e.parameter && e.parameter.lng) ? Number(e.parameter.lng) : NaN;
+      return respuestaJSON(apiReverseGeocodePenaflor(latParam, lngParam));
+    }
+
     return respuestaJSON({ ok: true, service: "Peña Seguro 1410 API" });
   } catch (err) {
     return respuestaJSON({ ok: false, error: err.toString() });
@@ -620,6 +631,125 @@ function doPost(e) {
     return respuestaJSON(result);
   } catch (err) {
     return respuestaJSON({ ok: false, error: err.toString() });
+  }
+}
+
+/**
+ * Geocodificación precisa en Peñaflor usando Google Maps (Maps.newGeocoder) + caché 6h.
+ * Rechaza coincidencias genéricas a nivel de comuna para evitar pines en el centro de Peñaflor.
+ */
+function apiGeocodePenaflor(rawQuery) {
+  try {
+    const clean = String(rawQuery || "")
+      .replace(/\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)/g, "")
+      .replace(/,?\s*peñaflor\s*,?\s*(regi[oó]n metropolitana)?\s*,?\s*(chile)?/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!clean || clean.length < 3) return { ok: false, error: "Dirección vacía" };
+
+    const cacheKey = "GEO_V2_" + Utilities.base64EncodeWebSafe(clean.toUpperCase()).slice(0, 180);
+    const cache = CacheService.getScriptCache();
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      try { return JSON.parse(cached); } catch (eC) {}
+    }
+
+    const geocoder = Maps.newGeocoder()
+      .setRegion("cl")
+      .setLanguage("es")
+      .setBounds(-33.665, -70.965, -33.545, -70.815);
+
+    const queryStr = clean + ", Peñaflor, Región Metropolitana, Chile";
+    const resp = geocoder.geocode(queryStr);
+    if (!resp || resp.status !== "OK" || !Array.isArray(resp.results) || resp.results.length === 0) {
+      return { ok: false, status: resp ? resp.status : "NO_RESPONSE" };
+    }
+
+    const specificTypes = {
+      street_address: true, route: true, intersection: true, premise: true,
+      subpremise: true, point_of_interest: true, establishment: true,
+      neighborhood: true, sublocality: true, sublocality_level_1: true, park: true
+    };
+    const picked = resp.results.find(r => {
+      if (!r || !r.geometry || !r.geometry.location) return false;
+      const la = Number(r.geometry.location.lat);
+      const lo = Number(r.geometry.location.lng);
+      if (isNaN(la) || isNaN(lo)) return false;
+      if (la < -33.67 || la > -33.54 || lo < -70.97 || lo > -70.81) return false;
+      const types = Array.isArray(r.types) ? r.types : [];
+      return types.some(t => specificTypes[t]);
+    });
+
+    if (!picked) {
+      return { ok: false, status: "NOT_SPECIFIC_IN_PENAFLOR" };
+    }
+
+    const out = {
+      ok: true,
+      lat: Number(picked.geometry.location.lat),
+      lon: Number(picked.geometry.location.lng),
+      displayName: String(picked.formatted_address || clean),
+      locationType: String((picked.geometry && picked.geometry.location_type) || ""),
+      provider: "GOOGLE_MAPS"
+    };
+    try { cache.put(cacheKey, JSON.stringify(out), 21600); } catch (ePut) {}
+    return out;
+  } catch (err) {
+    return { ok: false, error: err.toString() };
+  }
+}
+
+/**
+ * Geocodificación inversa (lat, lng -> calle y numeración real) usando Google Maps + caché 6h.
+ */
+function apiReverseGeocodePenaflor(lat, lng) {
+  try {
+    if (isNaN(lat) || isNaN(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      return { ok: false, error: "Coordenadas inválidas" };
+    }
+    const cacheKey = "RGEO_V2_" + lat.toFixed(4) + "_" + lng.toFixed(4);
+    const cache = CacheService.getScriptCache();
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      try { return JSON.parse(cached); } catch (eC) {}
+    }
+
+    const geocoder = Maps.newGeocoder().setRegion("cl").setLanguage("es");
+    const resp = geocoder.reverseGeocode(lat, lng);
+    if (!resp || resp.status !== "OK" || !Array.isArray(resp.results) || resp.results.length === 0) {
+      return { ok: false, status: resp ? resp.status : "NO_RESPONSE" };
+    }
+
+    const best = resp.results.find(r => Array.isArray(r.types) && (r.types.indexOf("street_address") >= 0 || r.types.indexOf("route") >= 0 || r.types.indexOf("premise") >= 0)) || resp.results[0];
+    let route = "";
+    let streetNum = "";
+    let comuna = "";
+    if (Array.isArray(best.address_components)) {
+      best.address_components.forEach(c => {
+        const ts = Array.isArray(c.types) ? c.types : [];
+        if (ts.indexOf("route") >= 0 && !route) route = c.long_name || c.short_name || "";
+        if (ts.indexOf("street_number") >= 0 && !streetNum) streetNum = c.long_name || c.short_name || "";
+        if ((ts.indexOf("locality") >= 0 || ts.indexOf("administrative_area_level_3") >= 0) && !comuna) comuna = c.long_name || "";
+      });
+    }
+    let shortAddr = "";
+    if (route) {
+      shortAddr = streetNum ? (route + " " + streetNum) : route;
+      if (comuna) shortAddr += ", " + comuna;
+    } else {
+      shortAddr = String(best.formatted_address || "").replace(/,?\s*Regi[oó]n Metropolitana.*$/i, "").replace(/,?\s*Chile$/i, "").trim();
+    }
+
+    const out = {
+      ok: true,
+      address: shortAddr || String(best.formatted_address || ""),
+      formatted: String(best.formatted_address || ""),
+      provider: "GOOGLE_MAPS"
+    };
+    try { cache.put(cacheKey, JSON.stringify(out), 21600); } catch (ePut) {}
+    return out;
+  } catch (err) {
+    return { ok: false, error: err.toString() };
   }
 }
 
