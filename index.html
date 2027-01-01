@@ -19195,17 +19195,28 @@
                     if (activeCenco && activeCenco.conformacion && (!explicitTargetRango || activeCencoRango === explicitTargetRango)) {
                         const normNameKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
                         const closedTids = new Set();
-                        const closedMovNamePairs = new Set();
+                        const activeTids = new Set();
+                        const closedCurrentShiftPairs = new Set();
+                        const activeCurrentShiftPairs = new Set();
                         raw.forEach(s => {
                             if (!s) return;
                             const sEst = String(s.estadoTurno || '').trim().toUpperCase();
                             const sRango = String(s.rangoHorario || '').trim().toUpperCase();
-                            const isClosedOrWrongRango = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Boolean(effectiveRango && sRango && sRango !== effectiveRango);
-                            if (isClosedOrWrongRango) {
-                                if (s.turnoId) closedTids.add(String(s.turnoId).trim());
-                                const mk = normMovKey(s.movil);
-                                const nk = normNameKey(s.rut);
-                                if (mk && nk) closedMovNamePairs.add(`${mk}::${nk}`);
+                            const sTid = String(s.turnoId || '').trim();
+                            const mk = normMovKey(s.movil);
+                            const nk = normNameKey(s.rut);
+                            const sStartMs = parseShiftStartMs(s);
+                            const isSameShiftWindow = !isNaN(sStartMs) && sStartMs >= minWindowStartMs && (!effectiveRango || sRango === effectiveRango);
+                            const isClosed = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
+                            if (!isClosed && isSameShiftWindow) {
+                                if (sTid) activeTids.add(sTid);
+                                if (mk && nk) activeCurrentShiftPairs.add(`${mk}::${nk}`);
+                            } else if (isClosed || Boolean(effectiveRango && sRango && sRango !== effectiveRango)) {
+                                if (sTid) closedTids.add(sTid);
+                                // Solo bloquear por pareja (móvil::funcionario) si ese cierre ocurrió DENTRO del turno actual (nunca por turnos de días anteriores)
+                                if (mk && nk && isClosed && isSameShiftWindow) {
+                                    closedCurrentShiftPairs.add(`${mk}::${nk}`);
+                                }
                             }
                         });
                         const confUnits = [].concat(
@@ -19216,11 +19227,13 @@
                             const movName = String(u?.movil || u?.unidad || '').trim();
                             const movKey = normMovKey(movName);
                             if (!movKey || activeMovKeys.has(movKey)) return;
-                            if (u.turnoId && closedTids.has(String(u.turnoId).trim())) return;
+                            const uTid = String(u.turnoId || '').trim();
+                            if (uTid && closedTids.has(uTid) && !activeTids.has(uTid)) return;
                             const uNameKey = normNameKey(u.nombre);
-                            if (uNameKey && closedMovNamePairs.has(`${movKey}::${uNameKey}`)) return;
+                            const pairKey = uNameKey ? `${movKey}::${uNameKey}` : '';
+                            if (pairKey && closedCurrentShiftPairs.has(pairKey) && !activeCurrentShiftPairs.has(pairKey) && !(uTid && activeTids.has(uTid))) return;
                             const cloudLatest = latestByMovil.get(movKey);
-                            if (cloudLatest && u.turnoId && cloudLatest.turnoId === u.turnoId && String(cloudLatest.estadoTurno || '').toUpperCase() !== 'ACTIVO') {
+                            if (cloudLatest && uTid && cloudLatest.turnoId === uTid && String(cloudLatest.estadoTurno || '').toUpperCase() !== 'ACTIVO') {
                                 return;
                             }
                             activeMovKeys.add(movKey);
@@ -24737,17 +24750,29 @@
             if (motoWrap) motoWrap.innerHTML = '';
 
             const closedTidsConf = new Set();
-            const closedMovNameConf = new Set();
+            const activeTidsConf = new Set();
+            const closedCurrentShiftMovNameConf = new Set();
+            const activeCurrentShiftMovNameConf = new Set();
+            const minWinConfMs = getShiftWindowMinStartMs(curRangoUp, refNow);
             (AppState.cloudRecentShifts || []).forEach(s => {
                 if (!s) return;
                 const sEst = String(s.estadoTurno || '').trim().toUpperCase();
                 const sRango = String(s.rangoHorario || '').trim().toUpperCase();
-                const isStale = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Boolean(curRangoUp && (!sRango || sRango !== curRangoUp));
-                if (isStale) {
-                    if (s.turnoId) closedTidsConf.add(String(s.turnoId).trim());
-                    const mk = normalizeVehicleKey(s.movil);
-                    const nk = normNameK(s.rut);
-                    if (mk && nk) closedMovNameConf.add(`${mk}::${nk}`);
+                const sTid = String(s.turnoId || '').trim();
+                const mk = normalizeVehicleKey(s.movil);
+                const nk = normNameK(s.rut);
+                const sStartMs = parseShiftStartMs(s);
+                const isSameShiftWindow = !isNaN(sStartMs) && sStartMs >= minWinConfMs && (!curRangoUp || sRango === curRangoUp);
+                const isClosed = (sEst !== 'ACTIVO') || Boolean(String(s.fechaTermino || '').trim()) || Number(s.kmTermino || 0) > 0;
+                if (!isClosed && isSameShiftWindow) {
+                    if (sTid) activeTidsConf.add(sTid);
+                    if (mk && nk) activeCurrentShiftMovNameConf.add(`${mk}::${nk}`);
+                } else if (isClosed || Boolean(curRangoUp && (!sRango || sRango !== curRangoUp))) {
+                    if (sTid) closedTidsConf.add(sTid);
+                    // Solo descartar por pareja (móvil::funcionario) si ese cierre ocurrió DENTRO del turno vigente (nunca arrastrar cierres de ayer o días previos)
+                    if (mk && nk && isClosed && isSameShiftWindow) {
+                        closedCurrentShiftMovNameConf.add(`${mk}::${nk}`);
+                    }
                 }
             });
 
@@ -24793,9 +24818,11 @@
                         if (!u || !u.movil) return;
                         const k = normalizeVehicleKey(u.movil);
                         if (!k || addedKeys.has(k)) return;
-                        if (u.turnoId && closedTidsConf.has(String(u.turnoId).trim())) return;
+                        const uTid = String(u.turnoId || '').trim();
+                        if (uTid && closedTidsConf.has(uTid) && !activeTidsConf.has(uTid)) return;
                         const uNk = normNameK(u.nombre);
-                        if (uNk && closedMovNameConf.has(`${k}::${uNk}`)) return;
+                        const pairKey = uNk ? `${k}::${uNk}` : '';
+                        if (pairKey && closedCurrentShiftMovNameConf.has(pairKey) && !activeCurrentShiftMovNameConf.has(pairKey) && !(uTid && activeTidsConf.has(uTid))) return;
                         addedKeys.add(k);
                         addConformacionUnitRow(kind, u);
                     });

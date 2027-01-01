@@ -1444,22 +1444,32 @@ function apiGetBootstrapData(forceRefresh) {
     }
     // Auto-sanear también conformacion.moviles/motoristas del turno CENCO activo si contiene unidades de turnos ya cerrados/otro rango
     if (curActiveCenco && curActiveCenco.conformacion && curActiveRango) {
-      const normK = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-      const normN = (v) => String(v || "").replace(/\s+/g, " ").trim().toUpperCase();
+      const normK = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+      const normN = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+      const cencoStartMs = parseFechaTurnoMs(curActiveCenco.fechaInicio);
+      const minSameShiftMs = !isNaN(cencoStartMs) ? (cencoStartMs - 90 * 60 * 1000) : (nowMs - 10 * 60 * 60 * 1000);
       const closedTidsSrv = {};
-      const closedPairsSrv = {};
+      const activeTidsSrv = {};
+      const closedCurrentShiftPairsSrv = {};
+      const activeCurrentShiftPairsSrv = {};
       const activeChecklistMovsSrv = {};
       recentShifts.forEach(rs => {
         if (!rs) return;
         const rEst = String(rs.estadoTurno || "").trim().toUpperCase();
         const rRan = String(rs.rangoHorario || "").trim().toUpperCase();
+        const rTid = String(rs.turnoId || "").trim();
         const mk = normK(rs.movil);
         const nk = normN(rs.rut);
+        const rStartMs = parseFechaTurnoMs(rs.fechaInicioIso || rs.fechaInicio);
+        const isSameShiftWindow = !isNaN(rStartMs) && rStartMs >= minSameShiftMs && (!rRan || rRan === curActiveRango);
         if (rEst === "ACTIVO" && (!rRan || rRan === curActiveRango)) {
-          if (mk) activeChecklistMovsSrv[mk] = nk;
+          if (rTid) activeTidsSrv[rTid] = true;
+          if (mk && nk) activeCurrentShiftPairsSrv[mk + "::" + nk] = true;
+          if (mk && !activeChecklistMovsSrv[mk]) activeChecklistMovsSrv[mk] = nk;
         } else {
-          if (rs.turnoId) closedTidsSrv[String(rs.turnoId).trim()] = true;
-          if (mk && nk) closedPairsSrv[mk + "::" + nk] = true;
+          if (rTid) closedTidsSrv[rTid] = true;
+          // Solo registrar pareja cerrada si el cierre corresponde al MISMO turno vigente (nunca por turnos de ayer o días previos)
+          if (mk && nk && isSameShiftWindow) closedCurrentShiftPairsSrv[mk + "::" + nk] = true;
         }
       });
       const filterConfArr = (arr) => {
@@ -1468,8 +1478,9 @@ function apiGetBootstrapData(forceRefresh) {
           if (!u || !u.movil) return false;
           const mk = normK(u.movil);
           const nk = normN(u.nombre);
-          if (u.turnoId && closedTidsSrv[String(u.turnoId).trim()]) return false;
-          if (mk && nk && closedPairsSrv[mk + "::" + nk] && activeChecklistMovsSrv[mk] !== nk) return false;
+          const uTid = String(u.turnoId || "").trim();
+          if (uTid && closedTidsSrv[uTid] && !activeTidsSrv[uTid]) return false;
+          if (mk && nk && closedCurrentShiftPairsSrv[mk + "::" + nk] && !activeCurrentShiftPairsSrv[mk + "::" + nk] && !(uTid && activeTidsSrv[uTid])) return false;
           if (mk && activeChecklistMovsSrv[mk] && nk && activeChecklistMovsSrv[mk] !== nk) return false;
           return true;
         });
