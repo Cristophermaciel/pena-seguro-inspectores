@@ -1588,15 +1588,10 @@
                             </select>
                             <div id="proc-villas-chips" class="flex flex-wrap gap-1.5"></div>
 
-                            <!-- Dirección / Ubicación Consolidada -->
+                            <!-- Dirección / Ubicación Consolidada (Solo dirección escrita) -->
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1" for="proc-direccion">Calle, Numeración o Sector <span class="text-red-500">*</span></label>
-                                <div class="relative flex">
-                                    <input type="text" id="proc-direccion" oninput="updateProcWhatsAppPreview()" class="w-full p-3 rounded-l-xl border border-slate-300 focus:ring-2 focus:ring-[#1e3a8a] outline-none text-xs font-semibold bg-white" placeholder="Calle, número, villa o toque GPS..." required>
-                                    <button type="button" onclick="getLocation('proc-direccion')" class="bg-blue-600 border border-blue-600 px-3.5 rounded-r-xl text-white font-bold hover:bg-blue-700 flex items-center justify-center" title="Obtener GPS">
-                                        <i class="fa-solid fa-location-crosshairs text-base"></i>
-                                    </button>
-                                </div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1" for="proc-direccion">Dirección Escrita (Calle, Numeración o Sector) <span class="text-red-500">*</span></label>
+                                <input type="text" id="proc-direccion" oninput="updateProcWhatsAppPreview()" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1e3a8a] outline-none text-xs font-semibold bg-white" placeholder="Escriba calle, numeración, intersección o villa..." required>
                             </div>
                         </div>
 
@@ -1713,18 +1708,13 @@
                     <form id="form-task-resolve" class="space-y-4">
                         <input type="hidden" id="resolve-task-id">
                         
-                        <!-- Selector rápido de Villas del Cuadrante + Dirección -->
+                        <!-- Selector rápido de Villas del Cuadrante + Dirección Escrita -->
                         <div class="space-y-2">
-                            <label class="block text-xs font-bold text-slate-700" for="resolve-direccion">Ubicación / Punto Verificado <span class="text-red-500">*</span></label>
+                            <label class="block text-xs font-bold text-slate-700" for="resolve-direccion">Dirección Escrita / Punto Verificado <span class="text-red-500">*</span></label>
                             <select id="resolve-select-villa" onchange="if(this.value){ document.getElementById('resolve-direccion').value = this.value; this.value=''; }" class="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800">
                                 <option value="">+ Elegir Villa, CESFAM, Colegio o Plaza del cuadrante...</option>
                             </select>
-                            <div class="relative flex">
-                                <input type="text" id="resolve-direccion" class="w-full p-3 rounded-l-xl border border-slate-300 focus:ring-2 focus:ring-[#1e3a8a] outline-none text-xs font-semibold" placeholder="Confirmar dirección o capturar GPS..." required>
-                                <button type="button" onclick="getLocation('resolve-direccion')" class="bg-blue-600 border border-blue-600 px-3.5 rounded-r-xl text-white font-bold hover:bg-blue-700 flex items-center justify-center" title="Obtener GPS">
-                                    <i class="fa-solid fa-location-dot text-base"></i>
-                                </button>
-                            </div>
+                            <input type="text" id="resolve-direccion" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1e3a8a] outline-none text-xs font-semibold" placeholder="Escriba calle, numeración o sector verificado..." required>
                         </div>
 
                         <!-- Fotografía (Cámara y Galería) -->
@@ -5514,13 +5504,8 @@
                                             </select>
                                         </div>
                                         <div>
-                                            <label id="fisc-dir-label" class="block text-[11px] font-bold cad-muted mb-1">Lugar exacto / intersección <span class="text-red-400">*</span></label>
-                                            <div class="flex gap-1.5">
-                                                <input type="text" id="fisc-direccion" required placeholder="Ej: Los Claveles con Las Araucarias" class="cad-input w-full">
-                                                <button type="button" onclick="useCurrentGpsForFiscalizacion()" class="px-2.5 py-1.5 rounded-md cad-elevated border cad-border hover:border-blue-400 text-blue-400 text-xs shrink-0" title="Usar mi ubicación GPS">
-                                                    <i class="fa-solid fa-location-crosshairs"></i>
-                                                </button>
-                                            </div>
+                                            <label id="fisc-dir-label" class="block text-[11px] font-bold cad-muted mb-1">Dirección escrita / intersección <span class="text-red-400">*</span></label>
+                                            <input type="text" id="fisc-direccion" required placeholder="Ej: Los Claveles con Las Araucarias" class="cad-input w-full">
                                         </div>
                                     </div>
                                 </div>
@@ -12482,18 +12467,8 @@
 
         async function buildProcedureSheetPayload() {
             const tipoProc = document.getElementById('proc-tipo')?.value || 'PATRULLAJE PREVENTIVO';
-            let direccion = (document.getElementById('proc-direccion')?.value || '').trim();
+            const direccion = (document.getElementById('proc-direccion')?.value || '').trim();
             let detalle = (document.getElementById('proc-detalle')?.value || '').trim();
-
-            // Si el inspector escribió la dirección manual sin coordenadas GPS, geocodificar para ubicar el pin exacto en el mapa CENCO
-            if (direccion && !/\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)/.test(direccion) && typeof geocodePenaflorAddress === 'function') {
-                try {
-                    const hit = await geocodePenaflorAddress(direccion);
-                    if (hit && typeof hit.lat === 'number' && typeof hit.lon === 'number') {
-                        direccion = `${direccion} (${hit.lat.toFixed(5)}, ${hit.lon.toFixed(5)})`;
-                    }
-                } catch (eGeoProc) {}
-            }
 
             if (tipoProc === 'FISCALIZACIÓN') {
                 const p1 = (document.getElementById('proc-num-parte')?.value || '').trim();
@@ -12913,15 +12888,6 @@
                 if (b64) fotosBase64.push(b64);
             }
             const fotoBase64 = fotosBase64[0] || '';
-
-            if (direccion && !/\(-?\d+\.\d+\s*,\s*-?\d+\.\d+\)/.test(direccion) && typeof geocodePenaflorAddress === 'function') {
-                try {
-                    const hit = await geocodePenaflorAddress(direccion);
-                    if (hit && typeof hit.lat === 'number' && typeof hit.lon === 'number') {
-                        direccion = `${direccion} (${hit.lat.toFixed(5)}, ${hit.lon.toFixed(5)})`;
-                    }
-                } catch (eGeoRes) {}
-            }
 
             const payload = {
                 action: 'RESOLVER_TAREA',
